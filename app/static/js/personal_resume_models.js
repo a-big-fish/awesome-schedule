@@ -1,9 +1,18 @@
 /* Manage the account's resume-review API models from 个人设置. */
-(() => {
-  const root = document.querySelector('[data-resume-models]');
-  if (!root) return;
+((mount) => {
+  const mounted = new WeakSet();
+  function initialize() {
+    const root = document.querySelector('[data-resume-models]');
+    if (!root || mounted.has(root)) return;
+    mounted.add(root);
+    mount(root);
+  }
+  document.addEventListener('personal:navigated', initialize);
+  initialize();
+})(function mountModelSettings(root) {
   const base = '/my-schedule/resume/assistant/models';
   const list = root.querySelector('[data-resume-models-list]');
+  const placeholder = root.querySelector('[data-resume-models-placeholder]');
   const empty = root.querySelector('[data-resume-models-empty]');
   const add = root.querySelector('[data-resume-models-add]');
   const dialog = root.querySelector('[data-resume-models-dialog]');
@@ -75,6 +84,11 @@
   }
 
   async function load() {
+    add.disabled = true;
+    empty.hidden = true;
+    placeholder.hidden = false;
+    list.replaceChildren();
+    list.setAttribute('aria-busy', 'true');
     message('正在加载模型配置…');
     try {
       ({models} = await request());
@@ -82,6 +96,10 @@
       message(models.length > 1 ? '' : '未添加自定义模型时，使用 .env 中的默认模型。');
     } catch (error) {
       message(error.message, true);
+    } finally {
+      placeholder.hidden = true;
+      list.setAttribute('aria-busy', 'false');
+      add.disabled = false;
     }
   }
 
@@ -155,4 +173,4 @@
   });
 
   load();
-})();
+});

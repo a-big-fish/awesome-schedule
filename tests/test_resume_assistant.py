@@ -380,18 +380,17 @@ def test_profile_page_exposes_model_management(tmp_path):
     users.create_user(user)
     with TestClient(app, base_url="https://testserver") as client:
         _login(client, user.email, "test-password")
-        basic = client.get("/my-schedule/profile")
-        assert basic.status_code == 200
-        assert 'id="account-display-name"' in basic.text
-        assert 'href="/my-schedule/profile?section=models">模型配置' in basic.text
-        assert 'data-resume-models-list' not in basic.text
-        page = client.get("/my-schedule/profile?section=models")
+        page = client.get("/my-schedule/profile")
         assert page.status_code == 200
-        assert 'href="/my-schedule/profile?section=models" aria-current="page"' in page.text
-        assert 'id="account-display-name"' not in page.text
+        assert 'href="#basic-settings" aria-current="location"' in page.text
+        assert 'href="#resume-models">模型配置' in page.text
+        assert 'id="account-display-name"' in page.text
         for marker in ('id="resume-models"', 'data-resume-models-list', 'data-resume-models-dialog',
-                       'data-resume-models-discover', 'personal_resume_models.js', 'AI 模型'):
+                       'data-resume-models-discover', 'personal_resume_models.js', '模型配置'):
             assert marker in page.text
+        legacy = client.get("/my-schedule/profile?section=models", follow_redirects=False)
+        assert legacy.status_code == 302
+        assert legacy.headers["location"] == "/my-schedule/profile#resume-models"
 
 
 @pytest.mark.parametrize(("effort", "expected_effort", "inline"), [

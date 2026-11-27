@@ -27,8 +27,7 @@
   const isIdeas = target => (target.pathname === '/my-schedule/ideas' && [...target.searchParams.keys()].every(key=>['edit','abandoned'].includes(key))) || /^\/my-schedule\/ideas\/[^/]+\/arrange$/.test(target.pathname);
   const isExperiences = target => target.pathname === '/my-schedule/experiences' && [...target.searchParams.keys()].every(key=>['q','visibility','order','page'].includes(key));
   function canNavigate(target) {
-    // The legacy model link needs the settings page's redirect script.
-    if (target.pathname === '/my-schedule/profile' && target.hash === '#resume-models') return false;
+    if (target.pathname === '/my-schedule/profile' && target.hash) return false;
     return (allowed.has(target.pathname) && (!target.search || isCalendar(target) || isExperiences(target))) ||
       isIdeas(target) || isEventPage(target);
   }
@@ -245,7 +244,9 @@
       if (isFresh(stored, calendar) && !isExperiences(target)) return;
       // The cached page is visible before this request completes.
       load(key, true).then((html) => {
-        if (id !== navigationId || pageKey(new URL(location.href)) !== key || pageEdited || html === cached)
+        // Keep form values and the mounted model manager while the settings page is visible.
+        if (target.pathname === '/my-schedule/profile' || id !== navigationId ||
+            pageKey(new URL(location.href)) !== key || pageEdited || html === cached)
           return;
         const focused = document.activeElement;
         if (focused?.matches('input, textarea, select, [contenteditable]')) return;
@@ -400,7 +401,10 @@
       const base = `/my-schedule/experiences/${editor.dataset.experienceId}`;
       if ([base, `${base}/write`, `${base}/import`].includes(location.pathname)) return;
     }
-    if (canNavigate(new URL(location.href))) navigate(location.href, false);
+    const target = new URL(location.href);
+    // Native fragment navigation already scrolled the live settings document.
+    if (target.pathname === '/my-schedule/profile' && document.querySelector('.account-profile-main')) return;
+    if (canNavigate(target)) navigate(target.href, false);
     else location.reload();
   });
   document.addEventListener('input', (event) => {

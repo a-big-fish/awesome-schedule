@@ -252,10 +252,18 @@
   .resume-model-buttons { justify-content: flex-start; }
 }
 
+.resume-model-list-placeholder {
+  height: 44px;
+  margin-bottom: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: linear-gradient(var(--border), var(--border)) 12px center / min(48%, 220px) 12px no-repeat, #f8faff;
+}
+.resume-model-manage-list:empty { margin-bottom: 0; }
 .resume-model-manage-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
 .resume-model-manage-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid #e2e9f4; border-radius: 10px; padding: 9px 12px; background: #f8faff; overflow-wrap: anywhere; }
 .resume-model-manage-list li small { color: #64748b; white-space: nowrap; }
-#resume-models .settings-actions { margin-top: 4px; }
+[data-resume-models] .settings-actions { margin-top: 4px; }
 .resume-review-history { margin-top: 16px; border: 1px solid #e2e9f4; border-radius: 10px; padding: 10px 14px; background: #f8faff; }
 .resume-review-history summary { cursor: pointer; color: #43516b; }
 .resume-review-history-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }

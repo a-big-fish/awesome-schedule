@@ -22,7 +22,16 @@
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', open ? '收起导航' : '展开导航');
   };
+  function updateSettingsNavigation() {
+    const section = window.location.hash === '#resume-models' ? '#resume-models' : '#basic-settings';
+    for (const link of document.querySelectorAll('.account-profile-nav a')) {
+      if (link.hash === section) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
   setOpen(initiallyOpen);
+  updateSettingsNavigation();
+  window.addEventListener('hashchange', updateSettingsNavigation);
   button.addEventListener('click', () => {
     const open = header.dataset.mobileNavOpen !== 'true';
     collapseAt = open ? window.scrollY + 96 : null;
@@ -42,5 +51,6 @@
     const open = !isSettingsPage();
     collapseAt = open ? 96 : null;
     setOpen(open);
+    updateSettingsNavigation();
   });
 })();

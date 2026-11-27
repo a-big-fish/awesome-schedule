@@ -1,5 +1,5 @@
 {% extends 'personal_base.html' %}
-{% block title %}{% if show_models %}模型配置 - {% endif %}个人设置 - Awesome Schedule{% endblock %}
+{% block title %}个人设置 - Awesome Schedule{% endblock %}
 {% block main_class %}account-profile-main{% endblock %}
 {% block content %}
 <div class="account-profile-page">
@@ -8,14 +8,12 @@
     <p>管理账号偏好与简历助手模型。</p>
   </header>
   <nav class="account-profile-nav" aria-label="设置分类">
-    <a href="/my-schedule/profile"{% if not show_models %} aria-current="page"{% endif %}>基础设置</a>
-    <a href="/my-schedule/profile?section=models"{% if show_models %} aria-current="page"{% endif %}>模型配置</a>
+    <a href="#basic-settings" aria-current="location">基础设置</a>
+    <a href="#resume-models">模型配置</a>
   </nav>
   <div class="account-profile-content">
-    {% if show_models %}
-    {% include '_personal_resume_models.html' %}
-    {% else %}
-    <section class="card account-profile-card" aria-label="基础设置">
+    <section class="card account-profile-card" aria-labelledby="basic-settings">
+      <h2 id="basic-settings" tabindex="-1">基础设置</h2>
       {% if saved %}<p class="account-profile-success" role="status">个人设置已保存</p>{% endif %}
       {% if error %}<p class="account-profile-error" role="alert">{{ error }}</p>{% endif %}
       <form action="/my-schedule/profile" method="post">
@@ -36,15 +34,7 @@
         <button class="btn" type="submit">保存个人设置</button>
       </form>
     </section>
-    {% endif %}
+    {% include '_personal_resume_models.html' %}
   </div>
 </div>
-{% endblock %}
-{% block scripts %}
-{{ super() }}
-{% if show_models %}
-<script src="{{ asset_url('js/personal_resume_models.js') }}" defer></script>
-{% else %}
-<script src="{{ asset_url('js/personal_profile_redirect.js') }}" defer></script>
-{% endif %}
 {% endblock %}

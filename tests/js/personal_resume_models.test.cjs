@@ -18,11 +18,13 @@ function el(tag = 'div') {
   return node;
 }
 
-function browser(initialModels) {
+function browser(initialModels, waitForModels = Promise.resolve()) {
   const calls = [];
   let models = initialModels.slice();
   const root = el();
   const list = el('ul');
+  const placeholder = el();
+  const events = {};
   const empty = el('p');
   const add = el('button');
   const dialog = el('dialog');
@@ -36,13 +38,14 @@ function browser(initialModels) {
   form.reset = () => {form.elements.base_url.value = ''; form.elements.api_key.value = ''; form.elements.name.value = '';};
   form.querySelector = selector => selector === '[type=submit]' ? save : null;
   const parts = {
-    '[data-resume-models-list]': list, '[data-resume-models-empty]': empty, '[data-resume-models-add]': add,
+    '[data-resume-models-list]': list, '[data-resume-models-placeholder]': placeholder, '[data-resume-models-empty]': empty, '[data-resume-models-add]': add,
     '[data-resume-models-dialog]': dialog, '[data-resume-models-form]': form,
     '[data-resume-models-discover]': discover, '[data-resume-models-status]': status,
     '[data-resume-models-close]': closeButton,
   };
   root.querySelector = selector => parts[selector];
   const document = {
+    addEventListener(name, callback) {events[name] = callback;},
     querySelector: selector => selector === '[data-resume-models]' ? root
       : selector === 'meta[name="calendar-csrf"]' ? {content: 'csrf'} : null,
     createElement: tag => el(tag),
@@ -55,6 +58,7 @@ function browser(initialModels) {
       const payload = JSON.parse(options.body);
       return {ok: true, status: 201, json: async () => ({id: 'new-id', name: payload.name || payload.model, model: payload.model})};
     }
+    await waitForModels;
     return {ok: true, status: 200, json: async () => ({models})};
   };
   const context = {
@@ -63,7 +67,7 @@ function browser(initialModels) {
     Option: class {constructor(text, value) {this.text = text; this.value = value;}},
   };
   vm.runInNewContext(source, context);
-  return {calls, list, empty, add, dialog, form, discover, status, select, save, closeButton};
+  return {calls, list, placeholder, empty, add, dialog, form, discover, status, select, save, closeButton, events};
 }
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -114,4 +118,20 @@ test('a missing API URL blocks discovery with a clear message', async () => {
   await app.discover.listeners.click();
   assert.match(app.status.textContent, /API URL/);
   assert.equal(app.calls.filter(call => call.url.endsWith('/discover')).length, 0);
+});
+
+test('model settings show a placeholder during the first fetch and initialize each panel once', async () => {
+  let finish;
+  const app = browser([], new Promise(resolve => { finish = resolve; }));
+  assert.equal(app.placeholder.hidden, false);
+  assert.equal(app.list.attributes['aria-busy'], 'true');
+  assert.equal(app.status.textContent, '正在加载模型配置…');
+  app.events['personal:navigated']();
+  assert.equal(app.calls.length, 1);
+
+  finish();
+  await tick();
+  assert.equal(app.placeholder.hidden, true);
+  assert.equal(app.list.attributes['aria-busy'], 'false');
+  assert.equal(app.empty.hidden, false);
 });

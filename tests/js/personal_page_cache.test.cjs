@@ -59,6 +59,7 @@ function browser({hidden = true, scrolling = false, calendar = null, initialPath
     body: {className: 'personal-app', classList: {add() {}, remove() {}}},
     querySelector(selector) {
       if (selector === '.page > main') return main;
+      if (selector === '.account-profile-main' && initialPath === '/my-schedule/profile') return main;
       if (selector === '.personal-calendar[data-selected-date]') return calendar;
       if (selector.includes('.personal-app .page-nav') || selector.startsWith('.page-nav a[href=')) return {};
       return null;
@@ -103,6 +104,17 @@ test('profile and interviews use fresh cached pages without duplicate full-page 
   await app.navigate('/my-schedule/interviews');
   assert.equal(app.calls.length, 2);
   assert.equal(app.rendered.at(-1), 'interviews-html');
+});
+
+test('settings fragment history keeps the current form and skips fetching the page', async () => {
+  const app = browser({initialPath: '/my-schedule/profile'});
+  app.context.location.hash = '#resume-models';
+  app.windowEvents.popstate();
+  app.context.location.hash = '';
+  app.windowEvents.popstate();
+  await tick();
+  assert.equal(app.calls.length, 0);
+  assert.equal(app.rendered.length, 0);
 });
 
 test('database outage keeps the page and pauses requests rather than reloading', async () => {
