@@ -29,6 +29,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $windowsRoot = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $windowsRoot AwesomeInterview.NativeDemo/AwesomeInterview.NativeDemo.csproj
+$icon = Join-Path $windowsRoot AwesomeInterview.Desktop/Assets/app.ico
 $packageId = 'AwesomeInterviewWindows'
 $feedName = 'releases.win.json'
 $dotnet = Join-Path $windowsRoot .tools/dotnet/dotnet.exe
@@ -91,7 +92,7 @@ try {
     $deltaArgs = if (!$PreviousReleaseDir) { @('--delta', 'None') } else { @() }
     & $vpk pack --outputDir $release --packId $packageId --packVersion $Version --packDir $publish `
         --packTitle 'Awesome Schedule' --mainExe AwesomeInterview.NativeDemo.exe --channel win --runtime win-x64 `
-        --instLocation PerUser --noPortable --releaseNotes $notesPath @deltaArgs @signArgs
+        --instLocation PerUser --noPortable --icon $icon --releaseNotes $notesPath @deltaArgs @signArgs
 
     $setup = Join-Path $release "$packageId-win-Setup.exe"
     $manifest = Join-Path $release $feedName
