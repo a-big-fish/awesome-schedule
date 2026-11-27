@@ -14,13 +14,15 @@
 
   // Collapsing the menu changes page height and can move scrollY back across
   // the threshold. Arm each expansion once instead of reopening on scroll.
-  let collapseAt = window.scrollY < 96 ? 96 : null;
+  const isSettingsPage = () => document.querySelector('.account-profile-main') !== null;
+  const initiallyOpen = window.scrollY < 96 && !isSettingsPage();
+  let collapseAt = initiallyOpen ? 96 : null;
   const setOpen = (open) => {
     header.dataset.mobileNavOpen = String(open);
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', open ? '收起导航' : '展开导航');
   };
-  setOpen(window.scrollY < 96);
+  setOpen(initiallyOpen);
   button.addEventListener('click', () => {
     const open = header.dataset.mobileNavOpen !== 'true';
     collapseAt = open ? window.scrollY + 96 : null;
@@ -37,7 +39,8 @@
     link.addEventListener('click', () => { collapseAt = null; setOpen(false); });
   });
   document.addEventListener('personal:navigated', () => {
-    collapseAt = 96;
-    setOpen(true);
+    const open = !isSettingsPage();
+    collapseAt = open ? 96 : null;
+    setOpen(open);
   });
 })();

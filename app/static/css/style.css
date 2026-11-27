@@ -94,10 +94,59 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .nav-logout-form { margin: 0; }
 .nav-logout-form button { border: 0; background: transparent; font: inherit; cursor: pointer; }
 
-.account-profile-page { max-width: 680px; margin: 36px auto; padding: 0 20px 48px; }
-.account-profile-page header h1 { margin: 0 0 6px; font-size: 30px; }
-.account-profile-page header p { margin: 0 0 22px; color: var(--muted); }
-.account-profile-card { padding: 28px; }
+.account-profile-page {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-areas: ". heading" "navigation content";
+  gap: 20px 24px;
+  align-items: start;
+  max-width: 900px;
+  margin: 36px auto;
+  padding: 0 20px 48px;
+}
+.account-profile-heading { grid-area: heading; }
+.account-profile-heading h1 { margin: 0 0 6px; font-size: 30px; }
+.account-profile-heading p { margin: 0; color: var(--muted); }
+.account-profile-nav {
+  grid-area: navigation;
+  display: grid;
+  gap: 6px;
+}
+.account-profile-nav a {
+  display: block;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+.account-profile-nav a:hover { background: var(--surface); }
+.account-profile-nav a[aria-current="page"] {
+  border-color: var(--border);
+  color: var(--primary-dark);
+  background: var(--primary-soft);
+  font-weight: 600;
+}
+.account-profile-nav a:focus-visible {
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 2px;
+}
+.account-profile-content { grid-area: content; min-width: 0; }
+.account-profile-card { padding: clamp(16px, 4vw, 28px); }
+.account-profile-card fieldset { min-inline-size: 0; }
+
+@media (max-width: 640px) {
+  .account-profile-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "navigation" "content";
+    gap: 14px;
+    margin-top: 20px;
+    padding-inline: 14px;
+  }
+  .account-profile-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-profile-nav a { text-align: center; }
+}
 .account-profile-card form { display: grid; gap: 10px; }
 .account-profile-card label { font-weight: 600; }
 .account-profile-card .input { width: 100%; }

@@ -26,7 +26,12 @@
   const isEventPage = target => /^\/my-schedule\/events\/[^/]+(?:\/edit)?$/.test(target.pathname) && !target.search;
   const isIdeas = target => (target.pathname === '/my-schedule/ideas' && [...target.searchParams.keys()].every(key=>['edit','abandoned'].includes(key))) || /^\/my-schedule\/ideas\/[^/]+\/arrange$/.test(target.pathname);
   const isExperiences = target => target.pathname === '/my-schedule/experiences' && [...target.searchParams.keys()].every(key=>['q','visibility','order','page'].includes(key));
-  const canNavigate = (target) => (allowed.has(target.pathname) && (!target.search || isCalendar(target) || isExperiences(target))) || isIdeas(target) || isEventPage(target);
+  function canNavigate(target) {
+    // The legacy model link needs the settings page's redirect script.
+    if (target.pathname === '/my-schedule/profile' && target.hash === '#resume-models') return false;
+    return (allowed.has(target.pathname) && (!target.search || isCalendar(target) || isExperiences(target))) ||
+      isIdeas(target) || isEventPage(target);
+  }
   const today = () => {
     const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'})
       .formatToParts(new Date()).reduce((result, part) => ({...result, [part.type]: part.value}), {});

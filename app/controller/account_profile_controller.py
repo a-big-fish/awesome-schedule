@@ -11,9 +11,10 @@ router = APIRouter(prefix="/my-schedule/profile", tags=["account-profile"])
 
 
 @router.get("", response_class=HTMLResponse)
-def profile_page(request: Request, saved: bool = False):
+def profile_page(request: Request, saved: bool = False, section: str = "basic"):
+    """Render the selected settings section."""
     return templates.TemplateResponse(request, "account_profile.html", {
-        "user": request.state.user, "saved": saved, "error": "",
+        "user": request.state.user, "saved": saved, "error": "", "show_models": section == "models",
     })
 
 
@@ -28,7 +29,7 @@ async def update_profile(request: Request):
         )
     except ValueError as exc:
         return templates.TemplateResponse(request, "account_profile.html", {
-            "user": request.state.user, "saved": False, "error": str(exc),
+            "user": request.state.user, "saved": False, "error": str(exc), "show_models": False,
             "entered_name": str(form.get("display_name", "")),
             "entered_start": str(form.get("workday_start", request.state.user.workday_start)),
             "entered_end": str(form.get("workday_end", request.state.user.workday_end)),
