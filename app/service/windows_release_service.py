@@ -17,6 +17,18 @@ _INSTALLER_NAME = r"^Awesome(?:Interview|Schedule)[A-Za-z0-9.-]*\.(?:zip|exe)$"
 _UPDATE_NAME = re.compile(r"(?:releases\.win\.json(?:\.sig)?|AwesomeInterviewWindows-[A-Za-z0-9.-]+-(?:full|delta)\.nupkg)")
 
 
+class WindowsZipDownload(BaseModel):
+    """A ZIP asset hosted in the project's public GitHub Releases."""
+
+    tag: str = Field(max_length=100, pattern=r"^windows-v[0-9][A-Za-z0-9.-]*$")
+    filename: str = Field(max_length=160, pattern=r"^AwesomeSchedule-Windows-[A-Za-z0-9.-]+-x64\.zip$")
+    sha256: str = Field(pattern=r"^[0-9A-Fa-f]{64}$")
+
+    @property
+    def url(self) -> str:
+        return f"https://github.com/a-big-fish/awesome-schedule/releases/download/{self.tag}/{self.filename}"
+
+
 class WindowsRelease(BaseModel):
     """Public metadata for the current Windows installer."""
 
@@ -24,6 +36,7 @@ class WindowsRelease(BaseModel):
     filename: str = Field(max_length=160, pattern=_INSTALLER_NAME)
     sha256: str = Field(pattern=r"^[0-9A-Fa-f]{64}$")
     notes: list[str] = Field(default_factory=list, max_length=12)
+    github_zip: WindowsZipDownload | None = None
 
 
 def _file_in(root: Path, filename: str) -> Path | None:

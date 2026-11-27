@@ -39,6 +39,12 @@ $key = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh/awesome_sch
 2. 把最新版 EXE、`*-full.nupkg`、`releases.win.json`、`releases.win.json.sig` 和 `release.json` 一起放进新的暂存目录。将现有发布目录移到服务范围之外，再把暂存目录移到原发布路径。当前本机的发布路径是 `data/windows-release`，线上网址保持不变。验证通过后清理旧文件。
 3. 匿名打开 `/download/windows` 核对版本和安装入口，从 `/download/windows/updates/` 拉取清单、签名与完整包再校验一次。已有 Velopack 安装版可以直接更新到清单所列的最新版，允许跨过中间版本。下一版发布前可用隔离测试安装验证「下载并重启」，并核对重启后的草稿、待同步记录和随身日程外观。
 
+## 发布 GitHub ZIP
+
+1. 将同一版本的 `*-Setup.exe` 单独压缩为 `AwesomeSchedule-Windows-<版本>-x64.zip`。解压后运行其中的 EXE，安装版沿用现有更新渠道。
+2. 在公开的 `a-big-fish/awesome-schedule` 仓库创建 `windows-v<版本>` Release，将 ZIP 上传为发布附件。预览版本选择预发布。用匿名下载地址核对 ZIP 的 SHA-256 和包内 EXE。
+3. 在发布目录的 `release.json` 中添加 `github_zip` 对象，字段为 `tag`、`filename` 和 ZIP 的 `sha256`。下载页据此直接链接 GitHub，站点只需要保存这份元数据。每次发布时使用同一版本的 ZIP 和 EXE。
+
 仅本地验包时可使用 `-UnsignedTest`。该模式会生成 EXE 和 Velopack 包，应用内更新保持禁用，输出目录也没有签名文件或网页安装包清单。
 
 [Velopack 分发文档](https://docs.velopack.io/distributing/overview) · [签名文档](https://docs.velopack.io/packaging/signing) · [差异包](https://docs.velopack.io/packaging/deltas)

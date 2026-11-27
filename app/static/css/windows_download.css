@@ -26,6 +26,11 @@
 }
 .windows-release-details dt { color: var(--muted); }
 .windows-release-details dd { margin: 0; }
+.windows-release-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .windows-release summary { cursor: pointer; }
 .windows-release-digest { overflow-wrap: anywhere; }
 .windows-download-link:focus-visible,

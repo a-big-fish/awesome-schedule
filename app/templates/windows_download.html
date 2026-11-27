@@ -21,11 +21,19 @@
     <dt>当前版本</dt><dd>{{ release.version }}</dd>
     <dt>安装包</dt><dd>{{ size_mib }} MiB · {{ "ZIP 压缩包" if release.filename.endswith(".zip") else "EXE 安装程序" }}</dd>
   </dl>
-  <a class="btn" href="/download/windows/installer">{{ "下载 ZIP" if release.filename.endswith(".zip") else "下载安装程序" }}</a>
+  <div class="windows-release-actions">
+    <a class="btn" href="/download/windows/installer">{{ "下载 ZIP" if release.filename.endswith(".zip") else "下载安装程序" }}</a>
+    {% if release.github_zip %}
+    <a class="btn secondary" href="{{ release.github_zip.url }}">从 GitHub 下载 ZIP</a>
+    {% endif %}
+  </div>
   {% if release.filename.endswith(".zip") %}
   <p>下载后解压，运行包内的 <code>Install.cmd</code>。</p>
   {% else %}
   <p>从 ZIP 预览版迁移时，请先通过系统托盘退出旧版，再运行安装程序。沿用同一 Windows 账号可读取已有缓存和设置。</p>
+  {% endif %}
+  {% if release.github_zip %}
+  <p>下载 GitHub ZIP 后，解压并运行包内的安装程序。</p>
   {% endif %}
   {% if release.notes %}
   <h2>更新说明</h2>
@@ -33,7 +41,12 @@
   {% endif %}
   <details>
     <summary>查看 SHA-256 校验值</summary>
+    {% if release.github_zip %}<p>站内安装包</p>{% endif %}
     <code class="windows-release-digest">{{ release.sha256 | lower }}</code>
+    {% if release.github_zip %}
+    <p>GitHub ZIP</p>
+    <code class="windows-release-digest">{{ release.github_zip.sha256 | lower }}</code>
+    {% endif %}
   </details>
   {% else %}
   <p>当前服务器还没有提供 Windows 安装包。</p>
