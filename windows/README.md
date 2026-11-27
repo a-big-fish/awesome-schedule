@@ -2,7 +2,7 @@
 
 | 版本 | 工程与说明 |
 | --- | --- |
-| **原生预览 1.6.0-W Preview 31** | WPF／.NET 10，含日历、面经、面试、简历和随身日程。见 [原生预览安装与构建](NativeDemo-README.md) 和 [版本记录](NativeDemo-HISTORY.md) |
+| **原生预览 1.6.0-W Preview 33** | WPF／.NET 10，含日历、面经、面试、简历和随身日程。见 [原生预览安装与构建](NativeDemo-README.md) 和 [版本记录](NativeDemo-HISTORY.md) |
 | **WebView2 测试版 1.0-W** | 工程为 `AwesomeInterview.Desktop`，使用下方的服务端地址配置和构建命令 |
 
 原生预览的完整发布验收仍在进行。[原生验收记录](acceptance/2026-11-21/README.md)

@@ -1,10 +1,10 @@
-# Awesome Schedule Windows 1.6.0-W Preview 31
+# Awesome Schedule Windows 1.6.0-W Preview 33
 
 Windows 10/11 x64、WPF / .NET 10 原生追赶预览。面试、简历、面经录入与导出流程已接通，完整追赶PRD的全部发布门禁尚未通过。
 
 ## 安装
 
-解压 `AwesomeSchedule-NativeDemo-1.6.0-W-preview31-win-x64.zip`，先退出旧版（包括托盘），运行 `Install.cmd`；也可直接运行 `app/AwesomeInterview.NativeDemo.exe`。用户级、未签名、自包含x64包，无需预装.NET。本轮没有自动执行安装、升级或卸载。
+解压 `AwesomeSchedule-NativeDemo-1.6.0-W-preview33-win-x64.zip`，先退出旧版（包括托盘），运行 `Install.cmd`；也可直接运行 `app/AwesomeInterview.NativeDemo.exe`。用户级、未签名、自包含x64包，无需预装.NET。本轮没有自动执行安装、升级或卸载。
 
 使用现有账号在应用内登录。可主动勾选「在此电脑记住密码」。保存的凭据由 Windows 当前用户 DPAPI 加密，重登绑定原服务器与账号。退出登录会清除已保存凭据和账号缓存，也可在登录页单独清除密码。会话、快照、私人草稿、简历页和提醒账本同样加密保存。卸载保留 `%LOCALAPPDATA%/AwesomeInterviewNative` 与 `%LOCALAPPDATA%/AwesomeInterviewNativeDemo` 中的数据和桌面偏好。
 
@@ -15,6 +15,9 @@ Windows 10/11 x64、WPF / .NET 10 原生追赶预览。面试、简历、面经�
 「清透描边」以整体、底色、边框、字体透明度 0%、100%、0%、0% 为准。「清透描边」和「清透淡影」关闭磨砂，选择「磨砂玻璃」开启。内置预设采用通透玻璃。标题栏操作和日历视图切换各自共用一条圆角玻璃，日程标签用更方正的圆角。CPU 均匀采样桌面。文字下方的核心区扩大平滑范围并增强淡色或深色衬底，压低下层窗口的反差笔画。边缘保留低强度折射并渐隐。「清透描边」保留逐字对比度调整，标题、刻度与工具栏按钮没有自动衬底。按钮悬停或聚焦时以边框提示，鼠标悬停唤醒的提示圈也使用描边。「清透淡影」遇到高反差背景时仍会启用局部衬底。任务标题和起止时间共用一片玻璃。磨砂模式下，每张日程卡片的上下左右用一圈连续的圆角细描边标出时间范围。左侧整点刻度使用更宽的玻璃底纹。磨砂不占用布局空间。内置预设按整块玻璃的背景明度选择黑字或白字，明度略有波动时保持现有字色。自定义样式可固定浅玻璃黑字或深玻璃白字。文字遮住的采样点用邻近纹理补齐。当前时刻标签保持无底色，Windows 高对比度模式关闭磨砂。
 
 ## 本轮能力
+
+- 日程详情进入编辑时保留主窗口的最大化状态。从最小化或托盘恢复时沿用上次窗口状态。
+- 已登录时每 5 分钟尝试拉取账号快照，包括托盘运行时；仓库忙时稍后重试，断网时继续读取缓存。后台同步保留编辑内容和日历滚动位置。
 
 - 我的面试：标题/岗位搜索、状态筛选、分页、查看日程、入会、简历与关联面经；专门的添加面试入口预选面试，通用添加仍默认个人事项。
 - 简历：PDF上传/替换、进度、取消与解析等待；WPF窗口分页缩放，缓存先显示，版本变化后下载；最多两个成功版本、合计图片数据预算40MB。
@@ -54,7 +57,7 @@ PDF当前由服务端PyMuPDF生成有界PNG页，WPF原生展示并加密缓存�
 
 Windows 原生检查 200 项通过，Python 测试 273 项通过、1 项跳过。合成纹理用例覆盖浅底深字与深底浅字的遮挡、平整背景撤去衬底、边缘渐隐及背景反算。手动切换与短时悬停仍沿用既有穿透状态机；WPF 测试窗口验证了矩形窗口的穿透、悬停恢复、提示环以及移出时恢复穿透，也覆盖日程四边描边和同卡片的标题与时间。Preview 26 验证了时间表上下与右侧空白的窗口穿透、滚动后的悬停判定、任务区唤醒与手动解锁。Preview 28 验证了滚动时的全轴显示和回中的中间滚动位置。Preview 29 验证了穿透与外框显示互相独立、解锁后恢复缩放以及解锁按钮的单层玻璃。WPF 构建通过，保留既有 WinForms 高 DPI 清单分析告警。WPF 测试窗口验证了解锁、前台通知触发采样、当前时间无底色、宽窗横线淡出及文字下方的磨砂。Preview 15 验证了窗口工作区与四边四角缩放。Preview 12 验证了预设保存、空闲延时和解锁布局。凭据测试使用模拟 HTTP 响应。随身日程离屏布局及系统滚轮钩子的注册和释放已在 Preview 4 验证。真实桌面壁纸、多显示器和混合 DPI 组合仍待验收。
 
-使用 `windows/scripts/Package-Native.ps1 -Version 1.6.0-W-preview31` 从已提交的原生源码生成自包含ZIP、提交标识和SHA256。测试命令：`windows/.tools/dotnet/dotnet.exe run --project windows/AwesomeInterview.NativeChecks`。
+使用 `windows/scripts/Package-Native.ps1 -Version 1.6.0-W-preview33` 从已提交的原生源码生成自包含ZIP、提交标识和SHA256。测试命令：`windows/.tools/dotnet/dotnet.exe run --project windows/AwesomeInterview.NativeChecks`。
 
 验收记录：`windows/acceptance/2026-11-21/README.md`；历史版本：`windows/NativeDemo-HISTORY.md`。
 
