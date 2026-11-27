@@ -17,6 +17,9 @@ param(
     [ValidatePattern('^[0-9A-Fa-f]{40}$')]
     [string] $CertificateThumbprint,
 
+    [Parameter(Mandatory, ParameterSetName = 'UpdateKey')]
+    [string] $UpdateSigningKeyFile,
+
     [Parameter(Mandatory, ParameterSetName = 'LocalTest')]
     [switch] $UnsignedTest,
 
@@ -61,7 +64,13 @@ $privateKey = $null
 try {
     $publicKey = ''
     $signArgs = @()
-    if (!$UnsignedTest) {
+    if ($UpdateSigningKeyFile) {
+        $keyPath = (Resolve-Path -LiteralPath $UpdateSigningKeyFile).Path
+        $privateKey = [Security.Cryptography.RSA]::Create()
+        $privateKey.ImportFromPem([IO.File]::ReadAllText($keyPath))
+        if ($privateKey.KeySize -lt 2048) { throw 'The update signing key must be an RSA key of at least 2048 bits.' }
+        $publicKey = [Convert]::ToBase64String($privateKey.ExportSubjectPublicKeyInfo())
+    } elseif ($CertificateThumbprint) {
         $certificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\$CertificateThumbprint"
         $privateKey = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($certificate)
         if (!$privateKey -or $certificate.NotAfter -lt (Get-Date) -or $certificate.NotBefore -gt (Get-Date)) {
@@ -79,19 +88,22 @@ try {
     foreach ($asset in $priorAssets) { Copy-Item -LiteralPath $asset.FullName -Destination $release }
     & $dotnet publish $project -c Release -r win-x64 --self-contained true -o $publish --nologo -v:q `
         "-p:Version=$Version" "-p:WindowsUpdatePublicKey=$publicKey" "-p:WindowsUpdateFeed=$($FeedUrl.AbsoluteUri)" '-p:DebugType=none'
+    $deltaArgs = if (!$PreviousReleaseDir) { @('--delta', 'None') } else { @() }
     & $vpk pack --outputDir $release --packId $packageId --packVersion $Version --packDir $publish `
         --packTitle 'Awesome Schedule' --mainExe AwesomeInterview.NativeDemo.exe --channel win --runtime win-x64 `
-        --instLocation PerUser --noPortable --releaseNotes $notesPath @signArgs
+        --instLocation PerUser --noPortable --releaseNotes $notesPath @deltaArgs @signArgs
 
     $setup = Join-Path $release "$packageId-win-Setup.exe"
     $manifest = Join-Path $release $feedName
     $installerName = "AwesomeSchedule-Windows-$Version-x64-Setup.exe"
     $installer = Join-Path $release $installerName
-    if (!$UnsignedTest) {
+    if ($CertificateThumbprint) {
         $signature = Get-AuthenticodeSignature -LiteralPath $setup
         if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $CertificateThumbprint) {
             throw 'The installer did not pass Authenticode verification with the selected certificate.'
         }
+    }
+    if ($privateKey) {
         $manifestBytes = [IO.File]::ReadAllBytes($manifest)
         $proof = $privateKey.SignData($manifestBytes, [Security.Cryptography.HashAlgorithmName]::SHA256,
             [Security.Cryptography.RSASignaturePadding]::Pkcs1)
@@ -99,7 +111,7 @@ try {
     }
     Move-Item -LiteralPath $setup -Destination $installer
     $sha256 = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
-    if (!$UnsignedTest) {
+    if ($privateKey) {
         [ordered]@{ version = $Version; filename = $installerName; sha256 = $sha256; notes = $notes } |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $release release.json) -Encoding utf8NoBOM
     }
