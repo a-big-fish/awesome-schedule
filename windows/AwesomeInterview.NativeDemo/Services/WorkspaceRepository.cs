@@ -30,6 +30,7 @@ public sealed partial class WorkspaceRepository : IDisposable
     public bool RequiresSignIn { get; private set; }
     public bool Busy { get; private set; }
     public bool SyncBusy { get; private set; }
+    internal bool BackgroundRefresh { get; private set; }
     public string Message { get; private set; } = "登录后查看你的日程与面经。";
     public event Action? Changed;
     public WorkspaceRepository(AccountCache? cache = null, Func<string,NativeApi>? apiFactory = null)
@@ -256,11 +257,15 @@ public sealed partial class WorkspaceRepository : IDisposable
 
     public async Task SynchronizeAsync() => await RefreshAsync(true);
     public async Task RefreshCalendarAsync() => await RefreshAsync(false);
-    async Task RefreshAsync(bool full)
+    internal Task SynchronizeInBackgroundAsync() => Current == null || RequiresSignIn || Busy || SyncBusy
+        ? Task.CompletedTask : RefreshAsync(full: true, background: true);
+
+    async Task RefreshAsync(bool full, bool background = false)
     {
         if(Api == null || !await syncGate.WaitAsync(0)) return;
-        Busy=true; Changed?.Invoke();
+        Busy=true; BackgroundRefresh=background;
         try {
+            Changed?.Invoke();
             await Api.ConnectAsync();
             if((Current?.UserId ?? identity?.UserId) is string owner && owner != Api.Session!.UserId)
                 throw new ApiFailure(401,"会话账号已变化，请重新登录。");
@@ -278,7 +283,12 @@ public sealed partial class WorkspaceRepository : IDisposable
                 (outbox.Items.Count > 0 ? $" · {outbox.Items.Count} 项待同步" : ""); QueuePersist();
         }
         catch(Exception error) when(Expected(error)) { OnConnectionFailure(error); }
-        finally { Busy=false; syncGate.Release(); Changed?.Invoke(); }
+        finally
+        {
+            Busy=false; syncGate.Release();
+            try { Changed?.Invoke(); }
+            finally { BackgroundRefresh=false; }
+        }
     }
     // Calendar writes use the same encrypted queue and the Web's operation-id receipts.
     public async Task<string> SaveEventQueuedAsync(CalendarEventPayload payload,string? eventId)

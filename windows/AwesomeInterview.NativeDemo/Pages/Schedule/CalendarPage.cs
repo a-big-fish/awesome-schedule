@@ -18,12 +18,16 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
     DateTime selected = CalendarProjection.Now.Date;
     string calendarView = "day";
     bool hideCompleted = true;
+    QuietScrollViewer? calendarScroll;
 
     bool focusCurrentTime=true;
     internal void ShowCalendar() => RenderCalendar();
 
-    void RenderCalendar(bool centerToday = false)
+    void RenderCalendar(bool centerToday = false, bool preservePosition = false)
     {
+        Point? offset = preservePosition && calendarScroll is { IsLoaded: true } previous
+            ? new Point(previous.HorizontalOffset, previous.VerticalOffset) : null;
+        calendarScroll = null;
         Begin(PageRoute.Calendar,"日历与日程","日历与日程","用日、周、月视图查看你的安排");if(NeedAccount())return;
         var toolbar = BuildCalendarToolbar();
         Content.Children.Add(toolbar);
@@ -37,7 +41,16 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         var first=calendarView=="week"?selected.Date.AddDays(-(((int)selected.DayOfWeek+6)%7)):selected.Date;
         var label=Text(calendarView=="month"?selected.ToString("yyyy年M月"):calendarView=="week"?$"{first:yyyy-MM-dd} — {first.AddDays(6):MM-dd}":selected.ToString("yyyy-MM-dd dddd"),19);
         label.FontWeight=FontWeights.SemiBold;label.HorizontalAlignment=HorizontalAlignment.Center;label.VerticalAlignment=VerticalAlignment.Center;label.Margin=new(0,0,0,12);Content.Children.Add(label);Content.Children.Add(datebar);
-        if(calendarView=="month")RenderMonth(centerToday);else if(calendarView=="week")RenderWeek(first);else RenderTimeline(first, centerToday);
+        if(calendarView=="month")RenderMonth(centerToday);else if(calendarView=="week")RenderWeek(first);else RenderTimeline(first, centerToday, offset.HasValue);
+        if (offset is { } saved && calendarScroll is { } nextScroll)
+        {
+            nextScroll.Loaded += (_, _) => Dispatcher.InvokeAsync(() =>
+            {
+                if (!nextScroll.IsLoaded || calendarScroll != nextScroll) return;
+                nextScroll.ScrollToHorizontalOffset(saved.X);
+                nextScroll.ScrollToVerticalOffset(saved.Y);
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         Content.HorizontalAlignment=HorizontalAlignment.Center;
         void ResizeCalendar(){Content.Width=Math.Max(560,Viewport.ActualWidth*(calendarView=="day"?.88:1));}
         TrackViewportSize(toolbar, ResizeCalendar);
@@ -105,7 +118,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         return toolbar;
     }
 
-    void RenderTimeline(DateTime first, bool scrollFromTop)
+    void RenderTimeline(DateTime first, bool scrollFromTop, bool preservePosition)
     {
         bool focus=focusCurrentTime&&CalendarProjection.Now.Date==first.Date;
         double span=24;double startHour=0;double timelineHeight=focus?1920:Math.Max(340,Viewport.ActualHeight-230);
@@ -151,7 +164,8 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         }
         var clock=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};clock.Tick+=(_,_)=>UpdateClock();clockLayer.Loaded+=(_,_)=>{UpdateClock();clock.Start();};clockLayer.Unloaded+=(_,_)=>clock.Stop();clockLayer.SizeChanged+=(_,_)=>UpdateClock();
         var timelineScroll=new QuietScrollViewer{Content=grid,Height=Math.Max(260,Viewport.ActualHeight-220),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,CanContentScroll=false};
-        bool userMoved = false;
+        calendarScroll = timelineScroll;
+        bool userMoved = preservePosition;
         var animation = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         var elapsed = new Stopwatch();
         double TargetOffset()

@@ -94,12 +94,12 @@ internal sealed partial class SchedulePages
         ? CalendarProjection.EventsForDay(snapshot.Events, day, WorkTime(false), WorkTime(true)).ToList()
         : new();
 
-    internal void Refresh(PageRoute route)
+    internal void Refresh(PageRoute route, bool preserveCalendarPosition = false)
     {
         switch (route)
         {
             case PageRoute.Today: ShowTasks(false); break;
-            case PageRoute.Calendar: ShowCalendar(); break;
+            case PageRoute.Calendar: RenderCalendar(preservePosition: preserveCalendarPosition); break;
             case PageRoute.CalendarDay: ShowTasks(true); break;
             case PageRoute.Ideas: ShowIdeas(showAbandoned); break;
         }

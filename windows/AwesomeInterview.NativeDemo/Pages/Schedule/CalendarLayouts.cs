@@ -32,6 +32,7 @@ internal sealed partial class SchedulePages
     QuietScrollViewer AddCalendarScroller(Grid grid,bool horizontal)
     {
         var scroll=new QuietScrollViewer{Content=grid,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=horizontal?ScrollBarVisibility.Auto:ScrollBarVisibility.Disabled};
+        calendarScroll = scroll;
         void Resize(){scroll.MaxHeight=Math.Max(270,Viewport.ActualHeight-184);}
         TrackViewportSize(scroll, Resize);
         scroll.SizeChanged+=(_,_)=>grid.Width=Math.Max(grid.MinWidth,scroll.ActualWidth);

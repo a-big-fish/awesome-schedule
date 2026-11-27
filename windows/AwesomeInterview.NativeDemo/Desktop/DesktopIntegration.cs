@@ -25,6 +25,8 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
     DockPanel? portableContent;
     NativeWindowPlacement? portablePlacement;
     readonly DispatcherTimer dayTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    static readonly TimeSpan AutomaticSyncInterval = TimeSpan.FromMinutes(5);
+    readonly DispatcherTimer automaticSyncTimer = new(DispatcherPriority.Background) { Interval = AutomaticSyncInterval };
     DateTime portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date;
     bool exiting;
     string PreferencesPath => preferencesPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AwesomeInterviewNativeDemo", "desktop-settings.json");
@@ -83,16 +85,32 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
                 shell.Hide();
             }
         };
-        shell.Closed += (_, _) => { exiting = true; dayTimer.Stop(); portable?.Close(); tray?.Dispose(); System.Windows.Application.Current.Shutdown(); };
+        shell.Closed += (_, _) => { exiting = true; dayTimer.Stop(); automaticSyncTimer.Stop(); portable?.Close(); tray?.Dispose(); System.Windows.Application.Current.Shutdown(); };
         dayTimer.Tick += (_, _) => {
             if (shell.PreparingUpdate) return;
             if (portableDay != AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date) { portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date; RefreshPortable(); if (shell.Route == PageRoute.Today && !shell.FormDirty) schedule.ShowTasks(false); }
-            if(shell.Repository.Online&&!shell.Repository.Busy&&shell.Repository.Current!=null&&DateTimeOffset.UtcNow-shell.Repository.Current.ServerTime>TimeSpan.FromHours(18))shell.Run(shell.Repository.SynchronizeAsync);
-            if(!shell.Repository.Busy&&!shell.Repository.SyncBusy&&shell.Repository.HasPendingSync)shell.Run(shell.Repository.SyncNowAsync);
+            if(!shell.Repository.Busy&&!shell.Repository.SyncBusy&&!shell.Repository.RequiresSignIn&&shell.Repository.HasPendingSync)shell.Run(shell.Repository.SyncNowAsync);
             UpdatePortableClock();
             shell.Run(CheckRemindersAsync);
         };
         dayTimer.Start();
+        automaticSyncTimer.Tick += (_, _) =>
+        {
+            var repository = shell.Repository;
+            if (exiting || repository.Current == null || repository.RequiresSignIn)
+            {
+                automaticSyncTimer.Interval = AutomaticSyncInterval;
+                return;
+            }
+            if (shell.PreparingUpdate || repository.Busy || repository.SyncBusy)
+            {
+                automaticSyncTimer.Interval = TimeSpan.FromMinutes(1);
+                return;
+            }
+            automaticSyncTimer.Interval = AutomaticSyncInterval;
+            shell.Run(repository.SynchronizeInBackgroundAsync);
+        };
+        automaticSyncTimer.Start();
     }
 
     internal void ExitForUpdate()

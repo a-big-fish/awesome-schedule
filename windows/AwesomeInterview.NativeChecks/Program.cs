@@ -138,6 +138,50 @@ try {
         await repo.RestoreAsync();Check(!repo.Online&&repo.Current!.UserId=="a","unexpected session account never replaces the displayed owner snapshot");
         await repo.LogoutAsync();
     }
+
+    await repoCache.SaveConnectionAsync(new("https://example.test/", "a", "fixture-session"));
+    await repoCache.SaveSnapshotAsync("https://example.test/", initialState with { ServerTime = DateTimeOffset.UtcNow });
+    var allowSnapshot = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var snapshotRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    int backgroundSnapshots = 0;
+    HttpStatusCode sessionStatus = HttpStatusCode.OK;
+    using (var repo = new WorkspaceRepository(repoCache, address => new NativeApi(address, new Routing(async request =>
+    {
+        if (request.RequestUri!.AbsolutePath.EndsWith("/session"))
+            return sessionStatus == HttpStatusCode.OK ? Json(new SessionInfo("a", "fixture")) : new HttpResponseMessage(sessionStatus);
+        if (!request.RequestUri.AbsolutePath.EndsWith("/snapshot")) return new HttpResponseMessage(HttpStatusCode.NoContent);
+        backgroundSnapshots++;
+        snapshotRequested.TrySetResult();
+        await allowSnapshot.Task;
+        return Json(initialState with { ServerTime = DateTimeOffset.UtcNow,
+            Events = new() { workEvent with { Title = "Updated from Web" } } });
+    }))))
+    {
+        await repo.SynchronizeInBackgroundAsync();
+        Check(backgroundSnapshots == 0, "scheduled refresh skips a signed-out workspace");
+        await repo.RestoreAsync();
+        var refresh = repo.SynchronizeInBackgroundAsync();
+        await snapshotRequested.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await repo.SynchronizeInBackgroundAsync();
+        Check(repo.BackgroundRefresh && repo.Busy && backgroundSnapshots == 1, "scheduled refresh shares the in-flight synchronization guard");
+        allowSnapshot.SetResult();
+        await refresh;
+        Check(repo.Online && !repo.BackgroundRefresh && repo.Current!.Events.Single().Title == "Updated from Web",
+            "scheduled refresh fetches the full workspace and updates cached calendar data");
+        sessionStatus = HttpStatusCode.ServiceUnavailable;
+        await repo.SynchronizeInBackgroundAsync();
+        Check(!repo.Online && !repo.RequiresSignIn && repo.Current!.Events.Single().Title == "Updated from Web",
+            "network failure keeps the most recent cached workspace");
+        sessionStatus = HttpStatusCode.OK;
+        await repo.SynchronizeInBackgroundAsync();
+        Check(repo.Online && backgroundSnapshots == 2, "scheduled refresh reconnects after a temporary outage");
+        sessionStatus = HttpStatusCode.Unauthorized;
+        await repo.SynchronizeInBackgroundAsync();
+        sessionStatus = HttpStatusCode.OK;
+        await repo.SynchronizeInBackgroundAsync();
+        Check(repo.RequiresSignIn && backgroundSnapshots == 2, "scheduled refresh pauses after the session expires");
+        await repo.LogoutAsync();
+    }
 } finally {foreach(var file in Directory.GetFiles(repoDir))File.Delete(file);Directory.Delete(repoDir);}
 static HttpResponseMessage Json<T>(T value)=>new(HttpStatusCode.OK){Content=new StringContent(JsonSerializer.Serialize(value,Wire.Json),Encoding.UTF8,"application/json")};
 

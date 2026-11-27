@@ -301,14 +301,17 @@ public sealed partial class MainWindow : Window
         desktop.RefreshPortable();
         Run(desktop.CheckRemindersAsync);
 
-        if (FormDirty) return;
+        bool backgroundRefresh = Repository.BackgroundRefresh;
+        if (FormDirty || backgroundRefresh && (Repository.Busy || !Repository.Online)) return;
+        double previousOffset = Viewport.VerticalOffset;
+        var previousContent = Viewport.Content;
         switch (Route)
         {
             case PageRoute.Today:
             case PageRoute.Calendar:
             case PageRoute.CalendarDay:
             case PageRoute.Ideas:
-                schedule.Refresh(Route);
+                schedule.Refresh(Route, preserveCalendarPosition: backgroundRefresh);
                 break;
             case PageRoute.Experiences:
                 experiences.ShowExperience();
@@ -316,6 +319,13 @@ public sealed partial class MainWindow : Window
             case PageRoute.Interviews:
                 interviews.ShowInterviews();
                 break;
+        }
+        if (backgroundRefresh && Viewport.Content is { } refreshedContent && !ReferenceEquals(previousContent, refreshedContent))
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (ReferenceEquals(Viewport.Content, refreshedContent)) Viewport.ScrollToVerticalOffset(previousOffset);
+            }, DispatcherPriority.Loaded);
         }
     }
 }
