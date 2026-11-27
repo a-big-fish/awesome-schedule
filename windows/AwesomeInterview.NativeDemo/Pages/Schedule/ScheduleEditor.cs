@@ -128,10 +128,16 @@ internal sealed partial class SchedulePages
         if(item.LocationUrl!=null)body.Children.Add(Button("查看地图",()=>OpenLink(item.LocationUrl)));
         if(item.ReferenceLinks.Count>0){Field("参考资料","");foreach(var link in item.ReferenceLinks)body.Children.Add(Button(string.IsNullOrWhiteSpace(link.Title)?new Uri(link.Url).Host:link.Title,()=>OpenLink(link.Url)));}
         Field("备注",item.Note);var dialog=new Window{Title="日程详情",Owner=Owner.IsVisible?Owner:fallbackOwner,Width=620,Height=580,MaxHeight=SystemParameters.WorkArea.Height-60,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Background=Brushes.White,FontFamily=FontFamily};
-        var edit=Button("编辑日程",()=>{dialog.Close();RestoreMain();Navigate(()=>ShowEditor(item));});edit.IsEnabled=!item.Id.Contains('~');body.Children.Add(edit);
+        void EditFromDetail(EventData target)
+        {
+            dialog.Close();
+            RestoreMain();
+            Navigate(() => ShowEditor(target));
+        }
+        var edit=Button("编辑日程",()=>EditFromDetail(item));edit.IsEnabled=!item.Id.Contains('~');body.Children.Add(edit);
         if(item.RepeatWeekdays.Count>0){
             var series=Repository.Current?.Events.FirstOrDefault(e=>e.Id==item.Id.Split('~')[0]);
-            var editSeries=Button("编辑整个重复系列",()=>{if(series!=null&&Confirm("编辑重复系列","修改将应用到整个系列；单日完成记录保留。","继续编辑","取消",dialog)){dialog.Close();Navigate(()=>ShowEditor(series));}});body.Children.Add(editSeries);
+            var editSeries=Button("编辑整个重复系列",()=>{if(series!=null&&Confirm("编辑重复系列","修改将应用到整个系列；单日完成记录保留。","继续编辑","取消",dialog))EditFromDetail(series);});body.Children.Add(editSeries);
             var closeSeries=Button("结束重复系列",()=>{if(Confirm("结束重复系列","从明天起不再生成任务，历史记录保留。","结束系列","取消",dialog))Run(async()=>{await Repository.CloseRepeatQueuedAsync(item);dialog.Close();});});closeSeries.IsEnabled=!Repository.Busy;body.Children.Add(closeSeries);
         }
         if(item.RepeatWeekdays.Count==0){var remove=Button("删除日程",()=>{if(Confirm("删除日程","删除后无法恢复，是否删除这条日程？","删除日程","取消",dialog))Run(async()=>{await Repository.DeleteEventQueuedAsync(item);dialog.Close();});});remove.Foreground=Brush("#B42332");remove.IsEnabled=!Repository.Busy;body.Children.Add(remove);}

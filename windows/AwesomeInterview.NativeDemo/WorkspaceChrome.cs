@@ -8,6 +8,13 @@ namespace AwesomeInterview.NativeDemo;
 
 public sealed partial class MainWindow
 {
+    WindowState lastNonMinimizedState = WindowState.Normal;
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        if (WindowState != WindowState.Minimized) lastNonMinimizedState = WindowState;
+        base.OnStateChanged(e);
+    }
     internal bool Confirm(string title, string message, string accept = "确认", string cancel = "取消",
         Window? owner = null)
     {
@@ -59,8 +66,8 @@ public sealed partial class MainWindow
 
     internal void RestoreMain()
     {
-        Show();
-        WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) WindowState = lastNonMinimizedState;
+        if (!IsVisible) Show();
         windowPlacement.FitNormal();
         Activate();
     }
