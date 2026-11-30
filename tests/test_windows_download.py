@@ -73,3 +73,98 @@ def test_only_update_feed_and_packages_are_exposed(tmp_path):
             assert client.get(f"/download/windows/updates/{filename}").content == b"fixture"
         for filename in (".env", "release.json", "releases.linux.json", "missing.nupkg"):
             assert client.get(f"/download/windows/updates/{filename}").status_code == 404
+
+
+SETUP = "AwesomeSchedule-Windows-1.6.0-preview.36-x64-Setup.exe"
+CDN = "https://dl.example.test/win/" + SETUP
+EXE_ASSET = "AwesomeSchedule-Windows-1.6.0-preview.36-x64.exe"
+MIRROR = ("https://github.com/a-big-fish/awesome-schedule/releases/download/"
+          "windows-v1.6.0-preview.36/" + EXE_ASSET)
+ZIP_SHA = "b" * 64
+
+
+def _write_manifest(tmp_path, **overrides):
+    payload = {"version": "1.6.0-preview.36", "filename": SETUP,
+               "sha256": "a" * 64, "notes": ["CDN 分发"]}
+    payload.update(overrides)
+    (tmp_path / "release.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_cdn_primary_and_github_mirror_need_no_local_installer(tmp_path):
+    _write_manifest(tmp_path, size=104857600, url=CDN, github_file={
+        "tag": "windows-v1.6.0-preview.36",
+        "filename": EXE_ASSET,
+        "sha256": ZIP_SHA,
+    })
+    with _client(tmp_path) as client:
+        page = client.get("/download/windows")
+        assert page.status_code == 200
+        assert "100.0 MiB" in page.text
+        assert f'href="{CDN}"' in page.text
+        assert "CDN 下载由 Cloudflare R2 提供" in page.text
+        assert f'href="{MIRROR}"' in page.text
+        assert "从 GitHub 下载 EXE" in page.text and "需代理" in page.text
+        assert "下载后直接运行安装程序" in page.text
+        assert ZIP_SHA in page.text
+        installer = client.get("/download/windows/installer", follow_redirects=False)
+        assert installer.status_code == 302 and installer.headers["location"] == CDN
+        head = client.head("/download/windows/installer", follow_redirects=False)
+        assert head.status_code == 302
+        assert client.get("/download/windows/local").status_code == 404
+
+
+def test_signing_notice_is_rendered_until_the_installer_is_signed(tmp_path):
+    _write_manifest(tmp_path, url=CDN, signing={"status": "pending"})
+    with _client(tmp_path) as client:
+        page = client.get("/download/windows")
+        assert "关于代码签名" in page.text
+        assert "尚未完成公开可信的代码签名" in page.text
+        assert "github.com/a-big-fish/awesome-schedule" in page.text
+    _write_manifest(tmp_path, url=CDN, signing={"status": "signed"})
+    with _client(tmp_path) as client:
+        assert "关于代码签名" not in client.get("/download/windows").text
+
+
+def test_signing_notice_accepts_a_custom_explanation(tmp_path):
+    _write_manifest(tmp_path, url=CDN, signing={"status": "unsigned", "note": "合成签名说明",
+                                                "planned": "2026-12"})
+    with _client(tmp_path) as client:
+        page = client.get("/download/windows")
+        assert "合成签名说明" in page.text and "2026-12" in page.text
+
+
+def test_local_copy_is_offered_beside_the_cdn(tmp_path):
+    payload = b"local installer"
+    (tmp_path / SETUP).write_bytes(payload)
+    _write_manifest(tmp_path, size=len(payload), url=CDN)
+    with _client(tmp_path) as client:
+        page = client.get("/download/windows")
+        assert 'href="/download/windows/local"' in page.text and "本站直连下载" in page.text
+        local = client.get("/download/windows/local")
+        assert local.status_code == 200 and local.content == payload
+        assert SETUP in local.headers["content-disposition"]
+        assert client.get("/download/windows/installer", follow_redirects=False).status_code == 302
+
+
+def test_invalid_external_addresses_are_ignored_without_hiding_the_release(tmp_path):
+    payload = b"local installer"
+    (tmp_path / SETUP).write_bytes(payload)
+    _write_manifest(tmp_path, url="http://dl.example.test/win/insecure.exe")
+    with _client(tmp_path) as client:
+        page = client.get("/download/windows")
+        assert page.status_code == 200
+        assert "还没有提供" not in page.text
+        assert 'href="/download/windows/installer"' in page.text
+        assert "从 GitHub 下载 ZIP" not in page.text
+        assert "CDN 下载" not in page.text
+        installer = client.get("/download/windows/installer")
+        assert installer.status_code == 200 and installer.content == payload
+        assert "0.0 MiB" in page.text
+
+
+def test_malformed_manifest_without_any_installer_still_reports_none(tmp_path):
+    _write_manifest(tmp_path, url="http://dl.example.test/win/insecure.exe")
+    with _client(tmp_path) as client:
+        assert "还没有提供" in client.get("/download/windows").text
+        assert client.get("/download/windows/installer", follow_redirects=False).status_code == 404
+

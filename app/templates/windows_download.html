@@ -17,23 +17,44 @@
   <h1 id="windows-download-title">下载 Windows 版</h1>
   <p class="muted-text">适用于 Windows 10／11 x64</p>
   {% if release %}
+  {% set mirror = release.github_mirror %}
   <dl class="windows-release-details">
     <dt>当前版本</dt><dd>{{ release.version }}</dd>
     <dt>安装包</dt><dd>{{ size_mib }} MiB · {{ "ZIP 压缩包" if release.filename.endswith(".zip") else "EXE 安装程序" }}</dd>
   </dl>
+  {% if release.signing and release.signing.status != "signed" %}
+  <div class="windows-release-signing" role="note">
+    <strong>关于代码签名</strong>
+    <p>{{ release.signing.note or "本版本尚未完成公开可信的代码签名，Windows 可能提示“未知发布者”。这不是文件损坏：请核对下方 SHA-256，或从 GitHub 源码自行构建。签名证书正在申请中，完成后会替换本安装包。" }}</p>
+    <p>源码与构建脚本：<a href="https://github.com/a-big-fish/awesome-schedule" rel="noopener">GitHub</a>{% if release.signing.planned %} · 计划完成：{{ release.signing.planned }}{% endif %}</p>
+  </div>
+  {% endif %}
   <div class="windows-release-actions">
+    {% if release.url %}
+    <a class="btn" href="{{ release.url }}" rel="noopener">下载安装程序（CDN）</a>
+    {% else %}
     <a class="btn" href="/download/windows/installer">{{ "下载 ZIP" if release.filename.endswith(".zip") else "下载安装程序" }}</a>
-    {% if release.github_zip %}
-    <a class="btn secondary" href="{{ release.github_zip.url }}">从 GitHub 下载 ZIP</a>
+    {% endif %}
+    {% if release.url and local_available %}
+    <a class="btn secondary" href="/download/windows/local">本站直连下载</a>
+    {% endif %}
+    {% if mirror %}
+    <a class="btn secondary" href="{{ mirror.url }}" rel="noopener">从 GitHub 下载 {{ mirror.label }}</a>
     {% endif %}
   </div>
+  {% if release.url %}
+  <p class="windows-release-note">CDN 下载由 Cloudflare R2 提供，不经过本站服务器。</p>
+  {% endif %}
+  {% if release.url and local_available %}
+  <p class="windows-release-note">本站直连速度取决于服务器上行带宽，只作备用。</p>
+  {% endif %}
+  {% if mirror %}
+  <p class="windows-release-note">GitHub 备用下载<span class="windows-release-badge">需代理</span>部分网络（尤其国内）需要科学上网才能稳定连接；{{ "下载后直接运行安装程序。" if mirror.is_executable else "下载 ZIP 后解压并运行包内安装程序。" }}</p>
+  {% endif %}
   {% if release.filename.endswith(".zip") %}
   <p>下载后解压，运行包内的 <code>Install.cmd</code>。</p>
   {% else %}
   <p>从 ZIP 预览版迁移时，请先通过系统托盘退出旧版，再运行安装程序。沿用同一 Windows 账号可读取已有缓存和设置。</p>
-  {% endif %}
-  {% if release.github_zip %}
-  <p>下载 GitHub ZIP 后，解压并运行包内的安装程序。</p>
   {% endif %}
   {% if release.notes %}
   <h2>更新说明</h2>
@@ -41,11 +62,11 @@
   {% endif %}
   <details>
     <summary>查看 SHA-256 校验值</summary>
-    {% if release.github_zip %}<p>站内安装包</p>{% endif %}
+    {% if mirror %}<p>安装包（CDN / 本站）</p>{% endif %}
     <code class="windows-release-digest">{{ release.sha256 | lower }}</code>
-    {% if release.github_zip %}
-    <p>GitHub ZIP</p>
-    <code class="windows-release-digest">{{ release.github_zip.sha256 | lower }}</code>
+    {% if mirror %}
+    <p>GitHub {{ mirror.label }}</p>
+    <code class="windows-release-digest">{{ mirror.sha256 | lower }}</code>
     {% endif %}
   </details>
   {% else %}

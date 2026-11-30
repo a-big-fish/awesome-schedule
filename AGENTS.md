@@ -92,3 +92,22 @@ mockups/                           # 原型 HTML/CSS/JS 与截图
 - 提交前检查 `git status` 和 `git diff --stat`，不要提交 `.venv/`、`__pycache__/`、`data/`、真实简历或可识别个人身份的数据。
 - 依赖变更需包含 `pyproject.toml` 和 `uv.lock`，并在提交说明中说明原因。
 - PR 应说明目的、测试方式、关联需求或 issue；UI 变更附截图，解析规则变更附输入/输出示例。
+
+### Windows 版本发布
+
+Windows 客户端按三层分发：Cloudflare R2（主）、本站直连（兜底）、GitHub Release（EXE 默认、ZIP 兼容；镜像，页面标注需代理）。每次版本更新都必须使用仓库内的脚本，不手工拼接上传步骤：
+
+1. `windows/scripts/Package-Velopack.ps1` 打包并签名，显式传入 `-FeedUrl 'https://cfr2.hunaochufang.xyz/win/'` 与 `-PublicDownloadUrl 'https://cfr2.hunaochufang.xyz/win/<exe>'`；
+2. `python scripts/publish_r2.py --release-dir <staging>/release --dry-run` 预演校验；
+3. `python scripts/publish_r2.py --release-dir <staging>/release` 上传 R2、写入 `data/windows-release/release.json` 的 `url`/`size`、校验公开地址；
+4. `python scripts/publish_github.py --release-dir <staging>/release --notes <release-notes.md>`：自动创建或复用 `windows-v<version>` Release，上传 EXE 和 ZIP，把两个 SHA-256 写进发布说明，并把 `github_file` 写入 `release.json`；先加 `--dry-run` 预演。GitHub 上传不再需要手工操作。
+
+GitHub 凭据优先取 `.env` 的 `GITHUB_TOKEN`；没有时使用本机 Git Credential Manager 为 github.com 保存的凭据。token 不提交、不打印；`--force` 用于覆盖同名但大小不同的旧资产。
+
+约束：
+
+- `R2_*` 只写在本机 `.env`；安装包、`*.nupkg`、`.sig` 和 `release.json` 不提交。
+- 发布前必须跑 `--dry-run`，发布后核对 `/download/windows`、`/installer` 302、公开 HEAD/Range 与 SHA-256。
+- 更换更新源时，把新版本的 `releases.win.json`、`.sig`、`*-full.nupkg` 同时放进旧发布目录和 R2，保证旧客户端能先升级。
+- 未签名版本必须在 `release.json` 写 `signing.status=pending`（`Package-Velopack.ps1` 默认），下载页会显示签名说明；签名完成后传 `-SigningStatus signed` 或改为 `signed`，说明自动隐藏，应用「关于与版本」显示实际签名状态。
+- 完整流程见 `windows/WINDOWS-RELEASE.md`；部分上传失败可用 `--force` 覆盖重传。

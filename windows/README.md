@@ -9,7 +9,7 @@
 
 ## 下载与更新
 
-[下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows)提供当前版本的 EXE 安装程序，也可以从 GitHub 下载内含同一安装程序的 ZIP。Preview 34 是首个支持应用内检查更新的发布版。
+[下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows)提供当前版本的 EXE 安装程序，也可以从 GitHub 下载内含同一安装程序的 ZIP。Preview 34 是首个支持应用内检查更新的发布版；Preview 36 起启动时和运行 30 分钟后自动检查，有更新时显示红点。
 
 从 ZIP 预览版迁移前，通过系统托盘菜单退出旧应用，再使用同一 Windows 账号运行 EXE。新版沿用原有的账号缓存、面经草稿、离线同步队列和随身日程外观目录。打开新版的「设置与版本 → 关于与版本」后，可查看当前版本、检查更新和阅读更新说明。选择「下载并重启」后，程序会在后台下载，保存本机数据后安装并重开。需要继续编辑时，可以先保存内容，再回到设置完成重启。
 

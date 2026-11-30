@@ -2,6 +2,61 @@
 
 线上入口是 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows)。站点从 `WINDOWS_RELEASE_DIR` 读取文件，默认为 `data/windows-release`。Windows 项目与 Web 放在同一个仓库中，Windows 版本号、`win` 更新渠道和安装产物独立管理。
 
+## 三级分发
+
+下载页按以下顺序提供入口，`release.json` 决定哪些可见：
+
+1. **CDN（R2）**：`url` 为 EXE 的 HTTPS 直链，主按钮；`/download/windows/installer` 会 302 到它。
+2. **本站直连**：`windows_release_dir` 里仍有同名 EXE 时显示，链接 `/download/windows/local`，仅作备用。
+3. **GitHub 镜像**：`github_file`（EXE 或 ZIP）存在时显示，页面默认给 EXE 一键下载，ZIP 仍可从 Release 页面手动选；旧的 `github_zip` 键仍兼容；只存元数据，文件不在本站。
+
+示例（只保留元数据，不保留本机 EXE）：
+
+```json
+{
+  "version": "1.6.0-preview.36",
+  "filename": "AwesomeSchedule-Windows-1.6.0-preview.36-x64-Setup.exe",
+  "sha256": "<EXE SHA-256>",
+  "size": 87381051,
+  "url": "https://cfr2.hunaochufang.xyz/win/AwesomeSchedule-Windows-1.6.0-preview.36-x64-Setup.exe",
+  "notes": ["Windows Preview 36"],
+  "signing": {
+    "status": "pending"
+  },
+  "github_file": {
+    "tag": "windows-v1.6.0-preview.36",
+    "filename": "AwesomeSchedule-Windows-1.6.0-preview.36-x64.exe",
+    "sha256": "<EXE SHA-256>"
+  }
+}
+```
+
+`url` 只接受纯 HTTPS；格式不对时会被忽略并回退到本机文件，不会让整份清单失效。`size` 在没有本机文件时用于显示大小。`github_file` 的 `filename` 接受 `.exe` 或 `.zip`，页面按扩展名显示「从 GitHub 下载 EXE/ZIP」；EXE 资产通常就是 Setup.exe 改名，因此 `sha256` 与安装包一致。
+
+`signing.status` 为 `pending` / `unsigned` 时，下载页会显示签名说明（含 SHA-256、源码链接和计划完成时间）；`signed` 时自动隐藏。`Package-Velopack.ps1` 默认写入 `pending`，可用 `-SigningStatus` 和 `-SigningNote` 覆盖。应用内「设置与版本 → 关于与版本」会实时检查程序是否带 Authenticode 签名并显示发布者。
+
+### R2 侧的约定
+
+- bucket 绑定自定义域名（例如 `cfr2.hunaochufang.xyz`），对象放在 `win/`；
+- 当前部署：bucket `awesome-schedule`，公开域名 `cfr2.hunaochufang.xyz`，对象前缀 `win/`；凭据只写在本机 `.env` 的 `R2_*` 变量里，不提交；
+- 客户端更新源：`https://cfr2.hunaochufang.xyz/win/`（打包时 `-FeedUrl`）；
+- 同一目录需要 `releases.win.json`、`releases.win.json.sig`、`*-full.nupkg`，文件名与清单逐字一致；
+- 缓存规则：`/win/*.nupkg`、`/win/*.exe` 长缓存；`releases.win.json` 与 `.sig` 短缓存或不缓存；
+- 打包时用 `-PublicDownloadUrl` 写入 `url`：
+
+```powershell
+./windows/scripts/Package-Velopack.ps1 -Version '1.6.0-preview.36' `
+    -ReleaseNotes './release-notes.md' -OutputDir "./windows/artifacts/velopack-1.6.0-preview.36" `
+    -UpdateSigningKeyFile $key `
+    -FeedUrl 'https://cfr2.hunaochufang.xyz/win/' `
+    -PublicDownloadUrl 'https://cfr2.hunaochufang.xyz/win/AwesomeSchedule-Windows-1.6.0-preview.36-x64-Setup.exe'
+```
+
+### 把已安装客户端迁到新更新源
+
+客户端的 `WindowsUpdateFeed` 是打包时写死的，旧安装版仍指向旧地址。发一版过渡版本：用 `-FeedUrl` 指向 R2 打包，并把该版的 `releases.win.json`、`.sig`、`*-full.nupkg` **同时**放进旧发布目录和 R2。旧客户端先通过旧目录升到这一版，之后自动走 R2。
+
+
 ## ZIP 预览版迁移
 
 从 Preview 31 等 ZIP 预览版升级时，需要手动安装一次 Preview 34 或更高版本的 EXE。先从托盘退出旧版，再用同一个 Windows 账户运行安装程序。首次打开新版时，应用会读取已有的账号缓存和设置。后续可在「设置与版本 → 关于与版本」中检查更新。
@@ -36,14 +91,26 @@ $key = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh/awesome_sch
 ## 发布最新版完整包
 
 1. 打包时省略 `-PreviousReleaseDir`，脚本会关闭差异包。在暂存目录的 `release` 下检查 `releases.win.json`，应当只有本次版本的 `Full` 项。用发布公钥验证 `.sig`，按清单核对 `.nupkg` 的大小和 SHA-256，按 `release.json` 核对 EXE 的 SHA-256。
-2. 把最新版 EXE、`*-full.nupkg`、`releases.win.json`、`releases.win.json.sig` 和 `release.json` 一起放进新的暂存目录。将现有发布目录移到服务范围之外，再把暂存目录移到原发布路径。当前本机的发布路径是 `data/windows-release`，线上网址保持不变。验证通过后清理旧文件。
-3. 匿名打开 `/download/windows` 核对版本和安装入口，从 `/download/windows/updates/` 拉取清单、签名与完整包再校验一次。已有 Velopack 安装版可以直接更新到清单所列的最新版，允许跨过中间版本。下一版发布前可用隔离测试安装验证「下载并重启」，并核对重启后的草稿、待同步记录和随身日程外观。
+2. 把最新版 EXE、`*-full.nupkg`、`releases.win.json`、`releases.win.json.sig` 上传到 R2 的 `win/`；把 `release.json`（含 `url`、`size`，以及可选的 `github_file`）放进 `WINDOWS_RELEASE_DIR`。本机 EXE 可保留一版作为“本站直连”兜底，也可以删除、只靠 R2 和 GitHub。
+3. 匿名打开 `/download/windows` 核对版本、主按钮（R2）和备用入口，直接拉取 R2 的清单、签名与完整包再校验一次；按 `release.json` 核对 EXE 的 SHA-256。已有 Velopack 安装版可以直接更新到清单所列的最新版，允许跨过中间版本。下一版发布前可用隔离测试安装验证「下载并重启」，并核对重启后的草稿、待同步记录和随身日程外观。
 
-## 发布 GitHub ZIP
+## 发布 GitHub 资产（EXE + ZIP）
 
-1. 将同一版本的 `*-Setup.exe` 单独压缩为 `AwesomeSchedule-Windows-<版本>-x64.zip`。解压后运行其中的 EXE，安装版沿用现有更新渠道。
-2. 在公开的 `a-big-fish/awesome-schedule` 仓库创建 `windows-v<版本>` Release，将 ZIP 上传为发布附件。预览版本选择预发布。用匿名下载地址核对 ZIP 的 SHA-256 和包内 EXE。
-3. 在发布目录的 `release.json` 中添加 `github_zip` 对象，字段为 `tag`、`filename` 和 ZIP 的 `sha256`。下载页据此直接链接 GitHub，站点只需要保存这份元数据。每次发布时使用同一版本的 ZIP 和 EXE。
+用 `scripts/publish_github.py` 自动完成，不再手工上传：
+
+```powershell
+# 预演：打印 tag、两个资产的计划和新 release.json
+python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md --dry-run
+
+# 正式：创建/复用 Release、上传 EXE + ZIP、写发布说明、更新 release.json 的 github_file
+python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md
+```
+
+- 凭据：优先 `.env` 的 `GITHUB_TOKEN`，否则使用本机 Git Credential Manager 保存的 github.com 凭据；不提交、不打印。
+- EXE 资产名为 `AwesomeSchedule-Windows-<版本>-x64.exe`（Setup.exe 改名），ZIP 由脚本现场打包（`--zip` 可指定已有 ZIP，`--skip-zip` 可跳过）。
+- 脚本会核对安装包 SHA-256 和同名资产大小；大小不同要覆盖时加 `--force`。
+- 页面只保留一个 GitHub 按钮，默认指向 EXE；ZIP 仍可从 Release 页面手动下载。
+- 旧的 `github_zip` 键仍兼容，但新清单统一写 `github_file`。
 
 仅本地验包时可使用 `-UnsignedTest`。该模式会生成 EXE 和 Velopack 包，应用内更新保持禁用，输出目录也没有签名文件或网页安装包清单。
 

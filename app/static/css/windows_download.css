@@ -31,6 +31,33 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.windows-release-signing {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid #f0d9a8;
+  border-radius: 10px;
+  background: #fffaf0;
+  color: #6b4e16;
+  font-size: 13px;
+}
+.windows-release-signing p { margin: 6px 0 0; }
+.windows-release-signing strong { color: #8a5a00; }
+.windows-release-signing a { color: #8a5a00; }
+.windows-release-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.windows-release-badge {
+  display: inline-block;
+  margin: 0 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fff1cc;
+  color: #8a5a00;
+  font-size: 12px;
+  white-space: nowrap;
+}
 .windows-release summary { cursor: pointer; }
 .windows-release-digest { overflow-wrap: anywhere; }
 .windows-download-link:focus-visible,

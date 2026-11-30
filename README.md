@@ -36,7 +36,41 @@ Awesome Schedule is a self-hosted calendar and task organizer with offline-frien
 | --- | --- |
 | Web | FastAPI、Jinja2 和浏览器本地缓存。个人日程为主要入口，自建本地模式也提供企业会议日程。 |
 | Android | 原生测试版，提供日程、待办、面经、面试和简历。模拟器已验证加密离线队列和待办断线重连，系统提醒待真机验收。 [Android 构建说明](android/README.md) |
-| Windows | WPF 原生预览，含桌面托盘和外观可调的随身日程。下载页现提供 Preview 31 的 ZIP，应用内更新已接入 Velopack，正式签名包和迁移验收待完成。 [Windows 使用与发布说明](windows/README.md) |
+| Windows | WPF 原生预览（Preview 36），含桌面托盘和外观可调的随身日程。下载页提供 R2（主）、本站直连（兜底）和 GitHub（EXE/ZIP 镜像）三种入口，应用内更新走 Velopack、更新源已迁到 R2。 [Windows 使用与发布说明](windows/README.md) |
+
+## Windows 发布
+
+Windows 安装包按三层分发，下载页 `/download/windows` 由 `data/windows-release/release.json` 驱动：
+
+| 层级 | 入口 | 说明 |
+| --- | --- | --- |
+| Cloudflare R2（主） | `/download/windows/installer` → 302 到 `https://cfr2.hunaochufang.xyz/win/...` | `release.json` 的 `url`；不经过本站服务器 |
+| 本站直连（兜底） | `/download/windows/local` | 本机保留同版本 EXE 时出现 |
+| GitHub（镜像） | Release 附件 | `github_file`（EXE 或 ZIP）；页面标注“需代理”，默认给 EXE |
+
+每次版本更新都必须使用仓库脚本，不要手工拼接上传步骤：
+
+```powershell
+# 1. 打包并签名；url/size 自动写入 release.json，更新源指向 R2
+./windows/scripts/Package-Velopack.ps1 -Version '1.6.0-preview.36' `
+  -ReleaseNotes './release-notes.md' `
+  -OutputDir './windows/artifacts/velopack-1.6.0-preview.36' `
+  -UpdateSigningKeyFile "$HOME\.ssh\awesome_schedule_update_key" `
+  -FeedUrl 'https://cfr2.hunaochufang.xyz/win/' `
+  -PublicDownloadUrl 'https://cfr2.hunaochufang.xyz/win/AwesomeSchedule-Windows-1.6.0-preview.36-x64-Setup.exe'
+
+# 2. 预演校验（不上传、不写文件）
+python scripts/publish_r2.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --dry-run
+
+# 3. 校验并上传 R2、写 release.json、核对公开地址
+python scripts/publish_r2.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release
+
+# 4. GitHub：自动建/复用 Release、上传 EXE + ZIP、写发布说明和 github_file
+python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md --dry-run
+python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md
+```
+
+第 4 步会自动创建 `windows-v<version>` Release、上传 EXE 和 ZIP、把两个 SHA-256 写进发布说明，并把 `github_file` 写回 `release.json`。页面只保留一个 GitHub 按钮，默认指向 EXE，ZIP 仍可从 Release 页面手动下载。签名尚未完成时，`release.json` 的 `signing.status=pending` 会在下载页显示签名说明（含 SHA-256 和源码链接），应用「关于与版本」也会显示实际签名状态；签名完成后打包时传 `-SigningStatus signed` 即可隐藏说明。GitHub 凭据优先取 `.env` 的 `GITHUB_TOKEN`，未配置时使用本机 Git Credential Manager 保存的 github.com 凭据；token 不提交、不打印。`R2_*` 凭据同样只放在本机 `.env`；安装包、`*.nupkg`、签名和发布清单不提交。更换更新源时，把新版本的 `releases.win.json`、`.sig`、`*-full.nupkg` 同时放进旧发布目录和 R2，旧客户端才能先升级。完整流程见 [Windows 发布说明](windows/WINDOWS-RELEASE.md)。
 
 ## 开发进展
 
@@ -47,7 +81,7 @@ Awesome Schedule is a self-hosted calendar and task organizer with offline-frien
 - **本地读取与后台同步**　Web 日历和待安排从 IndexedDB 读取已有数据，修改先显示，再由队列提交。增加幂等回执、失败退回和断线恢复。数据库暂时不可用时，网页可打开并继续使用已有缓存。Web、服务端和原生客户端用共享样例检查日视图行为。
 - **面试与面经**　面试列表支持搜索、筛选和分页。面经支持多级追问、全文解析、文件导入和 Markdown／PDF 导出，公开面经可按公司浏览。
 - **简历助手**　基于上传的简历练习和改写，建议可定位到原文页。支持添加自定义模型、两个模型并排流式输出，以及回看分析历史。流式回答中途截断时保留已经验证的建议。
-- **Android 与 Windows**　Android 主要业务页面已原生化，日程、待安排和待办使用加密队列，已在模拟器验证待办断线重连。Windows 提供托盘、可调外观的随身日程、网页下载和 Velopack 更新入口，当前可下载 Preview 31。
+- **Android 与 Windows**　Android 主要业务页面已原生化，日程、待安排和待办使用加密队列，已在模拟器验证待办断线重连。Windows 提供托盘、可调外观的随身日程、网页下载和 Velopack 更新入口；当前可下载 Preview 36，下载页提供 R2、本站与 GitHub 三种入口。
 - **性能排查**　增加按页面和客户端区分的请求监测，记录简历助手首条建议的耗时。面经列表在一次查询中读取摘要、题目数和总数。
 
 ### 待完成
