@@ -1,7 +1,7 @@
 {
   "captured_at_china": "2026-11-30 21:24:00",
-  "source_commit": "7610a78",
-  "worktree_dirty": true,
+  "source_commit": "7403011",
+  "worktree_dirty": false,
   "app_version": "1.0.0-alpha3",
   "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
   "device": "emulator-5554",
