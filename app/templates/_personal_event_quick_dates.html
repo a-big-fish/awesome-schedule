@@ -1,0 +1,11 @@
+{% set profile = request.state.user if request.state.user is defined else None %}
+<div class="personal-quick-dates" data-quick-dates
+     data-workday-start="{{ profile.workday_start if profile else '08:00' }}"
+     data-workday-end="{{ profile.workday_end if profile else '18:00' }}"
+     role="group" aria-label="快速设置时间范围">
+  <span class="muted-text">快速设置：</span>
+  <button class="btn secondary small" type="button" data-quick-date="today">当日任务</button>
+  <button class="btn secondary small" type="button" data-quick-date="three_days">三天内完成</button>
+  <button class="btn secondary small" type="button" data-quick-date="week">一周内完成</button>
+  <button class="btn secondary small" type="button" data-quick-date="month">当月完成</button>
+</div>

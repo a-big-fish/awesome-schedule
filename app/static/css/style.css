@@ -3254,10 +3254,14 @@ button:disabled {
 .personal-weekend-label { white-space: nowrap; }
 .personal-weekend-option [data-weekend-hint] { flex-basis: 100%; color: #64748b; font-size: 12px; text-align: right; }
 .personal-weekend-option [data-weekend-hint]:empty { display: none; }
+.personal-quick-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 2px; padding: 8px 10px; border: 1px dashed #d7e1f1; border-radius: 10px; background: #f8faff; }
+.personal-quick-dates .muted-text { font-size: 12px; }
+.personal-quick-dates .btn.small { padding: 4px 10px; font-size: 12px; }
 @media (max-width: 600px) {
   .personal-date-options { flex-wrap: wrap; }
   .personal-date-options .personal-date-hint { flex-basis: 100%; }
   .personal-date-options .personal-weekend-option { margin-left: auto; }
+  .personal-quick-dates { width: 100%; }
 }
 
 .personal-repeat-options { border: 1px solid #d8dff0; border-radius: 12px; padding: 14px; }

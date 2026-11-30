@@ -53,6 +53,16 @@ EVENT_LABELS = {
     "personal": "个人事项",
 }
 
+PRIMARY_EVENT_LABEL_KEYS = ("personal", "interview", "meeting")
+
+
+def _form_event_labels(event_type: str | None = None) -> dict[str, str]:
+    """Form order: 个人事项 first, then 面试 and 普通会议; keep a legacy type when editing."""
+    labels = {key: EVENT_LABELS[key] for key in PRIMARY_EVENT_LABEL_KEYS}
+    if event_type and event_type in EVENT_LABELS and event_type not in labels:
+        labels[event_type] = EVENT_LABELS[event_type]
+    return labels
+
 
 def _note_image_owner(request: Request) -> str:
     if request.app.state.settings.app_mode == "public_personal":
@@ -390,6 +400,8 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
 def _new_page(request: Request, *, error: str | None = None, warnings: list[str] | None = None,
               values: dict[str, Any] | None = None, preview: bool = False, status_code: int = 200):
     form_values = dict(values or {})
+    if not values:
+        form_values["workday_only"] = True
     now = datetime.now(DISPLAY_ZONE).replace(second=0, microsecond=0)
     user = getattr(request.state, "user", None)
     work_start = user.workday_start if user else "08:00"
@@ -408,7 +420,9 @@ def _new_page(request: Request, *, error: str | None = None, warnings: list[str]
         "values": form_values,
         "preview": preview,
         "date_only": date_only,
-        "event_labels": EVENT_LABELS,
+        "event_labels": _form_event_labels(),
+        "workday_start": work_start,
+        "workday_end": work_end,
     }, status_code=status_code)
 
 
@@ -817,7 +831,7 @@ def personal_event_edit_page(
     if not event:
         raise HTTPException(status_code=404, detail="日程不存在")
     return templates.TemplateResponse(request, "personal_detail.html", {
-        "event": event, "event_labels": EVENT_LABELS,
+        "event": event, "event_labels": _form_event_labels(event.type),
         "error": None, "warnings": [], "editing": True,
     })
 
@@ -859,7 +873,7 @@ async def edit_personal_event(
     except PersonalEventConflictWarning as exc:
         current = service.get_event(event_id)
         return templates.TemplateResponse(request, "personal_detail.html", {
-            "event": current, "event_labels": EVENT_LABELS,
+            "event": current, "event_labels": _form_event_labels(current.type),
             "error": None, "warnings": exc.event_titles, "values": values, "editing": True,
         }, status_code=409)
     except LookupError as exc:
@@ -869,7 +883,7 @@ async def edit_personal_event(
     except (KeyError, ValueError, ValidationError) as exc:
         current = service.get_event(event_id)
         return templates.TemplateResponse(request, "personal_detail.html", {
-            "event": current, "event_labels": EVENT_LABELS,
+            "event": current, "event_labels": _form_event_labels(current.type),
             "error": str(exc), "warnings": [], "values": values, "editing": True,
         }, status_code=422)
     request.app.state.reference_titles.enrich_event(service, event)

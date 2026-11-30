@@ -16,6 +16,41 @@ from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.resume_parser_service import ResumeParserService
 
 
+def test_new_event_form_quick_dates_type_order_and_workday_default():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule/new").text
+            for label in ("当日任务", "三天内完成", "一周内完成", "当月完成"):
+                assert label in page
+            assert "data-quick-dates" in page and "data-workday-start" in page
+            assert re.search(r'name="workday_only"[^>]*checked', page)
+            select = re.search(r'<select[^>]*name="event_type".*?</select>', page, re.S).group(0)
+            assert re.findall(r'<option value="([^"]+)"', select) == ["personal", "interview", "meeting"]
+            assert "selected" in re.search(r'<option value="personal"[^>]*>', select).group(0)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_edit_form_keeps_a_legacy_type_and_still_offers_quick_dates():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    event = service.create_manual(title="旧笔试", event_type="exam",
+                                  start_at=now.replace(minute=0, second=0, microsecond=0),
+                                  end_at=now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            edit = client.get(f"/my-schedule/events/{event.id}/edit").text
+            assert '<option value="exam"' in edit
+            assert "data-quick-dates" in edit and "当日任务" in edit
+            select = re.search(r'<select[^>]*name="event_type".*?</select>', edit, re.S).group(0)
+            assert re.findall(r'<option value="([^"]+)"', select) == ["personal", "interview", "meeting", "exam"]
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_overdue_module_actions_and_calendar_cancelled_style():
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
