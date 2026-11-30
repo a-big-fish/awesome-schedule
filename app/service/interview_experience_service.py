@@ -35,11 +35,11 @@ class InterviewExperienceService:
         return self.mapper.list_owned_summaries(self.owner_id, query=query, visibility=visibility,
                                                 order=order, offset=start, limit=page_size)
 
-    def list_plaza(self, company: str = "", order: str = "newest",
-                   page: int = 1, page_size: int = 20) -> tuple[list[dict], int]:
+    def list_plaza(self, company: str = "", order: str = "newest", page: int = 1,
+                   page_size: int = 20, q: str = "") -> tuple[list[dict], int]:
         """Return visible, substantive experiences without exposing private fields."""
         start = (max(page, 1) - 1) * page_size
-        return self.mapper.list_public_batch(company, order, start, page_size)
+        return self.mapper.list_public_batch(company, order, start, page_size, q=q)
 
     def get_public_experience(self, experience_id: str) -> tuple[InterviewExperience, list[InterviewQuestion]] | None:
         """Read a public experience only when it contains saved content."""

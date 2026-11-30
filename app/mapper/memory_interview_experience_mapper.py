@@ -44,7 +44,8 @@ class MemoryInterviewExperienceMapper(BaseInterviewExperienceMapper):
                     if item.is_public]
 
     def list_public_batch(self, company: str, order: str, offset: int,
-                          limit: int) -> tuple[list[dict], int]:
+                          limit: int, q: str = "") -> tuple[list[dict], int]:
+        needle = (q or "").strip().casefold()
         with self._lock:
             counts = self.count_public_questions()
             entries = [{"experience": item.model_copy(deep=True),
@@ -52,6 +53,8 @@ class MemoryInterviewExperienceMapper(BaseInterviewExperienceMapper):
                        for item in self._experiences.values()
                        if item.is_public and (item.company or "").strip()
                        and (not company or company.casefold() in item.company.casefold())
+                       and (not needle or needle in " ".join(
+                           filter(None, [item.title, item.company, item.position])).casefold())
                        and (counts.get(item.id, 0) or (item.feeling or "").strip())]
         dated = [row for row in entries if row["experience"].interviewed_at]
         undated = [row for row in entries if not row["experience"].interviewed_at]

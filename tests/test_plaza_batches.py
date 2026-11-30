@@ -67,6 +67,37 @@ def test_streamed_batches_have_no_duplicates_and_keep_filters_authors_and_privac
         assert "<script>" not in client.get("/my-schedule/experiences/plaza?batch=true").json()["html"]
 
 
+def test_keyword_filter_searches_title_company_and_position(tmp_path):
+    app, auth, *_ = _public_fixture(tmp_path)
+    mapper = app.dependency_overrides[get_interview_experience_mapper]()
+    user = AuthUser(email="keyword@example.com", password_hash=hash_password("keyword-test"),
+                    email_verified=True)
+    auth.create_user(user)
+    for title, company, position in [("后端一面", "顺丰", "Java后端"), ("算法面", "字节跳动", "推荐算法"),
+                                     ("产品面", "美团", "产品经理")]:
+        item = InterviewExperience(owner_id=user.id, title=title, company=company, position=position,
+                                   feeling="概述", interviewed_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+        mapper.save_experience(item)
+        mapper.save_question(InterviewQuestion(experience_id=item.id, category="project", asked_order=1,
+                                               question_text="问题"), user.id)
+    with TestClient(app, base_url="https://testserver") as client:
+        _login(client, user.email, "keyword-test")
+
+        def total(query: str) -> int:
+            data = client.get(f"/my-schedule/experiences/plaza?batch=true&{query}").json()
+            return data["total"]
+
+        assert total("q=顺丰") == 1           # company
+        assert total("q=java") == 1           # position, case-insensitive
+        assert total("q=面") == 3             # title
+        assert total("q=顺丰&company=字节") == 0  # both filters must hold
+        assert total("q=%25_") == 0           # literal wildcard, not a LIKE pattern
+        assert total("q=") == 3               # empty keyword keeps the full list
+        page = client.get("/my-schedule/experiences/plaza?q=顺丰")
+        assert 'value="顺丰"' in page.text and 'data-q="顺丰"' in page.text
+        assert "找到 1 篇面经" in page.text
+
+
 def test_memory_batch_limits_payload_and_treats_filter_as_literal():
     mapper = MemoryInterviewExperienceMapper()
     seed(mapper, "owner")
@@ -92,4 +123,5 @@ def test_postgres_batch_reads_current_batch_and_counts_in_one_execute():
     assert len(calls) == 1
     sql, params = calls[0]
     assert "LIMIT %s OFFSET %s" in sql and "ASC NULLS LAST" in sql
-    assert params == ("%\\%\\_%", 20, 40)
+    assert "payload->>'title'" in sql and "payload->>'position'" in sql
+    assert params == ("%\\%\\_%", "", "%%", "%%", "%%", 20, 40)

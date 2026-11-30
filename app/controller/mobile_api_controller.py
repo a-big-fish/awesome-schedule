@@ -226,7 +226,8 @@ def plaza(request: Request, response: Response, company: str = "", order: str = 
           service: InterviewExperienceService = Depends(get_interview_experience_service)) -> dict:
     """Typed native equivalent of Web's HTML batches, with the same visibility rules."""
     page = max(1, page)
-    rows, total = service.list_plaza(company.strip()[:200], order if order in {"newest", "oldest"} else "newest", page)
+    rows, total = service.list_plaza(company=company.strip()[:200],
+                                     order=order if order in {"newest", "oldest"} else "newest", page=page)
     users = request.app.state.auth_service.mapper.get_users(list({row["experience"].owner_id for row in rows}))
     items = []
     for row in rows:

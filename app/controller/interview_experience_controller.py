@@ -161,11 +161,12 @@ async def create_experience(request: Request,
 
 
 @router.get("/plaza", response_class=HTMLResponse)
-def experience_plaza(request: Request, company: str = "", order: str = "newest",
+def experience_plaza(request: Request, company: str = "", q: str = "", order: str = "newest",
                      page: int = 1, batch: bool = False,
                      service: InterviewExperienceService = Depends(get_interview_experience_service)):
     order = order if order in {"newest", "oldest"} else "newest"
-    items, total = service.list_plaza(company=company.strip()[:200], order=order,
+    query = q.strip()[:100]
+    items, total = service.list_plaza(company=company.strip()[:200], q=query, order=order,
                                       page=max(1, page))
     guest = getattr(request.state, "is_guest", False)
     if guest:
@@ -189,7 +190,7 @@ def experience_plaza(request: Request, company: str = "", order: str = "newest",
             "next_page": next_page, "total": total,
         })
     return templates.TemplateResponse(request, "interview_experience_plaza.html", {
-        "items": items, "total": total, "company": company, "order": order,
+        "items": items, "total": total, "company": company, "q": query, "order": order,
         "page": max(1, page), "page_size": 20, "next_page": next_page,
     })
 

@@ -1,21 +1,21 @@
 {% extends 'personal_base.html' %}
-{% block title %}面经广场 - Awesome Schedule{% endblock %}
+{% block title %}面经广场 - Awesome Interview{% endblock %}
 {% block main_class %}personal-experiences-main{% endblock %}
 {% block content %}
 <div class="experiences-page experience-plaza-page">
   <header><h1>面经广场</h1><p>浏览其他求职者公开的面试记录。</p></header>
-  <form class="card experience-plaza-filters" method="get" action="/my-schedule/experiences/plaza">
+  <form class="card experience-plaza-filters" method="get" action="/my-schedule/experiences/plaza" data-plaza-filters>
+    <label>关键词<input name="q" value="{{ q }}" maxlength="100" placeholder="公司、岗位或标题关键词" autocomplete="off" data-plaza-search></label>
     <label>公司筛选<input name="company" value="{{ company }}" maxlength="200" placeholder="输入公司名称"></label>
     <label>面试时间排序<select name="order"><option value="newest" {% if order == 'newest' %}selected{% endif %}>从新到旧</option><option value="oldest" {% if order == 'oldest' %}selected{% endif %}>从旧到新</option></select></label>
     <button class="btn" type="submit">筛选</button>
   </form>
-  <p class="experience-plaza-count">找到 {{ total }} 篇面经</p>
-  {% if items %}
-  <div class="experience-plaza-grid" data-plaza-grid>{% include '_experience_plaza_cards.html' %}</div>
-  <div class="experience-plaza-loader" data-plaza-loader data-company="{{ company }}" data-order="{{ order }}" data-next-page="{{ next_page or '' }}">
-    <p role="status" aria-live="polite" data-plaza-status>{{ '下滑加载更多面经' if next_page else '已显示全部面经' }}</p>
-    {% if next_page %}<a class="btn secondary" data-plaza-more href="?company={{ company|urlencode }}&order={{ order }}&page={{ next_page }}">加载更多</a>{% endif %}
+  <p class="experience-plaza-count" data-plaza-count>找到 {{ total }} 篇面经</p>
+  <div class="experience-plaza-grid" data-plaza-grid>{% if items %}{% include '_experience_plaza_cards.html' %}{% endif %}</div>
+  <div class="card experience-plaza-empty" data-plaza-empty {% if items %}hidden{% endif %}>暂无符合条件的公开面经。试试其他关键词。</div>
+  <div class="experience-plaza-loader" data-plaza-loader data-q="{{ q }}" data-company="{{ company }}" data-order="{{ order }}" data-next-page="{{ next_page or '' }}">
+    <p role="status" aria-live="polite" data-plaza-status>{{ '下滑加载更多面经' if next_page else ('已显示全部面经' if items else '没有符合条件的面经') }}</p>
+    <a class="btn secondary" data-plaza-more href="?q={{ q|urlencode }}&company={{ company|urlencode }}&order={{ order }}&page={{ next_page or 1 }}" {% if not next_page %}hidden{% endif %}>加载更多</a>
   </div>
-  {% else %}<div class="card experience-plaza-empty">暂无符合条件的公开面经。试试其他公司名称。</div>{% endif %}
 </div>
 {% endblock %}

@@ -157,9 +157,11 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
         return InterviewExperience.model_validate(row["payload"]) if row else None
 
     def list_public_batch(self, company: str, order: str, offset: int,
-                          limit: int) -> tuple[list[dict], int]:
+                          limit: int, q: str = "") -> tuple[list[dict], int]:
         direction = "ASC" if order == "oldest" else "DESC"
         pattern = "%" + company.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        query_text = (q or "").strip()
+        needle = "%" + query_text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         # Select the batch first; count questions only for those IDs. The seed row
         # preserves the total even when the requested batch is empty.
         query = (
@@ -167,6 +169,9 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
             "WHERE COALESCE((payload->>'is_public')::boolean, TRUE) "
             "AND NULLIF(BTRIM(COALESCE(payload->>'company', '')), '') IS NOT NULL "
             "AND COALESCE(payload->>'company', '') ILIKE %s "
+            "AND (%s = '' OR COALESCE(payload->>'title', '') ILIKE %s "
+            "OR COALESCE(payload->>'company', '') ILIKE %s "
+            "OR COALESCE(payload->>'position', '') ILIKE %s) "
             "AND (NULLIF(BTRIM(COALESCE(payload->>'feeling', '')), '') IS NOT NULL "
             "OR EXISTS (SELECT 1 FROM personal_interview_questions q WHERE q.experience_id=e.id))), "
             "batch AS (SELECT id, payload, NULLIF(payload->>'interviewed_at', '')::timestamptz AS interviewed "
@@ -179,7 +184,8 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
             f"ORDER BY b.interviewed {direction} NULLS LAST, b.id {direction}"
         )
         with self._connect() as connection:
-            rows = connection.execute(query, (pattern, limit, offset)).fetchall()
+            rows = connection.execute(
+                query, (pattern, query_text, needle, needle, needle, limit, offset)).fetchall()
         return ([{"experience": InterviewExperience.model_validate(row["payload"]),
                   "question_count": row["question_count"]} for row in rows if row["payload"]],
                 rows[0]["total"] if rows else 0)
