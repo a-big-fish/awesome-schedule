@@ -6,7 +6,7 @@ using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
 namespace AwesomeInterview.NativeDemo;
 
-internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile accountProfile, DesktopIntegration desktop) : WorkspacePage(shell)
+internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile accountProfile, DesktopIntegration desktop, UpdateCoordinator updates) : WorkspacePage(shell)
 {
     string category = "账号";
 
@@ -28,6 +28,8 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
             if (label == category) entry.Background = Brush("#E9F0FF");
             categories.Children.Add(entry);
         }
+        if (categories.Children.Count > 0 && categories.Children[categories.Children.Count - 1] is Button aboutEntry)
+            shell.AttachUpdateDot(aboutEntry);
         layout.Children.Add(categories);
 
         var body = new StackPanel { MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Stretch };

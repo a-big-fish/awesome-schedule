@@ -23,7 +23,15 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'LocalTest')]
     [switch] $UnsignedTest,
 
-    [uri] $FeedUrl = 'https://schedule.hunaochufang.xyz/download/windows/updates/'
+    [uri] $FeedUrl = 'https://schedule.hunaochufang.xyz/download/windows/updates/',
+
+    # Optional CDN copy (Cloudflare R2) written into release.json as `url`.
+    [string] $PublicDownloadUrl,
+
+    # Signing status shown by the download page; `signed` omits the warning block.
+    [ValidateSet('pending', 'unsigned', 'signed')]
+    [string] $SigningStatus = 'pending',
+    [string] $SigningNote
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -42,6 +50,9 @@ if (((& $vpk --help) -join ' ') -notmatch 'Velopack CLI 1[.]2[.]161,') {
 if (!$FeedUrl.IsAbsoluteUri -or $FeedUrl.Scheme -ne 'https' -or $FeedUrl.UserInfo -or
     $FeedUrl.Query -or $FeedUrl.Fragment -or !$FeedUrl.AbsolutePath.EndsWith('/')) {
     throw 'FeedUrl must be an absolute HTTPS directory URL ending in /.'
+}
+if ($PublicDownloadUrl -and ($PublicDownloadUrl -notmatch '^https://[^\s]+$')) {
+    throw 'PublicDownloadUrl must be a plain HTTPS address without spaces.'
 }
 
 $notesPath = (Resolve-Path -LiteralPath $ReleaseNotes).Path
@@ -113,8 +124,18 @@ try {
     Move-Item -LiteralPath $setup -Destination $installer
     $sha256 = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
     if ($privateKey) {
-        [ordered]@{ version = $Version; filename = $installerName; sha256 = $sha256; notes = $notes } |
-            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $release release.json) -Encoding utf8NoBOM
+        $catalog = [ordered]@{
+            version = $Version
+            filename = $installerName
+            sha256 = $sha256
+            size = (Get-Item -LiteralPath $installer).Length
+            notes = $notes
+        }
+        $signing = [ordered]@{ status = $SigningStatus }
+        if ($SigningNote) { $signing.note = $SigningNote }
+        $catalog.signing = $signing
+        if ($PublicDownloadUrl) { $catalog.url = $PublicDownloadUrl }
+        $catalog | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $release release.json) -Encoding utf8NoBOM
     }
 
     Write-Output "Release staging: $release"

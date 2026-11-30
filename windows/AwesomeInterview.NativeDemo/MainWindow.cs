@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
@@ -42,6 +43,8 @@ public sealed partial class MainWindow : Window
     readonly SettingsPage settings;
     readonly DesktopIntegration desktop;
     readonly NativeWindowPlacement windowPlacement;
+    internal UpdateCoordinator Updates { get; }
+    readonly List<Ellipse> updateDots = new();
 
     public MainWindow()
     {
@@ -71,7 +74,8 @@ public sealed partial class MainWindow : Window
         experiences = new ExperienceWorkspace(this, timePicker);
         interviews = new InterviewWorkspace(this, schedule, experiences);
         desktop = new DesktopIntegration(this, schedule);
-        settings = new SettingsPage(this, profile, desktop);
+        Updates = new UpdateCoordinator(action => { Dispatcher.InvokeAsync(action); });
+        settings = new SettingsPage(this, profile, desktop, Updates);
 
         var shell = new Grid();
         shell.ColumnDefinitions.Add(new() { Width = new(224) });
@@ -84,7 +88,8 @@ public sealed partial class MainWindow : Window
         AddNav(links, "我的面试", "\uE8D4", interviews.ShowInterviews);
         AddNav(links, "面经广场", "\uE774", experiences.ShowPlaza);
         AddNav(links, "我的面经", "\uE8A5", experiences.ShowExperience);
-        AddNav(links, "设置与版本", "\uE713", settings.ShowSettings);
+        var settingsNav = AddNav(links, "设置与版本", "\uE713", settings.ShowSettings);
+        AttachUpdateDot(settingsNav);
         adminNav = AddNav(links, "管理员监控", "\uE9D9", admin.ShowAdmin);
         adminNav.Visibility = Visibility.Collapsed;
 
@@ -95,9 +100,12 @@ public sealed partial class MainWindow : Window
 
         desktop.Initialize(settings.ShowSettings);
         Repository.Changed += OnRepositoryChanged;
+        Updates.Changed += OnUpdatesChanged;
         Closed += (_, _) =>
         {
             Repository.Changed -= OnRepositoryChanged;
+            Updates.Changed -= OnUpdatesChanged;
+            Updates.Dispose();
             Repository.Dispose();
         };
         Loaded += (_, _) => Run(Repository.RestoreAsync);
@@ -167,6 +175,50 @@ public sealed partial class MainWindow : Window
         };
         panel.Children.Add(Viewport);
         return panel;
+    }
+
+    internal Ellipse CreateUpdateDot()
+    {
+        var dot = new Ellipse
+        {
+            Width = 8, Height = 8, Fill = Brush("#E5484D"),
+            Margin = new Thickness(8, 0, 6, 0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Updates.UpdateAvailable ? Visibility.Visible : Visibility.Collapsed,
+            ToolTip = "有可用更新"
+        };
+        System.Windows.Automation.AutomationProperties.SetName(dot, "有可用更新");
+        updateDots.Add(dot);
+        dot.Unloaded += (_, _) => updateDots.Remove(dot);
+        return dot;
+    }
+
+    internal void AttachUpdateDot(Button button)
+    {
+        var grid = new Grid();
+        switch (button.Content)
+        {
+            case UIElement element:
+                button.Content = null;
+                grid.Children.Add(element);
+                break;
+            case string text:
+                button.Content = null;
+                grid.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+                break;
+            default:
+                return;
+        }
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        grid.Children.Add(CreateUpdateDot());
+        button.Content = grid;
+    }
+
+    void OnUpdatesChanged()
+    {
+        for (int index = updateDots.Count - 1; index >= 0; index--)
+            updateDots[index].Visibility = Updates.UpdateAvailable ? Visibility.Visible : Visibility.Collapsed;
     }
 
     Button AddNav(Panel parent, string title, string icon, Action action)

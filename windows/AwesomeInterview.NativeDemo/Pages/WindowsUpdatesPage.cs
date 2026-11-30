@@ -11,23 +11,24 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SettingsPage
 {
-    readonly WindowsUpdater updater = new();
-    bool updateBusy;
 
     void ShowWindowsUpdates(StackPanel body)
     {
         body.Children.Add(Text("Awesome Schedule", 22));
         body.Children.Add(Text($"当前版本 · Windows {WindowsUpdater.Version}", 14, "#64748B", new(0, 12, 0, 16)));
+        body.Children.Add(Text(SignatureSummary(), 13, "#64748B", new(0, 0, 0, 16)));
 
         var actions = new WrapPanel();
-        var check = new Button { Content = "检查更新", IsEnabled = updater.UnavailableReason == null };
-        var install = new Button { Content = "下载并重启", Visibility = Visibility.Collapsed };
+        var check = new Button { Content = "检查更新" };
+        var download = new Button { Content = "下载并重启", Visibility = Visibility.Collapsed };
+        var restart = new Button { Content = "重启并更新", Visibility = Visibility.Collapsed };
         actions.Children.Add(check);
-        actions.Children.Add(install);
-        actions.Children.Add(Button("打开下载页", () => OpenLink(updater.DownloadPage)));
+        actions.Children.Add(download);
+        actions.Children.Add(restart);
+        actions.Children.Add(Button("打开下载页", () => OpenLink(updates.DownloadPage)));
         body.Children.Add(actions);
 
-        var feedback = Text(updater.UnavailableReason ?? "", 14, "#52647D", new(0, 12, 0, 8));
+        var feedback = Text("", 14, "#52647D", new(0, 12, 0, 8));
         AutomationProperties.SetLiveSetting(feedback, AutomationLiveSetting.Polite);
         body.Children.Add(feedback);
         var progressBar = new ProgressBar
@@ -48,84 +49,75 @@ internal sealed partial class SettingsPage
         body.Children.Add(releaseHeading);
         body.Children.Add(notesBox);
 
-        UpdateInfo? available = null;
-        void ShowStatus(string message)
+        string lastMessage = "";
+        void Refresh()
         {
-            feedback.Text = message;
-            UIElementAutomationPeer.FromElement(feedback)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            bool busy = updates.Checking || updates.Downloading;
+            check.IsEnabled = updates.UnavailableReason == null && !busy;
+            download.IsEnabled = !busy;
+            progressBar.Visibility = updates.Downloading ? Visibility.Visible : Visibility.Collapsed;
+            progressBar.Value = updates.Progress;
+            string message = updates.UnavailableReason ?? updates.Message;
+            if (message != lastMessage)
+            {
+                lastMessage = message;
+                feedback.Text = message;
+                UIElementAutomationPeer.FromElement(feedback)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            }
+            var available = updates.Available;
+            download.Visibility = available != null && !updates.Downloaded ? Visibility.Visible : Visibility.Collapsed;
+            restart.Visibility = updates.Downloaded ? Visibility.Visible : Visibility.Collapsed;
+            releaseHeading.Text = available == null ? "" : $"新版本 {available.TargetFullRelease.Version}";
+            notesBox.Visibility = available == null ? Visibility.Collapsed : Visibility.Visible;
+            releaseNotes.Text = available == null ? "" : (string.IsNullOrWhiteSpace(available.TargetFullRelease.NotesMarkdown)
+                ? "此版本没有附带更新说明。"
+                : available.TargetFullRelease.NotesMarkdown);
         }
 
-        check.Click += async (_, _) =>
+        check.Click += async (_, _) => await updates.CheckAsync(manual: true);
+        download.Click += async (_, _) =>
         {
-            if (updateBusy)
+            await updates.DownloadAsync();
+            if (updates.Downloaded && body.IsLoaded && Owner is MainWindow window)
             {
-                ShowStatus("更新仍在后台处理中，请稍候。");
-                return;
-            }
-            updateBusy = true;
-            check.IsEnabled = false;
-            install.Visibility = notesBox.Visibility = Visibility.Collapsed;
-            releaseHeading.Text = "";
-            available = null;
-            ShowStatus("正在检查更新…");
-            try
-            {
-                available = await updater.CheckAsync();
-                if (available == null)
+                try
                 {
-                    ShowStatus("已是当前渠道的最新版本。");
-                    return;
+                    await window.RestartForUpdateAsync(updates.Apply);
                 }
-                var release = available.TargetFullRelease;
-                releaseHeading.Text = $"新版本 {release.Version}";
-                releaseNotes.Text = string.IsNullOrWhiteSpace(release.NotesMarkdown)
-                    ? "此版本没有附带更新说明。"
-                    : release.NotesMarkdown;
-                install.Visibility = notesBox.Visibility = Visibility.Visible;
-                ShowStatus("更新可用。");
-            }
-            catch (Exception error) when (WindowsUpdater.IsExpected(error))
-            {
-                ShowStatus(WindowsUpdater.ErrorMessage(error));
-            }
-            finally
-            {
-                updateBusy = false;
-                check.IsEnabled = true;
+                catch (UpdatePreparationException error)
+                {
+                    feedback.Text = error.Message;
+                }
             }
         };
+        restart.Click += async (_, _) =>
+        {
+            if (Owner is not MainWindow window) return;
+            try
+            {
+                await window.RestartForUpdateAsync(updates.Apply);
+            }
+            catch (UpdatePreparationException error)
+            {
+                feedback.Text = error.Message;
+            }
+        };
+        updates.Changed += Refresh;
+        body.Unloaded += (_, _) => updates.Changed -= Refresh;
+        Refresh();
+    }
 
-        install.Click += async (_, _) =>
+    static string SignatureSummary()
+    {
+        try
         {
-            if (updateBusy || available is not { } update) return;
-            updateBusy = true;
-            check.IsEnabled = install.IsEnabled = false;
-            progressBar.Value = 0;
-            progressBar.Visibility = Visibility.Visible;
-            ShowStatus("正在后台下载更新…");
-            try
-            {
-                using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-                IProgress<int> progress = new Progress<int>(value => progressBar.Value = value);
-                await updater.DownloadAsync(update, progress.Report, deadline.Token);
-                if (!body.IsLoaded)
-                {
-                    Status.Text = "更新已下载。保存正在编辑的内容后，可在设置中重启更新。";
-                    return;
-                }
-                ShowStatus("正在保存本机数据，准备重启…");
-                await ((MainWindow)Owner).RestartForUpdateAsync(() => updater.Apply(update));
-            }
-            catch (Exception error) when (WindowsUpdater.IsExpected(error))
-            {
-                ShowStatus(WindowsUpdater.ErrorMessage(error));
-            }
-            finally
-            {
-                updateBusy = false;
-                progressBar.Visibility = Visibility.Collapsed;
-                check.IsEnabled = install.IsEnabled = true;
-            }
-        };
+            using var certificate = System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(
+                Environment.ProcessPath!);
+            return $"程序签名：已签名 · {certificate.Subject}";
+        }
+        catch
+        {
+            return "程序签名：未签名（Windows 可能提示“未知发布者”；请从下载页核对 SHA-256 或 GitHub 源码）。";
+        }
     }
 }

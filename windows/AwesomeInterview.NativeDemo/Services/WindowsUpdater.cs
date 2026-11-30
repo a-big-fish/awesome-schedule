@@ -14,11 +14,20 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed class WindowsUpdater
 {
-    static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
-    {
-        Timeout = TimeSpan.FromSeconds(30)
-    };
+    // Cloudflare rejects requests without a User-Agent with 403, so the feed and
+    // package downloads must identify the client (the default HttpClient sends none).
+    static readonly HttpClient Http = CreateHttp();
     readonly UpdateManager? manager;
+
+    static HttpClient CreateHttp()
+    {
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            Timeout = TimeSpan.FromSeconds(30)
+        };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("AwesomeSchedule-Windows/1.0");
+        return client;
+    }
 
     internal static string Version =>
         typeof(WindowsUpdater).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
