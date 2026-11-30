@@ -1,3 +1,6 @@
-<div data-note-field>
+<div data-note-field data-editor-src="{{ asset_url('vendor/editorjs-2.31.7/editorjs.umd.js') }}">
   <label>备注 <textarea class="textarea" name="note" rows="3">{{ note_value or '' }}</textarea></label>
+  <div class="input personal-note-editor" data-note-holder role="group" aria-label="备注" hidden></div>
+  <p class="personal-note-help" data-note-help hidden>可按 Ctrl+V 将图片粘贴到文字之间。</p>
+  <p class="personal-note-status" data-note-status role="status"></p>
 </div>
