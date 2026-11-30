@@ -5,7 +5,6 @@
   const maxImageBytes = 8 * 1024 * 1024;
   const active = new Map();
   const forms = new WeakMap();
-  const resubmitting = new WeakSet();
   let editorLibrary;
 
   function loadEditor(src) {
@@ -234,7 +233,7 @@
     status.textContent = '';
     try {
       const EditorJS = await loadEditor(field.dataset.editorSrc);
-      if (!field.isConnected) return;
+      if (!field.isConnected || (!window.awesomeInterviewCalendarData && !field.closest('[data-event-dialog]'))) return;
       const initial = textarea.value;
       const editor = state.editor = new EditorJS({
         holder, minHeight: 0, placeholder: '写备注…', inlineToolbar: false,
@@ -265,21 +264,20 @@
         if (event.target.matches('.ce-paragraph')) event.target.setAttribute('aria-label', '备注段落');
       });
       if (hadFocus) editor.caret.setToLastBlock('end');
-      state.save = async () => {
+      forms.set(textarea.form, async () => {
         if (holder.querySelector('[data-note-state="uploading"]')) {
-          status.textContent = '图片正在上传，请稍候再保存。';
-          return false;
+          throw Error('图片正在上传，请稍候再保存。');
         }
         if (holder.querySelector('[data-note-state="failed"]')) {
-          status.textContent = '请重试上传或删除上传失败的图片，再保存日程。';
-          return false;
+          throw Error('请重试上传或删除上传失败的图片，再保存日程。');
         }
-        const {blocks} = await editor.save();
-        textarea.value = toNote(blocks);
-        status.textContent = '';
-        return true;
-      };
-      forms.set(textarea.form, state);
+        try {
+          const {blocks} = await editor.save();
+          textarea.value = toNote(blocks);
+        } catch (error) {
+          throw Error('备注暂时无法保存，请重试。', {cause: error});
+        }
+      });
     } catch {
       state.editor?.destroy?.();
       holder.hidden = true;
@@ -312,25 +310,8 @@
     });
   }
 
-  document.addEventListener('submit', async event => {
-    const form = event.target;
-    const state = forms.get(form);
-    if (!state || resubmitting.has(form)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (state.saving) return;
-    state.saving = true;
-    try {
-      if (!await state.save() || !form.isConnected) return;
-      resubmitting.add(form);
-      form.requestSubmit(event.submitter || undefined);
-    } catch {
-      form.querySelector('[data-note-status]').textContent = '备注暂时无法保存，请重试。';
-    } finally {
-      resubmitting.delete(form);
-      state.saving = false;
-    }
-  }, true);
+  // The normal save paths await serialization before creating FormData.
+  window.awesomeInterviewPrepareEventNote = form => forms.get(form)?.();
   document.addEventListener('personal:navigated', initialize);
   document.addEventListener('personal:event-dialog-rendered', initialize);
   document.addEventListener('close', event => {

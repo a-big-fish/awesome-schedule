@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('app/static/js/personal_calendar_data.js', 'utf8');
 
-function harness() {
+function harness(prepareNote) {
   const values = new Map();
   class FormDataStub {
     constructor(form) {this.form = form;}
@@ -27,7 +27,8 @@ function harness() {
     document, FormData: FormDataStub, Date, URL, AbortController, console,
     location: {pathname: '/my-schedule/events/abc', href: 'https://test.local/my-schedule/events/abc'},
     navigator: {onLine: true},
-    window: {awesomeInterviewCalendarModel: {
+    fetch: async () => ({ok: false, status: 503, url: 'https://test.local/my-schedule/calendar-data'}),
+    window: {awesomeInterviewPrepareEventNote: prepareNote, awesomeInterviewCalendarModel: {
         wallMs: (day, minutes) => Date.parse(
           `${day}T${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00+08:00`),
       },
@@ -126,4 +127,23 @@ test('handlesMutation still owns every local-first calendar write', () => {
   assert.equal(app.api.handlesMutation(form('/my-schedule/events/abc/close-repeat')), true);
   assert.equal(app.api.handlesMutation({method: 'get', action: '/my-schedule/events/abc/edit'}), false);
   assert.equal(app.api.handlesMutation(form('/my-schedule/ideas')), false);
+});
+
+
+test('create and edit await note preparation before entering the calendar queue', async () => {
+  const preparationError = new Error('图片正在上传');
+  const prepared = [];
+  const app = harness(async form => {
+    await Promise.resolve();
+    prepared.push(form.action);
+    throw preparationError;
+  });
+
+  const create = '/my-schedule/events';
+  const edit = '/my-schedule/events/abc/edit';
+  await assert.rejects(app.api.queueForm({action: create}), error => error === preparationError);
+  await assert.rejects(app.api.queueForm({action: edit}), error => error === preparationError);
+  await assert.rejects(app.api.queueForm({action: '/my-schedule/events/abc/completion'}),
+    {message: '尚未加载日程，联网加载一次后即可本地保存'});
+  assert.deepEqual(prepared, [create, edit]);
 });

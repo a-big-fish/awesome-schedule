@@ -252,8 +252,9 @@
     if(!snapshot && !await ensure())throw Error('尚未加载日程，联网加载一次后即可本地保存');
   }
   async function queueForm(form) {
-    await requireSnapshot();
     const path=new URL(form.action,location.href).pathname,match=path.match(/\/events\/([^/]+)\/(.+)$/);
+    if (!match || match[2] === 'edit') await window.awesomeInterviewPrepareEventNote?.(form);
+    await requireSnapshot();
     const data=new FormData(form),get=name=>String(data.get(name)||'');
     const id=crypto.randomUUID(),target=match?decodeURIComponent(match[1]):null;
     const [parent,day]=target?.split('~')||[],old=snapshot.events.find(e=>e.id===parent);

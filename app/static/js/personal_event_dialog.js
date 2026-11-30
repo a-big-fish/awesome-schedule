@@ -85,6 +85,7 @@
         dirty = false; busy = false; close();
         await window.awesomeInterviewCalendarData.showQueued(result); return;
       }
+      await window.awesomeInterviewPrepareEventNote?.(form);
       const response = await fetch(form.action, {method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: {Accept: 'text/html', 'X-Event-Dialog': '1', ...(window.awesomeInterviewCalendarData ? {'X-Calendar-Cache': '1'} : {})}, body: new FormData(form)});
       const resolved = new URL(response.url, location.href);
