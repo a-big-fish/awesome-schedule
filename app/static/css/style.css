@@ -963,7 +963,8 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .personal-completed-section summary span { color: var(--muted); font-size: 13px; }
 .personal-completed-section[open] { display: flex; flex-direction: column; gap: 12px; }
 .personal-side-list { display: grid; align-content: start; gap: 8px; min-height: 0; max-height: calc(7 * 68px + 6 * 8px); overflow-y: auto; }
-.personal-side-list > .muted-text { margin: 0; }
+.personal-side-list > .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.muted-text { margin: 0; }
 .personal-side-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 8px; min-height: 68px; }
 .personal-side-row .personal-upcoming-item { min-width: 0; padding: 10px 12px; }
 .personal-side-row .personal-upcoming-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1157,7 +1158,7 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
   .personal-dashboard-page .personal-toolbar .section-title { font-size: 25px; }
   .personal-dashboard-page .personal-toolbar .section-description { max-width: 23ch; font-size: 13px; }
   .personal-dashboard-page .personal-toolbar .btn { padding: 9px 12px; font-size: 13px; white-space: nowrap; }
-  .personal-dashboard-page .personal-layout { gap: 12px; padding: 0 12px 20px; }
+  .personal-dashboard-page .personal-layout { gap: 12px; padding: 12px 12px 20px; }
   .personal-dashboard-page .personal-calendar,
   .personal-dashboard-page .personal-upcoming { padding: 16px; }
   .personal-dashboard-page .personal-time-table { display: none; }
@@ -1165,7 +1166,8 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
   .personal-dashboard-page .personal-event-list.has-timeline-events { display: grid; margin-top: 14px; }
   .personal-dashboard-page .personal-event-card { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; }
   .personal-dashboard-page .personal-event-card strong,
-  .personal-dashboard-page .personal-event-card .muted-text { grid-column: 1 / -1; }
+  .personal-dashboard-page .personal-event-card .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.muted-text { grid-column: 1 / -1; }
   .personal-dashboard-page .date-nav-row { gap: 6px; }
   .personal-dashboard-page .date-nav-row h2 { margin: 0; font-size: clamp(15px, 4vw, 19px); text-align: center; }
   .personal-dashboard-page .date-nav { flex: 0 0 34px; }
@@ -2494,7 +2496,7 @@ body.personal-event-detail-page .personal-event-summary h1 { overflow-wrap: anyw
     flex: 1;
     min-height: 0;
     flex-direction: column;
-    padding: 0 16px 12px;
+    padding: 12px 16px 12px;
   }
 
   .personal-dashboard-page .personal-toolbar {
@@ -3037,7 +3039,8 @@ body.personal-event-detail-page .personal-event-summary h1 { overflow-wrap: anyw
 }
 
 .plan-group .empty-state,
-.plan-group .muted-text {
+.plan-group .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.muted-text {
   padding: 8px 0 4px;
   font-size: 14px;
 }
@@ -3054,6 +3057,7 @@ body.personal-event-detail-page .personal-event-summary h1 { overflow-wrap: anyw
   align-items: center;
 }
 
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .muted-text {
   margin: 0;
   color: var(--muted);
@@ -3255,7 +3259,8 @@ button:disabled {
 .personal-weekend-option [data-weekend-hint] { flex-basis: 100%; color: #64748b; font-size: 12px; text-align: right; }
 .personal-weekend-option [data-weekend-hint]:empty { display: none; }
 .personal-quick-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 2px; padding: 8px 10px; border: 1px dashed #d7e1f1; border-radius: 10px; background: #f8faff; }
-.personal-quick-dates .muted-text { font-size: 12px; }
+.personal-quick-dates .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.muted-text { font-size: 12px; }
 .personal-quick-dates .btn.small { padding: 4px 10px; font-size: 12px; }
 @media (max-width: 600px) {
   .personal-date-options { flex-wrap: wrap; }

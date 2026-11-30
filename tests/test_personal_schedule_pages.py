@@ -16,6 +16,19 @@ from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.resume_parser_service import ResumeParserService
 
 
+def test_dashboard_drops_the_redundant_grey_header_band():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule").text
+            assert 'class="visually-hidden">我的日程' in page  # heading kept for screen readers
+            assert not re.search(r'<div class="personal-toolbar"\s*>', page)
+            assert "面试、笔试、课程与其他安排集中查看" not in page
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_new_event_form_quick_dates_type_order_and_workday_default():
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
     app.dependency_overrides[get_personal_schedule_service] = lambda: service
