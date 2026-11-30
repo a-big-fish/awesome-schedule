@@ -6,6 +6,7 @@ from app.model.interview_experience import InterviewExperience, InterviewQuestio
 from app.model.personal_event import PersonalEvent
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
+from app.service.guest_calendar_service import build_guest_schedule
 from tests.test_public_multiuser import _public_fixture, _login, _csrf
 
 
@@ -16,6 +17,26 @@ def test_browser_assets_are_served_without_a_session(tmp_path):
         assert favicon.status_code == 200 and favicon.headers['content-type'] == 'image/png'
         assert favicon.content.startswith(b'\x89PNG')
         assert client.get('/robots.txt').status_code == 200
+
+
+def test_guest_day_uses_the_readme_times_and_priorities():
+    events = build_guest_schedule().list_events()
+    daily = {
+        event.title.removeprefix("[示例] "): (
+            event.start_at.strftime("%H:%M"), event.end_at.strftime("%H:%M"),
+            event.priority, event.completed_at is not None,
+        )
+        for event in events if event.id.startswith("demo-0-")
+    }
+    assert daily == {
+        "模拟面试": ("13:00", "16:00", 18, False),
+        "复习数据库索引": ("08:00", "15:00", 17, False),
+        "准备技术分享": ("08:00", "16:00", 14, False),
+        "与同学对齐进度": ("10:00", "11:00", 10, True),
+    }
+    spanning = next(event for event in events if event.id == "demo-multiday")
+    assert spanning.title == "[示例] 整理项目计划" and spanning.priority == 20
+    assert spanning.end_at - spanning.start_at == timedelta(days=2, hours=10)
 
 
 def test_guest_whitelist_blocks_bodies_in_html_batches_and_all_detail_paths(tmp_path):
