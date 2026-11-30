@@ -1,19 +1,24 @@
 """Authenticated Android snapshot and dated tasks."""
 
 import math
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from app.core.dependencies import (get_interview_experience_service, get_personal_schedule_service,
-                                   get_personal_todo_service, get_personal_idea_service)
+from app.controller.schema.event_interpret_dto import EventInterpretRequest
+from app.core.dependencies import (get_ai_interview_provider, get_interview_experience_service,
+                                   get_personal_schedule_service, get_personal_todo_service,
+                                   get_personal_idea_service)
 from app.core.exceptions import PersonalEventConflictWarning
 from app.controller.schema.todo_sync_dto import TodoSyncInput
 from app.core.exceptions import MeetingParseError
 from app.model.personal_event import PersonalEventType
 from app.model.personal_event import ReferenceLink
+from app.service.ai_providers.base import AIInterviewProvider
+from app.service.event_interpret_service import EventInterpretService
 from app.service.interview_experience_service import InterviewExperienceService
 from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.personal_todo_service import PersonalTodoService
@@ -66,6 +71,22 @@ def parse_event(payload: NativeInvitationInput,
     except (MeetingParseError, ValidationError, ValueError) as error:
         raise _event_error(error) from error
     return event.model_dump(mode="json")
+
+
+@router.post("/events/interpret")
+async def interpret_event(payload: EventInterpretRequest, request: Request,
+                          provider: AIInterviewProvider = Depends(get_ai_interview_provider)) -> JSONResponse:
+    """Turn a short instruction into a validated draft; never writes an event."""
+    user = request.state.user
+    limiter = request.app.state.auth_service.limiter
+    if not limiter.allow(f"event-interpret:{user.id}", 30, timedelta(minutes=1)):
+        raise HTTPException(429, "解析过于频繁，请稍后再试", headers={"Retry-After": "60"})
+    if "workday_start" not in payload.model_fields_set:
+        payload = payload.model_copy(update={"workday_start": getattr(user, "workday_start", "08:00")})
+    if "workday_end" not in payload.model_fields_set:
+        payload = payload.model_copy(update={"workday_end": getattr(user, "workday_end", "18:00")})
+    result = await EventInterpretService(payload.timezone).interpret(payload, provider)
+    return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
 
 @router.post("/events", status_code=201)

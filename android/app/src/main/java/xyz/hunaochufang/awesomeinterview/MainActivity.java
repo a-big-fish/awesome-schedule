@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_PDF_REQUEST = 15;
     private static final int NATIVE_UPLOAD_REQUEST = 16;
 
+    private NativeQuickRecord quickRecord;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService localWrites = Executors.newSingleThreadExecutor();
     private final Object nativeStateLock = new Object();
@@ -159,6 +160,13 @@ public final class MainActivity extends Activity {
                             else workspace.admin("all");
                         }).show());
         top.addView(brand, new LinearLayout.LayoutParams(0, dp(54), 1));
+        android.widget.ImageButton quick = new android.widget.ImageButton(this);
+        quick.setImageResource(R.drawable.ic_mic);
+        quick.setBackground(NativeButtons.make(this, "", NativeButtons.Role.TEXT).getBackground());
+        quick.setPadding(dp(12), dp(12), dp(12), dp(12));
+        quick.setContentDescription("快速记录日程：文字或语音");
+        quick.setOnClickListener(v -> showQuickRecord());
+        top.addView(quick, new LinearLayout.LayoutParams(dp(48), dp(48)));
         android.widget.ImageButton more = new android.widget.ImageButton(this);
         more.setImageResource(R.drawable.nav_more);
         more.setBackground(NativeButtons.make(this, "", NativeButtons.Role.TEXT).getBackground());
@@ -480,6 +488,16 @@ public final class MainActivity extends Activity {
     }
 
     private boolean showAcceptanceFixture(String screen) {
+        if ("quick-record".equals(screen)) {
+            quickRecord = new NativeQuickRecord(this, this::interpretText);
+            quickRecord.show("明天下午三点和字节面试，地点望京，提前半小时提醒");
+            return true;
+        }
+        if ("quick-record-missing".equals(screen)) {
+            quickRecord = new NativeQuickRecord(this, this::interpretText);
+            quickRecord.show("周五交作业");
+            return true;
+        }
         if ("native-outbox".equals(screen)) {
             android.content.Context files = createDeviceProtectedStorageContext();
             try {
@@ -765,6 +783,89 @@ public final class MainActivity extends Activity {
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> Toast.makeText(this, error.getMessage(), Toast.LENGTH_LONG).show());
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
+    private void showQuickRecord() {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        if (cookie == null || cookie.isEmpty()) {
+            showNativeAuth("login");
+            return;
+        }
+        if (quickRecord != null) quickRecord.dismissNow();
+        quickRecord = new NativeQuickRecord(this, this::interpretText);
+        quickRecord.show();
+    }
+
+    private void interpretText(String text) {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        if (cookie == null || cookie.isEmpty()) {
+            if (quickRecord != null) quickRecord.showError("请先登录后再记录日程");
+            return;
+        }
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                String csrf = currentCsrf(cookie);
+                if (csrf == null) throw new IllegalStateException("登录已过期");
+                connection = (HttpURLConnection) new URL(ORIGIN + "/api/mobile/v1/events/interpret").openConnection();
+                connection.setRequestMethod("POST");
+                connection.setRequestProperty("Cookie", cookie);
+                connection.setRequestProperty("X-CSRF-Token", csrf);
+                connection.setRequestProperty("X-Awesome-Client", "android");
+                connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(20000);
+                connection.setDoOutput(true);
+                JSONObject body = new JSONObject()
+                        .put("text", text)
+                        .put("timezone", "Asia/Shanghai")
+                        .put("now", java.time.OffsetDateTime.now(
+                                java.time.ZoneId.of("Asia/Shanghai")).toString());
+                JSONObject profile = currentSnapshot == null ? null : currentSnapshot.optJSONObject("profile");
+                if (profile != null) {
+                    body.put("workday_start", profile.optString("workday_start", "08:00"));
+                    body.put("workday_end", profile.optString("workday_end", "18:00"));
+                }
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                int status = connection.getResponseCode();
+                if (status == 401 || status == 403 || status == 303) {
+                    throw new IllegalStateException("登录已过期，请重新登录");
+                }
+                if (status != 200) {
+                    String detail = "";
+                    try { detail = new JSONObject(readResponse(connection.getErrorStream())).optString("detail", ""); }
+                    catch (Exception ignored) { }
+                    throw new IllegalStateException(detail.isEmpty()
+                            ? (status == 429 ? "解析太频繁，请稍后再试" : "暂时无法解析，请改用表单")
+                            : detail);
+                }
+                JSONObject response = new JSONObject(readResponse(connection.getInputStream()));
+                JSONObject draft = response.optJSONObject("draft");
+                if (draft == null) throw new IllegalStateException("解析结果为空，请改用表单");
+                JSONObject meta = new JSONObject(draft.toString()).put("engine", response.optString("engine"));
+                JSONObject form = new JSONObject(draft.toString());
+                form.put("type", draft.optString("event_type", "personal"));
+                runOnUiThread(() -> {
+                    if (quickRecord != null) quickRecord.dismissNow();
+                    activeTab = 2;
+                    updateNavigation();
+                    eventScreen.showInterpreted(form, "快速记录", meta);
+                    showEventScreen();
+                });
+            } catch (Exception error) {
+                String message = error.getMessage();
+                runOnUiThread(() -> {
+                    if (quickRecord != null) quickRecord.showError(message == null
+                            ? "暂时无法解析，请改用表单" : message);
+                    else Toast.makeText(this, message == null ? "解析失败，请重试" : message,
+                            Toast.LENGTH_LONG).show();
+                });
             } finally {
                 if (connection != null) connection.disconnect();
             }
@@ -2027,6 +2128,9 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(request, permissions, results);
         if (request == NOTICE_REQUEST && (results.length == 0 || results[0] != PackageManager.PERMISSION_GRANTED)) {
             Toast.makeText(this, "通知权限未开启，本机不会显示日程提醒", Toast.LENGTH_LONG).show();
+        }
+        if (request == NativeQuickRecord.REQUEST_MIC && quickRecord != null) {
+            quickRecord.onPermissionResult(results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED);
         }
     }
 

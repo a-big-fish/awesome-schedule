@@ -53,6 +53,8 @@ final class NativeEventScreen extends ScrollView {
     private String rawInvitation;
     private JSONObject sourceIdea;
     private boolean dateOnly;
+    private JSONObject interpretation;
+    private String interpretationSource;
 
     NativeEventScreen(Context context, Actions actions) {
         super(context);
@@ -73,6 +75,8 @@ final class NativeEventScreen extends ScrollView {
         event = null;
         eventId = null;
         rawInvitation = null;
+        interpretation = null;
+        interpretationSource = null;
         start = ZonedDateTime.now(ZONE).plusHours(1).withMinute(0).withSecond(0).withNano(0);
         end = start.plusHours(1);
         showForm(null);
@@ -83,6 +87,8 @@ final class NativeEventScreen extends ScrollView {
         event = null;
         eventId = null;
         rawInvitation = null;
+        interpretation = null;
+        interpretationSource = null;
         sourceIdea = idea;
         start = ZonedDateTime.now(ZONE).plusHours(1).withMinute(0).withSecond(0).withNano(0);
         end = start.plusHours(1);
@@ -94,6 +100,8 @@ final class NativeEventScreen extends ScrollView {
         event = value;
         eventId = value.optString("id");
         rawInvitation = null;
+        interpretation = null;
+        interpretationSource = null;
         renderDetail();
     }
 
@@ -101,6 +109,8 @@ final class NativeEventScreen extends ScrollView {
         dateOnly = false;
         event = null;
         eventId = id;
+        interpretation = null;
+        interpretationSource = null;
         rawInvitation = draft.optString("raw_text", "");
         if (rawInvitation.isEmpty()) rawInvitation = null;
         sourceIdea = draft.isNull("source_idea_id") ? null :
@@ -108,7 +118,33 @@ final class NativeEventScreen extends ScrollView {
         showForm(draft);
     }
 
+    void showInterpreted(JSONObject draft, String source, JSONObject meta) {
+        dateOnly = draft.optBoolean("date_only", false);
+        event = null;
+        eventId = null;
+        rawInvitation = null;
+        sourceIdea = null;
+        interpretation = meta;
+        interpretationSource = source;
+        if (draft.has("start_at") && !draft.isNull("start_at")) {
+            start = parseDate(draft.optString("start_at"), ZonedDateTime.now(ZONE));
+            end = parseDate(draft.optString("end_at"), start.plusHours(1));
+        } else {
+            start = ZonedDateTime.now(ZONE).plusHours(1).withMinute(0).withSecond(0).withNano(0);
+            end = start.plusHours(1);
+        }
+        try {
+            JSONObject form = new JSONObject(draft.toString());
+            if (!form.has("type")) form.put("type", draft.optString("event_type", "personal"));
+            showForm(form);
+        } catch (org.json.JSONException error) {
+            showNew();
+        }
+    }
+
     void applyParsed(JSONObject value, String rawText) {
+        interpretation = null;
+        interpretationSource = null;
         rawInvitation = rawText;
         showForm(value);
     }
@@ -216,8 +252,20 @@ final class NativeEventScreen extends ScrollView {
             } catch (java.time.DateTimeException ignored) { }
         }
         addHeading(eventId == null ? "添加日程" : "编辑日程");
+        if (interpretation != null) body.addView(interpretationCard());
+        CheckBox reviewBox = null;
+        if (interpretation != null && interpretation.optJSONArray("missing_fields") != null
+                && interpretation.optJSONArray("missing_fields").length() > 0) {
+            reviewBox = new CheckBox(getContext());
+            reviewBox.setText("我已核对并补充解析结果");
+            reviewBox.setTextSize(14);
+            reviewBox.setMinHeight(dp(48));
+            reviewBox.setPadding(0, dp(6), 0, 0);
+            body.addView(reviewBox);
+        }
+        CheckBox finalReview = reviewBox;
         LinearLayout invitationGroup = null;
-        if (eventId == null && sourceIdea == null) {
+        if (eventId == null && sourceIdea == null && interpretation == null) {
             invitationGroup = new LinearLayout(getContext());
             invitationGroup.setOrientation(LinearLayout.VERTICAL);
             body.addView(invitationGroup);
@@ -348,7 +396,12 @@ final class NativeEventScreen extends ScrollView {
                 if (saved.optInt(j) == offsets[i]) checks[i].setChecked(true);
             body.addView(checks[i]);
         }
-        button("保存日程", NativeButtons.Role.PRIMARY).setOnClickListener(v -> {
+        Button save = button(interpretation == null ? "保存日程" : "确认并保存", NativeButtons.Role.PRIMARY);
+        if (finalReview != null) {
+            save.setEnabled(false);
+            finalReview.setOnCheckedChangeListener((button, checked) -> save.setEnabled(checked));
+        }
+        save.setOnClickListener(v -> {
             if (title.getText().toString().trim().isEmpty() || !end.isAfter(start)) {
                 title.setError("请填写标题，并确认结束时间晚于开始时间");
                 return;
@@ -409,6 +462,92 @@ final class NativeEventScreen extends ScrollView {
         });
         button("返回", NativeButtons.Role.OUTLINED).setOnClickListener(v -> actions.back());
         scrollTo(0, 0);
+    }
+
+    private View interpretationCard() {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(Color.rgb(241, 250, 248));
+        shape.setCornerRadius(dp(14));
+        shape.setStroke(dp(1), Color.rgb(205, 232, 228));
+        card.setBackground(shape);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(16);
+        card.setLayoutParams(params);
+
+        LinearLayout top = new LinearLayout(getContext());
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView badge = text("快速记录", 12, true);
+        badge.setTextColor(Color.rgb(0, 122, 127));
+        top.addView(badge, new LinearLayout.LayoutParams(0, -2, 1));
+        int confidence = (int) Math.round(interpretation.optDouble("confidence", 0) * 100);
+        String missing = labels(interpretation.optJSONArray("missing_fields"));
+        TextView score = text(missing.isEmpty() ? "可信度 " + confidence + "%" : "需补充 " + missing, 12, false);
+        score.setTextColor(missing.isEmpty() ? Color.rgb(97, 115, 131) : Color.rgb(174, 45, 64));
+        top.addView(score, new LinearLayout.LayoutParams(-2, -2));
+        card.addView(top);
+
+        int typeIndex = 0;
+        for (int i = 0; i < VALUES.length; i++) if (VALUES[i].equals(interpretation.optString("event_type"))) typeIndex = i;
+        TextView summary = text(TYPES[typeIndex] + " · " + displayDate(start) + " — " + displayDate(end), 15, true);
+        summary.setPadding(0, dp(6), 0, 0);
+        card.addView(summary);
+
+        String original = interpretation.optString("source_text", "");
+        if (!original.isEmpty()) {
+            TextView source = text("原文：" + (original.length() > 80 ? original.substring(0, 80) + "…" : original),
+                    12, false);
+            source.setTextColor(Color.rgb(97, 115, 131));
+            source.setMaxLines(2);
+            source.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            source.setPadding(0, dp(6), 0, 0);
+            card.addView(source);
+        }
+        for (String line : lines(interpretation.optJSONArray("assumptions"))) {
+            TextView note = text("· " + line, 12, false);
+            note.setTextColor(Color.rgb(97, 115, 131));
+            note.setPadding(0, dp(4), 0, 0);
+            card.addView(note);
+        }
+        for (String line : lines(interpretation.optJSONArray("warnings"))) {
+            TextView warning = text("· " + line, 12, false);
+            warning.setTextColor(Color.rgb(160, 96, 0));
+            warning.setPadding(0, dp(4), 0, 0);
+            card.addView(warning);
+        }
+        TextView hint = text("请核对字段；可直接修改后再保存。", 12, false);
+        hint.setTextColor(Color.rgb(0, 122, 127));
+        hint.setPadding(0, dp(8), 0, 0);
+        card.addView(hint);
+        return card;
+    }
+
+    private static String labels(JSONArray values) {
+        if (values == null) return "";
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < values.length(); i++) {
+            String value = values.optString(i);
+            String label = switch (value) {
+                case "date" -> "日期";
+                case "time" -> "时间";
+                case "title" -> "标题";
+                default -> value;
+            };
+            if (result.length() > 0) result.append("、");
+            result.append(label);
+        }
+        return result.toString();
+    }
+
+    private static java.util.List<String> lines(JSONArray values) {
+        java.util.ArrayList<String> result = new java.util.ArrayList<>();
+        for (int i = 0; values != null && i < values.length(); i++) {
+            String value = values.optString(i);
+            if (!value.isEmpty()) result.add(value);
+        }
+        return result;
     }
 
     private String referenceText(JSONObject initial) {
