@@ -25,6 +25,8 @@ def test_new_event_form_quick_dates_type_order_and_workday_default():
             for label in ("当日任务", "三天内完成", "一周内完成", "当月完成"):
                 assert label in page
             assert "data-quick-dates" in page and "data-workday-start" in page
+            date_options = re.search(r'<div class="personal-date-options">.*?</div>', page, re.S).group(0)
+            assert "data-quick-dates" not in date_options  # 快捷按钮独立成行，不挤压提示文字
             assert re.search(r'name="workday_only"[^>]*checked', page)
             select = re.search(r'<select[^>]*name="event_type".*?</select>', page, re.S).group(0)
             assert re.findall(r'<option value="([^"]+)"', select) == ["personal", "interview", "meeting"]
@@ -45,6 +47,8 @@ def test_edit_form_keeps_a_legacy_type_and_still_offers_quick_dates():
             edit = client.get(f"/my-schedule/events/{event.id}/edit").text
             assert '<option value="exam"' in edit
             assert "data-quick-dates" in edit and "当日任务" in edit
+            date_options = re.search(r'<div class="personal-date-options">.*?</div>', edit, re.S).group(0)
+            assert "data-quick-dates" not in date_options
             select = re.search(r'<select[^>]*name="event_type".*?</select>', edit, re.S).group(0)
             assert re.findall(r'<option value="([^"]+)"', select) == ["personal", "interview", "meeting", "exam"]
     finally:

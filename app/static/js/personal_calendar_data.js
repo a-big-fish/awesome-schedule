@@ -179,12 +179,22 @@
     if (data && !fresh(data)) void refresh();
     return data && !stopped ? render(data, target) : null;
   }
+  // Old cached pages put the quick-date row inside the flex row, which squeezed the hint.
+  // Normalise the markup on use so cached dialogs also render correctly.
+  function normalizeQuickDates(section) {
+    const options = section?.querySelector?.('.personal-date-options');
+    const quick = options?.querySelector?.('[data-quick-dates]');
+    if (!options || !quick) return;
+    if (typeof options.after === 'function') options.after(quick);
+    else options.parentNode?.insertBefore(quick, options.nextSibling);
+  }
   async function newPage() {
     if (!database?.isUnavailable()) return null;
     await hydrate();
     if (stopped || !snapshot) return null;
     const doc = model.localPage('local-event-form-template', '添加日程 - Awesome Schedule', '/my-schedule/new');
     if (!doc) return null;
+    normalizeQuickDates(doc);
     const day = model.parts(Date.now()).day;
     doc.querySelector('[name="start_at"]').value = day + 'T' + snapshot.workday_start;
     doc.querySelector('[name="end_at"]').value = day + 'T' + snapshot.workday_end;
@@ -358,6 +368,7 @@
       const doc = model.localPage('local-event-form-template', '编辑日程 - Awesome Schedule', '/my-schedule');
       if (!doc) return null;
       const section = doc.querySelector('.personal-form-page'), form = section.querySelector('.personal-event-form');
+      normalizeQuickDates(section);
       const type = section.querySelector('.personal-type-selection');
       type.querySelector('select').removeAttribute('form');
       form.prepend(type);
