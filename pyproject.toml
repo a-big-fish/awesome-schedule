@@ -19,6 +19,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.2",
     "boto3>=1.43.93",
     "cryptography>=44,<50",
+    "pillow>=12.2",
 ]
 
 [project.scripts]

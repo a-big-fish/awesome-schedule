@@ -6,8 +6,10 @@ from itertools import zip_longest
 from hashlib import sha256
 from zoneinfo import ZoneInfo
 
+from boto3.exceptions import S3UploadFailedError
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -16,10 +18,12 @@ from app.controller.personal_resume_assistant_controller import router as resume
 from app.core.dependencies import (
     get_interview_experience_service, get_my_resume_mapper,
     get_personal_schedule_service, get_resume_parser_service, get_personal_resume_state_service,
+    get_resume_file_storage,
 )
 from app.core.exceptions import MeetingParseError, PersonalEventConflictWarning, ResumeParseError
 from app.core.postgres_pool import release_shared_connection
 from app.mapper.base_my_resume_mapper import BaseMyResumeMapper
+from app.mapper.base_resume_file_storage import ResumeFileStorage
 from app.model.my_resume_profile import MyResumeProfile
 from app.model.personal_event import DEFAULT_EVENT_PRIORITY, PersonalEvent, ReferenceLink, normalize_legacy_priority
 from app.service.personal_schedule_service import PersonalScheduleService
@@ -33,6 +37,7 @@ from uuid import UUID
 from app.controller.schema.calendar_sync_dto import CalendarSyncInput
 from app.controller.schema.idea_sync_dto import IdeaSyncInput
 from app.service.calendar_sync_service import CalendarSyncService
+from app.service.personal_note_image_service import MAX_NOTE_IMAGE_BYTES, read_note_image, save_note_image
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +52,49 @@ EVENT_LABELS = {
     "meeting": "普通会议",
     "personal": "个人事项",
 }
+
+
+def _note_image_owner(request: Request) -> str:
+    if request.app.state.settings.app_mode == "public_personal":
+        return request.state.user.id
+    return "local"
+
+
+@router.post("/note-images", status_code=201)
+async def upload_note_image(
+    request: Request, storage: ResumeFileStorage = Depends(get_resume_file_storage),
+) -> dict[str, str]:
+    """Accept the clipboard image bytes without changing the event form."""
+    release_shared_connection()
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > MAX_NOTE_IMAGE_BYTES:
+            raise HTTPException(413, "单张备注图片不能超过 8 MB。")
+        content.extend(chunk)
+    try:
+        name = await run_in_threadpool(save_note_image, storage, _note_image_owner(request), bytes(content))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except (OSError, BotoCoreError, ClientError, S3UploadFailedError) as exc:
+        logger.warning("Personal note image upload failed: %s", type(exc).__name__)
+        raise HTTPException(503, "暂时无法上传图片，请重试。") from exc
+    return {"url": f"/my-schedule/note-images/{name}"}
+
+
+@router.get("/note-images/{image_name}")
+def personal_note_image(
+    image_name: str, request: Request, storage: ResumeFileStorage = Depends(get_resume_file_storage),
+) -> Response:
+    """Serve a note image through the authenticated schedule router."""
+    release_shared_connection()
+    try:
+        content, content_type = read_note_image(storage, _note_image_owner(request), image_name)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "图片不存在。") from exc
+    except (OSError, BotoCoreError, ClientError) as exc:
+        raise HTTPException(503, "暂时无法读取图片。") from exc
+    return Response(content, media_type=content_type,
+                    headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 def _reference_form(form) -> list[dict[str, str]]:

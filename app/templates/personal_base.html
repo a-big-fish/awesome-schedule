@@ -8,6 +8,7 @@
 {% endif %}
 {% if request.state.browser_session_key|default('') %}<meta name="calendar-session-key" content="{{ request.state.browser_session_key }}">{% endif %}
 <script src="{{ asset_url('js/personal_database_status.js') }}" defer></script>
+<script src="{{ asset_url('js/personal_note_images.js') }}" defer></script>
 <link rel="stylesheet" href="{{ asset_url('css/windows_download.css') }}">
 <link rel="stylesheet" href="{{ asset_url('css/auth_modal.css') }}">
 <link rel="stylesheet" href="{{ asset_url('css/personal_idea_bubble.css') }}">

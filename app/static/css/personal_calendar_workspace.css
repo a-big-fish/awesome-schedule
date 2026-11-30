@@ -177,6 +177,16 @@
 .personal-event-dialog .personal-event-form > .settings-actions { position: sticky; bottom: 0; z-index: 2; padding: 16px 0; margin: 0; background: white; border-top: 1px solid var(--border); }
 .personal-event-dialog .personal-delete-form { margin-top: 12px; }
 .personal-event-dialog [data-event-dialog-content][aria-busy=true] { opacity: .65; pointer-events: none; }
+.personal-note-editor { min-height: 7rem; max-height: 24rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.personal-note-editor img,
+.personal-summary-note img { width: auto; max-width: 100%; max-height: 28rem; height: auto; vertical-align: middle; border-radius: 6px; }
+.personal-note-editor img[data-note-state="uploading"] { opacity: .6; }
+.personal-note-editor img[data-note-state="failed"] { outline: 2px solid var(--danger); }
+.personal-note-help, .personal-note-status { margin: 6px 0 0; color: var(--muted); font-size: .875rem; }
+.personal-note-status:empty { display: none; }
+.personal-note-status[data-error] { color: var(--danger); }
+.personal-note-status + button { margin-top: 6px; }
+[data-note-field] [hidden] { display: none; }
 @media(max-width:1100px) { .calendar-workspace-toolbar { flex-wrap: wrap; justify-content: center; } .calendar-toolbar-end { justify-content: center; } }
 @media(max-width:640px) { .calendar-workspace-toolbar { padding: 12px; gap: 12px; } .calendar-date-navigation { gap: 12px; } .calendar-workspace-subtoolbar { padding-inline: 12px; flex-wrap: wrap; } .personal-event-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; } .personal-event-dialog .personal-form-page { padding: 8px 16px 24px; } .personal-event-dialog .personal-event-summary h1 { font-size: 22px; } .personal-event-dialog .personal-event-form > .settings-actions { padding-bottom: max(12px,env(safe-area-inset-bottom)); } }
 

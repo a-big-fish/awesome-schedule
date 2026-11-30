@@ -107,12 +107,12 @@ class PostgresResumeFileStorage(ResumeFileStorage):
                 )
             connection.commit()
 
-    def save_document(self, content: bytes, storage_key: str) -> str:
-        self._save(storage_key, self._resume_id_from_key(storage_key), "application/json", content)
+    def save_document(self, content: bytes, storage_key: str, *, content_type: str = "application/json") -> str:
+        self._save(storage_key, self._resume_id_from_key(storage_key), content_type, content)
         return storage_key
 
-    def read_document(self, storage_key: str) -> bytes:
-        return self._read(storage_key, "application/json")
+    def read_document(self, storage_key: str, *, content_type: str = "application/json") -> bytes:
+        return self._read(storage_key, content_type)
 
     def list_documents(self, prefix: str) -> list[str]:
         with self._connect() as connection:

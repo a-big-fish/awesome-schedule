@@ -55,7 +55,7 @@
     <label>地点 <input class="input" name="location_text" value="{{ values.location_text if values else (event.location_text or '') }}"></label>
     <label>地图链接（可选） <input class="input" name="location_url" value="{{ values.location_url if values else (event.location_url or '') }}"></label>
     {% include '_personal_reference_links.html' %}
-    <label>备注 <textarea class="textarea" name="note" rows="3">{{ values.note if values else (event.note or '') }}</textarea></label>
+    {% with note_value=values.note if values else event.note %}{% include '_personal_note_field.html' %}{% endwith %}
     <div class="settings-actions"><button class="btn" type="submit">保存修改</button></div>
   </form>
   <form action="/my-schedule/events/{{ event.id }}/delete" method="post" class="personal-delete-form">{% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">{% endif %}<button class="btn danger" type="submit" onclick="return confirm('确定删除这项日程吗？')">删除日程</button></form>

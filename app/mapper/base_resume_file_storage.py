@@ -34,12 +34,12 @@ class ResumeFileStorage(ABC):
         """Read parsed resume text."""
         raise NotImplementedError
 
-    def save_document(self, content: bytes, storage_key: str) -> str:
-        """Store a derived JSON document (e.g. a saved review) and return its key."""
+    def save_document(self, content: bytes, storage_key: str, *, content_type: str = "application/json") -> str:
+        """Store an application object and return its key."""
         raise NotImplementedError
 
-    def read_document(self, storage_key: str) -> bytes:
-        """Read a derived document by key."""
+    def read_document(self, storage_key: str, *, content_type: str = "application/json") -> bytes:
+        """Read an application object by key."""
         raise NotImplementedError
 
     def list_documents(self, prefix: str) -> list[str]:
