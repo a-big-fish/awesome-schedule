@@ -94,6 +94,20 @@
 }
 .has-priority-drag .time-grid .event-card { translate: var(--priority-preview-shift, 0px) 0; }
 .time-grid .event-card.calendar-priority-dragging { opacity: 0; }
+.personal-time-table .event-card.is-content-truncated .personal-event-content {
+  max-height: var(--event-visible-text-height);
+  overflow: hidden;
+}
+.personal-time-table .event-card.is-content-truncated::after {
+  content: '...';
+  position: absolute;
+  inset-inline-start: 12px;
+  inset-block-end: 4px;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 700;
+  pointer-events: none;
+}
 .event-priority-line {
   display: block;
   grid-column: 1 / -1;

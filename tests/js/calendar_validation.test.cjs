@@ -116,16 +116,34 @@ test('checking skip weekends and submitting each require their own confirmation'
 
 test('long day cards keep text visible and clamp it inside the event', () => {
   const source = fs.readFileSync('app/static/js/personal_calendar_filter.js', 'utf8');
-  const code = source.slice(source.indexOf('  function keepDayTitlesVisible'), source.indexOf('  function init()'));
+  const code = source.slice(source.indexOf('  function completeLineHeight'), source.indexOf('  function init()'));
   let top = -700, offset;
   const frames = [], listeners = {};
-  const content = {offsetHeight: 60, style: {setProperty(_, value) {offset = value;}}};
-  const card = {clientHeight: 1000, querySelector: () => content, getClientRects: () => [1], getBoundingClientRect: () => ({top})};
+  const content = {scrollHeight: 60, querySelectorAll: () => [],
+    style: {setProperty(_, value) {offset = value;}, removeProperty() {}}};
+  const card = {clientHeight: 1000, querySelector: () => content, classList: {toggle() {}},
+    removeAttribute() {}, getClientRects: () => [1], getBoundingClientRect: () => ({top})};
   const wrap = {isConnected: true, addEventListener(name, fn) {listeners[name] = fn;}, getBoundingClientRect: () => ({top: 100}), querySelectorAll: () => [card]};
   const calendar = {querySelector: () => wrap, addEventListener() {}};
-  vm.runInNewContext(code + '; keepDayTitlesVisible(calendar);', {calendar, requestAnimationFrame(fn) {frames.push(fn);}});
+  vm.runInNewContext(code + '; keepDayTitlesVisible(calendar);', {
+    calendar, getComputedStyle: () => ({paddingTop: '10px', paddingBottom: '10px'}),
+    requestAnimationFrame(fn) {frames.push(fn);},
+  });
   frames.shift()(); assert.equal(offset, '810px');
   top = -1200; listeners.scroll(); listeners.scroll(); assert.equal(frames.length, 1);
   frames.shift()(); assert.equal(offset, '920px');
   top = 200; listeners.scroll(); frames.shift()(); assert.equal(offset, '0px');
+});
+
+
+test('short day cards cut above any text line that would be partially hidden', () => {
+  const source = fs.readFileSync('app/static/js/personal_calendar_filter.js', 'utf8');
+  const start = source.indexOf('function completeLineHeight(');
+  const end = source.indexOf('function measureDayCard(', start);
+  const cutoff = vm.runInNewContext(source.slice(start, end) + '; completeLineHeight');
+  const lines = () => [{top: 2.5, bottom: 16}, {top: 21, bottom: 36}, {top: 39.5, bottom: 55}];
+  assert.equal(cutoff(50, lines()), 39);
+  assert.equal(cutoff(37, lines()), 37);
+  assert.equal(cutoff(8, lines()), 2);
+  assert.equal(cutoff(-1, lines()), 0);
 });

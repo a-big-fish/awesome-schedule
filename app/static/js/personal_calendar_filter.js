@@ -110,10 +110,36 @@
         heights.map(height => `${height}px`).join(' '); });
     }
   }
+  function completeLineHeight(limit, lines) {
+    // Move the cut above any line it crosses, including adjacent text on the same row.
+    for (const {top, bottom} of lines.sort((a, b) => b.top - a.top)) {
+      if (top < limit && bottom > limit) limit = top;
+    }
+    return Math.max(0, Math.floor(limit));
+  }
+
+  function measureDayCard(card, content) {
+    const style = getComputedStyle(card);
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    const available = card.clientHeight - padding;
+    const fields = [...content.querySelectorAll('.event-title, .event-time, .event-meta, .event-priority-line')];
+    const details = fields.map(field => field.textContent.trim()).filter(Boolean);
+    if (content.scrollHeight <= available) return {details, padding};
+
+    const top = content.getBoundingClientRect().top;
+    const range = document.createRange();
+    const lines = fields.flatMap(field => {
+      range.selectNodeContents(field);
+      return Array.from(range.getClientRects(), rect => ({top: rect.top - top, bottom: rect.bottom - top}));
+    });
+    return {details, padding, height: completeLineHeight(available - 14, lines)};
+  }
+
   function keepDayTitlesVisible(calendar) {
     const wrap = calendar.querySelector('.time-grid-wrap');
     if (!wrap || !wrap.addEventListener) return;
-    let pending = false;
+    let pending = false, measure = true;
+    const measurements = new WeakMap();
     const update = () => {
       pending = false;
       if (!wrap.isConnected) return;
@@ -122,20 +148,40 @@
       const offsets = [...wrap.querySelectorAll('.event-card')].map((card) => {
         const content = card.querySelector('.personal-event-content');
         if (!content || !card.getClientRects().length) return null;
+        const cached = measurements.get(card);
+        const metrics = measure || !cached ? measureDayCard(card, content) : cached;
         const rect = card.getBoundingClientRect();
-        const limit = Math.max(0, card.clientHeight - content.offsetHeight - 20);
-        return {content, offset: Math.min(limit, Math.max(0, viewport.top - rect.top + 10))};
+        const limit = Math.max(0, card.clientHeight - content.scrollHeight - metrics.padding);
+        return {card, content, metrics, changed: metrics !== cached,
+          offset: Math.min(limit, Math.max(0, viewport.top - rect.top + 10))};
       });
-      offsets.forEach((item) => {
-        if (item) item.content.style.setProperty('--content-offset', `${item.offset}px`);
-      });
+      for (const item of offsets) {
+        if (!item) continue;
+        const {card, content, metrics, changed, offset} = item;
+        if (changed) {
+          const truncated = metrics.height !== undefined;
+          measurements.set(card, metrics);
+          card.classList.toggle('is-content-truncated', truncated);
+          if (truncated) {
+            card.setAttribute('title', metrics.details.join('\n'));
+            content.style.setProperty('--event-visible-text-height', metrics.height + 'px');
+          } else {
+            card.removeAttribute('title');
+            content.style.removeProperty('--event-visible-text-height');
+          }
+          if (metrics.details.length) card.setAttribute('aria-label', metrics.details.join(' · '));
+        }
+        content.style.setProperty('--content-offset', offset + 'px');
+      }
+      measure = false;
     };
     const schedule = () => {
       if (!pending) { pending = true; requestAnimationFrame(update); }
     };
+    const scheduleMeasure = () => { measure = true; schedule(); };
     wrap.addEventListener('scroll', schedule, {passive: true});
-    calendar.addEventListener('click', schedule);
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(schedule).observe(wrap);
+    calendar.addEventListener('click', scheduleMeasure);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(scheduleMeasure).observe(wrap);
     schedule();
   }
   function init() {
