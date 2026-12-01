@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-01",
+  "time_zone": "Asia/Shanghai",
+  "feature_commit": "22b40e2",
+  "device": "emulator-5554",
+  "android_api": 35,
+  "abi": "x86_64",
+  "fixture_package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "fixture_version_code": 9005,
+  "fixture_data": "tests/fixtures/android_calendar_layout.json",
+  "screenshots": [
+    "01-day-sunday.png",
+    "02-cross-week-details.png",
+    "03-day-monday.png",
+    "04-month-and-agenda.png",
+    "05-narrow-large-text.png"
+  ],
+  "standard_display": {
+    "density_dpi": 420,
+    "resolution": "1080x2400",
+    "font_scale": 1.0
+  },
+  "narrow_display": {
+    "density_dpi": 400,
+    "resolution": "900x1900",
+    "font_scale": 1.3
+  },
+  "phone_apk": {
+    "schema_version": 1,
+    "package_name": "xyz.hunaochufang.awesomeinterview",
+    "version_code": 1284,
+    "version_name": "1.4.0-alpha4.284-22b40e2.20261201224521",
+    "abi": "arm64-v8a",
+    "min_sdk": 26,
+    "filename": "AwesomeSchedule-Android-1284-arm64-v8a-073b51457cfc1fdf.apk",
+    "size": 81779425,
+    "sha256": "073b51457cfc1fdfbd8e73fcb0d22b3337a4a27e21d921076e646e5a37bdedef",
+    "signer_sha256": "f31fe67280afeaea1c791e52b742556014a1c78e9cc6601c1a02aa0e89f250e9"
+  },
+  "update_feed": "https://cfr2.hunaochufang.xyz/android/latest-arm64-v8a.json"
+}
