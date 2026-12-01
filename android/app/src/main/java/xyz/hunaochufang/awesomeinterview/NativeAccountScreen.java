@@ -1,0 +1,247 @@
+package xyz.hunaochufang.awesomeinterview;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.time.LocalTime;
+import java.util.function.Consumer;
+
+/** Full-page "My" surface: profile, sync, model settings, account and version. */
+final class NativeAccountScreen {
+    interface Actions {
+        void saveProfile(String nickname, String start, String end, Consumer<JSONObject> saved);
+        void syncNow();
+        void pendingChanges();
+        void openModels();
+        void login();
+        void logout();
+    }
+
+    private final Activity activity;
+    private final Actions actions;
+    private final ScrollView root;
+    private final LinearLayout body;
+
+    NativeAccountScreen(Activity activity, Actions actions) {
+        this.activity = activity;
+        this.actions = actions;
+        root = new ScrollView(activity);
+        root.setFillViewport(true);
+        root.setBackgroundColor(Color.rgb(245, 250, 250));
+        body = new LinearLayout(activity);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(20), dp(18), dp(20), dp(96));
+        root.addView(body, new ScrollView.LayoutParams(-1, -2));
+    }
+
+    View view() {
+        return root;
+    }
+
+    void show(JSONObject snapshot, boolean loggedIn) {
+        body.removeAllViews();
+        addTitle("我的", "账号、工作时间与同步设置");
+
+        if (!loggedIn) {
+            LinearLayout card = card();
+            addLabel(card, "尚未登录");
+            addCaption(card, "登录后可以同步日程、待办与面经。");
+            android.widget.Button login = NativeButtons.make(activity, "登录", NativeButtons.Role.PRIMARY);
+            login.setOnClickListener(v -> actions.login());
+            card.addView(login, new LinearLayout.LayoutParams(-1, dp(48)));
+            body.addView(card);
+            addVersionCard();
+            return;
+        }
+
+        JSONObject profile = snapshot == null ? null : snapshot.optJSONObject("profile");
+        String email = profile == null ? "" : profile.optString("email");
+        String nickname = profile == null ? "" : profile.optString("display_name");
+        String start = profile == null ? "08:00" : profile.optString("workday_start", "08:00");
+        String end = profile == null ? "18:00" : profile.optString("workday_end", "18:00");
+
+        LinearLayout profileCard = card();
+        addLabel(profileCard, "个人资料");
+        addCaption(profileCard, email.isEmpty() ? "当前账号" : email);
+        addFieldLabel(profileCard, "昵称");
+        EditText name = input(nickname, "昵称");
+        profileCard.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout times = new LinearLayout(activity);
+        times.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout startColumn = new LinearLayout(activity);
+        startColumn.setOrientation(LinearLayout.VERTICAL);
+        addFieldLabel(startColumn, "上班时间");
+        EditText workStart = input(start, "HH:mm");
+        startColumn.addView(workStart, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout endColumn = new LinearLayout(activity);
+        endColumn.setOrientation(LinearLayout.VERTICAL);
+        addFieldLabel(endColumn, "下班时间");
+        EditText workEnd = input(end, "HH:mm");
+        endColumn.addView(workEnd, new LinearLayout.LayoutParams(-1, -2));
+        times.addView(startColumn, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams endParams = new LinearLayout.LayoutParams(0, -2, 1);
+        endParams.leftMargin = dp(10);
+        times.addView(endColumn, endParams);
+        profileCard.addView(times);
+        android.widget.Button save = NativeButtons.make(activity, "保存设置", NativeButtons.Role.PRIMARY);
+        save.setOnClickListener(v -> {
+            String from = workStart.getText().toString().trim();
+            String until = workEnd.getText().toString().trim();
+            try {
+                if (!LocalTime.parse(from).isBefore(LocalTime.parse(until))) {
+                    workEnd.setError("下班时间必须晚于上班时间");
+                    return;
+                }
+            } catch (java.time.DateTimeException error) {
+                workEnd.setError("请用 HH:mm 格式填写");
+                return;
+            }
+            save.setEnabled(false);
+            actions.saveProfile(name.getText().toString().trim(), from, until, updated -> {
+                save.setEnabled(true);
+                Toast.makeText(activity, "设置已保存", Toast.LENGTH_SHORT).show();
+            });
+        });
+        profileCard.addView(save, new LinearLayout.LayoutParams(-1, dp(48)));
+        body.addView(profileCard);
+
+        LinearLayout syncCard = card();
+        addLabel(syncCard, "同步");
+        int pending = snapshot == null || snapshot.optJSONArray("outbox") == null
+                ? 0 : snapshot.optJSONArray("outbox").length();
+        addCaption(syncCard, "前台每 1 分钟自动同步" +
+                (pending > 0 ? " · " + pending + " 条待同步修改" : " · 全部已同步"));
+        LinearLayout syncButtons = new LinearLayout(activity);
+        syncButtons.setOrientation(LinearLayout.HORIZONTAL);
+        android.widget.Button now = NativeButtons.make(activity, "立即同步", NativeButtons.Role.TONAL);
+        now.setOnClickListener(v -> actions.syncNow());
+        android.widget.Button pendingButton = NativeButtons.make(activity, "待同步修改", NativeButtons.Role.OUTLINED);
+        pendingButton.setOnClickListener(v -> actions.pendingChanges());
+        syncButtons.addView(now, new LinearLayout.LayoutParams(0, dp(46), 1));
+        LinearLayout.LayoutParams pendingParams = new LinearLayout.LayoutParams(0, dp(46), 1);
+        pendingParams.leftMargin = dp(10);
+        syncButtons.addView(pendingButton, pendingParams);
+        syncCard.addView(syncButtons);
+        body.addView(syncCard);
+
+        LinearLayout modelCard = card();
+        addLabel(modelCard, "模型配置");
+        addCaption(modelCard, "管理简历助手使用的 OpenAI 兼容模型，与 Web 端共用同一份配置。");
+        android.widget.Button models = NativeButtons.make(activity, "管理模型", NativeButtons.Role.OUTLINED);
+        models.setOnClickListener(v -> actions.openModels());
+        modelCard.addView(models, new LinearLayout.LayoutParams(-1, dp(46)));
+        body.addView(modelCard);
+
+        addVersionCard();
+
+        LinearLayout accountCard = card();
+        addLabel(accountCard, "账号");
+        android.widget.Button logout = NativeButtons.make(activity, "退出登录", NativeButtons.Role.DANGER);
+        logout.setOnClickListener(v -> actions.logout());
+        accountCard.addView(logout, new LinearLayout.LayoutParams(-1, dp(48)));
+        body.addView(accountCard);
+    }
+
+    private void addVersionCard() {
+        LinearLayout versionCard = card();
+        addLabel(versionCard, "关于");
+        addCaption(versionCard, "版本 " + BuildConfig.VERSION_NAME +
+                "\n版本号 " + BuildConfig.VERSION_CODE +
+                "\n服务端 " + BuildConfig.SERVER_ORIGIN);
+        body.addView(versionCard);
+    }
+
+    private void addTitle(String title, String subtitle) {
+        TextView heading = new TextView(activity);
+        heading.setText(title);
+        heading.setTextColor(Color.rgb(18, 33, 64));
+        heading.setTextSize(26);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        body.addView(heading);
+        TextView caption = new TextView(activity);
+        caption.setText(subtitle);
+        caption.setTextColor(Color.rgb(92, 108, 122));
+        caption.setTextSize(13);
+        caption.setPadding(0, dp(4), 0, dp(18));
+        body.addView(caption);
+    }
+
+    private LinearLayout card() {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(Color.WHITE);
+        shape.setCornerRadius(dp(18));
+        shape.setStroke(dp(1), Color.rgb(220, 232, 235));
+        card.setBackground(shape);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(14);
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    private void addFieldLabel(LinearLayout parent, String label) {
+        TextView view = new TextView(activity);
+        view.setText(label);
+        view.setTextColor(Color.rgb(37, 55, 77));
+        view.setTextSize(13);
+        view.setPadding(0, dp(10), 0, dp(4));
+        parent.addView(view);
+    }
+
+    private EditText input(String value, String hint) {
+        EditText input = new EditText(activity);
+        input.setSingleLine(true);
+        input.setHint(hint);
+        input.setText(value);
+        input.setTextSize(15);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setBackground(round(Color.rgb(249, 252, 252), 12, Color.rgb(220, 232, 235)));
+        input.setPadding(dp(12), dp(8), dp(12), dp(8));
+        return input;
+    }
+
+    private void addLabel(LinearLayout parent, String value) {
+        TextView label = new TextView(activity);
+        label.setText(value);
+        label.setTextColor(Color.rgb(18, 33, 64));
+        label.setTextSize(16);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        label.setPadding(0, dp(2), 0, dp(4));
+        parent.addView(label);
+    }
+
+    private void addCaption(LinearLayout parent, String value) {
+        TextView caption = new TextView(activity);
+        caption.setText(value);
+        caption.setTextColor(Color.rgb(92, 108, 122));
+        caption.setTextSize(12);
+        caption.setPadding(0, 0, 0, dp(8));
+        parent.addView(caption);
+    }
+
+    private GradientDrawable round(int color, int radius, int stroke) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        if (stroke != Color.TRANSPARENT) shape.setStroke(dp(1), stroke);
+        return shape;
+    }
+
+    private int dp(float value) {
+        return (int) (value * activity.getResources().getDisplayMetrics().density + .5f);
+    }
+}

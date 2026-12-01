@@ -69,6 +69,7 @@ public final class MainActivity extends Activity {
     private static final int VOICE_MIC_REQUEST = 22;
 
     private NativeQuickRecord quickRecord;
+    private NativeAccountScreen accountScreen;
     private LinearLayout voiceEntry;
     private NativeVoiceCapture voiceCapture;
     private final PcmRecorder pcmRecorder = new PcmRecorder();
@@ -166,13 +167,13 @@ public final class MainActivity extends Activity {
         brand.setTypeface(null, Typeface.BOLD);
         brand.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("前往")
-                .setItems(administrator ? new String[]{"面经广场", "我的面试", "个人设置", "管理员看板"} :
-                                new String[]{"面经广场", "我的面试", "个人设置"},
+                .setItems(administrator ? new String[]{"面经广场", "我的面试", "我的", "管理员看板"} :
+                                new String[]{"面经广场", "我的面试", "我的"},
                         (dialog, which) -> {
                             if (which == 0) workspace.plaza("", "newest", 1);
                             else if (which == 1) workspace.interviews(currentSnapshot,
                                     LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")));
-                            else if (which == 2) workspace.account();
+                            else if (which == 2) showAccountScreen();
                             else workspace.admin("all");
                         }).show());
         top.addView(brand, new LinearLayout.LayoutParams(0, dp(54), 1));
@@ -187,13 +188,11 @@ public final class MainActivity extends Activity {
         more.setImageResource(R.drawable.nav_more);
         more.setBackground(NativeButtons.make(this, "", NativeButtons.Role.TEXT).getBackground());
         more.setPadding(dp(12), dp(12), dp(12), dp(12));
-        more.setContentDescription("更多选项：本机同步状态、关于版本、退出登录");
+        more.setContentDescription("更多选项：本机同步状态");
         more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("更多选项")
-                .setItems(new String[]{"本机与同步", "待同步修改", "关于版本", "退出登录"}, (dialog, which) -> {
+                .setItems(new String[]{"本机与同步", "待同步修改"}, (dialog, which) -> {
                     if (which == 0) showDeviceStatus();
-                    else if (which == 1) showPendingChanges();
-                    else if (which == 2) showAbout();
-                    else confirmLogout();
+                    else showPendingChanges();
                 }).show());
         top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(top);
@@ -309,6 +308,36 @@ public final class MainActivity extends Activity {
         });
         experienceList.setVisibility(View.GONE);
         content.addView(experienceList, new FrameLayout.LayoutParams(-1, -1));
+        accountScreen = new NativeAccountScreen(this, new NativeAccountScreen.Actions() {
+            @Override public void saveProfile(String nickname, String start, String end,
+                                              java.util.function.Consumer<JSONObject> saved) {
+                JSONObject body = NativeWorkspace.object("display_name", nickname,
+                        "workday_start", start, "workday_end", end);
+                workspaceRequest("PUT", NativeWorkspace.API + "/profile", body, profile -> {
+                    JSONObject base = currentSnapshot;
+                    if (base == null || !base.optString("user_id").equals(profile.optString("user_id"))) { saved.accept(profile); return; }
+                    try {
+                        JSONObject updated = new JSONObject(base.toString()).put("profile", profile);
+                        synchronized (nativeStateLock) {
+                            currentSnapshot = updated;
+                            OfflineStore.save(MainActivity.this, updated);
+                        }
+                        dashboard.setSnapshot(updated);
+                    } catch (Exception error) {syncSnapshot(true);}
+                    saved.accept(profile);
+                });
+            }
+            @Override public void syncNow() {
+                syncSnapshot(true);
+                Toast.makeText(MainActivity.this, "正在同步…", Toast.LENGTH_SHORT).show();
+            }
+            @Override public void pendingChanges() { showPendingChanges(); }
+            @Override public void openModels() { showModelSettings(); }
+            @Override public void login() { showNativeAuth("login"); }
+            @Override public void logout() { confirmLogout(); }
+        });
+        accountScreen.view().setVisibility(View.GONE);
+        content.addView(accountScreen.view(), new FrameLayout.LayoutParams(-1, -1));
         offline = new TextView(this);
         offline.setTextColor(Color.rgb(25, 40, 70));
         offline.setTextSize(15);
@@ -606,6 +635,21 @@ public final class MainActivity extends Activity {
             quickRecord.show("周五交作业");
             return true;
         }
+        if ("account".equals(screen)) {
+            try {
+                currentSnapshot = new JSONObject("{\"user_id\":\"demo\",\"profile\":{" +
+                        "\"email\":\"demo@example.com\",\"display_name\":\"演示用户\"," +
+                        "\"workday_start\":\"09:00\",\"workday_end\":\"18:00\"},\"outbox\":[]}");
+                accountScreen.show(currentSnapshot, true);
+                accountScreen.view().setVisibility(View.VISIBLE);
+                navigation.setVisibility(View.VISIBLE);
+                activeTab = 4;
+                updateNavigation();
+                return true;
+            } catch (Exception error) {
+                return false;
+            }
+        }
         if ("native-outbox".equals(screen)) {
             android.content.Context files = createDeviceProtectedStorageContext();
             try {
@@ -796,9 +840,8 @@ public final class MainActivity extends Activity {
             experienceList.reload();
             return;
         }
-        workspace.account();
+        showAccountScreen();
     }
-
     private void showNative(boolean calendar) {
         long started = android.os.SystemClock.elapsedRealtime();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
@@ -807,6 +850,7 @@ public final class MainActivity extends Activity {
         retry.setVisibility(View.GONE);
         eventScreen.setVisibility(View.GONE);
         exportScreen.setVisibility(View.GONE);
+        if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         dashboard.setVisibility(View.VISIBLE);
         dashboard.showCalendar(calendar);
         if (currentSnapshot != null) dashboard.post(() ->
@@ -823,6 +867,7 @@ public final class MainActivity extends Activity {
         dashboard.setVisibility(View.GONE);
         eventScreen.setVisibility(View.VISIBLE);
         exportScreen.setVisibility(View.GONE);
+        if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         navigation.setVisibility(View.VISIBLE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         if (voiceCapture != null) voiceCapture.reset();
@@ -1256,11 +1301,8 @@ public final class MainActivity extends Activity {
                 }
                 if (status == 401 || status == 403 || status == 303) {
                     sessionCsrf = null;
-                    sent.put("state", "auth").put("error", "需要重新登录");
-                    persistNative(next);
                     runOnUiThread(() -> {
-                        clearAccountDisplay();
-                        showNativeAuth("login");
+                        if (cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) expireSession();
                     });
                     return false;
                 }
@@ -1289,13 +1331,20 @@ public final class MainActivity extends Activity {
 
     private final android.os.Handler syncHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable retryNative = () -> { if (!isDestroyed()) pushNativeChanges(); };
+    private final Runnable periodicSync = new Runnable() {
+        @Override public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) syncSnapshot(true);
+            syncHandler.postDelayed(this, 60_000);
+        }
+    };
 
     private void pushNativeChanges() {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (!hasSessionCookie(cookie)) return;
         executor.execute(() -> {
             try {flushNative(cookie);}
-            catch (NativeSessionExpired error) {runOnUiThread(() -> showNativeAuth("login"));}
+            catch (NativeSessionExpired error) {runOnUiThread(this::expireSession);}
             catch (Exception error) {scheduleNativeRetry(30_000);}
         });
     }
@@ -1636,8 +1685,7 @@ public final class MainActivity extends Activity {
                 if (status == 401 || status == 403 || status == 303) {
                     runOnUiThread(() -> {
                         if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
-                        clearAccountDisplay();
-                        showNativeAuth("login");
+                        expireSession();
                     });
                     return;
                 }
@@ -1721,8 +1769,7 @@ public final class MainActivity extends Activity {
             } catch (NativeSessionExpired error) {
                 runOnUiThread(() -> {
                     if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
-                    clearAccountDisplay();
-                    showNativeAuth("login");
+                    expireSession();
                 });
             } catch (Exception ignored) {
                 runOnUiThread(() -> {
@@ -1767,7 +1814,19 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("退出", (confirmation, button) -> nativeLogout()).show();
     }
 
+    /** An expired cookie is a sign-out, never an offline/unsynced state. */
+    private void expireSession() {
+        if (isFinishing() || isDestroyed()) return;
+        syncHandler.removeCallbacks(periodicSync);
+        syncHandler.removeCallbacks(retryNative);
+        signOutLocal();
+        showNativeAuth("login");
+        Toast.makeText(this, "登录已过期，请重新登录", Toast.LENGTH_LONG).show();
+    }
+
     private void signOutLocal() {
+        syncHandler.removeCallbacks(periodicSync);
+        syncHandler.removeCallbacks(retryNative);
         runOnUiThread(() -> {
             clearAccountDisplay();
             CookieManager.getInstance().removeAllCookies(null);
@@ -1799,6 +1858,7 @@ public final class MainActivity extends Activity {
         exportScreen.setVisibility(View.GONE);
         experienceList.setSnapshot(null);
         experienceList.setVisibility(View.GONE);
+        if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         navigation.setVisibility(View.GONE);
     }
 
@@ -1836,6 +1896,7 @@ public final class MainActivity extends Activity {
         offline.setText(message);
         retry.setVisibility(View.VISIBLE);
         navigation.setVisibility(View.GONE);
+        if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         if (voiceCapture != null) voiceCapture.reset();
     }
@@ -1849,6 +1910,7 @@ public final class MainActivity extends Activity {
 
     private void showNativeExport(String id) {
         experienceList.setVisibility(View.GONE);
+        if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         exportExperienceId = id;
         activeTab = 3;
@@ -1894,8 +1956,108 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void showAccountScreen() {
+        if (experienceList != null) experienceList.setVisibility(View.GONE);
+        offlineVisible = false;
+        offline.setVisibility(View.GONE);
+        retry.setVisibility(View.GONE);
+        dashboard.setVisibility(View.GONE);
+        eventScreen.setVisibility(View.GONE);
+        exportScreen.setVisibility(View.GONE);
+        accountScreen.show(currentSnapshot,
+                hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
+        accountScreen.view().setVisibility(View.VISIBLE);
+        navigation.setVisibility(View.VISIBLE);
+        activeTab = 4;
+        updateNavigation();
+        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
+    }
+
+    private void showModelSettings() {
+        workspaceRequest("GET", "/my-schedule/resume/assistant/models", null, data -> {
+            JSONArray models = data.optJSONArray("models");
+            java.util.ArrayList<JSONObject> rows = new java.util.ArrayList<>();
+            java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+            for (int i = 0; models != null && i < models.length(); i++) {
+                JSONObject model = models.optJSONObject(i);
+                if (model == null) continue;
+                rows.add(model);
+                labels.add((model.optBoolean("is_default") ? "默认 · " : "") +
+                        model.optString("name", model.optString("id")) +
+                        " · " + model.optString("model"));
+            }
+            AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                    .setTitle("模型配置")
+                    .setNegativeButton("关闭", null)
+                    .setNeutralButton("添加模型", (dialog, which) -> promptAddModel());
+            if (labels.isEmpty()) builder.setMessage("尚未配置简历助手模型。");
+            else builder.setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                JSONObject model = rows.get(which);
+                if (model.optBoolean("is_default") || "default".equals(model.optString("id"))) {
+                    Toast.makeText(this, "服务端默认模型由管理员配置，不能在这里删除", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                new AlertDialog.Builder(this).setTitle("删除模型？")
+                        .setMessage(model.optString("name", model.optString("id")))
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("删除", (confirm, button) -> workspaceRequest("DELETE",
+                                "/my-schedule/resume/assistant/models/" + Uri.encode(model.optString("id")), null,
+                                ignored -> {
+                                    Toast.makeText(this, "模型已删除", Toast.LENGTH_SHORT).show();
+                                    showModelSettings();
+                                })).show();
+            });
+            builder.show();
+        });
+    }
+
+    private void promptAddModel() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(4), dp(20), 0);
+        EditText name = accountField(form, "名称", "例如：我的 GPT");
+        EditText base = accountField(form, "API 地址", "https://api.openai.com/v1");
+        EditText model = accountField(form, "模型名", "gpt-4o-mini");
+        EditText key = accountField(form, "API Key", "");
+        key.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new AlertDialog.Builder(this).setTitle("添加模型").setView(form)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", (dialog, which) -> {
+                    try {
+                        JSONObject body = new JSONObject()
+                                .put("name", name.getText().toString().trim())
+                                .put("base_url", base.getText().toString().trim())
+                                .put("model", model.getText().toString().trim())
+                                .put("api_key", key.getText().toString().trim());
+                        workspaceRequest("POST", "/my-schedule/resume/assistant/models", body, ignored -> {
+                            Toast.makeText(this, "模型已保存", Toast.LENGTH_SHORT).show();
+                            showModelSettings();
+                        });
+                    } catch (org.json.JSONException error) {
+                        Toast.makeText(this, "请检查填写内容", Toast.LENGTH_SHORT).show();
+                    }
+                }).show();
+    }
+
+    private EditText accountField(LinearLayout parent, String label, String hint) {
+        TextView caption = new TextView(this);
+        caption.setText(label);
+        caption.setTextColor(Color.rgb(37, 55, 77));
+        caption.setTextSize(13);
+        caption.setPadding(0, dp(10), 0, dp(4));
+        parent.addView(caption);
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setHint(hint);
+        field.setTextSize(15);
+        parent.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        return field;
+    }
+
     private void showExperienceList() {
         showNative(false);
+        if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         dashboard.setVisibility(View.GONE);
         experienceList.setSnapshot(currentSnapshot);
@@ -2048,10 +2210,12 @@ public final class MainActivity extends Activity {
                 JSONObject result;
                 if (status == 303 && redirect != null && redirect.startsWith(NativeWorkspace.EXPERIENCES)) {
                     result = new JSONObject();
+                } else if (status == 204) {
+                    result = new JSONObject();
                 } else if (status >= 200 && status < 300) {
                     result = new JSONObject(readResponse(connection.getInputStream()));
                 } else if (status == 401 || status == 403 || status == 303) {
-                    throw new IllegalStateException("登录已失效或无权访问");
+                    throw new NativeSessionExpired();
                 } else {
                     String response = readResponse(connection.getErrorStream());
                     Object detail = response.startsWith("{") ? new JSONObject(response).opt("detail") : null;
@@ -2064,6 +2228,13 @@ public final class MainActivity extends Activity {
                     workspaceBusy = false;
                     if (path.startsWith(BASE + "/admin/") && !administrator) return;
                     if (cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) received.accept(result);
+                });
+            } catch (NativeSessionExpired error) {
+                runOnUiThread(() -> {
+                    if (upload != null) upload.dismiss();
+                    if (generation != workspaceGeneration) return;
+                    workspaceBusy = false;
+                    expireSession();
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
@@ -2230,17 +2401,6 @@ public final class MainActivity extends Activity {
         startActivityForResult(save, EXPORT_PDF_REQUEST);
     }
 
-    private void showAbout() {
-        new AlertDialog.Builder(this)
-                .setTitle("关于 Awesome Schedule")
-                .setMessage("版本：" + BuildConfig.VERSION_NAME +
-                        "\n版本号：" + BuildConfig.VERSION_CODE +
-                        "\n构建：" + BuildConfig.BUILD_STAMP + " · " + BuildConfig.BUILD_SHA +
-                        "\n服务端：" + ORIGIN)
-                .setPositiveButton("好", null)
-                .show();
-    }
-
     private void showDeviceStatus() {
         String synced = OfflineStore.prefs(this).getString("synced_at", "尚未同步");
         String calendarTime = currentSnapshot == null ? synced : currentSnapshot.optString("calendar_server_time", synced);
@@ -2395,6 +2555,13 @@ public final class MainActivity extends Activity {
             resumePendingNow.set(true);
             syncSnapshot(false);
         }
+        syncHandler.removeCallbacks(periodicSync);
+        syncHandler.postDelayed(periodicSync, 60_000);
+    }
+
+    @Override protected void onPause() {
+        syncHandler.removeCallbacks(periodicSync);
+        super.onPause();
     }
 
     @Override protected void onNewIntent(Intent intent) {
