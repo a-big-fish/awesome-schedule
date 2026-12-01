@@ -16,6 +16,9 @@
       case 'three_days':
         end = new Date(year, month, day + 2, endHour, endMinute, 0, 0);
         break;
+      case 'this_week':
+        end = new Date(year, month, day + (7 - now.getDay()) % 7, endHour, endMinute, 0, 0);
+        break;
       case 'week':
         end = new Date(year, month, day + 6, endHour, endMinute, 0, 0);
         break;

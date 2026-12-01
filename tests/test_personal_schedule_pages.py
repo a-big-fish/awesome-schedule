@@ -35,8 +35,9 @@ def test_new_event_form_quick_dates_type_order_and_workday_default():
     try:
         with TestClient(app) as client:
             page = client.get("/my-schedule/new").text
-            for label in ("当日任务", "三天内完成", "一周内完成", "当月完成"):
+            for label in ("当日任务", "三天内完成", "本周内完成", "一周内完成", "当月完成"):
                 assert label in page
+            assert page.index("本周内完成") < page.index("一周内完成")
             assert "data-quick-dates" in page and "data-workday-start" in page
             date_options = re.search(r'<div class="personal-date-options">.*?</div>', page, re.S).group(0)
             assert "data-quick-dates" not in date_options  # 快捷按钮独立成行，不挤压提示文字

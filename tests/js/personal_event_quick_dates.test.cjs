@@ -39,6 +39,16 @@ test('three-day and week ranges end on the last included day', () => {
   assert.equal(week.end, '2026-12-06T18:00');
 });
 
+test('this-week range ends on the coming Sunday', () => {
+  const monday = api.quickRange('this_week', local(2026, 11, 30), '08:00', '18:00');
+  assert.equal(monday.start, '2026-11-30T08:00');
+  assert.equal(monday.end, '2026-12-06T18:00');
+  const wednesday = api.quickRange('this_week', local(2026, 12, 2), '08:00', '18:00');
+  assert.equal(wednesday.end, '2026-12-06T18:00');
+  const sunday = api.quickRange('this_week', local(2026, 12, 6), '08:00', '18:00');
+  assert.equal(sunday.end, '2026-12-06T18:00');
+});
+
 test('month range ends on the last day of the current month', () => {
   const december = api.quickRange('month', local(2026, 12, 15), '08:00', '18:00');
   assert.equal(december.start, '2026-12-15T08:00');
