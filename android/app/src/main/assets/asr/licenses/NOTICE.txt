@@ -1,0 +1,18 @@
+Speech recognition components
+
+sherpa-onnx 2.0.3, by the Next-gen Kaldi project and contributors.
+https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.3
+Apache License 2.0, included as apache-2.0.txt.
+
+Streaming Zipformer small Chinese-English model (2023-02-16).
+The ONNX conversion is distributed by the sherpa-onnx project.
+The original model is attributed to pfluo and the model contributors.
+https://huggingface.co/csukuangfj/k2fsa-zipformer-bilingual-zh-en-t
+Apache License 2.0, included as apache-2.0.txt.
+
+ONNX Runtime, Copyright (c) Microsoft Corporation.
+The runtime binary is supplied by the sherpa-onnx AAR.
+https://github.com/microsoft/onnxruntime
+MIT License, included as onnxruntime-mit.txt.
+The upstream notices from the public ONNX Runtime 1.23.2 distribution
+are reproduced in onnxruntime-third-party.txt.

@@ -4,89 +4,88 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 
-import java.io.ByteArrayOutputStream;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
-/** Small 16 kHz / 16-bit / mono PCM recorder for the one-shot ASR proxy. */
+/** Captures a bounded, in-memory stream of 16 kHz mono samples. */
 final class PcmRecorder {
-    private static final int RATE = 16000;
-    private static final int MAX_BYTES = RATE * 2 * 60;
+    static final int RATE = 16_000;
+    private static final int MAX_SAMPLES = RATE * 60;
+    private static final int CHUNK_SAMPLES = RATE / 10;
 
-    private AudioRecord record;
-    private Thread reader;
-    private ByteArrayOutputStream output;
-    private volatile boolean running;
+    final CompletableFuture<Integer> finished = new CompletableFuture<>();
+    private final AudioRecord record;
+    private volatile boolean stopping;
     private volatile float level;
 
-    boolean start() {
-        stop();
-        level = 0f;
+    private PcmRecorder(AudioRecord record) {
+        this.record = record;
+    }
+
+    static PcmRecorder start(Consumer<float[]> consumer) {
         int minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT);
-        if (minimum <= 0) return false;
-        int buffer = Math.max(minimum, RATE / 5);
+        if (minimum <= 0) throw new IllegalStateException("麦克风不支持此录音格式");
+        AudioRecord device = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
+                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
+                Math.max(minimum, CHUNK_SAMPLES * 8));
         try {
-            record = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
-                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, buffer * 2);
-            if (record.getState() != AudioRecord.STATE_INITIALIZED) {
-                stop();
-                return false;
+            if (device.getState() != AudioRecord.STATE_INITIALIZED) {
+                throw new IllegalStateException("无法打开麦克风");
             }
-            output = new ByteArrayOutputStream();
-            running = true;
-            record.startRecording();
-            reader = new Thread(() -> {
-                byte[] chunk = new byte[buffer];
-                while (running && output.size() < MAX_BYTES) {
-                    int read = record.read(chunk, 0, chunk.length);
-                    if (read > 0) {
-                        output.write(chunk, 0, Math.min(read, MAX_BYTES - output.size()));
-                        double sum = 0;
-                        int samples = read / 2;
-                        for (int i = 0; i + 1 < read; i += 2) {
-                            int sample = (short) ((chunk[i] & 0xFF) | (chunk[i + 1] << 8));
-                            sum += (double) sample * sample;
-                        }
-                        float rms = samples == 0 ? 0f : (float) Math.sqrt(sum / samples) / 32768f;
-                        level = Math.min(1f, rms * 9f);
-                    } else if (read < 0) break;
+            device.startRecording();
+            if (device.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+                throw new IllegalStateException("麦克风未开始录音");
+            }
+            PcmRecorder recorder = new PcmRecorder(device);
+            new Thread(() -> recorder.read(consumer), "voice-pcm").start();
+            return recorder;
+        } catch (RuntimeException error) {
+            device.release();
+            throw error;
+        }
+    }
+
+    private void read(Consumer<float[]> consumer) {
+        int captured = 0;
+        RuntimeException failure = null;
+        try {
+            short[] pcm = new short[CHUNK_SAMPLES];
+            while (!stopping && captured < MAX_SAMPLES) {
+                int count = record.read(pcm, 0, Math.min(pcm.length, MAX_SAMPLES - captured));
+                if (count <= 0) {
+                    if (stopping) break;
+                    throw new IllegalStateException("读取麦克风失败: " + count);
                 }
-                running = false;
-            }, "voice-pcm-reader");
-            reader.start();
-            return true;
-        } catch (SecurityException | IllegalStateException | IllegalArgumentException error) {
-            stop();
-            return false;
+                float[] samples = new float[count];
+                double squares = 0;
+                for (int i = 0; i < count; i++) {
+                    samples[i] = pcm[i] / 32768f;
+                    squares += samples[i] * samples[i];
+                }
+                level = Math.min(1f, (float) Math.sqrt(squares / count) * 9f);
+                captured += count;
+                consumer.accept(samples);
+            }
+        } catch (RuntimeException error) {
+            failure = error;
+        } finally {
+            synchronized (this) {
+                stopping = true;
+                record.release();
+            }
+            level = 0f;
         }
+        if (failure == null) finished.complete(captured);
+        else finished.completeExceptionally(failure);
     }
 
-    byte[] stop() {
-        running = false;
-        level = 0f;
-        AudioRecord current = record;
-        record = null;
-        if (current != null) {
-            try { current.stop(); } catch (IllegalStateException ignored) { }
-        }
-        Thread thread = reader;
-        reader = null;
-        if (thread != null && thread != Thread.currentThread()) {
-            try { thread.join(800); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-        }
-        if (current != null) {
-            try { current.release(); } catch (RuntimeException ignored) { }
-        }
-        ByteArrayOutputStream bytes = output;
-        output = null;
-        return bytes == null ? new byte[0] : bytes.toByteArray();
-    }
-
-    void cancel() {
-        stop();
-    }
-
-    boolean isRecording() {
-        return running;
+    synchronized void stop() {
+        if (stopping) return;
+        stopping = true;
+        try {
+            record.stop();
+        } catch (IllegalStateException ignored) { }
     }
 
     float level() {

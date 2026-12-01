@@ -23,15 +23,29 @@ val gitSha = gitOutput("rev-parse", "--short", "HEAD").ifEmpty { "unknown" }
 val buildStamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
 val versionCodeOverride = providers.gradleProperty("versionCode").orNull?.toIntOrNull()
 val versionNameOverride = providers.gradleProperty("versionName").orNull
+val emulatorFixture = providers.gradleProperty("emulatorFixture").orNull == "true"
+val asrPackages = layout.projectDirectory.dir("asr")
+val sherpaAar = asrPackages.file("sherpa-onnx-2.0.3.aar")
+val asrAbi = providers.gradleProperty("asrAbi").getOrElse(
+    if (emulatorFixture) "x86_64" else "arm64-v8a"
+)
+require(asrAbi in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")) {
+    "Unsupported asrAbi: $asrAbi"
+}
 
 android {
     namespace = "xyz.hunaochufang.awesomeinterview"
     compileSdk = 36
 
     buildFeatures { buildConfig = true }
+    sourceSets.getByName("main").assets.srcDir(asrPackages.dir("assets"))
+    packaging.jniLibs.excludes.addAll(setOf(
+        "**/libsherpa-onnx-c-api.so",
+        "**/libsherpa-onnx-cxx-api.so",
+    ))
     sourceSets.getByName("debug").assets.srcDir("../../tests/fixtures")
     buildTypes.getByName("debug") {
-        if (providers.gradleProperty("emulatorFixture").orNull == "true") {
+        if (emulatorFixture) {
             applicationIdSuffix = ".acceptance"
             buildConfigField("String", "SERVER_ORIGIN", "\"http://10.0.2.2:8878\"")
         }
@@ -41,6 +55,7 @@ android {
         applicationId = "xyz.hunaochufang.awesomeinterview"
         minSdk = 26
         targetSdk = 36
+        ndk.abiFilters.add(asrAbi)
         versionCode = versionCodeOverride ?: (1000 + gitCount)
         versionName = versionNameOverride ?: "1.4.0-alpha4.$gitCount-$gitSha.$buildStamp"
         buildConfigField("String", "BUILD_SHA", "\"$gitSha\"")
@@ -59,5 +74,24 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation(files(sherpaAar))
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
+}
+
+tasks.named("preBuild") {
+    doFirst {
+        val modelDir = asrPackages.dir("assets/asr/zipformer")
+        check(sherpaAar.asFile.isFile && listOf(
+            "encoder-epoch-99-avg-1.int8.onnx",
+            "decoder-epoch-99-avg-1.onnx",
+            "joiner-epoch-99-avg-1.int8.onnx",
+            "tokens.txt",
+        ).all { modelDir.file(it).asFile.isFile }) {
+            "Missing offline ASR assets. Run python android/scripts/prepare_asr.py from the repository root."
+        }
     }
 }

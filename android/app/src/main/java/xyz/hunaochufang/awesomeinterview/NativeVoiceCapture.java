@@ -15,7 +15,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Full-screen hold-to-talk presentation. The transcript source is pluggable later (Baidu/sherpa). */
+/** Full-screen hold-to-talk presentation. */
 final class NativeVoiceCapture {
     interface Host {
         void onReleased();
@@ -71,7 +71,7 @@ final class NativeVoiceCapture {
         content.addView(mic, micParams);
 
         title = new TextView(context);
-        title.setText("松手发送，上滑取消");
+        title.setText("松手转写，上滑取消");
         title.setTextColor(Color.WHITE);
         title.setTextSize(17);
         title.setGravity(Gravity.CENTER);
@@ -122,11 +122,11 @@ final class NativeVoiceCapture {
     void finish() {
         if (!active) return;
         active = false;
-        waveform.stop();        overlay.animate().alpha(0f).setDuration(120).withEndAction(() -> {
-            overlay.setVisibility(View.GONE);
-            if (cancel) host.onCancelled();
-            else host.onReleased();
-        }).start();
+        waveform.stop();
+        overlay.animate().cancel();
+        overlay.setVisibility(View.GONE);
+        if (cancel) host.onCancelled();
+        else host.onReleased();
     }
 
     void reset() {
@@ -134,6 +134,7 @@ final class NativeVoiceCapture {
         active = false;
         cancel = false;
         waveform.stop();
+        overlay.animate().cancel();
         overlay.setVisibility(View.GONE);
         overlay.setAlpha(0f);
     }
@@ -148,7 +149,7 @@ final class NativeVoiceCapture {
 
     private void applyCancelState(boolean cancelled) {
         overlay.setBackground(gradient(cancelled ? RED_MID : BLUE_MID, cancelled ? RED_BOTTOM : BLUE_BOTTOM));
-        title.setText(cancelled ? "松手取消" : "松手发送，上滑取消");
+        title.setText(cancelled ? "松手取消" : "松手转写，上滑取消");
         hint.setText(cancelled ? "已进入取消区" : "正在听…");
         hint.setTextColor(cancelled ? 0xFFFFE1E6 : 0xCCFFFFFF);
     }

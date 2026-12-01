@@ -1,6 +1,7 @@
 .gradle/
 build/
 app/build/
+app/asr/
 local.properties
 *.apk
 hs_err_pid*.log

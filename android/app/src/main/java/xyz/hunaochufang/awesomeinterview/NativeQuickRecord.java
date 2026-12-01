@@ -246,7 +246,8 @@ final class NativeQuickRecord {
 
     void beginTranscription() {
         setBusy(true);
-        status("正在识别语音…", MUTED);
+        if (input != null) input.setEnabled(false);
+        status("正在本机转写…", MUTED);
     }
 
     boolean setTranscript(String text) {
@@ -256,10 +257,11 @@ final class NativeQuickRecord {
         if (parseButton != null) parseButton.setEnabled(true);
         if (micBar != null) micBar.setEnabled(voiceEnabled && SpeechRecognizer.isRecognitionAvailable(activity));
         if (input != null) {
+            input.setEnabled(true);
             input.setText(text);
             input.setSelection(input.getText().length());
         }
-        status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" : "已转写，请核对后解析。",
+        status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" : "已在本机转写，请核对后解析。",
                 text == null || text.isEmpty() ? DANGER : MUTED);
         return true;
     }
@@ -268,6 +270,7 @@ final class NativeQuickRecord {
 
     void showError(String message) {
         setBusy(false);
+        if (input != null) input.setEnabled(true);
         status(message == null || message.isEmpty() ? "解析失败，请重试" : message, DANGER);
     }
 
