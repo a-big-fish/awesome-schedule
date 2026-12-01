@@ -1,32 +1,34 @@
 {
-  "captured_at_china": "2026-12-01 10:40:00",
-  "source_commit": "def1229",
-  "worktree_dirty": false,
+  "captured_at_china": "2026-12-01 11:43:00",
+  "source_commit": "326cfa7",
+  "worktree_dirty": true,
   "app_version": "1.0.0-alpha3",
   "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
   "device": "emulator-5554",
   "android_api": 35,
   "display": "1080x1920 override, 420 dpi (411x731 dp)",
   "apk": "android/app/build/outputs/apk/debug/app-debug.apk",
-  "apk_sha256": "A6F327A5E4713A4D1AE67E7CFD22D87198F5DDDF104CD7F3E6E1F3FFD3F26FD0",
-  "server_origin": "http://10.0.2.2:8878 (只用于其他验收夹具；本轮语音 UI 用 dashboard-home 合成夹具)",
-  "data": "合成首页/日程数据；语音层由 adb 注入的按住/上滑手势触发；不含真实用户数据",
+  "apk_sha256": "ECF6B7F551BFBC99756D8924489EFBAF0F3895A559B256865B4CA75AED785F12",
+  "server_origin": "http://10.0.2.2:8878 (语音夹具) / 百度 ASR 由本机服务端直连验证",
+  "data": "合成首页/日程数据；语音层由 adb 注入手势触发；不含真实用户数据",
   "screens": [
     "01-home-voice.png",
     "02-hold.png",
     "03-cancel.png",
-    "04-release-sheet.png"
+    "05-mic-permission.png"
   ],
   "verified": [
-    "首页/日历底部固定「按住说话」语音条",
-    "长按进入蓝色渐变全屏语音层，原生波形动画，「松手发送，上滑取消」",
-    "上滑超过阈值切换红色取消态，显示「松手取消」",
-    "松手打开快速记录框；当前转写未接入，显示「语音转写接入中」并允许键盘编辑"
+    "首页/日历底部「按住说话，新建日程」入口",
+    "长按进入蓝色渐变全屏语音层，原生波形，「松手发送，上滑取消」",
+    "上滑切换红色取消态「松手取消」；取消不打开记录框",
+    "首次长按请求 RECORD_AUDIO；授权后开始 AudioRecord 16k PCM 录音",
+    "服务端 /api/mobile/v1/speech/transcribe 已用真实百度 Key 跑通合成中文 WAV/PCM，返回「明天下午三点和字节面试。」",
+    "Android 上传 PCM 后把转写写回快速记录框；失败保留可编辑输入"
   ],
   "not_verified": [
-    "百度语音识别、录音上传与 PCM 采集（待 API Key 与服务端代理）",
+    "模拟器无真实麦克风输入，未做真机录音→百度→转写的端到端截图",
+    "手机通过公网服务器使用 ASR（需部署新服务端）",
     "sherpa-onnx 自建识别",
-    "真机长按手感、麦克风权限与录音",
     "离线待解析队列"
   ]
 }

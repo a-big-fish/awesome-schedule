@@ -1,29 +1,39 @@
 # Android 语音记录 UI 验收
 
-2026-12-01，Android 15 API 35 模拟器 `emulator-5554`，1080×1920 / 420 dpi。使用 `dashboard-home` 合成首页；语音层通过 adb 注入的按住/上滑手势触发，不含真实用户数据。
+2026-12-01，Android 15 API 35 模拟器 `emulator-5554`，1080×1920 / 420 dpi。使用 `dashboard-home` 合成首页；语音层通过 adb 注入手势触发，不含真实用户数据。
 
 ## 截图
 
 | 文件 | 检查内容 |
 | --- | --- |
-| 01-home-voice.png | 首页底部白色圆角「按住说话」语音条；不遮挡导航 |
-| 02-hold.png | 长按后全屏蓝色渐变、原生波形、麦克风图标与「松手发送，上滑取消」；导航隐藏 |
-| 03-cancel.png | 上滑超过阈值转红色渐变、显示「松手取消」「已进入取消区」 |
-| 04-release-sheet.png | 正常松手打开快速记录框；转写未接入时显示「语音转写接入中」，可直接编辑并解析 |
+| 01-home-voice.png | 首页底部「按住说话，新建日程」入口 |
+| 02-hold.png | 长按后蓝色渐变、原生波形、「松手发送，上滑取消」；导航隐藏 |
+| 03-cancel.png | 上滑超过阈值转红色渐变、显示「松手取消」 |
+| 05-mic-permission.png | 首次长按请求麦克风权限，提示先授权再按住 |
 
 ## 已核对
 
 - 语音层为原生 View + GradientDrawable + ValueAnimator 波形，无第三方库、无 WebView。
 - 按住时导航隐藏、松手/取消恢复；上滑约 68dp 进入取消区。
-- 松手（非取消）打开 `NativeQuickRecord`；当前不预填文字，因为百度 ASR 尚未接入。
-- 快速记录框已去掉系统 `SpeechRecognizer` 语音条，避免国内手机无服务时的误导；文本输入、解析、确认页保持可用。
+- 首次长按会请求 `RECORD_AUDIO`；授权后 `PcmRecorder` 使用 `AudioRecord` 录 16 kHz/16-bit/单声道 PCM，松手停止并上传。
+- 服务端新增 `POST /api/mobile/v1/speech/transcribe`，带登录/CSRF，把 PCM 交给百度一句话识别大模型；真实百度 Key 已用合成中文 WAV/PCM 验证返回「明天下午三点和字节面试。」。
+- 快速记录框去掉系统 `SpeechRecognizer` 语音条；文本输入、解析、确认页保持可用。
+- 转写结果写回输入框，失败显示可读错误并保留编辑。
 
 ## 未验收
 
-- 真实录音、PCM 16k 采集、上传与百度一句话识别；需要服务端 `.env` 中的百度 API Key 或 Access Token。
-- sherpa-onnx 自建识别。
-- 真机长按触感、权限、弱网/取消时序。
+- 模拟器没有真实麦克风输入，未做真机录音→上传→百度→转写的端到端截图；需在手机上验收。
+- 手机通过公网服务器使用 ASR 需要先部署这版服务端；当前手机 APK 连 `schedule.hunaochufang.xyz`。
+- sherpa-onnx 自建识别、离线待解析队列未开始。
 
-## 下一步接入
+## 配置
 
-服务端代理 `POST /api/mobile/v1/speech/transcribe`，Android 上传 16k/16-bit/单声道 PCM；服务端 Base64 后调用百度一句话识别大模型，返回 `{text}`。Key 不进入 APK。
+服务端 `.env`：
+
+```env
+BAIDU_API_KEY=...
+BAIDU_SECRET_KEY=...
+BAIDU_ASR_MODEL=qianfan-asr-v1
+```
+
+Key 不进 APK、不提交 Git；服务端用短期缓存的 Access Token 调百度。

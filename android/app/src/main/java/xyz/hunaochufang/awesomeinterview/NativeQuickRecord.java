@@ -243,6 +243,24 @@ final class NativeQuickRecord {
         if (value) status("正在解析，请稍候…", MUTED);
     }
 
+    void beginTranscription() {
+        setBusy(true);
+        status("正在识别语音…", MUTED);
+    }
+
+    void setTranscript(String text) {
+        if (dialog == null || !dialog.isShowing()) return;
+        busy = false;
+        if (parseButton != null) parseButton.setEnabled(true);
+        if (micBar != null) micBar.setEnabled(voiceEnabled && SpeechRecognizer.isRecognitionAvailable(activity));
+        if (input != null) {
+            input.setText(text);
+            input.setSelection(input.getText().length());
+        }
+        status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" : "已转写，请核对后解析。",
+                text == null || text.isEmpty() ? DANGER : MUTED);
+    }
+
     void showError(String message) {
         setBusy(false);
         status(message == null || message.isEmpty() ? "解析失败，请重试" : message, DANGER);

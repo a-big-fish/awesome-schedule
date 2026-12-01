@@ -65,10 +65,13 @@ public final class MainActivity extends Activity {
     private static final int PAGE_IMAGE_REQUEST = 14;
     private static final int EXPORT_PDF_REQUEST = 15;
     private static final int NATIVE_UPLOAD_REQUEST = 16;
+    private static final int VOICE_MIC_REQUEST = 22;
 
     private NativeQuickRecord quickRecord;
     private LinearLayout voiceEntry;
     private NativeVoiceCapture voiceCapture;
+    private final PcmRecorder pcmRecorder = new PcmRecorder();
+    private byte[] pendingVoiceAudio;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService localWrites = Executors.newSingleThreadExecutor();
     private final Object nativeStateLock = new Object();
@@ -320,7 +323,7 @@ public final class MainActivity extends Activity {
         voiceIcon.setImageResource(R.drawable.ic_mic);
         voiceEntry.addView(voiceIcon, new LinearLayout.LayoutParams(dp(22), dp(22)));
         TextView voiceLabel = new TextView(this);
-        voiceLabel.setText("按住说话");
+        voiceLabel.setText("按住说话，新建日程");
         voiceLabel.setTextSize(16);
         voiceLabel.setTextColor(Color.rgb(0, 122, 127));
         voiceLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -334,9 +337,18 @@ public final class MainActivity extends Activity {
         voiceCapture = new NativeVoiceCapture(this, content, new NativeVoiceCapture.Host() {
             @Override public void onReleased() {
                 navigation.setVisibility(View.VISIBLE);
-                openQuickRecord("", "语音转写接入中；可以先用键盘输入，或稍后重试。");
+                byte[] audio = pendingVoiceAudio;
+                pendingVoiceAudio = null;
+                if (audio == null || audio.length == 0) {
+                    openQuickRecord("", "没有录到声音；可以重试或直接输入。");
+                    return;
+                }
+                openQuickRecord("", "正在识别语音…");
+                if (quickRecord != null) quickRecord.beginTranscription();
+                transcribeVoice(audio);
             }
             @Override public void onCancelled() {
+                pendingVoiceAudio = null;
                 navigation.setVisibility(View.VISIBLE);
                 Toast.makeText(MainActivity.this, "已取消语音输入", Toast.LENGTH_SHORT).show();
             }
@@ -344,6 +356,15 @@ public final class MainActivity extends Activity {
         voiceEntry.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, VOICE_MIC_REQUEST);
+                        Toast.makeText(this, "请允许麦克风权限后再按住说话", Toast.LENGTH_SHORT).show();
+                        return true;
+                    }
+                    if (!pcmRecorder.start()) {
+                        Toast.makeText(this, "无法开始录音，请检查麦克风", Toast.LENGTH_SHORT).show();
+                        return true;
+                    }
                     navigation.setVisibility(View.GONE);
                     voiceCapture.begin(event.getRawY());
                     return true;
@@ -351,8 +372,14 @@ public final class MainActivity extends Activity {
                     voiceCapture.move(event.getRawY());
                     return true;
                 case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
+                    pendingVoiceAudio = pcmRecorder.stop();
                     voiceCapture.finish();
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    pcmRecorder.cancel();
+                    pendingVoiceAudio = null;
+                    voiceCapture.reset();
+                    navigation.setVisibility(View.VISIBLE);
                     return true;
                 default:
                     return false;
@@ -869,6 +896,59 @@ public final class MainActivity extends Activity {
         if (quickRecord != null) quickRecord.dismissNow();
         quickRecord = new NativeQuickRecord(this, this::interpretText, false);
         quickRecord.show(text, notice);
+    }
+
+    private void transcribeVoice(byte[] pcm) {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        if (cookie == null || cookie.isEmpty()) {
+            if (quickRecord != null) quickRecord.showError("请先登录后再使用语音");
+            return;
+        }
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                String csrf = currentCsrf(cookie);
+                if (csrf == null) throw new IllegalStateException("登录已过期");
+                connection = (HttpURLConnection) new URL(ORIGIN + "/api/mobile/v1/speech/transcribe").openConnection();
+                connection.setRequestMethod("POST");
+                connection.setRequestProperty("Cookie", cookie);
+                connection.setRequestProperty("X-CSRF-Token", csrf);
+                connection.setRequestProperty("X-Awesome-Client", "android");
+                connection.setRequestProperty("Content-Type", "application/octet-stream");
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(30000);
+                connection.setDoOutput(true);
+                connection.setFixedLengthStreamingMode(pcm.length);
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write(pcm);
+                }
+                int status = connection.getResponseCode();
+                if (status == 401 || status == 403 || status == 303) {
+                    throw new IllegalStateException("登录已过期，请重新登录");
+                }
+                if (status != 200) {
+                    String detail = "";
+                    try { detail = new JSONObject(readResponse(connection.getErrorStream())).optString("detail", ""); }
+                    catch (Exception ignored) { }
+                    throw new IllegalStateException(detail.isEmpty()
+                            ? (status == 413 ? "录音太长，请控制在 60 秒以内" : "语音识别失败，请重试或改用键盘")
+                            : detail);
+                }
+                JSONObject result = new JSONObject(readResponse(connection.getInputStream()));
+                String text = result.optString("text", "").trim();
+                runOnUiThread(() -> {
+                    if (quickRecord != null) quickRecord.setTranscript(text);
+                });
+            } catch (Exception error) {
+                String message = error.getMessage();
+                runOnUiThread(() -> {
+                    if (quickRecord != null) quickRecord.showError(message == null
+                            ? "语音识别失败，请重试或改用键盘" : message);
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
     }
 
     private void interpretText(String text) {
@@ -2207,6 +2287,11 @@ public final class MainActivity extends Activity {
         }
         if (request == NativeQuickRecord.REQUEST_MIC && quickRecord != null) {
             quickRecord.onPermissionResult(results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED);
+        }
+        if (request == VOICE_MIC_REQUEST) {
+            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            Toast.makeText(this, granted ? "麦克风权限已开启，请再次按住说话" : "未开启麦克风权限，无法使用语音",
+                    Toast.LENGTH_SHORT).show();
         }
     }
 
