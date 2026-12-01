@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-01",
+  "time_zone": "Asia/Shanghai",
+  "feature_commit": "dc9b78b",
+  "device": "emulator-5554",
+  "android_api": 35,
+  "test_abi": "x86_64",
+  "data": "本地合成账号与 Zipformer 发布包自带的 test_wavs/0.wav，未使用真实用户资料",
+  "network_during_transcription": "模拟器 Wi-Fi 和移动数据均关闭",
+  "release_to_transcript_ms": 480,
+  "checks": [
+    "通过模拟器麦克风注入中英混合音频后，本机转写结果出现在可编辑输入框",
+    "上滑取消返回首页",
+    "静音提示后可以键盘输入"
+  ],
+  "screenshots": [
+    "01-press-to-talk.png",
+    "02-offline-transcript.png",
+    "03-silence-recovery.png"
+  ],
+  "arm64_apk": {
+    "path": "dist/android/awesome-schedule-offline-asr-arm64.apk",
+    "signing": "debug",
+    "version_code": 1275,
+    "size_bytes": 81778352,
+    "sha256": "e91bca0b900ea03034754d7a5cdd36a4cb93c7458487bdf8a8cfafc2b80bf047"
+  }
+}
