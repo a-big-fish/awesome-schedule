@@ -60,6 +60,76 @@ def test_time_without_date_defaults_to_today_and_asks_for_confirmation():
     assert any("未说明日期" in warning and "今天" in warning for warning in draft.warnings)
 
 
+def test_noon_in_spoken_range_is_same_day_and_detects_meeting():
+    draft = _draft("明天早上十点到十二点我需要开个会")
+    assert (draft.start_at, draft.end_at) == (_weekday(1, 10), _weekday(1, 12))
+    assert draft.event_type == "meeting"
+    assert draft.title == "会议"
+    assert not draft.missing_fields
+
+
+def test_explicit_overnight_and_unconfirmed_end_time():
+    explicit = _draft("今晚十一点到明天凌晨一点开会")
+    assert (explicit.start_at, explicit.end_at) == (_weekday(0, 23), _weekday(1, 1))
+    assert not explicit.missing_fields
+    relative = _draft("明晚十一点到次日凌晨一点开会")
+    assert (relative.start_at, relative.end_at) == (_weekday(1, 23), _weekday(2, 1))
+    ambiguous = _draft("明天十点到八点开会")
+    assert ambiguous.start_at == _weekday(1, 10)
+    assert ambiguous.end_at is None
+    assert ambiguous.missing_fields == ["end_at"]
+
+
+def test_invalid_clock_time_is_not_rounded_to_another_time():
+    draft = _draft("明天十点到25:30开会")
+    assert draft.start_at == _weekday(1, 10)
+    assert draft.end_at is None
+    assert "end_at" in draft.missing_fields
+
+
+def test_ambiguous_range_calls_model_and_rejects_implicit_overnight():
+    import json
+
+    class Provider:
+        name = "test"
+        called = False
+
+        async def stream(self, messages):
+            self.called = True
+            yield json.dumps({
+                "title": "会议", "event_type": "meeting", "source_text": "会议",
+                "start_at": _weekday(1, 10).isoformat(), "end_at": _weekday(2, 8).isoformat(),
+            })
+
+    provider = Provider()
+    request = EventInterpretRequest(text="明天十点到八点开会", now=NOW)
+    result = asyncio.run(EventInterpretService().interpret(request, provider))
+    assert provider.called
+    assert result.engine == "rules"
+    assert result.draft.end_at is None
+    assert "end_at" in result.draft.missing_fields
+
+
+def test_model_can_resolve_explicit_correction_with_multiple_times():
+    import json
+
+    class Provider:
+        name = "test"
+
+        async def stream(self, messages):
+            yield json.dumps({
+                "title": "会议", "event_type": "meeting", "source_text": "会议",
+                "start_at": _weekday(1, 15).isoformat(), "end_at": _weekday(1, 16).isoformat(),
+            })
+
+    text = "明天十点到十一点开会，不对，改到下午三点到四点"
+    request = EventInterpretRequest(text=text, now=NOW)
+    result = asyncio.run(EventInterpretService().interpret(request, Provider()))
+    assert result.engine == "llm"
+    assert result.draft.source_text == text
+    assert (result.draft.start_at, result.draft.end_at) == (_weekday(1, 15), _weekday(1, 16))
+
+
 def test_rules_parse_range_meeting_and_repeat():
     meeting = _draft("下周三上午十点开会到十一点")
     assert meeting.event_type == "meeting"

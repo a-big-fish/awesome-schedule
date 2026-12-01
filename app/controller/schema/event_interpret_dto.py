@@ -71,8 +71,12 @@ class EventDraft(BaseModel):
             ZoneInfo(self.timezone)
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError("请提供有效时区") from exc
-        if (self.start_at is None) != (self.end_at is None):
-            raise ValueError("开始和结束时间必须同时存在或同时缺失")
+        if self.end_at is not None and self.start_at is None:
+            raise ValueError("结束时间需要开始时间")
+        if self.start_at is not None and self.end_at is None and "end_at" not in self.missing_fields:
+            raise ValueError("未确定的结束时间需要标记待确认")
+        if self.start_at is not None and self.start_at.utcoffset() is None:
+            raise ValueError("开始时间必须带时区")
         if self.start_at is not None and self.end_at is not None:
             if self.start_at.tzinfo is None or self.end_at.tzinfo is None:
                 raise ValueError("开始和结束时间必须带时区")

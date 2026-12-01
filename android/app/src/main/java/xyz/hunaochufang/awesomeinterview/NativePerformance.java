@@ -28,9 +28,18 @@ final class NativePerformance {
     NativePerformance(String origin) {this.origin = origin;}
 
     synchronized void record(String node, String metric, long started, int status) {
-        if (samples.size() == 100) samples.removeFirst();
-        samples.addLast(NativeWorkspace.object("node", node, "metric", metric, "status", status,
+        add(NativeWorkspace.object("node", node, "metric", metric, "status", status,
                 "duration", Math.min(120_000, SystemClock.elapsedRealtime() - started)));
+    }
+
+    synchronized void recordDraftCorrection(String node, int mask) {
+        add(NativeWorkspace.object("node", node, "metric", "draft_correction", "status", 200,
+                "duration", 0, "correction_mask", mask));
+    }
+
+    private void add(JSONObject sample) {
+        if (samples.size() == 100) samples.removeFirst();
+        samples.addLast(sample);
     }
 
     synchronized void flush(String cookie, String csrf) {

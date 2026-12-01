@@ -9,7 +9,7 @@ from pathlib import Path
 from queue import Empty, Full, Queue
 from threading import Event, Thread
 
-from app.core.performance import METRIC_LABELS, NODE_LABELS, CHANNEL_LABELS
+from app.core.performance import CHANNEL_LABELS, DRAFT_CORRECTION, DRAFT_CORRECTION_FIELDS, METRIC_LABELS, NODE_LABELS
 
 logger = logging.getLogger(__name__)
 
@@ -171,7 +171,8 @@ class PerformanceService:
                   "write_failures": self.write_failures, "queued": self.queue.qsize(),
                   "written": self.written, "persisted": None,
                   "hours": hours, "channel": channel, "channels": [], "groups": [], "trend": [], "slow": [],
-                  "server_count": 0, "browser_count": 0, "errors": 0, "longtasks": 0}
+                  "server_count": 0, "browser_count": 0, "errors": 0, "longtasks": 0,
+                  "draft_corrections": []}
         if not self.enabled:
             return result
         try:
@@ -199,7 +200,14 @@ class PerformanceService:
             rows = [row for row in rows if row[6] == channel]
         buckets = [defaultdict(list) for _ in range(24)]
         slow = []
+        corrections = defaultdict(lambda: {"saved": 0, **dict.fromkeys(DRAFT_CORRECTION_FIELDS, 0)})
         for received, node, source, metric, duration, status, client_channel in rows:
+            if metric == DRAFT_CORRECTION:
+                counts = corrections[node]
+                counts["saved"] += 1
+                for name, bit in DRAFT_CORRECTION_FIELDS.items():
+                    counts[name] += bool(int(duration) & bit)
+                continue
             groups[(node, source, metric, client_channel)].append((duration, status))
             if metric == "request":
                 result[f"{source}_count"] += 1
@@ -225,6 +233,9 @@ class PerformanceService:
                                      "max": round(max(durations), 1),
                                      "errors": sum(status == 0 or status >= 400 for _, status in values)})
         result["groups"].sort(key=lambda row: row["p95"], reverse=True)
+        result["draft_corrections"] = [
+            {"node": NODE_LABELS[node], **counts} for node, counts in corrections.items()
+        ]
         result["trend"] = [{"received": now - hours * 3600 + index * hours * 150,
                             "server": percentile(bucket["server"], .95),
                             "browser": percentile(bucket["browser"], .95),

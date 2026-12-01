@@ -37,6 +37,7 @@ import java.util.Locale;
 
 /** Bottom-sheet quick capture with system speech recognition and a confirmation form. */
 final class NativeQuickRecord {
+    static final String SPEECH_EXAMPLE = "明天上午十点到中午十二点，开项目周会";
     interface Host { void interpret(String text); }
 
     static final int REQUEST_MIC = 21;
@@ -124,7 +125,7 @@ final class NativeQuickRecord {
         header.addView(close, new LinearLayout.LayoutParams(-2, dp(40)));
         sheet.addView(header);
 
-        TextView subtitle = text("说一句话，或直接输入。解析后先核对，再保存。", 13, false);
+        TextView subtitle = text("可以说出日期、起止时间和事项，也可以直接输入。", 13, false);
         subtitle.setTextColor(MUTED);
         subtitle.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
@@ -132,7 +133,7 @@ final class NativeQuickRecord {
         sheet.addView(subtitle, subtitleParams);
 
         input = new EditText(activity);
-        input.setHint("例如：明天下午三点和字节面试，地点望京，提前半小时提醒");
+        input.setHint("例如：" + SPEECH_EXAMPLE);
         input.setTextSize(15);
         input.setTextColor(INK);
         input.setHintTextColor(Color.rgb(145, 158, 168));

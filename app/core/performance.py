@@ -59,7 +59,10 @@ METRIC_LABELS = {
     "resume_review_total": "简历优化单模型整体耗时", "resume_practice_total": "简历练习完整回复",
     "pdf_extract": "PDF 文本提取", "pdf_render": "PDF 排版生成", "markdown_render": "Markdown 导出生成",
 }
-CLIENT_METRICS = {"request", "ttfb", "load", "lcp", "longtask", "cache_render", "speech_result", "draft_result"}
+DRAFT_CORRECTION = "draft_correction"
+DRAFT_CORRECTION_FIELDS = {"start_at": 1, "end_at": 2, "event_type": 4}
+CLIENT_METRICS = {"request", "ttfb", "load", "lcp", "longtask", "cache_render",
+                  "speech_result", "draft_result", DRAFT_CORRECTION}
 
 CHANNEL_LABELS = {"web": "Web 网页", "windows": "Windows 应用", "android": "Android App", "unknown": "历史未分类"}
 

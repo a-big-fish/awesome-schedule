@@ -97,6 +97,12 @@
       ['节点', '指标', '采集端', '样本', 'P50', 'P95', 'P99', '最大', '错误'],
       data.groups.filter(row => row.channel === 'android' && voiceMetrics.has(row.metric))
         .map(row => [row.node, row.metric_label, sourceName(row), ...counts(row)]));
+    table(panel.querySelector('[data-draft-corrections]'),
+      ['输入方式', '已保存草稿', '开始时间', '结束时间', '类型'],
+      (data.draft_corrections ?? []).map(row => {
+        const ratio = key => `${(100 * row[key] / row.saved).toFixed(1)}%（${row[key]}）`;
+        return [row.node, row.saved, ratio('start_at'), ratio('end_at'), ratio('event_type')];
+      }));
     table(panel.querySelector('[data-performance-requests]'), columns, requests.map(values));
     table(panel.querySelector('[data-performance-phases]'),
       ['渠道', '节点', '阶段', '样本', 'P50', 'P95', 'P99', '最大', '错误'], data.groups.filter(row => row.source === 'server' && row.metric !== 'request')

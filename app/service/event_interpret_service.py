@@ -38,7 +38,7 @@ _DATE_PATTERNS = (
 _TIME_RE = re.compile(
     r"(?:(上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|夜里|今晚|明晚)\s*)?"
     r"(\d{1,2}|[一二三四五六七八九十两]{1,3})\s*(?:点|时)\s*"
-    r"(?:(半)|(\d{1,2})\s*分?)?"
+    r"(?:(半)|([零〇一二三四五六七八九十两]{1,3}|\d{1,2})\s*分?)?"
 )
 _COLON_RE = re.compile(
     r"(?:(上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|夜里|今晚|明晚)\s*)?"
@@ -54,6 +54,8 @@ _REMINDER_RE = re.compile(r"提前\s*(半\s*小时|(\d+)\s*(分钟|分|小时|�
 _LOCATION_RE = re.compile(r"(?:地点|地址|位于|(?<![现正])在)\s*[:：]?\s*([^，,。；;\n]+)")
 _REPEAT_RE = re.compile(r"每\s*(?:周|星期|礼拜)\s*([一二三四五六日天])")
 _RANGE_RE = re.compile(r"到|至|[-—~～]")
+_NEXT_DAY_RE = re.compile(r"次日|第二天|隔天")
+_REVISION_RE = re.compile(r"改(?:到|成|为)|推迟到|提前到|不对|说错|不是.{0,24}是")
 
 
 def _number(token: str) -> int:
@@ -74,11 +76,10 @@ def _number(token: str) -> int:
 
 
 def _expand_time_ranges(text: str) -> str:
-    """Normalize '下午三到四点' to '下午三点到下午四点' before time extraction."""
+    """Restore a spoken range's omitted 点 without assigning either endpoint a period."""
     def replace(match: re.Match) -> str:
         first_period, first, separator, second_period, second = match.groups()
-        period = first_period or second_period or ""
-        return f"{period}{first}点{separator}{second_period or period}{second}点"
+        return f"{first_period or ''}{first}点{separator}{second_period or ''}{second}点"
 
     return _RANGE_TIME_RE.sub(replace, text)
 
@@ -148,7 +149,7 @@ def _parse_times(text: str) -> list[tuple[int, int, int, str]]:
     for match in _TIME_RE.finditer(text):
         period = match.group(1)
         hour = _number(match.group(2))
-        minute = 30 if match.group(3) else int(match.group(4) or 0)
+        minute = 30 if match.group(3) else _number(match.group(4)) if match.group(4) else 0
         found.append((match.start(), match.end(), _clock_minutes(period, hour, minute), match.group(0)))
     found.sort(key=lambda item: item[0])
     deduped: list[tuple[int, int, int, str]] = []
@@ -160,14 +161,12 @@ def _parse_times(text: str) -> list[tuple[int, int, int, str]]:
 
 
 def _clock_minutes(period: str | None, hour: int, minute: int) -> int:
-    hour = max(0, min(23, hour))
-    minute = max(0, min(59, minute))
+    if not 0 <= hour <= 23 or not 0 <= minute <= 59:
+        return -1
     if period in _PM_PERIODS and hour < 12:
         hour += 12
     elif period == "中午" and hour < 12:
         hour += 12
-    elif period in {"上午", "早上", "早晨"} and hour == 12:
-        hour = 0
     elif period == "凌晨" and hour == 12:
         hour = 0
     return hour * 60 + minute
@@ -178,7 +177,7 @@ def _infer_type(text: str) -> str:
         return "interview"
     if re.search(r"笔试|考试", text):
         return "exam"
-    if re.search(r"开会|会议|例会|周会|评审", text):
+    if re.search(r"开\s*(?:一?个|一场|一次)?\s*会|会议|例会|周会|评审", text):
         return "meeting"
     if re.search(r"上课|课程|培训", text):
         return "course"
@@ -215,13 +214,61 @@ class EventInterpretService:
             return fallback
         started = perf_counter()
         try:
-            draft = await asyncio.wait_for(self._model_draft(request, provider, now, zone), timeout=8)
+            draft = await asyncio.wait_for(self._model_draft(request, provider, now, zone), timeout=4)
+            draft = self._review_model_times(draft, fallback.draft, request, zone)
             result, metric = EventInterpretResponse(engine="llm", draft=draft), "event_llm"
         except Exception:
             result, metric = fallback, "event_llm_fallback"
         if timings := request_timings.get():
             timings.add(metric, (perf_counter() - started) * 1000)
         return result
+
+    @staticmethod
+    def _review_model_times(draft: EventDraft, rules: EventDraft,
+                            request: EventInterpretRequest, zone: ZoneInfo) -> EventDraft:
+        # The model can suggest wording and time choices, but a guessed date must
+        # not silently turn a vague end time into an overnight event.
+        if draft.timezone != request.timezone:
+            raise ValueError("model changed the requested timezone")
+        pending = list(draft.missing_fields)
+        warnings = list(draft.warnings)
+        start_at, end_at, date_only = draft.start_at, draft.end_at, draft.date_only
+        has_clock = any(clock[2] >= 0 for clock in _parse_times(request.text))
+        if not has_clock:
+            # Keep the stated date and provisional workday boundaries, if any.
+            start_at, end_at, date_only = rules.start_at, rules.end_at, rules.date_only
+            if "time" not in pending:
+                pending.insert(0, "time")
+            warnings.extend(message for message in rules.assumptions if message not in warnings)
+        if draft.start_at is not None and draft.end_at is not None:
+            start_day, end_day = (value.astimezone(zone).date()
+                                  for value in (draft.start_at, draft.end_at))
+            if (rules.start_at is not None and "date" not in rules.missing_fields
+                    and not _REVISION_RE.search(request.text) and start_day != rules.start_at.date()
+                    and has_clock):
+                raise ValueError("model changed an explicit date")
+            if ("end_at" in rules.missing_fields and "time" not in rules.missing_fields
+                    and rules.start_at != draft.start_at):
+                raise ValueError("model changed a confirmed start time")
+            verified_overnight = (rules.start_at is not None and rules.end_at is not None
+                                  and rules.start_at.date() != rules.end_at.date()
+                                  and rules.start_at.date() == start_day and rules.end_at.date() == end_day)
+            if start_day != end_day and not verified_overnight:
+                raise ValueError("model proposed an unverified overnight event")
+        if start_at is None and rules.start_at is not None:
+            start_at, end_at, date_only = rules.start_at, rules.end_at, rules.date_only
+            if "time" in rules.missing_fields and "time" not in pending:
+                pending.insert(0, "time")
+        for field in ("date", "end_at"):
+            if field in rules.missing_fields and field not in pending:
+                pending.insert(0, field)
+        if "end_at" in rules.missing_fields and "结束时间不明确，请确认结束时间" not in warnings:
+            warnings.insert(0, "结束时间不明确，请确认结束时间")
+        return EventDraft.model_validate({
+            **draft.model_dump(), "source_text": request.text,
+            "start_at": start_at, "end_at": end_at, "date_only": date_only,
+            "missing_fields": pending[:10], "warnings": warnings[:10],
+        })
 
     @staticmethod
     def _effective_now(request: EventInterpretRequest, zone: ZoneInfo) -> datetime:
@@ -237,8 +284,16 @@ class EventInterpretService:
     def _rules(self, request: EventInterpretRequest, now: datetime, zone: ZoneInfo) -> EventDraft:
         text = _expand_time_ranges(request.text.strip())
         today = now.date()
-        parsed_date, date_phrases = _parse_date(text, today)
         times = _parse_times(text)
+        gap = text[times[0][1]:times[1][0]] if len(times) >= 2 else ""
+        is_range = bool(_RANGE_RE.search(gap))
+        stated_end_day, end_phrases = _parse_date(gap, today) if is_range else (None, [])
+        relative_end = is_range and bool(_NEXT_DAY_RE.search(gap))
+        date_source = text[:times[0][1]] if stated_end_day or relative_end else text
+        parsed_date, date_phrases = _parse_date(date_source, today)
+        date_phrases.extend(end_phrases)
+        if relative_end:
+            date_phrases.extend(_NEXT_DAY_RE.findall(gap))
         type_value = _infer_type(text)
         priority = _infer_priority(text)
         assumptions: list[str] = []
@@ -302,20 +357,36 @@ class EventInterpretService:
             start_at = datetime.combine(parsed_date, self._work_time(request.workday_start), tzinfo=zone)
             end_at = datetime.combine(parsed_date, self._work_time(request.workday_end), tzinfo=zone)
             assumptions.append("未说明具体时间，暂用账号工作时段")
+        elif times[0][2] < 0:
+            missing.append("time")
+            warnings.append("开始时间无效，请重新选择")
         else:
             first = times[0]
             start_minutes = first[2]
-            if len(times) > 1 and _RANGE_RE.search(text[first[1]:times[1][0]]):
-                end_minutes = times[1][2]
-            else:
-                end_minutes = start_minutes + 60
-                assumptions.append("未说明结束时间，按开始后 1 小时")
             start_at = datetime.combine(parsed_date, self._minutes_time(start_minutes), tzinfo=zone)
-            end_at = datetime.combine(parsed_date, self._minutes_time(end_minutes), tzinfo=zone)
-            if end_at <= start_at:
-                end_at += timedelta(days=1)
-                warnings.append("结束时间早于开始时间，已按次日处理")
-            if repeat_days and start_at.date() != end_at.date():
+            if len(times) > 2 or (len(times) == 2 and not is_range) or _REVISION_RE.search(text):
+                missing.append("time")
+                warnings.append("检测到多个时间或改口，请核对起止时间")
+            if is_range:
+                second = times[1]
+                end_minutes = second[2]
+                start_period = next((period for period in _PERIODS if first[3].startswith(period)), None)
+                end_has_period = second[3].startswith(_PERIODS)
+                if (not end_has_period and not (stated_end_day or relative_end)
+                        and 0 <= end_minutes < 12 * 60):
+                    hour, minute = divmod(end_minutes, 60)
+                    end_minutes = _clock_minutes(start_period, hour, minute)
+                end_day = stated_end_day or (parsed_date + timedelta(days=1) if relative_end else parsed_date)
+                candidate = datetime.combine(end_day, self._minutes_time(end_minutes), tzinfo=zone)
+                if end_minutes < 0 or candidate <= start_at or candidate - start_at > timedelta(days=31):
+                    missing.append("end_at")
+                    warnings.append("结束时间不明确，请确认结束时间")
+                else:
+                    end_at = candidate
+            else:
+                end_at = start_at + timedelta(hours=1)
+                assumptions.append("未说明结束时间，按开始后 1 小时")
+            if repeat_days and end_at is not None and start_at.date() != end_at.date():
                 repeat_days = []
                 warnings.append("重复任务必须使用单日内的起止时间，已取消重复")
             if start_at < now:
@@ -396,7 +467,7 @@ class EventInterpretService:
         value = re.sub(r"\s*[到至]\s*", " ", value)
         value = re.sub(r"[，,、；;：:]+", " ", value)
         value = re.sub(r"^[\s，,。；;：:、和跟与去在参加安排有个一个]+", "", value)
-        value = re.sub(r"^(?:需要|要|准备|安排)\s*(?:开|举行|进行)\s*(?:一场|一个|个)?\s*(?:会|会议)?\s*[。.!！?？]?\s*$", "", value)
+        value = re.sub(r"^(?:我\s*)?(?:需要|要|准备|安排)\s*(?:开|举行|进行)\s*(?:一场|一个|个)?\s*(?:会|会议)?\s*[。.!！?？]?\s*$", "", value)
         value = re.sub(r"^(?:开|举行|进行)\s*(?:一场|一个)\s*(?:会|会议)\s*[。.!！?？]?\s*$", "", value)
         value = re.sub(r"[\s，,。；;：:、]+$", "", value)
         value = re.sub(r"\s+", " ", value).strip()

@@ -29,7 +29,10 @@ async def collect(request: Request):
     except ValidationError as exc:
         # Validation details may echo client input. Return only a fixed message.
         raise HTTPException(status_code=422, detail="性能样本格式无效") from exc
+    channel = channel_for_request(request)
     for sample in batch.samples:
-        service.record(sample.node, "browser", sample.metric, sample.duration, sample.status,
-                       channel=channel_for_request(request))
+        if sample.correction_mask is not None and channel != "android":
+            continue
+        value = sample.duration if sample.correction_mask is None else sample.correction_mask
+        service.record(sample.node, "browser", sample.metric, value, sample.status, channel=channel)
     return Response(status_code=204)

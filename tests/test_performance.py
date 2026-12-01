@@ -185,6 +185,12 @@ def test_performance_ingestion_permissions_validation_and_no_self_collection(tmp
         assert client.post("/my-schedule/telemetry", data={"csrf_token": csrf, "payload": payload}).status_code == 204
         assert client.post("/my-schedule/telemetry", data={"csrf_token": csrf, "payload": payload},
                            headers={"User-Agent": "Chrome AwesomeInterview/Android"}).status_code == 204
+        corrections = json.dumps({"samples": [
+            {"node": "voice_interpret", "metric": "draft_correction", "duration": 0, "correction_mask": 0},
+            {"node": "voice_interpret", "metric": "draft_correction", "duration": 0, "correction_mask": 5},
+        ]})
+        assert client.post("/my-schedule/telemetry", data={"csrf_token": csrf, "payload": corrections},
+                           headers={"X-Awesome-Client": "android"}).status_code == 204
         invalid = json.dumps({"samples": [{"node": "/secret-account", "metric": "request", "duration": 10}]})
         response = client.post("/my-schedule/telemetry", data={"csrf_token": csrf, "payload": invalid})
         assert response.status_code == 422 and "secret-account" not in response.text
@@ -204,6 +210,10 @@ def test_performance_ingestion_permissions_validation_and_no_self_collection(tmp
     assert any(row["channel"] == "android" and row["source"] == "browser" for row in stored["groups"])
     assert any(row["source"] == "browser" and row["p95"] == 1234.5 for row in stored["groups"])
     assert all(row["node"] not in {"admin", "telemetry"} for row in stored["groups"])
+    assert not any(row["metric"] == "draft_correction" for row in stored["groups"])
+    assert stored["draft_corrections"] == [
+        {"node": "语音转写生成日程", "saved": 2, "start_at": 1, "end_at": 0, "event_type": 1}
+    ]
     assert ordinary.email not in json.dumps(stored) and ordinary.id not in json.dumps(stored)
 
 

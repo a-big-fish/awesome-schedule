@@ -142,6 +142,28 @@ final class NativeEventScreen extends ScrollView {
         }
     }
 
+    int correctionMask(JSONObject payload) {
+        if (interpretation == null || payload == null) return -1;
+        int mask = sameTime("start_at", payload) ? 0 : 1;
+        if (!sameTime("end_at", payload)) mask |= 2;
+        if (!interpretation.optString("event_type", "personal").equals(payload.optString("event_type"))) mask |= 4;
+        return mask;
+    }
+
+    String interpretationNode() {
+        return interpretation == null ? "event_interpret"
+                : interpretation.optString("capture_node", "event_interpret");
+    }
+
+    private boolean sameTime(String key, JSONObject payload) {
+        try {
+            return OffsetDateTime.parse(interpretation.getString(key))
+                    .isEqual(OffsetDateTime.parse(payload.getString(key)));
+        } catch (org.json.JSONException | java.time.DateTimeException error) {
+            return false;
+        }
+    }
+
     void applyParsed(JSONObject value, String rawText) {
         interpretation = null;
         interpretationSource = null;
@@ -257,7 +279,7 @@ final class NativeEventScreen extends ScrollView {
         if (interpretation != null && interpretation.optJSONArray("missing_fields") != null
                 && interpretation.optJSONArray("missing_fields").length() > 0) {
             reviewBox = new CheckBox(getContext());
-            reviewBox.setText("我已核对并补充解析结果");
+            reviewBox.setText("我已确认待核对的字段");
             reviewBox.setTextSize(14);
             reviewBox.setMinHeight(dp(48));
             reviewBox.setPadding(0, dp(6), 0, 0);
@@ -482,16 +504,20 @@ final class NativeEventScreen extends ScrollView {
         TextView badge = text("快速记录", 12, true);
         badge.setTextColor(Color.rgb(0, 122, 127));
         top.addView(badge, new LinearLayout.LayoutParams(0, -2, 1));
-        int confidence = (int) Math.round(interpretation.optDouble("confidence", 0) * 100);
-        String missing = labels(interpretation.optJSONArray("missing_fields"));
-        TextView score = text(missing.isEmpty() ? "可信度 " + confidence + "%" : "需补充 " + missing, 12, false);
-        score.setTextColor(missing.isEmpty() ? Color.rgb(97, 115, 131) : Color.rgb(174, 45, 64));
-        top.addView(score, new LinearLayout.LayoutParams(-2, -2));
+        JSONArray fields = interpretation.optJSONArray("missing_fields");
+        String missing = labels(fields);
+        TextView review = text(missing.isEmpty() ? "待核对" : "请确认 " + missing, 12, false);
+        review.setTextColor(missing.isEmpty() ? Color.rgb(97, 115, 131) : Color.rgb(174, 45, 64));
+        top.addView(review, new LinearLayout.LayoutParams(-2, -2));
         card.addView(top);
 
         int typeIndex = 0;
         for (int i = 0; i < VALUES.length; i++) if (VALUES[i].equals(interpretation.optString("event_type"))) typeIndex = i;
-        TextView summary = text(TYPES[typeIndex] + " · " + displayDate(start) + " — " + displayDate(end), 15, true);
+        boolean timePending = lines(fields).contains("time");
+        String startText = timePending && interpretation.isNull("start_at") ? "开始时间待确认" : displayDate(start);
+        String endText = interpretation.isNull("end_at") || lines(fields).contains("end_at")
+                ? "结束时间待确认" : displayDate(end);
+        TextView summary = text(TYPES[typeIndex] + " · " + startText + " — " + endText, 15, true);
         summary.setPadding(0, dp(6), 0, 0);
         card.addView(summary);
 
@@ -533,6 +559,7 @@ final class NativeEventScreen extends ScrollView {
                 case "date" -> "日期";
                 case "time" -> "时间";
                 case "title" -> "标题";
+                case "end_at" -> "结束时间";
                 default -> value;
             };
             if (result.length() > 0) result.append("、");

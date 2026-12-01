@@ -99,6 +99,9 @@
     <h3>Android 语音与日程解析</h3>
     <p>识别整体耗时从松手计至文字显示。本地推理、百度 ASR、混合回退和提交文字后的 LLM 草稿解析分别计时。</p>
     <div class="admin-performance-table" data-performance-voice></div>
+    <h3>Android 日程草稿修正率</h3>
+    <p>以保存到本机的草稿为样本，分别统计三项字段的修改比例。补填缺失时间也计入修正。</p>
+    <div class="admin-performance-table" data-draft-corrections></div>
     <h3>服务端主要阶段</h3><p>包含鉴权、数据库连接/执行、文本与 PDF 解析及导出生成。阶段之间可能嵌套，不应直接相加。</p><div class="admin-performance-table" data-performance-phases></div>
     <h3>页面加载与主线程</h3><p>正常整页导航采集 TTFB、加载和 LCP；主线程仅记录 ≥200ms 长任务。未出现的指标表示尚未采集到。</p><div class="admin-performance-table" data-performance-page></div>
     <h3>慢请求与主要延迟样本</h3><p>请求/阶段 ≥1000ms、LCP ≥2500ms、长任务 ≥200ms，另包含失败请求；最多显示耗时最高的 30 条。</p><div class="admin-performance-table" data-performance-slow></div>

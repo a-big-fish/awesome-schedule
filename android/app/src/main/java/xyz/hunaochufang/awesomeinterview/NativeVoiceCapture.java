@@ -84,7 +84,7 @@ final class NativeVoiceCapture {
         content.addView(waveform, waveParams);
 
         hint = new TextView(context);
-        hint.setText("正在听…");
+        hint.setText("试着说： " + NativeQuickRecord.SPEECH_EXAMPLE);
         hint.setTextColor(0xCCFFFFFF);
         hint.setTextSize(13);
         hint.setGravity(Gravity.CENTER);
@@ -150,8 +150,8 @@ final class NativeVoiceCapture {
     private void applyCancelState(boolean cancelled) {
         overlay.setBackground(gradient(cancelled ? RED_MID : BLUE_MID, cancelled ? RED_BOTTOM : BLUE_BOTTOM));
         title.setText(cancelled ? "松手取消" : "松手转写，上滑取消");
-        hint.setText(cancelled ? "已进入取消区" : "正在听…");
-        hint.setTextColor(cancelled ? 0xFFFFE1E6 : 0xCCFFFFFF);
+        hint.setText(cancelled ? "已进入取消区" : "试着说： " + NativeQuickRecord.SPEECH_EXAMPLE);
+        hint.setTextColor(cancelled ? 0xFFFFE1E6 : Color.WHITE);
     }
 
     private GradientDrawable gradient(int middle, int bottom) {

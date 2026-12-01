@@ -236,7 +236,8 @@ public final class MainActivity extends Activity {
                 JSONObject command = NativeWorkspace.object("action", action, "event_id", id);
                 if (end != null) try {command.put("end_at", end.toOffsetDateTime().toString());}
                 catch (org.json.JSONException error) {throw new IllegalStateException(error);}
-                sendCalendarCommand(snapshot.optString("user_id"), java.util.UUID.randomUUID().toString(), command, id);
+                sendCalendarCommand(snapshot.optString("user_id"), java.util.UUID.randomUUID().toString(),
+                        command, id, null);
             }
             @Override public void openResume() {resume.open(() -> pickNativeFile(BASE + "/resume", resume::updated));}
             @Override public void back() {
@@ -1063,7 +1064,8 @@ public final class MainActivity extends Activity {
                 JSONObject response = new JSONObject(readResponse(connection.getInputStream()));
                 JSONObject draft = response.optJSONObject("draft");
                 if (draft == null) throw new IllegalStateException("解析结果为空，请改用表单");
-                JSONObject meta = new JSONObject(draft.toString()).put("engine", response.optString("engine"));
+                JSONObject meta = new JSONObject(draft.toString()).put("engine", response.optString("engine"))
+                        .put("capture_node", node);
                 JSONObject form = new JSONObject(draft.toString());
                 form.put("type", draft.optString("event_type", "personal"));
                 runOnUiThread(() -> {
@@ -1122,7 +1124,14 @@ public final class MainActivity extends Activity {
             command.put("event_id", target == null ? deterministicId(key) : target[0]);
             if (target != null && target.length == 2 && "COMPLETE".equals(method))
                 command.put("occurrence_day", target[1]);
-            sendCalendarCommand(owner, operation, command, id);
+            int review = id == null && "POST".equals(method) ? eventScreen.correctionMask(payload) : -1;
+            String node = eventScreen.interpretationNode();
+            sendCalendarCommand(owner, operation, command, id, () -> {
+                if (review < 0) return;
+                performance.recordDraftCorrection(node, review);
+                String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+                if (cookie != null && cookie.equals(sessionCookie)) performance.flush(cookie, sessionCsrf);
+            });
         } catch (Exception error) {
             Toast.makeText(this, "无法准备日程修改", Toast.LENGTH_SHORT).show();
         }
@@ -1153,9 +1162,11 @@ public final class MainActivity extends Activity {
         return new java.util.UUID(result.getLong(), result.getLong()).toString();
     }
 
-    private void sendCalendarCommand(String owner, String operation, JSONObject command, String occurrenceId) {
+    private void sendCalendarCommand(String owner, String operation, JSONObject command, String occurrenceId,
+                                     Runnable afterSave) {
         String replacing = failedEventOperation;
         enqueueNative(owner, operation, "events", command, replacing, () -> {
+            if (afterSave != null) afterSave.run();
             if (java.util.Objects.equals(replacing, failedEventOperation)) failedEventOperation = null;
             if ("completion".equals(command.optString("action")) && occurrenceId != null) {
                 showEventFromSnapshot(occurrenceId);
