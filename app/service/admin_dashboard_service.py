@@ -1,6 +1,7 @@
 """Read-only aggregate statistics for the administrator dashboard."""
 
 from datetime import date, datetime, timedelta
+from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
 from app.mapper.base_auth_mapper import BaseAuthMapper
@@ -51,31 +52,77 @@ def _axis_step(peak: int) -> int:
                 if step >= required)
 
 
+class _NoteBand(NamedTuple):
+    start: int
+    end: int
+    step: int
+    bottom: int
+    top: int
+
+
+def _note_bands(totals: list[int], top: int, bottom: int) -> list[_NoteBand]:
+    """Return visible value ranges and SVG bounds for the right axis."""
+    nonzero = sorted({total for total in totals if total > 0})
+    peak = nonzero[-1] if nonzero else 0
+    gaps = [(low, high) for low, high in zip(nonzero, nonzero[1:]) if high >= 10 * low]
+    if not gaps:
+        step = _axis_step(peak)
+        return [_NoteBand(0, 4 * step, step, bottom, top)]
+
+    low, high = max(gaps, key=lambda gap: gap[1] - gap[0])
+    low_step = _axis_step(low)
+    low_end = ((low + low_step - 1) // low_step) * low_step
+    high_magnitude = 10 ** (len(str(high)) - 1)
+    high_start = ((high - 1) // high_magnitude) * high_magnitude or high_magnitude // 2
+    high_step = max(high_magnitude // 2, _axis_step(peak - high_start))
+    high_end = high_start + ((peak - high_start + high_step - 1) // high_step) * high_step
+    midpoint = (top + bottom) // 2
+    return [
+        _NoteBand(0, low_end, low_step, bottom, midpoint + 14),
+        _NoteBand(high_start, high_end, high_step, midpoint - 14, top),
+    ]
+
+
 def build_admin_trend(series: list[dict]) -> dict:
-    """Project the Web trend onto independent user and stacked note axes."""
+    """Project users linearly and stack notes within the visible right-axis ranges."""
     left, right, top, bottom = 46, 714, 33, 246
     plot_height = bottom - top
     day_width = (right - left) / max(1, len(series))
     user_step = _axis_step(max((row["users"] for row in series), default=0))
-    note_step = _axis_step(max((row["public"] + row["private"] for row in series), default=0))
-    user_scale, note_scale = plot_height / (4 * user_step), plot_height / (4 * note_step)
-    days = []
-    for index, row in enumerate(series):
-        public_height = row["public"] * note_scale
-        private_height = row["private"] * note_scale
-        days.append({
-            **row,
-            "x": round(left + (index + 0.5) * day_width, 2),
-            "hit_x": round(left + index * day_width, 2),
-            "user_y": round(bottom - row["users"] * user_scale, 2),
-            "public_y": round(bottom - public_height, 2),
-            "public_bar": round(public_height, 2),
-            "private_y": round(bottom - public_height - private_height, 2),
-            "private_bar": round(private_height, 2),
-        })
+    user_scale = plot_height / (4 * user_step)
+    totals = [row["public"] + row["private"] for row in series]
+    bands = _note_bands(totals, top, bottom)
+    note_ticks = []
+    days = [{
+        **row,
+        "x": round(left + (index + 0.5) * day_width, 2),
+        "hit_x": round(left + index * day_width, 2),
+        "user_y": round(bottom - row["users"] * user_scale, 2),
+        "note_bars": [],
+        "note_y": bottom,
+        "crosses_break": len(bands) == 2 and total > bands[0].end,
+    } for index, (row, total) in enumerate(zip(series, totals))]
+    for start, end, step, band_bottom, band_top in bands:
+        scale = (band_bottom - band_top) / (end - start)
+        note_ticks.extend({"value": value, "y": round(band_bottom - (value - start) * scale, 2)}
+                          for value in range(start, end + 1, step))
+        for row, total in zip(days, totals):
+            for kind, low, high in (("public", 0, row["public"]), ("private", row["public"], total)):
+                segment_start = max(start, low)
+                segment_end = min(end, high)
+                if segment_end > segment_start:
+                    y = round(band_bottom - (segment_end - start) * scale, 2)
+                    row["note_bars"].append({"kind": kind, "y": y,
+                                             "height": round((segment_end - segment_start) * scale, 2)})
+                    row["note_y"] = y
+    axis_break = None
+    if len(bands) == 2:
+        lower, upper = bands
+        axis_break = {"from": lower.end, "to": upper.start, "bottom": lower.top, "top": upper.bottom}
     return {
         "left": left, "right": right, "top": top, "bottom": bottom,
         "day_width": round(day_width, 2), "plot_height": plot_height, "days": days,
         "ticks": [{"y": top + plot_height * (4 - index) / 4,
-                   "users": user_step * index, "notes": note_step * index} for index in range(5)],
+                   "users": user_step * index} for index in range(5)],
+        "note_ticks": note_ticks, "axis_break": axis_break,
     }

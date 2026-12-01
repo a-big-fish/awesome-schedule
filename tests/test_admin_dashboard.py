@@ -1,6 +1,6 @@
 """Administrator statistics stay aggregate-only and isolated from regular users."""
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
@@ -47,12 +47,32 @@ def test_dashboard_trend_keeps_small_registration_counts_visible_next_to_a_large
     assert empty["user_y"] == baseline
     assert 40 < baseline - peak["user_y"] < baseline - small["user_y"]
     assert trend["ticks"][-1]["users"] == 4
-    assert trend["ticks"][-1]["notes"] >= 577
-    assert abs(peak["private_y"] + peak["private_bar"] - peak["public_y"]) <= 0.02
-    assert build_admin_trend([days[0]])["ticks"][-1]["notes"] > 0
+    assert trend["note_ticks"][-1]["value"] >= 577
+    assert not empty["note_bars"] and not empty["crosses_break"]
+    assert peak["crosses_break"] and not small["crosses_break"]
+    assert [bar["kind"] for bar in peak["note_bars"]] == ["public", "public", "private"]
+    _, upper_public, upper_private = peak["note_bars"]
+    assert abs(upper_private["y"] + upper_private["height"] - upper_public["y"]) <= 0.02
+    assert build_admin_trend([days[0]])["note_ticks"][-1]["value"] > 0
 
 
-def test_dashboard_requires_admin_and_never_renders_private_note_text(tmp_path):
+def test_notes_axis_uses_a_break_only_for_a_large_gap():
+    days = [{"users": 0, "public": count, "private": 0} for count in (1, 26, 551)]
+    trend = build_admin_trend(days)
+    assert (trend["axis_break"]["from"], trend["axis_break"]["to"]) == (30, 500)
+    assert [tick["value"] for tick in trend["note_ticks"]] == [0, 10, 20, 30, 500, 550, 600]
+    small, peak = trend["days"][1:]
+    assert small["note_bars"][0]["height"] > 60
+    assert peak["note_y"] < trend["axis_break"]["top"]
+    assert len(peak["note_bars"]) == 2
+
+    comparable = build_admin_trend(days[1:2] + [{"users": 0, "public": 30, "private": 0}])
+    assert comparable["axis_break"] is None
+    assert [tick["y"] for tick in comparable["note_ticks"]] == [tick["y"] for tick in comparable["ticks"]]
+    assert all(not row["crosses_break"] for row in comparable["days"])
+
+
+def test_dashboard_requires_admin_and_never_renders_private_note_text(tmp_path, monkeypatch):
     app, mapper, _, _, _, _ = _public_fixture(tmp_path)
     notes = app.dependency_overrides[get_interview_experience_mapper]()
     admin = AuthUser(username="admin", password_hash=hash_password("admin-password"),
@@ -92,3 +112,10 @@ def test_dashboard_requires_admin_and_never_renders_private_note_text(tmp_path):
         assert "绝不展示的私密标题" not in response.text
         assert "数据看板" in privileged.get("/my-schedule/new").text
         assert response.headers["cache-control"] == "no-store"
+
+        today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+        monkeypatch.setattr(notes, "experience_counts_by_day",
+                            lambda: {today: (26, 0), today - timedelta(days=10): (500, 51)})
+        chart = privileged.get("/my-schedule/admin").text
+        assert "右轴省略 30 到 500" in chart
+        assert chart.count('class="admin-note-break-connector"') == 1

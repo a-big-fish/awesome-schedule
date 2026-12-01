@@ -23,29 +23,45 @@
   <div class="admin-panels">
     <section class="admin-panel admin-trend" aria-labelledby="admin-trend-title">
       <div class="admin-panel-heading">
-        <div><h2 id="admin-trend-title">最近 30 天</h2><p>按创建日期统计。注册用户看左轴，面经看右轴，按当前可见性堆叠。</p></div>
+        <div>
+          <h2 id="admin-trend-title">最近 30 天</h2>
+          <p>按创建日期统计。注册用户看左轴，面经看右轴，按当前可见性堆叠。
+            {% if trend.axis_break %}右轴省略 {{ trend.axis_break.from }} 到 {{ trend.axis_break.to }} 之间的区间。{% endif %}
+          </p>
+        </div>
         <div class="admin-legend"><span class="legend-users">注册用户</span><span class="legend-public">公开面经</span><span class="legend-private">私密面经</span></div>
       </div>
       <div class="admin-chart-scroll" tabindex="0" role="region" aria-label="最近 30 天逐日统计图，可横向滚动">
         <svg class="admin-chart" viewBox="0 0 760 278" role="img" aria-labelledby="admin-trend-title admin-chart-description">
-          <desc id="admin-chart-description">左轴折线为新增注册用户，共 {{ stats.recent_users }} 人。右轴堆叠柱为新增公开和私密面经，共 {{ stats.recent_notes }} 篇。</desc>
+          <desc id="admin-chart-description">左轴折线为新增注册用户，共 {{ stats.recent_users }} 人。右轴堆叠柱为新增公开和私密面经，共 {{ stats.recent_notes }} 篇。{% if trend.axis_break %}右轴刻度在 {{ trend.axis_break.from }} 和 {{ trend.axis_break.to }} 之间断开。{% endif %}</desc>
           <text class="admin-chart-axis-users" x="{{ trend.left }}" y="15">用户（人）</text>
           <text class="admin-chart-axis-notes" x="{{ trend.right }}" y="15" text-anchor="end">面经（篇）</text>
           {% for tick in trend.ticks %}
           <line class="admin-chart-gridline" x1="{{ trend.left }}" x2="{{ trend.right }}" y1="{{ tick.y }}" y2="{{ tick.y }}" />
           <text class="admin-chart-axis-users" x="{{ trend.left - 8 }}" y="{{ tick.y }}" dy=".35em" text-anchor="end">{{ tick.users }}</text>
-          <text class="admin-chart-axis-notes" x="{{ trend.right + 8 }}" y="{{ tick.y }}" dy=".35em">{{ tick.notes }}</text>
+          {% endfor %}
+          {% if trend.axis_break %}
+          <path class="admin-note-axis-line" d="M {{ trend.right }} {{ trend.top }} V {{ trend.axis_break.top }} M {{ trend.right }} {{ trend.axis_break.bottom }} V {{ trend.bottom }}" />
+          <path class="admin-note-axis-line admin-note-axis-break" d="M {{ trend.right - 3 }} {{ trend.axis_break.top + 10 }} l 6 -4 m -6 12 l 6 -4" />
+          {% endif %}
+          {% for tick in trend.note_ticks %}
+          {% if trend.axis_break %}<line class="admin-note-axis-line" x1="{{ trend.right }}" x2="{{ trend.right + 4 }}" y1="{{ tick.y }}" y2="{{ tick.y }}" />{% endif %}
+          <text class="admin-chart-axis-notes" x="{{ trend.right + 8 }}" y="{{ tick.y }}" dy=".35em">{{ tick.value }}</text>
           {% endfor %}
           <polyline class="admin-user-line" points="{% for row in trend.days %}{{ row.x }},{{ row.user_y }} {% endfor %}" />
           {% for row in trend.days %}
-            {% if row.public %}<rect class="admin-public-bar" x="{{ row.x - 5 }}" y="{{ row.public_y }}" width="10" height="{{ row.public_bar }}" />{% endif %}
-            {% if row.private %}<rect class="admin-private-bar" x="{{ row.x - 5 }}" y="{{ row.private_y }}" width="10" height="{{ row.private_bar }}" />{% endif %}
+            {% if row.crosses_break %}
+            <line class="admin-note-break-connector" x1="{{ row.x }}" x2="{{ row.x }}" y1="{{ trend.axis_break.top }}" y2="{{ trend.axis_break.bottom }}" />
+            {% endif %}
+            {% for bar in row.note_bars %}
+            <rect class="admin-{{ bar.kind }}-bar" x="{{ row.x - 5 }}" y="{{ bar.y }}" width="10" height="{{ bar.height }}" />
+            {% endfor %}
             {% if loop.first or loop.index is divisibleby 5 or loop.last %}<text class="admin-chart-date" x="{{ row.x }}" y="{{ trend.bottom + 22 }}" text-anchor="middle">{{ row.label }}</text>{% endif %}
           {% endfor %}
           {% for row in trend.days %}
             {% if row.users %}<circle class="admin-user-point" cx="{{ row.x }}" cy="{{ row.user_y }}" r="3.5" />{% endif %}
             {% if row.public or row.private %}
-            <text class="admin-note-value" x="{{ row.x }}" y="{{ row.private_y - 5 }}" text-anchor="middle">{{ row.public + row.private }}</text>
+            <text class="admin-note-value" x="{{ row.x }}" y="{{ row.note_y - 5 }}" text-anchor="middle">{{ row.public + row.private }}</text>
             {% endif %}
             <rect x="{{ row.hit_x }}" y="{{ trend.top }}" width="{{ trend.day_width }}" height="{{ trend.plot_height }}" fill="transparent" aria-hidden="true">
               <title>{{ row.day }} · 注册 {{ row.users }} 人 · 公开面经 {{ row.public }} 篇 · 私密面经 {{ row.private }} 篇</title>
