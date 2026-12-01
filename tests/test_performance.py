@@ -215,7 +215,7 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
 
     class FakeSpeech:
         async def transcribe(self, pcm, cuid):
-            return "明天下午三点面试"
+            return "明天下午三点面试", "sensevoice"
 
     class FakeProvider:
         name = "fake"
@@ -223,7 +223,7 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
         async def stream(self, messages, model_config=None):
             yield '{"title":"模拟面试","event_type":"interview","confidence":0.8}'
 
-    app.state.baidu_speech = FakeSpeech()
+    app.state.speech = FakeSpeech()
     app.dependency_overrides[get_ai_interview_provider] = FakeProvider
     with TestClient(app, base_url="https://testserver") as client:
         csrf = _login(client, user.email, "test-pass")

@@ -113,10 +113,10 @@ async def transcribe_speech(request: Request) -> JSONResponse:
         raise HTTPException(422, "没有录到声音，请重试")
     cuid = hashlib.sha256(request.state.user.id.encode("utf-8")).hexdigest()[:32]
     try:
-        text = await request.app.state.baidu_speech.transcribe(bytes(content), cuid)
+        text, engine = await request.app.state.speech.transcribe(bytes(content), cuid)
     except SpeechRecognitionError as error:
         raise HTTPException(422, str(error)) from error
-    return JSONResponse({"text": text, "engine": "baidu"}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"text": text, "engine": engine}, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/events", status_code=201)

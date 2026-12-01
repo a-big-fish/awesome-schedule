@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     baidu_asr_timeout_seconds: float = 20.0
     baidu_asr_max_seconds: int = 60
 
+    # auto prefers the local SenseVoice sidecar and falls back to Baidu.
+    speech_engine: Literal["auto", "baidu", "sensevoice"] = "auto"
+    sensevoice_endpoint: str = "http://127.0.0.1:8890"
+    sensevoice_timeout_seconds: float = 8.0
+
     @property
     def postgres_dsn(self) -> str:
         """Build a safely quoted libpq connection string."""

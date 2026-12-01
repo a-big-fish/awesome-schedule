@@ -44,6 +44,7 @@ from app.core.logging_setup import ApplicationLogs
 from app.mapper.postgres_auth_mapper import PostgresAuthMapper
 from app.service.auth_service import AuthService
 from app.service.baidu_speech_service import BaiduSpeechService
+from app.service.sensevoice_speech_service import SenseVoiceSpeechService, SpeechRecognitionService
 from app.service.performance_service import PerformanceService
 from app.service.reference_title_service import ReferenceTitleService
 
@@ -84,6 +85,8 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
                                      enabled=public and settings.performance_enabled)
     reference_titles = ReferenceTitleService()
     baidu_speech = BaiduSpeechService(settings)
+    sensevoice_speech = SenseVoiceSpeechService(settings)
+    speech = SpeechRecognitionService(settings, baidu_speech, sensevoice_speech)
     application_logs = ApplicationLogs(settings.log_dir, settings.log_max_bytes, settings.log_backup_count)
 
     @asynccontextmanager
@@ -100,6 +103,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             performance.stop()
             reference_titles.close()
             await baidu_speech.close()
+            await sensevoice_speech.close()
             close_pools()
             application_logs.stop()
 
@@ -115,6 +119,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
     application.state.performance = performance
     application.state.reference_titles = reference_titles
     application.state.baidu_speech = baidu_speech
+    application.state.speech = speech
     @application.exception_handler(OperationalError)
     async def handle_database_unavailable(request: Request, exc: OperationalError):
         logger.error("Database temporarily unavailable request_id=%s node=%s error=%s",

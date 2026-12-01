@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
 from app.service.baidu_speech_service import BaiduSpeechService, SpeechRecognitionError
+from app.service.sensevoice_speech_service import SenseVoiceSpeechService, SpeechRecognitionService
 from app.core.config import Settings
 from app.core.performance import RequestTimings, request_timings
 from tests.test_public_multiuser import _login, _public_fixture
@@ -18,9 +19,9 @@ def test_speech_endpoint_proxies_pcm_and_returns_text(tmp_path):
         async def transcribe(self, pcm, cuid):
             assert pcm == b"\x01\x02\x03"
             assert cuid
-            return "明天下午三点面试"
+            return "明天下午三点面试", "sensevoice"
 
-    app.state.baidu_speech = FakeSpeech()
+    app.state.speech = FakeSpeech()
     with TestClient(app, base_url="https://testserver") as client:
         assert client.post("/api/mobile/v1/speech/transcribe", content=b"\x01").status_code == 401
         csrf = _login(client, user.email, "test-pass")
@@ -28,7 +29,7 @@ def test_speech_endpoint_proxies_pcm_and_returns_text(tmp_path):
                                headers={"X-CSRF-Token": csrf,
                                         "Content-Type": "application/octet-stream"})
         assert response.status_code == 200
-        assert response.json() == {"text": "明天下午三点面试", "engine": "baidu"}
+        assert response.json() == {"text": "明天下午三点面试", "engine": "sensevoice"}
         assert client.post("/api/mobile/v1/speech/transcribe", content=b"",
                            headers={"X-CSRF-Token": csrf}).status_code == 422
 
@@ -87,3 +88,56 @@ def test_baidu_service_reports_missing_configuration():
         assert "未配置" in str(error)
     else:
         raise AssertionError("expected SpeechRecognitionError")
+
+
+def test_sensevoice_service_posts_raw_pcm_to_sidecar():
+    class Response:
+        status_code = 200
+
+        def json(self):
+            return {"text": "明天下午三点面试", "engine": "sensevoice"}
+
+    class Client:
+        def __init__(self):
+            self.calls = []
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, **kwargs):
+            self.calls.append((url, kwargs))
+            assert url.endswith("/transcribe")
+            assert kwargs["content"] == b"\x01\x02"
+            return Response()
+
+    client = Client()
+    service = SenseVoiceSpeechService(Settings(_env_file=None, sensevoice_endpoint="http://127.0.0.1:8890"),
+                                      client_factory=lambda: client)
+    import asyncio
+    assert asyncio.run(service.transcribe(b"\x01\x02", "cuid")) == "明天下午三点面试"
+    assert len(client.calls) == 1
+
+
+def test_speech_router_prefers_local_and_falls_back():
+    class Local:
+        async def transcribe(self, pcm, cuid):
+            return "本地结果"
+
+    class LocalDown:
+        async def transcribe(self, pcm, cuid):
+            raise SpeechRecognitionError("本地不可用")
+
+    class Baidu:
+        async def transcribe(self, pcm, cuid):
+            return "百度结果"
+
+    import asyncio
+    auto = SpeechRecognitionService(Settings(_env_file=None, speech_engine="auto"), Baidu(), Local())
+    assert asyncio.run(auto.transcribe(b"\x00", "cuid")) == ("本地结果", "sensevoice")
+    fallback = SpeechRecognitionService(Settings(_env_file=None, speech_engine="auto"), Baidu(), LocalDown())
+    assert asyncio.run(fallback.transcribe(b"\x00", "cuid")) == ("百度结果", "baidu")
+    baidu_only = SpeechRecognitionService(Settings(_env_file=None, speech_engine="baidu"), Baidu(), LocalDown())
+    assert asyncio.run(baidu_only.transcribe(b"\x00", "cuid")) == ("百度结果", "baidu")
