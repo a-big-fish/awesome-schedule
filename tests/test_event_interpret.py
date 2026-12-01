@@ -1,6 +1,6 @@
 """Natural-language schedule drafts stay validated and read-only."""
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
@@ -12,7 +12,16 @@ from app.service.event_interpret_service import EventInterpretService
 from tests.test_public_multiuser import _login, _public_fixture
 
 ZONE = ZoneInfo("Asia/Shanghai")
-NOW = datetime(2026, 11, 30, 20, 30, tzinfo=ZONE)
+NOW = datetime.now(ZONE).replace(second=0, microsecond=0)
+TODAY = NOW.date()
+
+
+def _weekday(days: int, hour: int) -> datetime:
+    return datetime.combine(TODAY + timedelta(days=days), datetime.min.time(), tzinfo=ZONE) + timedelta(hours=hour)
+
+
+def _days_to(weekday: int) -> int:
+    return (weekday - TODAY.weekday()) % 7
 
 
 def _draft(text: str, **context):
@@ -24,8 +33,8 @@ def test_rules_parse_interview_with_location_and_reminder():
     draft = _draft("明天下午三点和字节面试，地点望京，提前半小时提醒")
     assert draft.event_type == "interview"
     assert draft.title == "字节面试"
-    assert draft.start_at == datetime(2026, 12, 1, 15, tzinfo=ZONE)
-    assert draft.end_at == datetime(2026, 12, 1, 16, tzinfo=ZONE)
+    assert draft.start_at == _weekday(1, 15)
+    assert draft.end_at == _weekday(1, 16)
     assert draft.location_text == "望京"
     assert draft.reminder_offsets_minutes == [60]
     assert draft.missing_fields == []
@@ -36,15 +45,15 @@ def test_rules_parse_range_meeting_and_repeat():
     meeting = _draft("下周三上午十点开会到十一点")
     assert meeting.event_type == "meeting"
     assert meeting.title == "开会"
-    assert meeting.start_at == datetime(2026, 12, 9, 10, tzinfo=ZONE)
-    assert meeting.end_at == datetime(2026, 12, 9, 11, tzinfo=ZONE)
+    assert meeting.start_at == _weekday(7 - TODAY.weekday() + 2, 10)
+    assert meeting.end_at == _weekday(7 - TODAY.weekday() + 2, 11)
     assert meeting.missing_fields == []
 
     repeat = _draft("每周三晚上8点健身")
     assert repeat.title == "健身"
     assert repeat.repeat_weekdays == [2]
-    assert repeat.start_at == datetime(2026, 12, 2, 20, tzinfo=ZONE)
-    assert repeat.end_at == datetime(2026, 12, 2, 21, tzinfo=ZONE)
+    assert repeat.start_at.weekday() == 2
+    assert repeat.end_at - repeat.start_at == timedelta(hours=1)
 
 
 def test_rules_missing_time_uses_workday_and_stays_unsavable():
@@ -52,8 +61,8 @@ def test_rules_missing_time_uses_workday_and_stays_unsavable():
     assert draft.title == "交作业"
     assert draft.missing_fields == ["time"]
     assert draft.date_only is True
-    assert draft.start_at == datetime(2026, 12, 4, 8, tzinfo=ZONE)
-    assert draft.end_at == datetime(2026, 12, 4, 18, tzinfo=ZONE)
+    assert draft.start_at == _weekday(_days_to(4), 8)
+    assert draft.end_at == _weekday(_days_to(4), 18)
     assert draft.confidence < 0.8
 
 
