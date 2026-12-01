@@ -67,10 +67,12 @@ final class NativeAccountScreen {
         }
 
         JSONObject profile = snapshot == null ? null : snapshot.optJSONObject("profile");
-        String email = profile == null ? "" : profile.optString("email");
-        String nickname = profile == null ? "" : profile.optString("display_name");
-        String start = profile == null ? "08:00" : profile.optString("workday_start", "08:00");
-        String end = profile == null ? "18:00" : profile.optString("workday_end", "18:00");
+        String email = value(profile, "email");
+        String nickname = value(profile, "display_name");
+        String start = value(profile, "workday_start");
+        if (start.isEmpty()) start = "08:00";
+        String end = value(profile, "workday_end");
+        if (end.isEmpty()) end = "18:00";
 
         LinearLayout profileCard = card();
         addLabel(profileCard, "个人资料");
@@ -114,7 +116,9 @@ final class NativeAccountScreen {
                 Toast.makeText(activity, "设置已保存", Toast.LENGTH_SHORT).show();
             });
         });
-        profileCard.addView(save, new LinearLayout.LayoutParams(-1, dp(48)));
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-1, dp(48));
+        saveParams.topMargin = dp(14);
+        profileCard.addView(save, saveParams);
         body.addView(profileCard);
 
         LinearLayout syncCard = card();
@@ -243,5 +247,11 @@ final class NativeAccountScreen {
 
     private int dp(float value) {
         return (int) (value * activity.getResources().getDisplayMetrics().density + .5f);
+    }
+
+    private static String value(JSONObject object, String key) {
+        if (object == null) return "";
+        String result = object.optString(key, "").trim();
+        return "null".equals(result) ? "" : result;
     }
 }

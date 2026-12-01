@@ -8,7 +8,7 @@
   "android_api": 35,
   "display": "1080x1920 override, 420 dpi (411x731 dp)",
   "apk": "android/app/build/outputs/apk/debug/app-debug.apk",
-  "apk_sha256": "99C09153D8D1EC9618221750FFFB01F1FE2B5E5CCFBD8947A780E54D7DD79329",
+  "apk_sha256": "45D4C7A71587D88ACF5DF0493917FCD21C3D0A283635550DBCC9FCDF90DB8E58",
   "server_origin": "http://10.0.2.2:8878 (语音夹具) / 百度 ASR 由本机服务端直连验证",
   "data": "合成首页/日程/账号数据；语音层由 adb 注入手势触发；不含真实用户数据",
   "screens": [
@@ -17,7 +17,8 @@
     "03-cancel.png",
     "05-mic-permission.png",
     "14-my-page.png",
-    "15-my-page-bottom.png"
+    "15-my-page-bottom.png",
+    "16-my-logged-out.png"
   ],
   "verified": [
     "首页/日历底部「按住说话，新建日程」入口",
@@ -28,7 +29,8 @@
     "服务端 /api/mobile/v1/speech/transcribe 已用真实百度 Key 跑通合成中文 WAV/PCM，返回「明天下午三点和字节面试。」",
     "Android 上传 PCM 后把转写写回快速记录框；失败保留可编辑输入",
     "「我的」独立页展示昵称、上下班时间、同步状态、模型配置、版本与退出登录",
-    "前台每 1 分钟自动同步；登录态过期清缓存并回到登录"
+    "未登录直接落「我的」页，由页面内登录按钮登录；昵称/邮箱 null 不显示为字符串 null",
+    "前台每 1 分钟自动同步；登录态过期清缓存并回到「我的」登录态"
   ],
   "not_verified": [
     "模拟器无真实麦克风输入，未做真机录音→百度→转写的端到端截图",

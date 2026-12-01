@@ -479,7 +479,7 @@ public final class MainActivity extends Activity {
         }
         if (BuildConfig.DEBUG && showAcceptanceFixture(getIntent().getStringExtra("acceptance_screen"))) return;
         initialHomePending = false;
-        if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) showNativeAuth("login");
+        if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) showAccountScreen();
         else {
             showNative(false);
             syncSnapshot(true);
@@ -952,7 +952,7 @@ public final class MainActivity extends Activity {
     private void openQuickRecord(String text, String notice) {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (cookie == null || cookie.isEmpty()) {
-            showNativeAuth("login");
+            showLoggedOutAccount();
             return;
         }
         if (quickRecord != null) quickRecord.dismissNow();
@@ -1797,7 +1797,7 @@ public final class MainActivity extends Activity {
                 String token = cookie == null ? null : currentCsrf(cookie);
                 authForm("/auth/logout", "csrf_token=" + formValue(token == null ? "" : token));
                 signOutLocal();
-                runOnUiThread(() -> showNativeAuth("login"));
+                syncHandler.postDelayed(this::showLoggedOutAccount, 120);
             } catch (Exception error) {
                 runOnUiThread(() -> Toast.makeText(this, "暂时无法退出，请检查网络后重试", Toast.LENGTH_LONG).show());
             }
@@ -1820,8 +1820,14 @@ public final class MainActivity extends Activity {
         syncHandler.removeCallbacks(periodicSync);
         syncHandler.removeCallbacks(retryNative);
         signOutLocal();
-        showNativeAuth("login");
+        syncHandler.postDelayed(this::showLoggedOutAccount, 120);
         Toast.makeText(this, "登录已过期，请重新登录", Toast.LENGTH_LONG).show();
+    }
+
+    private void showLoggedOutAccount() {
+        activeTab = 4;
+        updateNavigation();
+        showAccountScreen();
     }
 
     private void signOutLocal() {
@@ -1905,7 +1911,7 @@ public final class MainActivity extends Activity {
         if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
             offlineUnlockOffered = false;
             syncSnapshot(true);
-        } else showNativeAuth("login");
+        } else showLoggedOutAccount();
     }
 
     private void showNativeExport(String id) {
@@ -1931,7 +1937,7 @@ public final class MainActivity extends Activity {
 
     private void shareNativeMarkdown(String id, String title) {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
-        if (!hasSessionCookie(cookie)) {showNativeAuth("login"); return;}
+        if (!hasSessionCookie(cookie)) {showLoggedOutAccount(); return;}
         executor.execute(() -> {
             HttpURLConnection connection = null;
             try {
@@ -2151,7 +2157,7 @@ public final class MainActivity extends Activity {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (!hasSessionCookie(cookie)) {
             if (cached != null) received.accept(cached);
-            else showNativeAuth("login");
+            else runOnUiThread(this::showLoggedOutAccount);
             return;
         }
         String owner = NativeWorkspace.value(currentSnapshot, "user_id");
