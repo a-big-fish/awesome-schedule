@@ -1,0 +1,17 @@
+{
+  "captured_at_china": "2026-12-01 12:39:23",
+  "source_base_commit": "f06905d",
+  "source": "该基线加本轮性能采集改动",
+  "app_version": "1.0.0-alpha3",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "android_api": 35,
+  "device": "emulator-5554",
+  "display": "1080x1920 override, 420 dpi",
+  "apk": "android/app/build/outputs/apk/debug/app-debug.apk",
+  "apk_sha256": "237B2B76A715F29A3416148EF840EECC07587DB0F0241AAF9A880FEAFC5EAB43",
+  "server_origin": "http://10.0.2.2:8878",
+  "data": "quick-record 夹具提供合成文字",
+  "screens": ["01-quick-record.png"],
+  "verified": ["验收 APK 构建、安装及冷启动", "快速记录面板加载合成文本"],
+  "not_verified": ["真实麦克风及上游服务的端到端延迟", "真机上的遥测发送"]
+}
