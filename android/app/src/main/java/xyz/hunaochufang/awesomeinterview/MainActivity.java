@@ -187,11 +187,12 @@ public final class MainActivity extends Activity {
         more.setImageResource(R.drawable.nav_more);
         more.setBackground(NativeButtons.make(this, "", NativeButtons.Role.TEXT).getBackground());
         more.setPadding(dp(12), dp(12), dp(12), dp(12));
-        more.setContentDescription("更多选项：本机同步状态、退出登录");
+        more.setContentDescription("更多选项：本机同步状态、关于版本、退出登录");
         more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("更多选项")
-                .setItems(new String[]{"本机与同步", "待同步修改", "退出登录"}, (dialog, which) -> {
+                .setItems(new String[]{"本机与同步", "待同步修改", "关于版本", "退出登录"}, (dialog, which) -> {
                     if (which == 0) showDeviceStatus();
                     else if (which == 1) showPendingChanges();
+                    else if (which == 2) showAbout();
                     else confirmLogout();
                 }).show());
         top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -2227,6 +2228,17 @@ public final class MainActivity extends Activity {
         save.setType("application/pdf");
         save.putExtra(Intent.EXTRA_TITLE, "面经.pdf");
         startActivityForResult(save, EXPORT_PDF_REQUEST);
+    }
+
+    private void showAbout() {
+        new AlertDialog.Builder(this)
+                .setTitle("关于 Awesome Schedule")
+                .setMessage("版本：" + BuildConfig.VERSION_NAME +
+                        "\n版本号：" + BuildConfig.VERSION_CODE +
+                        "\n构建：" + BuildConfig.BUILD_STAMP + " · " + BuildConfig.BUILD_SHA +
+                        "\n服务端：" + ORIGIN)
+                .setPositiveButton("好", null)
+                .show();
     }
 
     private void showDeviceStatus() {
