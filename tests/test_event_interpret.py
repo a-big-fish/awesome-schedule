@@ -51,6 +51,15 @@ def test_voice_time_range_without_repeating_point_keeps_both_ends():
     assert draft.missing_fields == []
 
 
+def test_time_without_date_defaults_to_today_and_asks_for_confirmation():
+    draft = _draft("下午四点要开会。")
+    assert draft.start_at == datetime.combine(TODAY, time(16), tzinfo=ZONE)
+    assert draft.end_at == datetime.combine(TODAY, time(17), tzinfo=ZONE)
+    assert draft.title == "会议"
+    assert "date" in draft.missing_fields
+    assert any("未说明日期" in warning and "今天" in warning for warning in draft.warnings)
+
+
 def test_rules_parse_range_meeting_and_repeat():
     meeting = _draft("下周三上午十点开会到十一点")
     assert meeting.event_type == "meeting"
@@ -76,11 +85,13 @@ def test_rules_missing_time_uses_workday_and_stays_unsavable():
     assert draft.confidence < 0.8
 
 
-def test_rules_missing_date_leaves_times_for_the_form_to_complete():
+def test_rules_missing_date_with_time_defaults_today_for_form():
     draft = _draft("下午三点和产品经理面试")
     assert draft.missing_fields == ["date"]
-    assert draft.start_at is None and draft.end_at is None
+    assert draft.start_at == datetime.combine(TODAY, time(15), tzinfo=ZONE)
+    assert draft.end_at == datetime.combine(TODAY, time(16), tzinfo=ZONE)
     assert draft.title == "产品经理面试"
+    assert any("未说明日期" in warning for warning in draft.warnings)
 
 
 def test_high_confidence_rule_parse_skips_model_round_trip():

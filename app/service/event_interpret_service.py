@@ -287,6 +287,13 @@ class EventInterpretService:
         start_at: datetime | None = None
         end_at: datetime | None = None
         date_only = False
+        if parsed_date is None and times:
+            # A time without a date is a common voice phrase ("下午四点要开会").
+            # Default to today, but keep it flagged so the confirmation card asks
+            # the user to verify both date and time before saving.
+            parsed_date = today
+            missing.append("date")
+            warnings.append("未说明日期，已暂按今天处理；请确认日期与时间")
         if parsed_date is None:
             missing.append("date")
         elif not times:
@@ -389,8 +396,8 @@ class EventInterpretService:
         value = re.sub(r"\s*[到至]\s*", " ", value)
         value = re.sub(r"[，,、；;：:]+", " ", value)
         value = re.sub(r"^[\s，,。；;：:、和跟与去在参加安排有个一个]+", "", value)
-        value = re.sub(r"^(?:需要|要|准备|安排)\s*(?:开|举行|进行)\s*(?:一场|一个|个)?\s*(?:会|会议)?\s*$", "", value)
-        value = re.sub(r"^(?:开|举行|进行)\s*(?:一场|一个)\s*(?:会|会议)$", "", value)
+        value = re.sub(r"^(?:需要|要|准备|安排)\s*(?:开|举行|进行)\s*(?:一场|一个|个)?\s*(?:会|会议)?\s*[。.!！?？]?\s*$", "", value)
+        value = re.sub(r"^(?:开|举行|进行)\s*(?:一场|一个)\s*(?:会|会议)\s*[。.!！?？]?\s*$", "", value)
         value = re.sub(r"[\s，,。；;：:、]+$", "", value)
         value = re.sub(r"\s+", " ", value).strip()
         return value
