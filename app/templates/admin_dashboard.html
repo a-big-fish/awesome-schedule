@@ -23,7 +23,7 @@
   <div class="admin-panels">
     <section class="admin-panel admin-trend" aria-labelledby="admin-trend-title">
       <div class="admin-panel-heading">
-        <div><h2 id="admin-trend-title">最近 30 天</h2><p>注册用户看左轴，面经按当前可见性堆叠，看右轴。</p></div>
+        <div><h2 id="admin-trend-title">最近 30 天</h2><p>按创建日期统计。注册用户看左轴，面经看右轴，按当前可见性堆叠。</p></div>
         <div class="admin-legend"><span class="legend-users">注册用户</span><span class="legend-public">公开面经</span><span class="legend-private">私密面经</span></div>
       </div>
       <div class="admin-chart-scroll" tabindex="0" role="region" aria-label="最近 30 天逐日统计图，可横向滚动">
@@ -36,14 +36,17 @@
           <text class="admin-chart-axis-users" x="{{ trend.left - 8 }}" y="{{ tick.y }}" dy=".35em" text-anchor="end">{{ tick.users }}</text>
           <text class="admin-chart-axis-notes" x="{{ trend.right + 8 }}" y="{{ tick.y }}" dy=".35em">{{ tick.notes }}</text>
           {% endfor %}
+          <polyline class="admin-user-line" points="{% for row in trend.days %}{{ row.x }},{{ row.user_y }} {% endfor %}" />
           {% for row in trend.days %}
             {% if row.public %}<rect class="admin-public-bar" x="{{ row.x - 5 }}" y="{{ row.public_y }}" width="10" height="{{ row.public_bar }}" />{% endif %}
             {% if row.private %}<rect class="admin-private-bar" x="{{ row.x - 5 }}" y="{{ row.private_y }}" width="10" height="{{ row.private_bar }}" />{% endif %}
             {% if loop.first or loop.index is divisibleby 5 or loop.last %}<text class="admin-chart-date" x="{{ row.x }}" y="{{ trend.bottom + 22 }}" text-anchor="middle">{{ row.label }}</text>{% endif %}
           {% endfor %}
-          <polyline class="admin-user-line" points="{% for row in trend.days %}{{ row.x }},{{ row.user_y }} {% endfor %}" />
           {% for row in trend.days %}
             {% if row.users %}<circle class="admin-user-point" cx="{{ row.x }}" cy="{{ row.user_y }}" r="3.5" />{% endif %}
+            {% if row.public or row.private %}
+            <text class="admin-note-value" x="{{ row.x }}" y="{{ row.private_y - 5 }}" text-anchor="middle">{{ row.public + row.private }}</text>
+            {% endif %}
             <rect x="{{ row.hit_x }}" y="{{ trend.top }}" width="{{ trend.day_width }}" height="{{ trend.plot_height }}" fill="transparent" aria-hidden="true">
               <title>{{ row.day }} · 注册 {{ row.users }} 人 · 公开面经 {{ row.public }} 篇 · 私密面经 {{ row.private }} 篇</title>
             </rect>

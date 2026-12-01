@@ -28,6 +28,7 @@
 .admin-chart-gridline{stroke:#dce5ef;stroke-width:1}
 .admin-chart-axis-users{fill:#09676b}
 .admin-chart-axis-notes,.admin-chart-date{fill:#53657b}
+.admin-note-value{fill:#263f72;font-size:10px;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
 .admin-public-bar{fill:#4169dc}.admin-private-bar{fill:#9c82c5}
 .admin-user-line{fill:none;stroke:#087980;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .admin-user-point{fill:#087980;stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke}

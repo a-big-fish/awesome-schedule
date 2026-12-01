@@ -83,8 +83,11 @@ def test_dashboard_requires_admin_and_never_renders_private_note_text(tmp_path):
         assert summary.headers["cache-control"] == "no-store"
         assert privileged.get("/api/mobile/v1/session").json()["is_admin"] is True
         assert "注册用户" in response.text and "私密面经" in response.text
-        assert '<polyline class="admin-user-line"' in response.text
-        assert '<rect class="admin-private-bar"' in response.text
+        user_line = response.text.index('<polyline class="admin-user-line"')
+        private_bar = response.text.index('<rect class="admin-private-bar"')
+        assert user_line < private_bar
+        assert response.text.count('<text class="admin-note-value"') == 1
+        assert "按创建日期统计" in response.text
         assert "用户（人）" in response.text and "面经（篇）" in response.text
         assert "绝不展示的私密标题" not in response.text
         assert "数据看板" in privileged.get("/my-schedule/new").text
