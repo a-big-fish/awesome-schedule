@@ -76,7 +76,7 @@
     const hint = document.createElement('div');
     hint.className = 'calendar-priority-drag-hint';
     const help = document.createElement('span');
-    help.textContent = '长按后左右拖动，拖到同分组右侧可降级';
+    help.textContent = '长按后左右拖动：同组内调整顺序，拖到同分组右侧可降级';
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     hint.append(help, status);
