@@ -5,6 +5,43 @@ const event=(extra={})=>({id:'event',type:'personal',title:'任务',start_at:'20
 const snapshot=events=>({events,workday_start:'09:30',workday_end:'17:30'});
 const now=Date.parse('2026-11-13T12:00:00+08:00');
 
+test('overlapping events always get separate columns, even at equal priority', () => {
+  const laid = model.assignDayColumns([
+    {id: 'a', startMin: 0, endMin: 600, priority: 14, priority_order: 'b'},
+    {id: 'b', startMin: 420, endMin: 480, priority: 14, priority_order: 'a'},
+    {id: 'c', startMin: 430, endMin: 500, priority: 10, priority_order: 'a'},
+  ]);
+  const byId = Object.fromEntries(laid.map(item => [item.id, item]));
+  assert.deepEqual([byId.a.column, byId.b.column, byId.c.column], [2, 1, 3]);
+  assert.deepEqual([byId.a.columns, byId.b.columns, byId.c.columns], [3, 3, 3]);
+});
+
+test('non-overlapping events share one full-width column', () => {
+  const laid = model.assignDayColumns([
+    {id: 'x', startMin: 0, endMin: 60, priority: 5},
+    {id: 'y', startMin: 120, endMin: 180, priority: 5},
+  ]);
+  assert.deepEqual(laid.map(item => [item.column, item.columns]), [[1, 1], [1, 1]]);
+});
+
+test('higher priority wins the left lane when times overlap', () => {
+  const byId = Object.fromEntries(model.assignDayColumns([
+    {id: 'low', startMin: 0, endMin: 60, priority: 3},
+    {id: 'high', startMin: 0, endMin: 60, priority: 18},
+  ]).map(item => [item.id, item]));
+  assert.equal(byId.high.column, 1);
+  assert.equal(byId.low.column, 2);
+});
+
+test('day markup renders the computed lane for overlapping cards', () => {
+  const html = model.dayHTML(model.project(snapshot([
+    event({id: 'long', start_at: '2026-11-13T08:00:00+08:00', end_at: '2026-11-13T18:00:00+08:00', priority: 14}),
+    event({id: 'short', start_at: '2026-11-13T15:00:00+08:00', end_at: '2026-11-13T16:00:00+08:00', priority: 14}),
+  ]), '2026-11-13', 'day', now));
+  assert.match(html, /--column:1;--columns:2/);
+  assert.match(html, /--column:2;--columns:2/);
+});
+
 test('month markup identifies the selected day separately from today', () => {
   const html = model.monthHTML(model.project(snapshot([]), '2026-11-26', 'month', now));
   assert.match(html, /is-selected"><a class="personal-period-date"[^>]*date_value=2026-11-26/);

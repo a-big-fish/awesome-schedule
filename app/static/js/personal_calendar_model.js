@@ -95,14 +95,53 @@
     if(!items.length)return '';
     return `<div class="calendar-cross-summary" style="--summary-cols:${days.length}"><span class="calendar-cross-label">跨天</span>`+items.map(({e,indexes},i)=>`<a class="calendar-cross-item ${classes(e)}"${priorityAttribute(e)} style="${priorityStyle(e)}grid-column:${Math.min(...indexes)+1}/${Math.max(...indexes)+2};grid-row:${i+1}" href="${url(e)}">${title(e)}${priorityText(e)} · ${parts(e.start).day.slice(5)}—${parts(e.end).day.slice(5)}</a>`).join('')+'</div>';
   }
+  // Same contract as the server's _assign_entry_columns: overlapping events always get
+  // distinct lanes, and priority only decides who is placed first (leftmost).
+  function assignDayColumns(items) {
+    const ordered = items.slice().sort((a, b) => a.startMin - b.startMin
+      || (b.endMin - b.startMin) - (a.endMin - a.startMin) || a.id.localeCompare(b.id));
+    const clusters = [];
+    let current = [], currentEnd = null;
+    for (const item of ordered) {
+      if (current.length && item.startMin >= currentEnd) {
+        clusters.push(current);
+        current = [];
+        currentEnd = null;
+      }
+      current.push(item);
+      currentEnd = currentEnd === null ? item.endMin : Math.max(currentEnd, item.endMin);
+    }
+    if (current.length) clusters.push(current);
+    for (const cluster of clusters) {
+      const lanes = [];
+      const sorted = cluster.slice().sort((a, b) => (b.priority - a.priority)
+        || ((a.priority_order || '') < (b.priority_order || '') ? -1
+          : (a.priority_order || '') > (b.priority_order || '') ? 1 : 0));
+      for (const item of sorted) {
+        let first = 0;
+        lanes.forEach((lane, index) => {
+          if (lane.some(entry => entry.start < item.endMin && item.startMin < entry.end && entry.priority > item.priority))
+            first = Math.max(first, index + 1);
+        });
+        let lane = first;
+        while (lane < lanes.length && lanes[lane].some(entry => entry.start < item.endMin && item.startMin < entry.end))
+          lane += 1;
+        if (lane === lanes.length) lanes.push([]);
+        lanes[lane].push({start: item.startMin, end: item.endMin, priority: item.priority});
+        item.column = lane + 1;
+      }
+      for (const item of cluster) item.columns = lanes.length;
+    }
+    return items;
+  }
   function dayHTML(ctx) {
-    const items=ctx.expanded.map(e=>ctx.segment(e,ctx.selected)).filter(Boolean);
+    const items = assignDayColumns(ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean));
     const first=Math.min(6,...items.map(e=>Math.floor(e.startMin/60))),last=Math.max(23,...items.map(e=>Math.ceil(e.endMin/60)));
     const count=items.length,p=parts(ctx.now),heading=`${ctx.selected} 星期${'一二三四五六日'[weekday(ctx.selected)]} · ${count} 项安排`;
     return `<div class="calendar-day-heading"><h2>${heading}</h2></div>`+summaries(ctx,[ctx.selected])+`<div class="time-table personal-time-table"><div class="time-grid-wrap" style="--hour-height:88px;--start-hour:${first}"><div class="time-labels">`+
       Array.from({length:last-first+1},(_,i)=>`<span class="time-label" style="top:${i*88}px">${hm((first+i)*60)}</span>`).join('')+
       `</div><div class="time-grid" data-now-grid data-calendar-date="${ctx.selected}" data-time-zone="${ZONE}" data-start-minute="${first*60}" data-end-minute="${last*60}" style="height:${(last-first)*88}px"><div class="now-line" data-now-line ${ctx.selected!==ctx.today?'hidden':''} style="top:${(p.minutes/60-first)*88}px"><span class="now-line-label">当前时间 ${hm(p.minutes)}</span></div>`+
-      items.map(e=>`<a class="event-card ${classes(e)}"${priorityAttribute(e)} aria-label="${title(e)}${priorityText(e)} · ${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}" href="${url(e)}" style="${priorityStyle(e)}--start-min:${e.startMin};--duration:${e.endMin-e.startMin};--column:1;--columns:1"><div class="personal-event-content"><div class="event-head"><span class="event-title">${title(e)}</span><span class="event-time">${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}</span></div><div class="event-meta">${labels[e.type]}${e.location_text?' · '+esc(e.location_text):''}${e.before?' · 从前一天延续':''}${e.after?' · 延续到次日':''}${e.completed_at?' · 已完成':''}</div><div class="event-priority-line">优先级 ${e.priority}</div></div></a>`).join('')+
+      items.map(e=>`<a class="event-card ${classes(e)}"${priorityAttribute(e)} aria-label="${title(e)}${priorityText(e)} · ${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}" href="${url(e)}" style="${priorityStyle(e)}--start-min:${e.startMin};--duration:${e.endMin-e.startMin};--column:${e.column};--columns:${e.columns}"><div class="personal-event-content"><div class="event-head"><span class="event-title">${title(e)}</span><span class="event-time">${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}</span></div><div class="event-meta">${labels[e.type]}${e.location_text?' · '+esc(e.location_text):''}${e.before?' · 从前一天延续':''}${e.after?' · 延续到次日':''}${e.completed_at?' · 已完成':''}</div><div class="event-priority-line">优先级 ${e.priority}</div></div></a>`).join('')+
       '</div></div></div>'+(!count?'<div class="empty-state"><div class="empty-title">这一天还没有安排</div></div>':'');
   }
   function weekHTML(ctx) {
@@ -149,6 +188,6 @@
     page.body.append(root);
     return page;
   }
-  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,project,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber};
+  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.awesomeInterviewCalendarModel=api;
 })();

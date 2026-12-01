@@ -16,6 +16,19 @@ from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.resume_parser_service import ResumeParserService
 
 
+def test_overlapping_entries_get_distinct_columns_even_at_equal_priority():
+    from app.controller.page_controller import _assign_entry_columns
+
+    entries = [
+        {"id": "a", "start_minutes": 0, "duration_minutes": 600, "priority": 14, "priority_order": "b"},
+        {"id": "b", "start_minutes": 420, "duration_minutes": 60, "priority": 14, "priority_order": "a"},
+        {"id": "c", "start_minutes": 430, "duration_minutes": 70, "priority": 10, "priority_order": "a"},
+    ]
+    _assign_entry_columns(entries, lambda item: item["priority"], lambda item: item["priority_order"])
+    columns = {item["id"]: (item["column"], item["columns"]) for item in entries}
+    assert columns == {"a": (2, 3), "b": (1, 3), "c": (3, 3)}
+
+
 def test_dashboard_drops_the_redundant_grey_header_band():
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
     app.dependency_overrides[get_personal_schedule_service] = lambda: service
