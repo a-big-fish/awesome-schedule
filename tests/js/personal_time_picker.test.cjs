@@ -64,6 +64,47 @@ function boot({fields, dialog, documentOverrides = {}}) {
   return listeners;
 }
 
+function openCalendar(field, dialog, listeners) {
+  const init = listeners['personal:navigated'];
+  (Array.isArray(init) ? init[0] : init)();
+  dialog.dispatchEvent(new CustomEvent('time:open', {detail: field}));
+}
+
+function calendarCells(options) {
+  const calendar = options.children.find(node => node.className === 'personal-calendar-picker');
+  const grid = calendar.children.find(node => node.className === 'personal-calendar-day-grid');
+  return grid.children.filter(node => (node.className || '').startsWith('personal-calendar-day'));
+}
+
+test('the date grid fills leading and trailing cells with adjacent-month days', () => {
+  const {dialog, parts} = dialogHarness();
+  const {field} = fieldHarness({name: 'start_at', value: '2026-12-01T09:00'});
+  const listeners = boot({fields: [field], dialog});
+  openCalendar(field, dialog, listeners);
+  const cells = calendarCells(parts['[data-time-options]']);
+  const labels = cells.map(node => node.attributes['aria-label']);
+  assert.equal(cells.length, 35); // 2026-12-01 is a Tuesday: 1 leading + 31 + 3 trailing
+  assert.ok(labels.includes('2026年11月30日'));
+  assert.ok(labels.includes('2027年1月1日'));
+  assert.ok(labels.includes('2027年1月2日'));
+  assert.ok(labels.includes('2027年1月3日'));
+  assert.equal(cells.filter(node => node.className.includes('is-outside')).length, 4);
+});
+
+test('choosing a next-month day selects it and moves the view to that month', () => {
+  const {dialog, parts} = dialogHarness();
+  const {field, input} = fieldHarness({name: 'start_at', value: '2026-12-01T09:00'});
+  field.__timeMode = 'date';
+  field.closest = () => null;
+  const listeners = boot({fields: [field], dialog});
+  openCalendar(field, dialog, listeners);
+  const cells = calendarCells(parts['[data-time-options]']);
+  const january = cells.find(node => node.attributes['aria-label'] === '2027年1月1日');
+  january.click();
+  assert.ok(input.value.startsWith('2027-01-01T'));
+  assert.equal(dialog.closed, true);
+});
+
 test('reinitialization binds one delegated click and resolves the replacement dialog', () => {
   const handlers = {};
   let current = dialogHarness().dialog;

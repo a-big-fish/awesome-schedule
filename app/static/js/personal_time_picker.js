@@ -285,20 +285,37 @@ function initTimePicker() {
       grid.append(label);
     }
     const firstWeekday = (new Date(viewYear, viewMonth - 1, 1).getDay() + 6) % 7;
-    for (let index = 0; index < firstWeekday; index += 1) {
-      const blank = document.createElement('span');
-      blank.className = 'personal-calendar-blank';
-      grid.append(blank);
-    }
     const days = new Date(viewYear, viewMonth, 0).getDate();
+    const previousDays = new Date(viewYear, viewMonth - 1, 0).getDate();
+    const isoDay = value => `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+    const cells = [];
+    for (let index = firstWeekday; index > 0; index -= 1) {
+      const value = new Date(viewYear, viewMonth - 2, previousDays - index + 1);
+      cells.push({date: isoDay(value), label: String(value.getDate()), outside: true,
+        aria: `${value.getFullYear()}年${value.getMonth() + 1}月${value.getDate()}日`});
+    }
     for (let day = 1; day <= days; day += 1) {
-      const date = `${viewYear}-${pad(viewMonth)}-${pad(day)}`;
-      const choice = calendarButton(String(day), 'personal-calendar-day', () => {
-        selectedDate = date;
+      cells.push({date: `${viewYear}-${pad(viewMonth)}-${pad(day)}`, label: String(day), outside: false,
+        aria: `${viewYear}年${viewMonth}月${day}日`});
+    }
+    const trailing = (7 - (firstWeekday + days) % 7) % 7;
+    for (let day = 1; day <= trailing; day += 1) {
+      const value = new Date(viewYear, viewMonth, day);
+      cells.push({date: isoDay(value), label: String(day), outside: true,
+        aria: `${value.getFullYear()}年${value.getMonth() + 1}月${value.getDate()}日`});
+    }
+    for (const cell of cells) {
+      const choice = calendarButton(cell.label, `personal-calendar-day${cell.outside ? ' is-outside' : ''}`, () => {
+        selectedDate = cell.date;
+        const [year, month] = cell.date.split('-').map(Number);
+        if (year !== viewYear || month !== viewMonth) {
+          viewYear = year;
+          viewMonth = month;
+        }
         if (onlyDate) commitSelection(true);
         else { step = 1; render(); }
-      }, `${viewYear}年${viewMonth}月${day}日`);
-      if (date === selectedDate) choice.classList.add('selected');
+      }, cell.aria);
+      if (cell.date === selectedDate) choice.classList.add('selected');
       grid.append(choice);
     }
     const modes = document.createElement('div');

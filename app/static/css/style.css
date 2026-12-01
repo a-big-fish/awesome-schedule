@@ -1036,6 +1036,8 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .personal-calendar-day-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .personal-calendar-weekday { display: grid; place-items: center; min-height: 36px; color: var(--muted); font-size: 13px; }
 .personal-calendar-day { min-height: 52px; font-weight: 600; }
+.personal-calendar-day.is-outside { color: #8a96ab; font-weight: 500; opacity: .72; }
+.personal-calendar-day.is-outside:hover { background: #f2f5fb; }
 .personal-calendar-day.selected, .personal-calendar-pick.selected { background: var(--primary); color: #fff; }
 .personal-calendar-pick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .personal-calendar-pick { min-height: 62px; border: 1px solid var(--border); background: #fff; font-weight: 600; }
