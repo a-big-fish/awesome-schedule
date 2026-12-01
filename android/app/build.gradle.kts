@@ -48,6 +48,7 @@ android {
         if (emulatorFixture) {
             applicationIdSuffix = ".acceptance"
             buildConfigField("String", "SERVER_ORIGIN", "\"http://10.0.2.2:8878\"")
+            buildConfigField("String", "ANDROID_UPDATE_FEED", "\"http://10.0.2.2:8878/android/\"")
         }
     }
 
@@ -60,6 +61,8 @@ android {
         versionName = versionNameOverride ?: "1.4.0-alpha4.$gitCount-$gitSha.$buildStamp"
         buildConfigField("String", "BUILD_SHA", "\"$gitSha\"")
         buildConfigField("String", "BUILD_STAMP", "\"$buildStamp\"")
+        buildConfigField("String", "ANDROID_UPDATE_FEED", "\"https://cfr2.hunaochufang.xyz/android/\"")
+        buildConfigField("String", "ANDROID_UPDATE_ABI", "\"$asrAbi\"")
         val serverOrigin = providers.gradleProperty("serverOrigin")
             .getOrElse("https://example.invalid").trimEnd('/')
         val originUri = URI(serverOrigin)

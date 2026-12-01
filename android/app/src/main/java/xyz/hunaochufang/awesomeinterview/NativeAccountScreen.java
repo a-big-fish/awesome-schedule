@@ -5,7 +5,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -33,6 +35,11 @@ final class NativeAccountScreen {
     private final Actions actions;
     private final ScrollView root;
     private final LinearLayout body;
+    private NativeAppUpdate update;
+    private View versionBadge;
+    private TextView updateStatus;
+    private Button checkUpdate;
+    private Button installUpdate;
 
     NativeAccountScreen(Activity activity, Actions actions) {
         this.activity = activity;
@@ -161,10 +168,55 @@ final class NativeAccountScreen {
     private void addVersionCard() {
         LinearLayout versionCard = card();
         addLabel(versionCard, "关于");
-        addCaption(versionCard, "版本 " + BuildConfig.VERSION_NAME +
-                "\n版本号 " + BuildConfig.VERSION_CODE +
+        LinearLayout version = new LinearLayout(activity);
+        version.setGravity(Gravity.CENTER_VERTICAL);
+        // Let long preview versions wrap without pushing the badge beyond the right edge.
+        addCaption(version, "版本 " + BuildConfig.VERSION_NAME)
+                .setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        versionBadge = updateBadge(activity);
+        LinearLayout.LayoutParams dot = new LinearLayout.LayoutParams(dp(8), dp(8));
+        dot.setMarginStart(dp(8));
+        version.addView(versionBadge, dot);
+        versionCard.addView(version, new LinearLayout.LayoutParams(-1, -2));
+        addCaption(versionCard, "版本号 " + BuildConfig.VERSION_CODE +
                 "\n服务端 " + BuildConfig.SERVER_ORIGIN);
+        updateStatus = addCaption(versionCard, "");
+        updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        checkUpdate = NativeButtons.make(activity, "检查更新", NativeButtons.Role.OUTLINED);
+        checkUpdate.setOnClickListener(view -> { if (update != null) update.check(true); });
+        versionCard.addView(checkUpdate, new LinearLayout.LayoutParams(-1, dp(48)));
+        installUpdate = NativeButtons.make(activity, "下载并安装", NativeButtons.Role.PRIMARY);
+        installUpdate.setOnClickListener(view -> { if (update != null) update.install(); });
+        LinearLayout.LayoutParams install = new LinearLayout.LayoutParams(-1, dp(48));
+        install.topMargin = dp(8);
+        versionCard.addView(installUpdate, install);
+        renderUpdate(update);
         body.addView(versionCard);
+    }
+
+    void renderUpdate(NativeAppUpdate updater) {
+        update = updater;
+        if (versionBadge == null) return;
+        boolean available = update != null && update.available();
+        String status = update == null ? "" : update.status();
+        versionBadge.setVisibility(available ? View.VISIBLE : View.GONE);
+        updateStatus.setText(status);
+        updateStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+        checkUpdate.setEnabled(update != null && !update.busy());
+        installUpdate.setVisibility(available ? View.VISIBLE : View.GONE);
+        installUpdate.setEnabled(available && !update.busy());
+        installUpdate.setText(available && update.readyToInstall() ? "安装更新" : "下载并安装");
+    }
+
+    static View updateBadge(Activity activity) {
+        View badge = new View(activity);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(Color.rgb(206, 38, 59));
+        badge.setBackground(circle);
+        badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        badge.setVisibility(View.GONE);
+        return badge;
     }
 
     private void addTitle(String title, String subtitle) {
@@ -228,13 +280,14 @@ final class NativeAccountScreen {
         parent.addView(label);
     }
 
-    private void addCaption(LinearLayout parent, String value) {
+    private TextView addCaption(LinearLayout parent, String value) {
         TextView caption = new TextView(activity);
         caption.setText(value);
         caption.setTextColor(Color.rgb(92, 108, 122));
         caption.setTextSize(12);
         caption.setPadding(0, 0, 0, dp(8));
         parent.addView(caption);
+        return caption;
     }
 
     private GradientDrawable round(int color, int radius, int stroke) {

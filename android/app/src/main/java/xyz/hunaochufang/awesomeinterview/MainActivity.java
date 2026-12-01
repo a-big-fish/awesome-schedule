@@ -87,6 +87,8 @@ public final class MainActivity extends Activity {
     private final NativePerformance performance = new NativePerformance(ORIGIN);
     private TextView offline;
     private LinearLayout navigation;
+    private View myUpdateBadge;
+    private NativeAppUpdate appUpdate;
     private NativeDashboard dashboard;
     private NativeEventScreen eventScreen;
     private NativeExportScreen exportScreen;
@@ -449,8 +451,22 @@ public final class MainActivity extends Activity {
             tabs[i] = tab;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(58), 1);
             params.setMargins(dp(2), 0, dp(2), 0);
-            navigation.addView(tab, params);
+            if (i == 4) {
+                FrameLayout item = new FrameLayout(this);
+                item.addView(tab, new FrameLayout.LayoutParams(-1, -1));
+                myUpdateBadge = NativeAccountScreen.updateBadge(this);
+                FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(dp(8), dp(8),
+                        Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+                badge.topMargin = dp(5);
+                myUpdateBadge.setTranslationX(dp(15));
+                item.addView(myUpdateBadge, badge);
+                navigation.addView(item, params);
+            } else {
+                navigation.addView(tab, params);
+            }
         }
+        appUpdate = new NativeAppUpdate(this, this::renderAppUpdate);
+        renderAppUpdate();
         updateNavigation();
         navigation.setVisibility(View.GONE);
         root.addView(navigation);
@@ -805,8 +821,15 @@ public final class MainActivity extends Activity {
             tab.setCompoundDrawableTintList(ColorStateList.valueOf(color));
             tab.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
             tab.setContentDescription(tab.getText().toString() +
-                    (active ? "，当前页面" : ""));
+                    (active ? "，当前页面" : "") +
+                    (i == 4 && appUpdate != null && appUpdate.available() ? "，有新版本" : ""));
         }
+    }
+
+    private void renderAppUpdate() {
+        accountScreen.renderUpdate(appUpdate);
+        myUpdateBadge.setVisibility(appUpdate.available() ? View.VISIBLE : View.GONE);
+        updateNavigation();
     }
 
     private void selectTab(int index) {
@@ -1420,10 +1443,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        if (appUpdate != null) appUpdate.check(false);
         getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(networkCallback);
     }
 
     @Override protected void onPause() {
+        if (appUpdate != null) appUpdate.setForeground(false);
         if (voiceCapture != null && voiceCapture.isActive()) {
             cancelVoiceInput();
             navigation.setVisibility(View.VISIBLE);
@@ -2419,6 +2444,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == NativeAppUpdate.INSTALL_PERMISSION_REQUEST && appUpdate != null) {
+            appUpdate.permissionReturned();
+            return;
+        }
         if (request == NATIVE_UPLOAD_REQUEST) {
             String path = nativeUploadPath;
             var received = nativeUploadResult;
@@ -2530,6 +2559,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (appUpdate != null) appUpdate.close();
         cancelVoiceInput();
         if (localSpeech != null) localSpeech.close();
         stopBackgroundSync();
@@ -2545,6 +2575,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (appUpdate != null) appUpdate.setForeground(true);
         if (!initialHomePending && currentSnapshot != null) {
             resumePendingNow.set(true);
             syncSnapshot(false);

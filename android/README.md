@@ -29,6 +29,20 @@ python scripts/prepare_asr.py
 
 每轮 Android 开发的页面截图保存在仓库根目录的 `app/acceptance/YYYY-MM-DD/`；采集方式与截图范围见 [验收说明](../app/acceptance/README.md)。
 
+## 应用内更新
+
+每次打开 App 时会在后台检查。「我的」导航和「关于」的版本行会用红点提示有可安装的新版本。也可在「我的 → 关于」手动检查，选择「下载并安装」后在 Android 安装页确认。首次从 App 内安装时，系统会要求单独授权。
+
+Android 复用 Windows 分发的 Cloudflare R2 域名，APK 和清单放在 [Android 更新目录](https://cfr2.hunaochufang.xyz/android/)。每种 ABI 使用自己的 `latest-<abi>.json`，以 APK 中的 `versionCode` 判断新版。只有包名和签名证书与已安装版本一致的签名 APK 才能覆盖安装并保留数据。首次安装支持更新的版本后，后续才能从 App 内升级。
+
+发布时先用同一把 Android 签名密钥生成下一版 APK，并提高 `versionCode`。下面命令从仓库根目录运行，读取 APK 的实际版本、ABI、SHA-256 和签名证书，生成本地 APK 与清单。
+
+```powershell
+uv run python scripts/publish_android_r2.py --apk <已签名的APK> --build-tools "$env:ANDROID_HOME\build-tools\36.0.0"
+```
+
+检查 `dist/android-release/` 后，发布时在同一命令加 `--publish`。脚本读取 Windows 发布已用的 `R2_*` 配置，先上传并校验 APK，再更新渠道清单。更新渠道发布后的版本号必须递增，签名必须一致。测试包和正式包应使用各自匹配的证书；不要把临时调试证书的包发到已使用其他证书的渠道。
+
 ## Web 服务
 
 Android 客户端连接自建 Web 服务，沿用同一账号。Web 简历助手可在站点「我的面试」使用，其模型设置和运行说明见 [Web 使用与运维](../app/README.md)。
