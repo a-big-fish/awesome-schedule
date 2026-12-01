@@ -176,11 +176,12 @@ def make_client(env: dict[str, str]):
     )
 
 
-def upload_plan(client, bucket: str, plan: list[tuple[Path, str, str, str]], *, force: bool) -> None:
+def upload_plan(client, bucket: str, plan: list[tuple[Path, str, str, str]], *, force: bool,
+                part_size: int = 8 * 1024 * 1024, concurrency: int = 4) -> None:
     from boto3.s3.transfer import TransferConfig
 
-    config = TransferConfig(multipart_threshold=8 * 1024 * 1024, multipart_chunksize=8 * 1024 * 1024,
-                            max_concurrency=4)
+    config = TransferConfig(multipart_threshold=part_size, multipart_chunksize=part_size,
+                            max_concurrency=concurrency)
     for path, key, content_type, cache in plan:
         try:
             existing = client.head_object(Bucket=bucket, Key=key)

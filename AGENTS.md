@@ -111,3 +111,9 @@ GitHub 凭据优先取 `.env` 的 `GITHUB_TOKEN`；没有时使用本机 Git Cre
 - 更换更新源时，把新版本的 `releases.win.json`、`.sig`、`*-full.nupkg` 同时放进旧发布目录和 R2，保证旧客户端能先升级。
 - 未签名版本必须在 `release.json` 写 `signing.status=pending`（`Package-Velopack.ps1` 默认），下载页会显示签名说明；签名完成后传 `-SigningStatus signed` 或改为 `signed`，说明自动隐藏，应用「关于与版本」显示实际签名状态。
 - 完整流程见 `windows/WINDOWS-RELEASE.md`；部分上传失败可用 `--force` 覆盖重传。
+
+### Android 版本发布
+
+- 每轮 Android 安装验收通过后，发布用于手机覆盖安装的 ARM64 APK 到与 Windows 相同的 Cloudflare R2。独立包名的模拟器验收 APK 仅用于本地测试。
+- 使用 `uv run python scripts/publish_android_r2.py --apk <APK> --build-tools <SDK版本目录>` 先本地暂存，再加 `--publish` 上传。保持续发包的签名证书一致并提升版本号。
+- 发布完成后读取公网 `/android/latest-arm64-v8a.json`，核对版本号、文件名与 APK 的 SHA-256。APK、发布清单及签名密钥保留在发布目录，按仓库规则不提交。

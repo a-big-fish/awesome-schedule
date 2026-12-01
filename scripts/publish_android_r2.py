@@ -97,7 +97,7 @@ def publish(staged: Path, feed: Path, manifest: dict, env: dict) -> None:
 
     apk_plan = [(staged, PREFIX + staged.name, APK_MIME, IMMUTABLE)]
     try:
-        upload_plan(client, bucket, apk_plan, force=False)
+        upload_plan(client, bucket, apk_plan, force=False, part_size=5 * 1024 * 1024, concurrency=2)
     except PublishError as exc:
         # Retrying an upload can reuse the same content-addressed object.
         if "R2 上已存在 " not in str(exc):
