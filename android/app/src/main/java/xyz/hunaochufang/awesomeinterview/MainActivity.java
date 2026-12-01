@@ -188,12 +188,17 @@ public final class MainActivity extends Activity {
         more.setImageResource(R.drawable.nav_more);
         more.setBackground(NativeButtons.make(this, "", NativeButtons.Role.TEXT).getBackground());
         more.setPadding(dp(12), dp(12), dp(12), dp(12));
-        more.setContentDescription("更多选项：本机同步状态");
-        more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("更多选项")
-                .setItems(new String[]{"本机与同步", "待同步修改"}, (dialog, which) -> {
-                    if (which == 0) showDeviceStatus();
-                    else showPendingChanges();
-                }).show());
+        more.setContentDescription("更多选项");
+        more.setOnClickListener(v -> {
+            boolean onCalendar = activeTab == 1 && dashboard.getVisibility() == View.VISIBLE;
+            String[] options = onCalendar ? new String[]{"日历选项", "本机与同步", "待同步修改"}
+                    : new String[]{"本机与同步", "待同步修改"};
+            new AlertDialog.Builder(this).setTitle("更多选项").setItems(options, (dialog, which) -> {
+                if (onCalendar && which == 0) dashboard.showCalendarOptions();
+                else if (which == (onCalendar ? 1 : 0)) showDeviceStatus();
+                else showPendingChanges();
+            }).show();
+        });
         top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(top);
         FrameLayout content = new FrameLayout(this);
@@ -218,8 +223,6 @@ public final class MainActivity extends Activity {
             }
         });
         dashboard.setVisibility(View.GONE);
-        dashboard.setClipToPadding(false);
-        dashboard.setPadding(0, 0, 0, dp(84));
         content.addView(dashboard, new FrameLayout.LayoutParams(-1, -1));
         eventScreen = new NativeEventScreen(this, new NativeEventScreen.Actions() {
             @Override public void openSeries(String id) { showEventFromSnapshot(id); }
@@ -688,6 +691,23 @@ public final class MainActivity extends Activity {
                 return false;
             } finally {OfflineStore.clear(files);}
         }
+        if ("calendar-layout".equals(screen)) {
+            try {
+                JSONArray events = new JSONArray(readResponse(getAssets().open("android_calendar_layout.json")));
+                JSONObject fixture = new JSONObject().put("events", events);
+                initialHomePending = false;
+                activeTab = 1;
+                updateNavigation();
+                currentSnapshot = fixture;
+                dashboard.setSnapshot(fixture);
+                dashboard.selectDate(LocalDate.parse("2026-11-29"));
+                showNative(true);
+                return true;
+            } catch (Exception error) {
+                android.util.Log.e("CalendarLayout", "Could not open calendar acceptance fixture", error);
+                return false;
+            }
+        }
         if ("calendar-contract".equals(screen)) {
             try {
                 JSONObject fixture = new JSONObject(readResponse(getAssets().open("calendar_projection_v1.json")));
@@ -869,7 +889,7 @@ public final class MainActivity extends Activity {
         if (currentSnapshot != null) dashboard.post(() ->
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
         navigation.setVisibility(View.VISIBLE);
-        if (voiceEntry != null) voiceEntry.setVisibility(View.VISIBLE);
+        if (voiceEntry != null) voiceEntry.setVisibility(calendar ? View.GONE : View.VISIBLE);
     }
 
     private void showEventScreen() {

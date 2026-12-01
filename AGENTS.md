@@ -114,6 +114,6 @@ GitHub 凭据优先取 `.env` 的 `GITHUB_TOKEN`；没有时使用本机 Git Cre
 
 ### Android 版本发布
 
-- 每轮 Android 安装验收通过后，发布用于手机覆盖安装的 ARM64 APK 到与 Windows 相同的 Cloudflare R2。独立包名的模拟器验收 APK 仅用于本地测试。
+- Android 的小修复和小功能继续逐轮本地构建与安装验收。自上次发布起累计三个验收通过的小改动再提升公开版本号，并将 ARM64 APK 与更新清单发布到与 Windows 相同的 Cloudflare R2。用户明确要求当次发布时，验收后直接发布。独立包名的模拟器验收 APK 仅用于本地测试。
 - 使用 `uv run python scripts/publish_android_r2.py --apk <APK> --build-tools <SDK版本目录>` 先本地暂存，再加 `--publish` 上传。保持续发包的签名证书一致并提升版本号。
 - 发布完成后读取公网 `/android/latest-arm64-v8a.json`，核对版本号、文件名与 APK 的 SHA-256。APK、发布清单及签名密钥保留在发布目录，按仓库规则不提交。
