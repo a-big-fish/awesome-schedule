@@ -51,6 +51,7 @@ final class NativeQuickRecord {
 
     private final Activity activity;
     private final Host host;
+    private final boolean voiceEnabled;
     private Dialog dialog;
     private EditText input;
     private TextView status;
@@ -64,18 +65,31 @@ final class NativeQuickRecord {
     private boolean destroyed;
     private long pressedAt;
     private String initialText;
+    private String initialNotice;
 
     NativeQuickRecord(Activity activity, Host host) {
-        this.activity = activity;
-        this.host = host;
+        this(activity, host, false);
     }
 
-    void show() { show(null); }
+    NativeQuickRecord(Activity activity, Host host, boolean voiceEnabled) {
+        this.activity = activity;
+        this.host = host;
+        this.voiceEnabled = voiceEnabled;
+    }
+
+    void show() { show(null, null); }
+
+    void show(String text) { show(text, null); }
 
     @SuppressLint("ClickableViewAccessibility")
-    void show(String text) {
-        if (dialog != null && dialog.isShowing()) return;
+    void show(String text, String notice) {
         initialText = text;
+        initialNotice = notice;
+        showInternal();
+    }
+
+    private void showInternal() {
+        if (dialog != null && dialog.isShowing()) return;
         dialog = new Dialog(activity);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         dialog.setCanceledOnTouchOutside(true);
@@ -181,16 +195,25 @@ final class NativeQuickRecord {
 
         micBar.setOnTouchListener(this::onMicTouch);
         micBar.setOnClickListener(v -> toggleListening());
+        if (!voiceEnabled) {
+            micBar.setVisibility(View.GONE);
+            tapToggle.setVisibility(View.GONE);
+        }
+        if (initialNotice != null && !initialNotice.isEmpty()) {
+            status(initialNotice, MUTED);
+        }
         input.setOnEditorActionListener((v, actionId, event) -> {
             submit();
             return true;
         });
 
-        micBar.setEnabled(SpeechRecognizer.isRecognitionAvailable(activity));
-        if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
-            micLabel.setText("系统未提供语音识别");
-            micBar.setAlpha(0.45f);
-            status.setText("可继续用键盘输入；语音识别需系统支持。");
+        if (voiceEnabled) {
+            micBar.setEnabled(SpeechRecognizer.isRecognitionAvailable(activity));
+            if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
+                micLabel.setText("系统未提供语音识别");
+                micBar.setAlpha(0.45f);
+                status.setText("可继续用键盘输入；语音识别需系统支持。");
+            }
         }
 
         dialog.setContentView(root);
@@ -226,6 +249,7 @@ final class NativeQuickRecord {
     }
 
     void onPermissionResult(boolean granted) {
+        if (!voiceEnabled) return;
         if (granted) startListening();
         else status("需要麦克风权限才能语音输入；也可以直接键入文字。", DANGER);
     }
@@ -257,7 +281,7 @@ final class NativeQuickRecord {
     }
 
     private void startListening() {
-        if (busy || destroyed) return;
+        if (!voiceEnabled || busy || destroyed) return;
         if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
             status("系统未提供语音识别，请使用键盘输入。", DANGER);
             return;

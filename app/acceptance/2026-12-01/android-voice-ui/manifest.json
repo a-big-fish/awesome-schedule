@@ -1,0 +1,32 @@
+{
+  "captured_at_china": "2026-12-01 10:40:00",
+  "source_commit": "abc6413",
+  "worktree_dirty": true,
+  "app_version": "1.0.0-alpha3",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "device": "emulator-5554",
+  "android_api": 35,
+  "display": "1080x1920 override, 420 dpi (411x731 dp)",
+  "apk": "android/app/build/outputs/apk/debug/app-debug.apk",
+  "apk_sha256": "A6F327A5E4713A4D1AE67E7CFD22D87198F5DDDF104CD7F3E6E1F3FFD3F26FD0",
+  "server_origin": "http://10.0.2.2:8878 (只用于其他验收夹具；本轮语音 UI 用 dashboard-home 合成夹具)",
+  "data": "合成首页/日程数据；语音层由 adb 注入的按住/上滑手势触发；不含真实用户数据",
+  "screens": [
+    "01-home-voice.png",
+    "02-hold.png",
+    "03-cancel.png",
+    "04-release-sheet.png"
+  ],
+  "verified": [
+    "首页/日历底部固定「按住说话」语音条",
+    "长按进入蓝色渐变全屏语音层，原生波形动画，「松手发送，上滑取消」",
+    "上滑超过阈值切换红色取消态，显示「松手取消」",
+    "松手打开快速记录框；当前转写未接入，显示「语音转写接入中」并允许键盘编辑"
+  ],
+  "not_verified": [
+    "百度语音识别、录音上传与 PCM 采集（待 API Key 与服务端代理）",
+    "sherpa-onnx 自建识别",
+    "真机长按手感、麦克风权限与录音",
+    "离线待解析队列"
+  ]
+}

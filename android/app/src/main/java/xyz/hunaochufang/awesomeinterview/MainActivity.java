@@ -19,6 +19,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.graphics.Typeface;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
@@ -66,6 +67,8 @@ public final class MainActivity extends Activity {
     private static final int NATIVE_UPLOAD_REQUEST = 16;
 
     private NativeQuickRecord quickRecord;
+    private LinearLayout voiceEntry;
+    private NativeVoiceCapture voiceCapture;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService localWrites = Executors.newSingleThreadExecutor();
     private final Object nativeStateLock = new Object();
@@ -202,6 +205,8 @@ public final class MainActivity extends Activity {
             }
         });
         dashboard.setVisibility(View.GONE);
+        dashboard.setClipToPadding(false);
+        dashboard.setPadding(0, 0, 0, dp(84));
         content.addView(dashboard, new FrameLayout.LayoutParams(-1, -1));
         eventScreen = new NativeEventScreen(this, new NativeEventScreen.Actions() {
             @Override public void openSeries(String id) { showEventFromSnapshot(id); }
@@ -297,6 +302,65 @@ public final class MainActivity extends Activity {
         offline.setMovementMethod(ScrollingMovementMethod.getInstance());
         offline.setVisibility(View.GONE);
         content.addView(offline, new FrameLayout.LayoutParams(-1, -1));
+        voiceEntry = new LinearLayout(this);
+        voiceEntry.setOrientation(LinearLayout.HORIZONTAL);
+        voiceEntry.setGravity(Gravity.CENTER);
+        voiceEntry.setPadding(dp(18), 0, dp(18), 0);
+        GradientDrawable voiceShape = new GradientDrawable();
+        voiceShape.setColor(Color.WHITE);
+        voiceShape.setCornerRadius(dp(28));
+        voiceShape.setStroke(dp(1), Color.rgb(215, 226, 231));
+        voiceEntry.setBackground(new android.graphics.drawable.RippleDrawable(
+                ColorStateList.valueOf(0x28007A7F), voiceShape, null));
+        voiceEntry.setElevation(dp(8));
+        voiceEntry.setClickable(true);
+        voiceEntry.setFocusable(true);
+        voiceEntry.setContentDescription("按住说话，松开后编辑日程");
+        android.widget.ImageView voiceIcon = new android.widget.ImageView(this);
+        voiceIcon.setImageResource(R.drawable.ic_mic);
+        voiceEntry.addView(voiceIcon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView voiceLabel = new TextView(this);
+        voiceLabel.setText("按住说话");
+        voiceLabel.setTextSize(16);
+        voiceLabel.setTextColor(Color.rgb(0, 122, 127));
+        voiceLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        LinearLayout.LayoutParams voiceLabelParams = new LinearLayout.LayoutParams(-2, -2);
+        voiceLabelParams.leftMargin = dp(9);
+        voiceEntry.addView(voiceLabel, voiceLabelParams);
+        FrameLayout.LayoutParams voiceParams = new FrameLayout.LayoutParams(-1, dp(56), Gravity.BOTTOM);
+        voiceParams.setMargins(dp(16), 0, dp(16), dp(12));
+        content.addView(voiceEntry, voiceParams);
+        voiceEntry.setVisibility(View.GONE);
+        voiceCapture = new NativeVoiceCapture(this, content, new NativeVoiceCapture.Host() {
+            @Override public void onReleased() {
+                navigation.setVisibility(View.VISIBLE);
+                openQuickRecord("", "语音转写接入中；可以先用键盘输入，或稍后重试。");
+            }
+            @Override public void onCancelled() {
+                navigation.setVisibility(View.VISIBLE);
+                Toast.makeText(MainActivity.this, "已取消语音输入", Toast.LENGTH_SHORT).show();
+            }
+        });
+        voiceEntry.setOnTouchListener((view, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    navigation.setVisibility(View.GONE);
+                    voiceCapture.begin(event.getRawY());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    voiceCapture.move(event.getRawY());
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    voiceCapture.finish();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        voiceEntry.setOnClickListener(view -> {
+            if (!voiceCapture.isActive()) openQuickRecord("", null);
+        });
         retry = NativeButtons.make(this, "重试连接", NativeButtons.Role.PRIMARY);
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(v -> retryConnection());
@@ -704,6 +768,7 @@ public final class MainActivity extends Activity {
         if (currentSnapshot != null) dashboard.post(() ->
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
         navigation.setVisibility(View.VISIBLE);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.VISIBLE);
     }
 
     private void showEventScreen() {
@@ -715,6 +780,8 @@ public final class MainActivity extends Activity {
         eventScreen.setVisibility(View.VISIBLE);
         exportScreen.setVisibility(View.GONE);
         navigation.setVisibility(View.VISIBLE);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
+        if (voiceCapture != null) voiceCapture.reset();
     }
 
     private void showEventFromSnapshot(String id) {
@@ -790,14 +857,18 @@ public final class MainActivity extends Activity {
     }
 
     private void showQuickRecord() {
+        openQuickRecord("", null);
+    }
+
+    private void openQuickRecord(String text, String notice) {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (cookie == null || cookie.isEmpty()) {
             showNativeAuth("login");
             return;
         }
         if (quickRecord != null) quickRecord.dismissNow();
-        quickRecord = new NativeQuickRecord(this, this::interpretText);
-        quickRecord.show();
+        quickRecord = new NativeQuickRecord(this, this::interpretText, false);
+        quickRecord.show(text, notice);
     }
 
     private void interpretText(String text) {
@@ -1632,6 +1703,7 @@ public final class MainActivity extends Activity {
             currentSnapshot = snapshot;
             dashboard.setSnapshot(snapshot);
             showNative(false);
+            if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
             Toast.makeText(this, "已打开本机缓存，修改将在联网后同步", Toast.LENGTH_LONG).show();
         } catch (Exception error) {
             showOfflineMessage("无法连接服务器，且本机暂无可用的离线内容。");
@@ -1647,6 +1719,8 @@ public final class MainActivity extends Activity {
         offline.setText(message);
         retry.setVisibility(View.VISIBLE);
         navigation.setVisibility(View.GONE);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
+        if (voiceCapture != null) voiceCapture.reset();
     }
 
     private void retryConnection() {
@@ -1658,6 +1732,7 @@ public final class MainActivity extends Activity {
 
     private void showNativeExport(String id) {
         experienceList.setVisibility(View.GONE);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         exportExperienceId = id;
         activeTab = 3;
         updateNavigation();
@@ -1704,6 +1779,7 @@ public final class MainActivity extends Activity {
 
     private void showExperienceList() {
         showNative(false);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         dashboard.setVisibility(View.GONE);
         experienceList.setSnapshot(currentSnapshot);
         experienceList.setVisibility(View.VISIBLE);
