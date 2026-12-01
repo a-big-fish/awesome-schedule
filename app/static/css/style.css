@@ -876,6 +876,12 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .type-personal { border-left: 4px solid #a45f75; }
 .personal-time-table .time-grid-wrap { max-height: min(66vh, 760px); overflow-y: auto; }
 .personal-time-table .event-card { font-size: 12px; }
+.personal-time-table .event-card.is-short { min-height: 16px; padding: 1px 6px; border-left-width: 3px; border-radius: 6px; }
+.personal-time-table .event-card.is-short .event-head { display: block; }
+.personal-time-table .event-card.is-short .event-title { display: block; max-width: 100%; overflow: hidden; font-size: 11px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.personal-time-table .event-card.is-short .event-time,
+.personal-time-table .event-card.is-short .event-meta,
+.personal-time-table .event-card.is-short .event-priority-line { display: none; }
 .personal-time-table .event-card.type-interview { background: #edf3ff; }
 .personal-time-table .event-card.type-exam { background: #f7efff; border-left-color: #9556c5; }
 .personal-time-table .event-card.type-course { background: #eafaf5; border-left-color: #21a179; }

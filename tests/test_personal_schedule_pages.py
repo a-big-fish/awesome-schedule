@@ -16,6 +16,25 @@ from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.resume_parser_service import ResumeParserService
 
 
+def test_short_events_render_a_compact_card():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    zone = ZoneInfo("Asia/Shanghai")
+    start = datetime(2026, 12, 2, 14, 40, tzinfo=zone)
+    short = service.create_manual(title="短会", event_type="personal",
+                                  start_at=start, end_at=start + timedelta(minutes=20))
+    service.create_manual(title="整点会", event_type="personal",
+                          start_at=start + timedelta(minutes=20), end_at=start + timedelta(minutes=80))
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule?view=day&date_value=2026-12-02").text
+            assert page.count("is-short") == 1
+            assert "短会" in page and "整点会" in page
+            assert short.id in page
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_overlapping_entries_get_distinct_columns_even_at_equal_priority():
     from app.controller.page_controller import _assign_entry_columns
 

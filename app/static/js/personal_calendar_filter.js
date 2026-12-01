@@ -159,7 +159,8 @@
         if (!item) continue;
         const {card, content, metrics, changed, offset} = item;
         if (changed) {
-          const truncated = metrics.height !== undefined;
+          // Short cards already show only the title; the "..." overlay would cover it.
+          const truncated = metrics.height !== undefined && !card.classList.contains('is-short');
           measurements.set(card, metrics);
           card.classList.toggle('is-content-truncated', truncated);
           if (truncated) {

@@ -86,7 +86,7 @@
     }
     return {dates,today,expanded,segment,now,selected,view};
   }
-  const classes=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}`;
+  const classes=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}${(e.endMin-e.startMin)<30?' is-short':''}`;
   const url=e=>`/my-schedule/events/${encodeURIComponent(e.id)}`;
   const nav=(view,day,more=false)=>`/my-schedule?view=${view}&amp;date_value=${day}${more?'&amp;show_all=1':''}`;
   const title=e=>esc(e.title)+(e.cancelled_at?' · 已废除':'')+(e.awaiting_sync?' · 待同步':'');

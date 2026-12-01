@@ -42,6 +42,16 @@ test('day markup renders the computed lane for overlapping cards', () => {
   assert.match(html, /--column:2;--columns:2/);
 });
 
+test('short events render a compact card that cannot spill into the next one', () => {
+  const html = model.dayHTML(model.project(snapshot([
+    event({id: 'short', start_at: '2026-11-13T14:40:00+08:00', end_at: '2026-11-13T15:00:00+08:00', priority: 19}),
+    event({id: 'hour', start_at: '2026-11-13T15:00:00+08:00', end_at: '2026-11-13T16:00:00+08:00', priority: 20}),
+  ]), '2026-11-13', 'day', now));
+  assert.equal((html.match(/is-short/g) || []).length, 1);
+  assert.match(html, /class="event-card type-personal is-short"[^>]*--start-min:880/);
+  assert.match(html, /class="event-card type-personal"[^>]*--start-min:900/);
+});
+
 test('month markup identifies the selected day separately from today', () => {
   const html = model.monthHTML(model.project(snapshot([]), '2026-11-26', 'month', now));
   assert.match(html, /is-selected"><a class="personal-period-date"[^>]*date_value=2026-11-26/);
