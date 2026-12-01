@@ -44,6 +44,12 @@ _COLON_RE = re.compile(
     r"(?:(上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|夜里|今晚|明晚)\s*)?"
     r"(?<!\d)(\d{1,2})\s*[:：]\s*(\d{2})(?!\d)"
 )
+_RANGE_TIME_RE = re.compile(
+    r"(?:(上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|夜里|今晚|明晚)\s*)?"
+    r"(\d{1,2}|[一二三四五六七八九十两]{1,3})\s*(?:点|时)?\s*(到|至|[-—~～])\s*"
+    r"(?:(上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|夜里|今晚|明晚)\s*)?"
+    r"(\d{1,2}|[一二三四五六七八九十两]{1,3})\s*(?:点|时)"
+)
 _REMINDER_RE = re.compile(r"提前\s*(半\s*小时|(\d+)\s*(分钟|分|小时|钟头|天))")
 _LOCATION_RE = re.compile(r"(?:地点|地址|位于|(?<![现正])在)\s*[:：]?\s*([^，,。；;\n]+)")
 _REPEAT_RE = re.compile(r"每\s*(?:周|星期|礼拜)\s*([一二三四五六日天])")
@@ -65,6 +71,16 @@ def _number(token: str) -> int:
     for char in token:
         value = value * 10 + _CN_DIGITS.get(char, 0)
     return value
+
+
+def _expand_time_ranges(text: str) -> str:
+    """Normalize '下午三到四点' to '下午三点到下午四点' before time extraction."""
+    def replace(match: re.Match) -> str:
+        first_period, first, separator, second_period, second = match.groups()
+        period = first_period or second_period or ""
+        return f"{period}{first}点{separator}{second_period or period}{second}点"
+
+    return _RANGE_TIME_RE.sub(replace, text)
 
 
 def _next_weekday(today: date, weekday: int) -> date:
@@ -193,9 +209,13 @@ class EventInterpretService:
             fallback = EventInterpretResponse(engine="rules", draft=self._rules(request, now, zone))
         if provider is None or provider.name == "static":
             return fallback
+        # A complete, high-confidence rule parse is the fast path; only ambiguous
+        # text should pay for a model round-trip.
+        if fallback.draft.confidence >= 0.9 and not fallback.draft.missing_fields:
+            return fallback
         started = perf_counter()
         try:
-            draft = await asyncio.wait_for(self._model_draft(request, provider, now, zone), timeout=12)
+            draft = await asyncio.wait_for(self._model_draft(request, provider, now, zone), timeout=8)
             result, metric = EventInterpretResponse(engine="llm", draft=draft), "event_llm"
         except Exception:
             result, metric = fallback, "event_llm_fallback"
@@ -215,7 +235,7 @@ class EventInterpretService:
         return server_now
 
     def _rules(self, request: EventInterpretRequest, now: datetime, zone: ZoneInfo) -> EventDraft:
-        text = request.text.strip()
+        text = _expand_time_ranges(request.text.strip())
         today = now.date()
         parsed_date, date_phrases = _parse_date(text, today)
         times = _parse_times(text)
@@ -228,7 +248,11 @@ class EventInterpretService:
         location_text = None
         location_match = _LOCATION_RE.search(text)
         if location_match:
-            location_text = re.split(r"面试|面谈|开会|会议|笔试|上课|培训|招聘", location_match.group(1))[0].strip(" ，,。；;")
+            candidate = location_match.group(1)
+            candidate = re.split(
+                r"(?:需要|要|准备|安排|举行|进行|开(?!会)|开会|面试|面谈|笔试|上课|培训|招聘)",
+                candidate)[0]
+            location_text = candidate.strip(" ，,。；;：:")
             if not location_text:
                 location_text = None
         if not location_text:
@@ -294,8 +318,11 @@ class EventInterpretService:
         if not title:
             title = {"interview": "面试", "meeting": "会议", "exam": "笔试",
                      "course": "课程", "recruiting": "招聘活动"}.get(type_value, "新日程")
-            missing.append("title")
-            warnings.append("未能提取标题，请补充")
+            if type_value == "personal":
+                missing.append("title")
+                warnings.append("未能提取标题，请补充")
+            else:
+                assumptions.append("未提取到明确标题，暂用类型名称")
         title = title[:200]
 
         confidence = 0.35
@@ -362,6 +389,8 @@ class EventInterpretService:
         value = re.sub(r"\s*[到至]\s*", " ", value)
         value = re.sub(r"[，,、；;：:]+", " ", value)
         value = re.sub(r"^[\s，,。；;：:、和跟与去在参加安排有个一个]+", "", value)
+        value = re.sub(r"^(?:需要|要|准备|安排)\s*(?:开|举行|进行)\s*(?:一场|一个|个)?\s*(?:会|会议)?\s*$", "", value)
+        value = re.sub(r"^(?:开|举行|进行)\s*(?:一场|一个)\s*(?:会|会议)$", "", value)
         value = re.sub(r"[\s，,。；;：:、]+$", "", value)
         value = re.sub(r"\s+", " ", value).strip()
         return value
@@ -376,7 +405,7 @@ class EventInterpretService:
             "source_text,confidence(0-1),assumptions,missing_fields,warnings。"
             f"当前时间 {now.isoformat()}，时区 {request.timezone}，"
             f"工作时段 {request.workday_start}-{request.workday_end}。"
-            "缺少日期或时间时把 start_at/end_at 设为 null，并写入 missing_fields；不得编造。"
+            "缺少日期或时间时把 start_at/end_at 设为 null，并写入 missing_fields；不确定的标题、地点、结束时间不要猜，留 null 或空字符串，不要用工作时段或当前时间兜底。"
         )
         messages = [AIInterviewMessage(role="system", content=prompt),
                     AIInterviewMessage(role="user", content=request.text)]

@@ -1,6 +1,6 @@
 """Natural-language schedule drafts stay validated and read-only."""
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
@@ -41,6 +41,16 @@ def test_rules_parse_interview_with_location_and_reminder():
     assert draft.confidence >= 0.8
 
 
+def test_voice_time_range_without_repeating_point_keeps_both_ends():
+    draft = _draft("今天下午三到四点，在公司的X会议室需要开一场会。")
+    assert draft.event_type == "meeting"
+    assert draft.title == "会议"
+    assert draft.start_at == datetime.combine(TODAY, time(15), tzinfo=ZONE)
+    assert draft.end_at == datetime.combine(TODAY, time(16), tzinfo=ZONE)
+    assert draft.location_text == "公司的X会议室"
+    assert draft.missing_fields == []
+
+
 def test_rules_parse_range_meeting_and_repeat():
     meeting = _draft("下周三上午十点开会到十一点")
     assert meeting.event_type == "meeting"
@@ -73,6 +83,24 @@ def test_rules_missing_date_leaves_times_for_the_form_to_complete():
     assert draft.title == "产品经理面试"
 
 
+def test_high_confidence_rule_parse_skips_model_round_trip():
+    class SlowProvider:
+        name = "slow"
+        called = False
+
+        async def stream(self, messages, model_config=None):
+            self.called = True
+            yield '{"title":"不应调用"}'
+
+    provider = SlowProvider()
+    request = EventInterpretRequest(text="今天下午三到四点，在公司的X会议室需要开一场会。", now=NOW)
+    result = asyncio.run(EventInterpretService().interpret(request, provider))
+    assert result.engine == "rules"
+    assert provider.called is False
+    assert result.draft.start_at == datetime.combine(TODAY, time(15), tzinfo=ZONE)
+    assert result.draft.end_at == datetime.combine(TODAY, time(16), tzinfo=ZONE)
+
+
 def test_model_output_must_pass_same_schema_and_falls_back():
     class FakeProvider:
         name = "fake"
@@ -82,7 +110,7 @@ def test_model_output_must_pass_same_schema_and_falls_back():
                   '"end_at":"2026-12-01T16:00:00+08:00","source_text":"明天下午三点字节面试",' \
                   '"confidence":0.8}'
 
-    request = EventInterpretRequest(text="明天下午三点字节面试", now=NOW)
+    request = EventInterpretRequest(text="下周一和字节面试", now=NOW)
     result = asyncio.run(EventInterpretService().interpret(request, FakeProvider()))
     assert result.engine == "llm"
     assert result.draft.title == "字节面试"

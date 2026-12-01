@@ -215,7 +215,7 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
 
     class FakeSpeech:
         async def transcribe(self, pcm, cuid):
-            return "明天下午三点面试", "sensevoice"
+            return "和字节面试", "sensevoice"
 
     class FakeProvider:
         name = "fake"
