@@ -293,7 +293,7 @@ class EventInterpretService:
             # the user to verify both date and time before saving.
             parsed_date = today
             missing.append("date")
-            warnings.append("未说明日期，已暂按今天处理；请确认日期与时间")
+            warnings.append("未说明日期，已暂按今天处理；请确认日期以及时间")
         if parsed_date is None:
             missing.append("date")
         elif not times:
