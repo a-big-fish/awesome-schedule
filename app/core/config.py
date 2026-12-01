@@ -2,6 +2,7 @@ from functools import lru_cache
 from typing import Literal
 
 from psycopg.conninfo import make_conninfo
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -74,8 +75,8 @@ class Settings(BaseSettings):
     baidu_asr_timeout_seconds: float = 20.0
     baidu_asr_max_seconds: int = 60
 
-    # auto prefers the local SenseVoice sidecar and falls back to Baidu.
-    speech_engine: Literal["auto", "baidu", "sensevoice"] = "auto"
+    # 0 disables ASR, 1 uses SenseVoice only, 2 retries failed local recognition with Baidu.
+    speech_mode: int = Field(default=1, ge=0, le=2)
     sensevoice_endpoint: str = "http://127.0.0.1:8890"
     sensevoice_timeout_seconds: float = 8.0
 

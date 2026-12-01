@@ -91,7 +91,8 @@
     const columns = ['渠道', '节点', '采集端', '样本', 'P50', 'P95', 'P99', '最大', '错误'];
     const values = row => [row.channel_label, row.node, sourceName(row), ...counts(row)];
     const voiceMetrics = new Set(['speech_result', 'speech_audio_read', 'speech_token', 'speech_asr',
-      'draft_result', 'event_rules', 'event_llm', 'event_llm_fallback']);
+      'speech_local_total', 'speech_local_prepare', 'speech_local_decode', 'speech_cloud_total',
+      'speech_fallback_total', 'draft_result', 'event_rules', 'event_llm', 'event_llm_fallback']);
     table(panel.querySelector('[data-performance-voice]'),
       ['节点', '指标', '采集端', '样本', 'P50', 'P95', 'P99', '最大', '错误'],
       data.groups.filter(row => row.channel === 'android' && voiceMetrics.has(row.metric))

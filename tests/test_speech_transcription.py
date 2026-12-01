@@ -1,4 +1,7 @@
 """The mobile speech proxy stays authenticated and server-keyed."""
+import asyncio
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.model.auth import AuthUser
@@ -65,7 +68,6 @@ def test_baidu_service_caches_token_and_parses_result():
     client = Client()
     service = BaiduSpeechService(Settings(_env_file=None, baidu_api_key="key",
                                           baidu_secret_key="secret"), client_factory=lambda: client)
-    import asyncio
     for expected_phases in ({"speech_token", "speech_asr"}, {"speech_asr"}):
         timings = RequestTimings()
         context = request_timings.set(timings)
@@ -81,7 +83,6 @@ def test_baidu_service_caches_token_and_parses_result():
 
 def test_baidu_service_reports_missing_configuration():
     service = BaiduSpeechService(Settings(_env_file=None))
-    import asyncio
     try:
         asyncio.run(service.transcribe(b"\x00", "cuid"))
     except SpeechRecognitionError as error:
@@ -93,6 +94,7 @@ def test_baidu_service_reports_missing_configuration():
 def test_sensevoice_service_posts_raw_pcm_to_sidecar():
     class Response:
         status_code = 200
+        headers = {"Server-Timing": "sensevoice_prepare;dur=3, sensevoice_decode;dur=42, ignored;dur=8"}
 
         def json(self):
             return {"text": "明天下午三点面试", "engine": "sensevoice"}
@@ -116,28 +118,75 @@ def test_sensevoice_service_posts_raw_pcm_to_sidecar():
     client = Client()
     service = SenseVoiceSpeechService(Settings(_env_file=None, sensevoice_endpoint="http://127.0.0.1:8890"),
                                       client_factory=lambda: client)
-    import asyncio
-    assert asyncio.run(service.transcribe(b"\x01\x02", "cuid")) == "明天下午三点面试"
+    timings = RequestTimings()
+    token = request_timings.set(timings)
+    try:
+        assert asyncio.run(service.transcribe(b"\x01\x02", "cuid")) == "明天下午三点面试"
+    finally:
+        request_timings.reset(token)
     assert len(client.calls) == 1
+    assert timings.values == {"speech_local_prepare": 3, "speech_local_decode": 42}
 
 
-def test_speech_router_prefers_local_and_falls_back():
+@pytest.mark.parametrize("mode,local_ok,cloud_ok,expected_status,engine,expected_calls", [
+    (0, True, True, 503, None, []),
+    (1, True, True, 200, "sensevoice", ["local"]),
+    (1, False, True, 422, None, ["local"]),
+    (2, True, True, 200, "sensevoice", ["local"]),
+    (2, False, True, 200, "baidu", ["local", "cloud"]),
+    (2, False, False, 422, None, ["local", "cloud"]),
+])
+def test_speech_modes_and_independent_attempt_metrics(
+    tmp_path, mode, local_ok, cloud_ok, expected_status, engine, expected_calls,
+):
+    app, users, *_ = _public_fixture(tmp_path)
+    settings = app.state.settings
+    settings.speech_mode = mode
+    user = AuthUser(email="voice-mode@example.test", password_hash=hash_password("test-pass"), email_verified=True)
+    users.create_user(user)
+    calls = []
+
     class Local:
         async def transcribe(self, pcm, cuid):
+            calls.append("local")
+            if not local_ok:
+                raise SpeechRecognitionError("本地不可用")
             return "本地结果"
-
-    class LocalDown:
-        async def transcribe(self, pcm, cuid):
-            raise SpeechRecognitionError("本地不可用")
 
     class Baidu:
         async def transcribe(self, pcm, cuid):
+            calls.append("cloud")
+            if not cloud_ok:
+                raise SpeechRecognitionError("百度不可用")
             return "百度结果"
 
-    import asyncio
-    auto = SpeechRecognitionService(Settings(_env_file=None, speech_engine="auto"), Baidu(), Local())
-    assert asyncio.run(auto.transcribe(b"\x00", "cuid")) == ("本地结果", "sensevoice")
-    fallback = SpeechRecognitionService(Settings(_env_file=None, speech_engine="auto"), Baidu(), LocalDown())
-    assert asyncio.run(fallback.transcribe(b"\x00", "cuid")) == ("百度结果", "baidu")
-    baidu_only = SpeechRecognitionService(Settings(_env_file=None, speech_engine="baidu"), Baidu(), LocalDown())
-    assert asyncio.run(baidu_only.transcribe(b"\x00", "cuid")) == ("百度结果", "baidu")
+    app.state.speech = SpeechRecognitionService(settings, Baidu(), Local())
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "test-pass")
+        headers = {"X-CSRF-Token": csrf, "X-Awesome-Client": "android"}
+        response = client.post("/api/mobile/v1/speech/transcribe", content=b"\x01\x02", headers=headers)
+        assert response.status_code == expected_status
+        if engine:
+            assert response.json()["engine"] == engine
+        if mode == 0:
+            assert "speech_audio_read" not in response.headers["server-timing"]
+            draft = client.post("/api/mobile/v1/events/interpret", json={"text": "明天下午三点面试"}, headers=headers)
+            assert draft.status_code == 200
+
+    assert calls == expected_calls
+    snapshot = app.state.performance.dashboard(channel="android")
+    groups = {row["metric"]: row for row in snapshot["groups"] if row["node"] == "手机语音识别"}
+    assert ("speech_local_total" in groups) == ("local" in calls)
+    assert ("speech_cloud_total" in groups) == ("cloud" in calls)
+    assert ("speech_fallback_total" in groups) == ("cloud" in calls)
+    if "local" in calls:
+        assert groups["speech_local_total"]["errors"] == int(not local_ok)
+    if "cloud" in calls:
+        assert groups["speech_cloud_total"]["errors"] == int(not cloud_ok)
+        assert groups["speech_fallback_total"]["errors"] == int(not cloud_ok)
+
+
+def test_speech_mode_reads_a_numeric_dotenv_value(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("SPEECH_MODE=0\n", encoding="utf-8")
+    assert Settings(_env_file=env).speech_mode == 0

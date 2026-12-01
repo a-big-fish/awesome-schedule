@@ -1,9 +1,12 @@
 """Server-side local SenseVoice ASR sidecar client and engine selection."""
 from __future__ import annotations
 
+from time import perf_counter
+
 import httpx
 
 from app.core.config import Settings
+from app.core.performance import request_timings
 from app.service.baidu_speech_service import BaiduSpeechService, SpeechRecognitionError
 
 
@@ -31,6 +34,7 @@ class SenseVoiceSpeechService:
                     content=pcm, headers={"Content-Type": "application/octet-stream"})
         except (httpx.HTTPError, OSError) as exc:
             raise SpeechRecognitionError("本地语音识别暂不可用，请改用键盘。") from exc
+        self._record_sidecar_timings(response)
         if response.status_code == 413:
             raise SpeechRecognitionError("录音太长，请控制在 60 秒以内。")
         if response.status_code == 422:
@@ -38,16 +42,34 @@ class SenseVoiceSpeechService:
         if response.status_code != 200:
             raise SpeechRecognitionError("本地语音识别失败，请改用键盘。")
         try:
-            text = str(response.json().get("text", "")).strip()
+            payload = response.json()
         except ValueError as exc:
             raise SpeechRecognitionError("本地语音识别返回异常，请改用键盘。") from exc
-        if not text:
+        text = payload.get("text") if isinstance(payload, dict) else None
+        if not isinstance(text, str) or not text.strip():
             raise SpeechRecognitionError("没有听清，请再说一次或改用键盘。")
-        return text
+        return text.strip()
+
+    @staticmethod
+    def _record_sidecar_timings(response: httpx.Response) -> None:
+        timings = request_timings.get()
+        if timings is None:
+            return
+        metrics = {"sensevoice_prepare": "speech_local_prepare", "sensevoice_decode": "speech_local_decode"}
+        for entry in response.headers.get("Server-Timing", "").split(","):
+            name, _, value = entry.strip().partition(";dur=")
+            if name not in metrics:
+                continue
+            try:
+                duration = float(value)
+            except ValueError:
+                continue
+            if 0 <= duration <= 120_000:
+                timings.add(metrics[name], duration, status=response.status_code)
 
 
 class SpeechRecognitionService:
-    """Select SenseVoice first, with Baidu as the fallback when auto is configured."""
+    """Dispatch to local ASR, with an opt-in Baidu fallback."""
 
     def __init__(self, settings: Settings, baidu: BaiduSpeechService,
                  sensevoice: SenseVoiceSpeechService) -> None:
@@ -56,15 +78,35 @@ class SpeechRecognitionService:
         self.sensevoice = sensevoice
 
     async def transcribe(self, pcm: bytes, cuid: str) -> tuple[str, str]:
-        engine = self.settings.speech_engine
-        if engine == "sensevoice":
-            return await self.sensevoice.transcribe(pcm, cuid), "sensevoice"
-        if engine == "baidu":
-            return await self.baidu.transcribe(pcm, cuid), "baidu"
+        mode = self.settings.speech_mode
+        if mode == 0:
+            raise SpeechRecognitionError("服务端已关闭语音识别，请直接输入文字。")
+        started = perf_counter()
         try:
-            return await self.sensevoice.transcribe(pcm, cuid), "sensevoice"
+            return await self._attempt(self.sensevoice, "speech_local_total", pcm, cuid), "sensevoice"
         except SpeechRecognitionError as local_error:
+            if mode == 1:
+                raise
             try:
-                return await self.baidu.transcribe(pcm, cuid), "baidu"
+                return await self._attempt(self.baidu, "speech_cloud_total", pcm, cuid), "baidu"
             except SpeechRecognitionError:
-                raise local_error
+                raise local_error from None
+            finally:
+                if timings := request_timings.get():
+                    timings.add("speech_fallback_total", (perf_counter() - started) * 1000)
+
+    @staticmethod
+    async def _attempt(engine: BaiduSpeechService | SenseVoiceSpeechService,
+                       metric: str, pcm: bytes, cuid: str) -> str:
+        started = perf_counter()
+        status = 500
+        try:
+            text = await engine.transcribe(pcm, cuid)
+            status = 200
+            return text
+        except SpeechRecognitionError:
+            status = 422
+            raise
+        finally:
+            if timings := request_timings.get():
+                timings.add(metric, (perf_counter() - started) * 1000, status=status)

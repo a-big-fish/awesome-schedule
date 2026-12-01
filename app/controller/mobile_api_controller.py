@@ -96,11 +96,13 @@ async def interpret_event(payload: EventInterpretRequest, request: Request,
 
 @router.post("/speech/transcribe")
 async def transcribe_speech(request: Request) -> JSONResponse:
-    """Proxy one short PCM recording to Baidu without exposing credentials to the app."""
+    """Recognize short PCM recordings according to the server's ASR mode."""
+    settings = request.app.state.settings
+    if settings.speech_mode == 0:
+        raise HTTPException(503, "服务端已关闭语音识别，请直接输入文字。")
     limiter = request.app.state.auth_service.limiter
     if not limiter.allow(f"speech-transcribe:{request.state.user.id}", 30, timedelta(minutes=1)):
         raise HTTPException(429, "语音识别过于频繁，请稍后再试", headers={"Retry-After": "60"})
-    settings = request.app.state.settings
     limit = settings.baidu_asr_max_seconds * 16000 * 2
     release_shared_connection()
     content = bytearray()

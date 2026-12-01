@@ -49,6 +49,9 @@ METRIC_LABELS = {
     "interview_options": "关联面试选项查询",
     "speech_audio_read": "接收语音录音", "speech_token": "百度语音授权请求",
     "speech_asr": "百度 ASR 音频转文字", "speech_result": "松手到识别文字显示",
+    "speech_local_total": "SenseVoice 本地调用总耗时", "speech_local_prepare": "SenseVoice 音频准备",
+    "speech_local_decode": "SenseVoice 模型推理", "speech_cloud_total": "百度云端调用总耗时",
+    "speech_fallback_total": "本地失败后回退百度（两段合计）",
     "event_rules": "日程规则解析", "event_llm": "LLM 文本转日程草稿",
     "event_llm_fallback": "LLM 失败后回退到规则", "draft_result": "提交文字到草稿显示",
     "note_image_validate": "备注图片校验", "note_image_storage": "备注图片存储读写",
@@ -188,10 +191,13 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
 class RequestTimings:
     values: dict[str, float] = field(default_factory=dict)
     lock: Lock = field(default_factory=Lock)
+    statuses: dict[str, int] = field(default_factory=dict)
 
-    def add(self, name: str, duration: float) -> None:
+    def add(self, name: str, duration: float, *, status: int | None = None) -> None:
         with self.lock:
             self.values[name] = self.values.get(name, 0) + duration
+            if status is not None:
+                self.statuses[name] = status
 
 
 request_timings: ContextVar[RequestTimings | None] = ContextVar("performance_timings", default=None)

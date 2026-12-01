@@ -32,13 +32,20 @@ The model mirror defaults to `hf-mirror.com`; override with
 In `.env`:
 
 ```env
-SPEECH_ENGINE=auto          # auto | baidu | sensevoice
+SPEECH_MODE=1
 SENSEVOICE_ENDPOINT=http://127.0.0.1:8890
 ```
 
-`auto` tries SenseVoice first and falls back to Baidu when the local sidecar is
-down. Set `sensevoice` to make it the only engine; set `baidu` to bypass it.
-If both fail, the Android client shows a readable error and keeps the text box.
+| Mode | Audio recognition |
+| --- | --- |
+| `0` | Disabled. Typed schedule drafts remain available. |
+| `1` | Local SenseVoice only. This is the default. |
+| `2` | Local SenseVoice first. If it fails or returns no text, retry the recording with Baidu ASR. Set `BAIDU_API_KEY` and `BAIDU_SECRET_KEY` in this mode. |
+
+`SPEECH_MODE` replaces the old `SPEECH_ENGINE` setting. Restart FastAPI after changing it.
+Restart the sidecar after upgrading to get its audio preparation and model decoding
+timings. FastAPI records both attempts and the combined fallback latency under
+**Android 语音与日程解析** in the admin dashboard.
 
 ## Deployment
 

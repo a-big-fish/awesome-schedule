@@ -181,7 +181,8 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             elapsed_ms = (perf_counter() - started) * 1000
             performance.record(node, "server", "request", elapsed_ms, status, channel=channel)
             for name, duration in timings.values.items():
-                performance.record(node, "server", name, duration, status, channel=channel)
+                performance.record(node, "server", name, duration, timings.statuses.get(name, status),
+                                   channel=channel)
             request_timings.reset(token)
             if elapsed_ms >= 500:
                 logger.warning("Slow request node=%s method=%s status=%s duration_ms=%.1f",

@@ -7,6 +7,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const {performance} = require('node:perf_hooks');
 const sherpa = require('sherpa-onnx-node');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -31,14 +32,7 @@ function int16ToFloat32(buffer) {
   return samples;
 }
 
-function transcribe(recognizer, pcm) {
-  const stream = recognizer.createStream();
-  stream.acceptWaveform({sampleRate: 16000, samples: int16ToFloat32(pcm)});
-  recognizer.decode(stream);
-  return String(recognizer.getResult(stream).text || '').trim();
-}
-
-const started = Date.now();
+const started = performance.now();
 const recognizer = new sherpa.OfflineRecognizer({
   featConfig: {sampleRate: 16000, featureDim: 80},
   modelConfig: {
@@ -53,7 +47,7 @@ const recognizer = new sherpa.OfflineRecognizer({
     debug: 0,
   },
 });
-console.log(`sensevoice ready in ${Date.now() - started} ms`);
+console.log(`sensevoice ready in ${(performance.now() - started).toFixed(1)} ms`);
 
 const server = http.createServer((request, response) => {
   if (request.method === 'GET' && request.url === '/health') {
@@ -85,15 +79,26 @@ const server = http.createServer((request, response) => {
       response.end(JSON.stringify({error: 'empty audio'}));
       return;
     }
-    const decodeStarted = Date.now();
+    const prepareStarted = performance.now();
     try {
-      const text = transcribe(recognizer, Buffer.concat(chunks));
+      const stream = recognizer.createStream();
+      stream.acceptWaveform({sampleRate: 16000, samples: int16ToFloat32(Buffer.concat(chunks))});
+      const decodeStarted = performance.now();
+      const prepareMs = decodeStarted - prepareStarted;
+      try {
+        recognizer.decode(stream);
+      } finally {
+        const decodeMs = performance.now() - decodeStarted;
+        response.setHeader('Server-Timing',
+          `sensevoice_prepare;dur=${prepareMs.toFixed(2)}, sensevoice_decode;dur=${decodeMs.toFixed(2)}`);
+      }
+      const text = String(recognizer.getResult(stream).text || '').trim();
       if (!text) {
         response.writeHead(422, {'Content-Type': 'application/json'});
         response.end(JSON.stringify({error: 'no speech'}));
         return;
       }
-      console.log(`transcribed ${size} bytes in ${Date.now() - decodeStarted} ms`);
+      console.log(`transcribed ${size} bytes in ${(performance.now() - prepareStarted).toFixed(1)} ms`);
       response.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'});
       response.end(JSON.stringify({text, engine: 'sensevoice'}));
     } catch (error) {
