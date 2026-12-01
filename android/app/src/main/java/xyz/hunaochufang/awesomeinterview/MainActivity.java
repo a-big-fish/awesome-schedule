@@ -73,6 +73,14 @@ public final class MainActivity extends Activity {
     private NativeVoiceCapture voiceCapture;
     private final PcmRecorder pcmRecorder = new PcmRecorder();
     private byte[] pendingVoiceAudio;
+    private final Runnable voiceLevelTick = new Runnable() {
+        @Override public void run() {
+            if (pcmRecorder.isRecording() && voiceCapture != null) {
+                voiceCapture.setLevel(pcmRecorder.level());
+                syncHandler.postDelayed(this, 60);
+            }
+        }
+    };
     private long voiceReleasedAt;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService localWrites = Executors.newSingleThreadExecutor();
@@ -369,16 +377,21 @@ public final class MainActivity extends Activity {
                     }
                     navigation.setVisibility(View.GONE);
                     voiceCapture.begin(event.getRawY());
+                    syncHandler.removeCallbacks(voiceLevelTick);
+                    syncHandler.post(voiceLevelTick);
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     voiceCapture.move(event.getRawY());
                     return true;
                 case MotionEvent.ACTION_UP:
                     voiceReleasedAt = SystemClock.elapsedRealtime();
+                    syncHandler.removeCallbacks(voiceLevelTick);
+                    if (voiceCapture != null) voiceCapture.setLevel(0f);
                     pendingVoiceAudio = pcmRecorder.stop();
                     voiceCapture.finish();
                     return true;
                 case MotionEvent.ACTION_CANCEL:
+                    syncHandler.removeCallbacks(voiceLevelTick);
                     pcmRecorder.cancel();
                     pendingVoiceAudio = null;
                     voiceCapture.reset();

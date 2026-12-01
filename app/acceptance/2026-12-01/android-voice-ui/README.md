@@ -7,13 +7,14 @@
 | 文件 | 检查内容 |
 | --- | --- |
 | 01-home-voice.png | 首页底部「按住说话，新建日程」入口 |
-| 02-hold.png | 长按后蓝色渐变、原生波形、「松手发送，上滑取消」；导航隐藏 |
+| 02-hold.png | 长按后蓝色渐变；静默时波形保持静止的小基线，检测到声音才闪动；显示「松手发送，上滑取消」 |
 | 03-cancel.png | 上滑超过阈值转红色渐变、显示「松手取消」 |
 | 05-mic-permission.png | 首次长按请求麦克风权限，提示先授权再按住 |
 
 ## 已核对
 
 - 语音层为原生 View + GradientDrawable + ValueAnimator 波形，无第三方库、无 WebView。
+- 波形由录音 RMS 驱动：静默时静止低基线，检测到声音才启动动画；松手/取消停止并复位。
 - 按住时导航隐藏、松手/取消恢复；上滑约 68dp 进入取消区。
 - 首次长按会请求 `RECORD_AUDIO`；授权后 `PcmRecorder` 使用 `AudioRecord` 录 16 kHz/16-bit/单声道 PCM，松手停止并上传。
 - 服务端新增 `POST /api/mobile/v1/speech/transcribe`，带登录/CSRF，把 PCM 交给百度一句话识别大模型；真实百度 Key 已用合成中文 WAV/PCM 验证返回「明天下午三点和字节面试。」。

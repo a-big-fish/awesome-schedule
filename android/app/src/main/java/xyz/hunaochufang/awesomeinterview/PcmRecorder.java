@@ -15,9 +15,11 @@ final class PcmRecorder {
     private Thread reader;
     private ByteArrayOutputStream output;
     private volatile boolean running;
+    private volatile float level;
 
     boolean start() {
         stop();
+        level = 0f;
         int minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT);
         if (minimum <= 0) return false;
@@ -36,8 +38,17 @@ final class PcmRecorder {
                 byte[] chunk = new byte[buffer];
                 while (running && output.size() < MAX_BYTES) {
                     int read = record.read(chunk, 0, chunk.length);
-                    if (read > 0) output.write(chunk, 0, Math.min(read, MAX_BYTES - output.size()));
-                    else if (read < 0) break;
+                    if (read > 0) {
+                        output.write(chunk, 0, Math.min(read, MAX_BYTES - output.size()));
+                        double sum = 0;
+                        int samples = read / 2;
+                        for (int i = 0; i + 1 < read; i += 2) {
+                            int sample = (short) ((chunk[i] & 0xFF) | (chunk[i + 1] << 8));
+                            sum += (double) sample * sample;
+                        }
+                        float rms = samples == 0 ? 0f : (float) Math.sqrt(sum / samples) / 32768f;
+                        level = Math.min(1f, rms * 9f);
+                    } else if (read < 0) break;
                 }
                 running = false;
             }, "voice-pcm-reader");
@@ -51,6 +62,7 @@ final class PcmRecorder {
 
     byte[] stop() {
         running = false;
+        level = 0f;
         AudioRecord current = record;
         record = null;
         if (current != null) {
@@ -75,5 +87,9 @@ final class PcmRecorder {
 
     boolean isRecording() {
         return running;
+    }
+
+    float level() {
+        return level;
     }
 }

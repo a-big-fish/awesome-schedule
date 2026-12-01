@@ -122,8 +122,7 @@ final class NativeVoiceCapture {
     void finish() {
         if (!active) return;
         active = false;
-        waveform.stop();
-        overlay.animate().alpha(0f).setDuration(120).withEndAction(() -> {
+        waveform.stop();        overlay.animate().alpha(0f).setDuration(120).withEndAction(() -> {
             overlay.setVisibility(View.GONE);
             if (cancel) host.onCancelled();
             else host.onReleased();
@@ -141,6 +140,10 @@ final class NativeVoiceCapture {
 
     boolean isActive() {
         return active;
+    }
+
+    void setLevel(float level) {
+        waveform.setLevel(level);
     }
 
     private void applyCancelState(boolean cancelled) {
@@ -167,6 +170,8 @@ final class NativeVoiceCapture {
         private final RectF rect = new RectF();
         private ValueAnimator animator;
         private float phase;
+        private float level;
+        private float targetLevel;
 
         Waveform(Context context) {
             super(context);
@@ -174,8 +179,25 @@ final class NativeVoiceCapture {
             paint.setStyle(Paint.Style.FILL);
         }
 
+        /** Start in the quiet state; bars only move after real audio arrives. */
         void start() {
-            stop();
+            stopAnimation();
+            level = 0f;
+            targetLevel = 0f;
+            invalidate();
+        }
+
+        void setLevel(float value) {
+            targetLevel = Math.max(0f, Math.min(1f, value));
+            if (targetLevel > 0.06f) {
+                if (animator == null) startAnimation();
+            } else if (targetLevel < 0.015f && animator != null) {
+                stopAnimation();
+            }
+            invalidate();
+        }
+
+        private void startAnimation() {
             animator = ValueAnimator.ofFloat(0f, (float) (Math.PI * 2));
             animator.setDuration(900);
             animator.setRepeatCount(ValueAnimator.INFINITE);
@@ -187,28 +209,41 @@ final class NativeVoiceCapture {
             animator.start();
         }
 
-        void stop() {
+        private void stopAnimation() {
             if (animator != null) {
                 animator.cancel();
                 animator = null;
             }
             phase = 0f;
+        }
+
+        void stop() {
+            stopAnimation();
+            level = 0f;
+            targetLevel = 0f;
             invalidate();
         }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
+            level += (targetLevel - level) * 0.35f;
+            boolean speaking = level > 0.035f;
             int bars = 34;
             float gap = getWidth() / (float) bars;
             float barWidth = Math.max(2f * dp(1), gap * 0.28f);
             float centerY = getHeight() / 2f;
             for (int i = 0; i < bars; i++) {
-                float wave = (float) Math.abs(Math.sin(phase + i * 0.62));
-                float factor = 0.22f + 0.78f * wave;
-                float height = getHeight() * 0.72f * factor;
+                float height;
+                if (speaking) {
+                    float wave = (float) Math.abs(Math.sin(phase + i * 0.62));
+                    height = getHeight() * (0.10f + 0.68f * level * (0.35f + 0.65f * wave));
+                } else {
+                    // Quiet idle: a still, faint baseline instead of a perpetual shimmer.
+                    height = getHeight() * (0.055f + 0.035f * (float) Math.abs(Math.sin(i * 0.7)));
+                }
                 float left = i * gap + (gap - barWidth) / 2f;
                 rect.set(left, centerY - height / 2f, left + barWidth, centerY + height / 2f);
-                paint.setAlpha((int) (110 + 145 * factor));
+                paint.setAlpha(speaking ? (int) (120 + 130 * level) : 55);
                 canvas.drawRoundRect(rect, barWidth / 2f, barWidth / 2f, paint);
             }
         }
