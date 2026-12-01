@@ -20,7 +20,7 @@ fun gitOutput(vararg args: String): String = try {
 
 val gitCount = gitOutput("rev-list", "--count", "HEAD").toIntOrNull() ?: 0
 val gitSha = gitOutput("rev-parse", "--short", "HEAD").ifEmpty { "unknown" }
-val buildStamp = SimpleDateFormat("yyyyMMddHHmm", Locale.US).format(Date())
+val buildStamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
 val versionCodeOverride = providers.gradleProperty("versionCode").orNull?.toIntOrNull()
 val versionNameOverride = providers.gradleProperty("versionName").orNull
 
