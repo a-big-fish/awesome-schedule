@@ -5,6 +5,7 @@ from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
 from app.service.baidu_speech_service import BaiduSpeechService, SpeechRecognitionError
 from app.core.config import Settings
+from app.core.performance import RequestTimings, request_timings
 from tests.test_public_multiuser import _login, _public_fixture
 
 
@@ -64,8 +65,15 @@ def test_baidu_service_caches_token_and_parses_result():
     service = BaiduSpeechService(Settings(_env_file=None, baidu_api_key="key",
                                           baidu_secret_key="secret"), client_factory=lambda: client)
     import asyncio
-    assert asyncio.run(service.transcribe(b"\x01\x02\x03\x04\x05\x06", "cuid")) == "明天面试"
-    asyncio.run(service.transcribe(b"\x01\x02\x03\x04\x05\x06", "cuid"))
+    for expected_phases in ({"speech_token", "speech_asr"}, {"speech_asr"}):
+        timings = RequestTimings()
+        context = request_timings.set(timings)
+        try:
+            result = asyncio.run(service.transcribe(b"\x01\x02\x03\x04\x05\x06", "cuid"))
+        finally:
+            request_timings.reset(context)
+        assert result == "明天面试"
+        assert set(timings.values) == expected_phases
     assert sum("oauth" in call[0] for call in client.calls) == 1
     assert service._token == "token"
 

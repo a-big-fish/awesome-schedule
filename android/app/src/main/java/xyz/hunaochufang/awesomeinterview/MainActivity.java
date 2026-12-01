@@ -16,6 +16,7 @@ import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -72,6 +73,7 @@ public final class MainActivity extends Activity {
     private NativeVoiceCapture voiceCapture;
     private final PcmRecorder pcmRecorder = new PcmRecorder();
     private byte[] pendingVoiceAudio;
+    private long voiceReleasedAt;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService localWrites = Executors.newSingleThreadExecutor();
     private final Object nativeStateLock = new Object();
@@ -345,7 +347,7 @@ public final class MainActivity extends Activity {
                 }
                 openQuickRecord("", "正在识别语音…");
                 if (quickRecord != null) quickRecord.beginTranscription();
-                transcribeVoice(audio);
+                transcribeVoice(audio, voiceReleasedAt, quickRecord);
             }
             @Override public void onCancelled() {
                 pendingVoiceAudio = null;
@@ -372,6 +374,7 @@ public final class MainActivity extends Activity {
                     voiceCapture.move(event.getRawY());
                     return true;
                 case MotionEvent.ACTION_UP:
+                    voiceReleasedAt = SystemClock.elapsedRealtime();
                     pendingVoiceAudio = pcmRecorder.stop();
                     voiceCapture.finish();
                     return true;
@@ -898,7 +901,13 @@ public final class MainActivity extends Activity {
         quickRecord.show(text, notice);
     }
 
-    private void transcribeVoice(byte[] pcm) {
+    private void recordCaptureResult(String node, String metric, long started, int status, String cookie) {
+        if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
+        performance.record(node, metric, started, status);
+        performance.flush(cookie, sessionCsrf);
+    }
+
+    private void transcribeVoice(byte[] pcm, long started, NativeQuickRecord target) {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (cookie == null || cookie.isEmpty()) {
             if (quickRecord != null) quickRecord.showError("请先登录后再使用语音");
@@ -906,6 +915,7 @@ public final class MainActivity extends Activity {
         }
         executor.execute(() -> {
             HttpURLConnection connection = null;
+            int status = 0;
             try {
                 String csrf = currentCsrf(cookie);
                 if (csrf == null) throw new IllegalStateException("登录已过期");
@@ -922,7 +932,7 @@ public final class MainActivity extends Activity {
                 try (OutputStream output = connection.getOutputStream()) {
                     output.write(pcm);
                 }
-                int status = connection.getResponseCode();
+                status = connection.getResponseCode();
                 if (status == 401 || status == 403 || status == 303) {
                     throw new IllegalStateException("登录已过期，请重新登录");
                 }
@@ -936,14 +946,19 @@ public final class MainActivity extends Activity {
                 }
                 JSONObject result = new JSONObject(readResponse(connection.getInputStream()));
                 String text = result.optString("text", "").trim();
+                if (text.isEmpty()) throw new IllegalStateException("没有听清，请重试或直接输入。");
                 runOnUiThread(() -> {
-                    if (quickRecord != null) quickRecord.setTranscript(text);
+                    if (target != null && quickRecord == target && target.setTranscript(text)) {
+                        recordCaptureResult("speech", "speech_result", started, 200, cookie);
+                    }
                 });
             } catch (Exception error) {
                 String message = error.getMessage();
+                int failure = status >= 400 ? status : 0;
                 runOnUiThread(() -> {
-                    if (quickRecord != null) quickRecord.showError(message == null
+                    if (quickRecord == target && target != null) target.showError(message == null
                             ? "语音识别失败，请重试或改用键盘" : message);
+                    recordCaptureResult("speech", "speech_result", started, failure, cookie);
                 });
             } finally {
                 if (connection != null) connection.disconnect();
@@ -952,6 +967,9 @@ public final class MainActivity extends Activity {
     }
 
     private void interpretText(String text) {
+        long started = SystemClock.elapsedRealtime();
+        boolean fromVoice = quickRecord != null && quickRecord.hasVoiceTranscript();
+        String node = fromVoice ? "voice_interpret" : "event_interpret";
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (cookie == null || cookie.isEmpty()) {
             if (quickRecord != null) quickRecord.showError("请先登录后再记录日程");
@@ -959,6 +977,7 @@ public final class MainActivity extends Activity {
         }
         executor.execute(() -> {
             HttpURLConnection connection = null;
+            int status = 0;
             try {
                 String csrf = currentCsrf(cookie);
                 if (csrf == null) throw new IllegalStateException("登录已过期");
@@ -967,6 +986,7 @@ public final class MainActivity extends Activity {
                 connection.setRequestProperty("Cookie", cookie);
                 connection.setRequestProperty("X-CSRF-Token", csrf);
                 connection.setRequestProperty("X-Awesome-Client", "android");
+                if (fromVoice) connection.setRequestProperty("X-Awesome-Capture", "voice");
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 connection.setConnectTimeout(10000);
                 connection.setReadTimeout(20000);
@@ -984,7 +1004,7 @@ public final class MainActivity extends Activity {
                 try (OutputStream output = connection.getOutputStream()) {
                     output.write(body.toString().getBytes(StandardCharsets.UTF_8));
                 }
-                int status = connection.getResponseCode();
+                status = connection.getResponseCode();
                 if (status == 401 || status == 403 || status == 303) {
                     throw new IllegalStateException("登录已过期，请重新登录");
                 }
@@ -1008,14 +1028,17 @@ public final class MainActivity extends Activity {
                     updateNavigation();
                     eventScreen.showInterpreted(form, "快速记录", meta);
                     showEventScreen();
+                    recordCaptureResult(node, "draft_result", started, 200, cookie);
                 });
             } catch (Exception error) {
                 String message = error.getMessage();
+                int failure = status >= 400 ? status : 0;
                 runOnUiThread(() -> {
                     if (quickRecord != null) quickRecord.showError(message == null
                             ? "暂时无法解析，请改用表单" : message);
                     else Toast.makeText(this, message == null ? "解析失败，请重试" : message,
                             Toast.LENGTH_LONG).show();
+                    recordCaptureResult(node, "draft_result", started, failure, cookie);
                 });
             } finally {
                 if (connection != null) connection.disconnect();

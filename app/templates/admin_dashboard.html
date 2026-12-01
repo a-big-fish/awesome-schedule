@@ -67,7 +67,7 @@
   </div>
   <section class="admin-panel admin-performance" data-performance-dashboard>
     <div class="admin-panel-heading">
-      <div><p class="admin-context">访问性能</p><h2>主要节点耗时</h2><p>后台异步收集。客户端页面请求计至响应头，服务端计至响应准备完成；两者分别统计。</p></div>
+      <div><p class="admin-context">访问性能</p><h2>主要节点耗时</h2><p>后台异步收集。网页请求计至响应头，服务端请求计至响应准备完成。Android 操作和流式回复耗时单独统计。</p></div>
       <div class="admin-performance-controls"><label>时间范围 <select data-performance-range><option value="1">最近 1 小时</option><option value="24" selected>最近 24 小时</option><option value="168">最近 7 天</option></select></label><button type="button" class="btn secondary" data-performance-refresh>刷新</button></div>
     </div>
     <p class="admin-performance-status" role="status" data-performance-status>正在读取性能样本…</p>
@@ -80,6 +80,9 @@
       <section><h3>请求 P95 趋势</h3><p>按接收时间分为 24 段。青色为服务端，蓝色为客户端页面。</p><div data-performance-trend></div></section>
     </div>
     <h3>请求分布</h3><p>包含页面预加载发出的请求；缓存页面的呈现耗时在下方单独列出。</p><div class="admin-performance-table" data-performance-requests></div>
+    <h3>Android 语音与日程解析</h3>
+    <p>识别整体耗时从松手计至文字显示。百度 ASR、授权，以及核对文字后提交的 LLM 草稿解析分别计时。</p>
+    <div class="admin-performance-table" data-performance-voice></div>
     <h3>服务端主要阶段</h3><p>包含鉴权、数据库连接/执行、文本与 PDF 解析及导出生成。阶段之间可能嵌套，不应直接相加。</p><div class="admin-performance-table" data-performance-phases></div>
     <h3>页面加载与主线程</h3><p>正常整页导航采集 TTFB、加载和 LCP；主线程仅记录 ≥200ms 长任务。未出现的指标表示尚未采集到。</p><div class="admin-performance-table" data-performance-page></div>
     <h3>慢请求与主要延迟样本</h3><p>请求/阶段 ≥1000ms、LCP ≥2500ms、长任务 ≥200ms，另包含失败请求；最多显示耗时最高的 30 条。</p><div class="admin-performance-table" data-performance-slow></div>

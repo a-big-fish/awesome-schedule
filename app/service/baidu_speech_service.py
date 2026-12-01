@@ -12,6 +12,7 @@ from time import monotonic
 import httpx
 
 from app.core.config import Settings
+from app.core.performance import measure_phase
 
 
 class SpeechRecognitionError(RuntimeError):
@@ -53,8 +54,9 @@ class BaiduSpeechService:
             "len": len(pcm),
         }
         try:
-            async with self._client_factory() as client:
-                response = await client.post(self.settings.baidu_asr_endpoint, json=payload)
+            with measure_phase("speech_asr"):
+                async with self._client_factory() as client:
+                    response = await client.post(self.settings.baidu_asr_endpoint, json=payload)
         except (httpx.HTTPError, OSError) as exc:
             raise SpeechRecognitionError("语音识别服务暂时不可用，请改用键盘。") from exc
         if response.status_code >= 500:
@@ -83,8 +85,9 @@ class BaiduSpeechService:
                 "client_secret": self.settings.baidu_secret_key,
             }
             try:
-                async with self._client_factory() as client:
-                    response = await client.post(self.settings.baidu_asr_token_endpoint, params=params)
+                with measure_phase("speech_token"):
+                    async with self._client_factory() as client:
+                        response = await client.post(self.settings.baidu_asr_token_endpoint, params=params)
                 data = response.json()
                 token = data.get("access_token")
                 if not token:

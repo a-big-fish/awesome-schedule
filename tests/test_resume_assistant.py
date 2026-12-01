@@ -253,9 +253,14 @@ def test_review_stream_validates_complete_items_and_keeps_them_when_provider_int
 
         provider.stream = chunks
         outgoing = asyncio.Queue()
+        samples = []
+
+        def record(metric, duration, status):
+            samples.append((metric, duration, status))
+
         task = asyncio.create_task(assistant_controller._stream_model_review(
             "test-model", provider, None, [], ResumeContext(1, {1: "Built a cache"}),
-            True, outgoing,
+            True, outgoing, record=record,
         ))
         try:
             frame, terminal = await asyncio.wait_for(outgoing.get(), timeout=2)
@@ -272,6 +277,10 @@ def test_review_stream_validates_complete_items_and_keeps_them_when_provider_int
             assert [event["type"] for event in remaining] == ["model_suggestion", "model_error"]
             assert remaining[0]["item"]["issue"] == "说明测试方法。"
             assert remaining[1]["message"] == "模拟接口中断"
+            assert [(metric, status) for metric, _, status in samples] == [
+                ("resume_review_first", 200), ("resume_review_total", 502),
+            ]
+            assert 0 <= samples[0][1] <= samples[1][1]
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

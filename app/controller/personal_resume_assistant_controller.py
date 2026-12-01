@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 from contextlib import aclosing
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from time import perf_counter
 from typing import TypeVar
@@ -21,6 +21,7 @@ from app.core.dependencies import (
     get_personal_resume_state_service, get_resume_file_storage, get_resume_parser_service,
 )
 from app.core.exceptions import AIInterviewError, AIOutputTruncatedError, ResumeFileNotFoundError
+from app.core.performance import channel_for_request, measure_phase
 from app.core.postgres_pool import release_shared_connection
 from app.mapper.base_resume_file_storage import ResumeFileStorage
 from app.mapper.resume_model_store import ResumeModel, ResumeModelStore
@@ -150,6 +151,7 @@ async def _stream_model_review(
     model_id: str | None, provider: AIInterviewProvider, config: AIModelConfig | None,
     messages: list[AIInterviewMessage], context: ResumeContext, progressive: bool,
     outgoing: asyncio.Queue[tuple[str, bool]], request_id: str | None = None,
+    record: Callable[[str, float, int], None] | None = None,
 ) -> None:
     review = ResumeSuggestionReview(context)
     started = perf_counter()
@@ -164,12 +166,13 @@ async def _stream_model_review(
         nonlocal count, first_suggestion_ms
         for suggestion in suggestions:
             if first_suggestion_ms is None:
-                first_suggestion_ms = round((perf_counter() - started) * 1000)
+                first_suggestion_ms = (perf_counter() - started) * 1000
             count += 1
             await outgoing.put((_event("model_suggestion", model_id=model_id,
                                        item=suggestion.model_dump()), False))
 
     async def analyze() -> str:
+        nonlocal first_suggestion_ms
         size = 0
         if isinstance(provider, OpenAICompatibleProvider):
             stream = provider.stream(messages, config, on_stage=stage, request_id=request_id, model_id=model_id)
@@ -185,6 +188,8 @@ async def _stream_model_review(
         if progressive:
             await send_suggestions(remaining)
             return _event("model_done", model_id=model_id, page_count=context.page_count)
+        if remaining:
+            first_suggestion_ms = (perf_counter() - started) * 1000
         result = {"page_count": context.page_count, "items": [item.model_dump() for item in remaining]}
         if model_id is None:
             return _event("suggestions", **result)
@@ -209,6 +214,11 @@ async def _stream_model_review(
         if progressive:
             await send_suggestions(review.recover_partial())
         terminal = _review_error(model_id, message or "模型分析中断，请稍后重试。")
+    if record:
+        status = {"completed": 200, "timeout": 504, "invalid_review": 422, "truncated": 422}.get(outcome, 502)
+        if first_suggestion_ms is not None:
+            record("resume_review_first", first_suggestion_ms, 200)
+        record("resume_review_total", (perf_counter() - started) * 1000, status)
     if progressive:
         logger.info(
             "Resume model review request_id=%s model_id=%s outcome=%s first_suggestion_ms=%s "
@@ -331,7 +341,8 @@ def resume_assistant(
     ) if payload.reference_experiences and payload.action in {"start", "answer"} else []
     release_shared_connection()
     try:
-        context = ResumeContext.read(parser, resume)
+        with measure_phase("resume_context"):
+            context = ResumeContext.read(parser, resume)
     except ResumeFileNotFoundError as exc:
         raise HTTPException(404, "无法读取简历，请同步或重新上传。") from exc
     if not context.pages:
@@ -341,13 +352,18 @@ def resume_assistant(
         [(turn.role, turn.content) for turn in payload.history], payload.answer, sources, resume.candidate_name,
     )
 
+    channel = channel_for_request(request)
+
+    def record(metric: str, duration: float, status: int) -> None:
+        request.app.state.performance.record("resume_assistant", "server", metric, duration, status, channel=channel)
+
     async def stream() -> AsyncIterator[str]:
         if targets:
             outgoing: asyncio.Queue[tuple[str, bool]] = asyncio.Queue(maxsize=8)
             collected: dict[str, list[dict]] = {}
             tasks = [asyncio.create_task(
                 _stream_model_review(*target, messages, context, payload.stream_suggestions, outgoing,
-                                     getattr(request.state, "request_id", None))
+                                     getattr(request.state, "request_id", None), record=record)
             ) for target in targets]
             try:
                 pending_models = len(tasks)
@@ -376,6 +392,8 @@ def resume_assistant(
                 await asyncio.gather(*tasks, return_exceptions=True)
             return
 
+        started = perf_counter()
+        status = 0
         try:
             if payload.reference_experiences and payload.action in {"start", "answer"}:
                 unique = {source.id: source.title for source in sources}
@@ -388,9 +406,13 @@ def resume_assistant(
                 yield _event("delta", content=chunk)
             if not reply.strip():
                 raise AIInterviewError("AI 暂未返回内容，请重试。")
+            status = 200
             yield _event("done")
         except AIInterviewError as exc:
+            status = 502
             yield _event("error", message=str(exc))
+        finally:
+            record("resume_practice_total", (perf_counter() - started) * 1000, status)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

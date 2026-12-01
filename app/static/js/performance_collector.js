@@ -8,7 +8,8 @@
     'plaza_detail', 'experiences', 'ideas', 'home', 'account',
     'editor', 'draft', 'experience_write', 'parse', 'pdf', 'markdown', 'export', 'interviews',
     'interview_detail', 'profile', 'login', 'register', 'logout', 'mobile', 'resume_state', 'resume_file',
-    'resume_upload', 'reference_titles']);
+    'resume_upload', 'reference_titles', 'note_image', 'plaza_search',
+    'resume_assistant', 'resume_models', 'resume_reviews', 'speech', 'event_interpret', 'voice_interpret', 'windows_download', 'windows_update']);
   const nodeFor = (value, method = 'GET') => {
     try {
       const url = new URL(value, location.href);
@@ -20,11 +21,20 @@
       if (path === '/auth/logout') return 'logout';
       if (['/auth/forgot-password', '/auth/reset-password', '/auth/verify', '/auth/resend-verification']
         .includes(path)) return 'account';
+      if (path.startsWith('/download/windows/updates/')) return 'windows_update';
+      if (['/download/windows', '/download/windows/installer', '/download/windows/local'].includes(path)) return 'windows_download';
+      if (path === '/api/mobile/v1/speech/transcribe') return 'speech';
+      if (path === '/api/mobile/v1/plaza') return ['q', 'company'].some(key => url.searchParams.get(key)?.trim()) ? 'plaza_search' : 'plaza';
+      if (path === '/api/mobile/v1/events/interpret') return 'event_interpret';
       if (path.startsWith('/api/mobile/v1/')) return 'mobile';
       if (path.startsWith('/resumes/') && (/\/images\//.test(path) || /\/(pdf|download)$/.test(path))) return 'resume_file';
       if (!path.startsWith('/my-schedule')) return null;
       const tail = path.slice('/my-schedule'.length);
       if (['/ideas','/ideas-data'].includes(tail) || tail.startsWith('/ideas/') || tail.startsWith('/idea-sync/')) return 'ideas';
+      if (tail === '/note-images' || tail.startsWith('/note-images/')) return 'note_image';
+      if (tail === '/resume/assistant') return 'resume_assistant';
+      if (tail === '/resume/assistant/models' || tail.startsWith('/resume/assistant/models/')) return 'resume_models';
+      if (tail === '/resume/assistant/reviews' || tail.startsWith('/resume/assistant/reviews/')) return 'resume_reviews';
       if (tail === '/resume/current') return 'resume_state';
       if (tail === '/reference-title') return 'reference_titles';
       if (tail.startsWith('/admin') || tail.startsWith('/telemetry')) return null;
@@ -38,7 +48,7 @@
       if (tail === '/resume') return 'resume_upload';
       if (tail.startsWith('/interviews/')) return 'interview_detail';
       if (tail.startsWith('/profile')) return 'profile';
-      if (tail === '/experiences/plaza') return 'plaza';
+      if (tail === '/experiences/plaza') return ['q', 'company'].some(key => url.searchParams.get(key)?.trim()) ? 'plaza_search' : 'plaza';
       if (tail.startsWith('/experiences/plaza/')) return 'plaza_detail';
       if (tail === '/experiences') return 'experiences';
       if (tail.startsWith('/experiences/')) return ({'export.pdf': 'pdf', 'export.md': 'markdown',

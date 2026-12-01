@@ -10,7 +10,10 @@ import asyncio
 import json
 import re
 from datetime import date, datetime, time, timedelta
+from time import perf_counter
 from zoneinfo import ZoneInfo
+
+from app.core.performance import measure_phase, request_timings
 
 from app.controller.schema.event_interpret_dto import (
     EventDraft, EventInterpretRequest, EventInterpretResponse,
@@ -186,14 +189,19 @@ class EventInterpretService:
                         provider: AIInterviewProvider | None = None) -> EventInterpretResponse:
         zone = ZoneInfo(request.timezone)
         now = self._effective_now(request, zone)
-        fallback = EventInterpretResponse(engine="rules", draft=self._rules(request, now, zone))
+        with measure_phase("event_rules"):
+            fallback = EventInterpretResponse(engine="rules", draft=self._rules(request, now, zone))
         if provider is None or provider.name == "static":
             return fallback
+        started = perf_counter()
         try:
             draft = await asyncio.wait_for(self._model_draft(request, provider, now, zone), timeout=12)
-            return EventInterpretResponse(engine="llm", draft=draft)
+            result, metric = EventInterpretResponse(engine="llm", draft=draft), "event_llm"
         except Exception:
-            return fallback
+            result, metric = fallback, "event_llm_fallback"
+        if timings := request_timings.get():
+            timings.add(metric, (perf_counter() - started) * 1000)
+        return result
 
     @staticmethod
     def _effective_now(request: EventInterpretRequest, zone: ZoneInfo) -> datetime:

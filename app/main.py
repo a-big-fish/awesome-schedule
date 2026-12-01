@@ -150,7 +150,13 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
 
     @application.middleware("http")
     async def measure_personal_requests(request: Request, call_next):
-        node = node_for_path(request.url.path, request.method)
+        path = request.url.path
+        search = path.rstrip("/") in {"/my-schedule/experiences/plaza", "/api/mobile/v1/plaza"} and any(
+            request.query_params.get(key, "").strip() for key in ("q", "company")
+        )
+        channel = channel_for_request(request)
+        voice = channel == "android" and request.headers.get("x-awesome-capture") == "voice"
+        node = node_for_path(path, request.method, search=search, voice=voice)
         if node is None:
             return await call_next(request)
         started = perf_counter()
@@ -168,9 +174,9 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             return response
         finally:
             elapsed_ms = (perf_counter() - started) * 1000
-            performance.record(node, "server", "request", elapsed_ms, status, channel=channel_for_request(request))
+            performance.record(node, "server", "request", elapsed_ms, status, channel=channel)
             for name, duration in timings.values.items():
-                performance.record(node, "server", name, duration, status, channel=channel_for_request(request))
+                performance.record(node, "server", name, duration, status, channel=channel)
             request_timings.reset(token)
             if elapsed_ms >= 500:
                 logger.warning("Slow request node=%s method=%s status=%s duration_ms=%.1f",

@@ -5,7 +5,7 @@
   const range = panel.querySelector('[data-performance-range]');
   const channel = panel.querySelector('[data-performance-channel]');
   const refresh = panel.querySelector('[data-performance-refresh]');
-  const sourceName = source => source === 'server' ? '服务端' : '客户端页面';
+  const sourceName = row => row.source === 'server' ? '服务端' : row.channel === 'web' ? '客户端页面' : '客户端';
   const ms = value => `${Number(value).toLocaleString('zh-CN', {maximumFractionDigits: 1})} ms`;
   const date = value => new Date(value * 1000).toLocaleString('zh-CN', {
     timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
@@ -45,7 +45,7 @@
     const requests = data.groups.filter(row => row.metric === 'request');
     const totals = panel.querySelector('[data-performance-totals]');
     totals.replaceChildren();
-    for (const [label, value] of [['服务端请求样本', data.server_count], ['客户端页面请求样本', data.browser_count],
+    for (const [label, value] of [['服务端请求样本', data.server_count], ['客户端请求样本', data.browser_count],
       ['服务端错误样本', data.errors], ['主线程长任务', data.longtasks]]) {
       const card = element('div', undefined, 'admin-total');
       card.append(element('span', label), element('strong', value));
@@ -57,7 +57,7 @@
     for (const row of requests.slice(0, 12)) {
       const item = element('div', undefined, 'admin-performance-node');
       const heading = element('div');
-      heading.append(element('span', `${row.channel_label} · ${row.node} · ${sourceName(row.source)}`), element('strong', ms(row.p95)));
+      heading.append(element('span', `${row.channel_label} · ${row.node} · ${sourceName(row)}`), element('strong', ms(row.p95)));
       const track = element('div', undefined, 'admin-performance-track');
       const bar = element('i', undefined, row.source);
       bar.style.width = `${Math.max(.5, row.p95 * 100 / maximum)}%`;
@@ -71,7 +71,7 @@
     if (data.trend.some(row => row.count)) {
       const chart = element('div', undefined, 'admin-performance-trend');
       chart.setAttribute('role', 'img');
-      chart.setAttribute('aria-label', '请求 P95 趋势，青色服务端，蓝色客户端页面，悬停查看时段和数值');
+      chart.setAttribute('aria-label', '请求 P95 趋势，青色服务端，蓝色客户端，悬停查看时段和数值');
       const peak = Math.max(1, ...data.trend.flatMap(row => [row.server, row.browser]));
       data.trend.forEach((row, index) => {
         const column = element('div');
@@ -87,18 +87,25 @@
       });
       trend.append(chart);
     } else trend.append(element('p', '暂无趋势数据', 'admin-performance-empty'));
-    const columns = ['渠道', '节点', '采集端', '样本', 'P50', 'P95', '最大', '错误'];
-    const values = row => [row.channel_label, row.node, sourceName(row.source), row.count, ms(row.p50), ms(row.p95), ms(row.max), row.errors];
+    const counts = row => [row.count, ms(row.p50), ms(row.p95), ms(row.p99), ms(row.max), row.errors];
+    const columns = ['渠道', '节点', '采集端', '样本', 'P50', 'P95', 'P99', '最大', '错误'];
+    const values = row => [row.channel_label, row.node, sourceName(row), ...counts(row)];
+    const voiceMetrics = new Set(['speech_result', 'speech_audio_read', 'speech_token', 'speech_asr',
+      'draft_result', 'event_rules', 'event_llm', 'event_llm_fallback']);
+    table(panel.querySelector('[data-performance-voice]'),
+      ['节点', '指标', '采集端', '样本', 'P50', 'P95', 'P99', '最大', '错误'],
+      data.groups.filter(row => row.channel === 'android' && voiceMetrics.has(row.metric))
+        .map(row => [row.node, row.metric_label, sourceName(row), ...counts(row)]));
     table(panel.querySelector('[data-performance-requests]'), columns, requests.map(values));
     table(panel.querySelector('[data-performance-phases]'),
-      ['渠道', '节点', '阶段', '样本', 'P50', 'P95', '最大'], data.groups.filter(row => row.source === 'server' && row.metric !== 'request')
-        .map(row => [row.channel_label, row.node, row.metric_label, row.count, ms(row.p50), ms(row.p95), ms(row.max)]));
+      ['渠道', '节点', '阶段', '样本', 'P50', 'P95', 'P99', '最大', '错误'], data.groups.filter(row => row.source === 'server' && row.metric !== 'request')
+        .map(row => [row.channel_label, row.node, row.metric_label, ...counts(row)]));
     table(panel.querySelector('[data-performance-page]'),
-      ['渠道', '节点', '指标', '样本', 'P50', 'P95', '最大'], data.groups.filter(row => row.source === 'browser' && row.metric !== 'request')
-        .map(row => [row.channel_label, row.node, row.metric_label, row.count, ms(row.p50), ms(row.p95), ms(row.max)]));
+      ['渠道', '节点', '指标', '样本', 'P50', 'P95', 'P99', '最大', '错误'], data.groups.filter(row => row.source === 'browser' && row.metric !== 'request')
+        .map(row => [row.channel_label, row.node, row.metric_label, ...counts(row)]));
     table(panel.querySelector('[data-performance-slow]'), ['接收时间', '渠道', '节点', '采集端', '指标', '耗时', '状态'],
-      data.slow.map(row => [date(row.received), row.channel_label, row.node, sourceName(row.source), row.metric, ms(row.duration),
-        row.metric_key === 'request' ? row.status === 0 ? '网络失败' : row.status : '—']));
+      data.slow.map(row => [date(row.received), row.channel_label, row.node, sourceName(row), row.metric, ms(row.duration),
+        row.status === 0 ? '客户端失败或取消' : row.status]));
     const health = data.persisted;
     const cumulative = health
       ? ` · 落盘累计已写入 ${Number(health.samples).toLocaleString('zh-CN')} 条 · 累计丢弃 ${Number(health.dropped).toLocaleString('zh-CN')} 条` +

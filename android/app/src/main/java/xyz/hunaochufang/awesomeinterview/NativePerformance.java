@@ -11,14 +11,17 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 
 /** In-memory, bounded, best-effort timings identified only by fixed node and metric. */
 final class NativePerformance {
     private final String origin;
     private final ArrayDeque<JSONObject> samples = new ArrayDeque<>();
-    private final ExecutorService sender = Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService sender = Executors.newSingleThreadScheduledExecutor();
+    private ScheduledFuture<?> scheduled;
     private boolean sending;
     private long nextAllowed;
 
@@ -31,8 +34,23 @@ final class NativePerformance {
     }
 
     synchronized void flush(String cookie, String csrf) {
-        if (sending || samples.isEmpty() || csrf == null || sender.isShutdown() ||
-                SystemClock.elapsedRealtime() < nextAllowed) return;
+        if (sending || samples.isEmpty() || csrf == null || sender.isShutdown()) return;
+        long delay = nextAllowed - SystemClock.elapsedRealtime();
+        if (delay > 0) {
+            if (scheduled == null) {
+                scheduled = sender.schedule(() -> {
+                    synchronized (this) {
+                        scheduled = null;
+                        if (cookie.equals(CookieManager.getInstance().getCookie(origin))) flush(cookie, csrf);
+                    }
+                }, delay, TimeUnit.MILLISECONDS);
+            }
+            return;
+        }
+        if (scheduled != null) {
+            scheduled.cancel(false);
+            scheduled = null;
+        }
         sending = true;
         JSONArray batch = new JSONArray();
         while (!samples.isEmpty() && batch.length() < 20) batch.put(samples.removeFirst());
@@ -64,11 +82,18 @@ final class NativePerformance {
             synchronized (this) {
                 sending = false;
                 nextAllowed = SystemClock.elapsedRealtime() + (status == 429 ? 60_000 : 15_000);
+                if (cookie.equals(CookieManager.getInstance().getCookie(origin))) flush(cookie, csrf);
             }
         }
     }
 
-    synchronized void clear() {samples.clear();}
+    synchronized void clear() {
+        samples.clear();
+        if (scheduled != null) {
+            scheduled.cancel(false);
+            scheduled = null;
+        }
+    }
 
     synchronized void close() {clear(); sender.shutdownNow();}
 }

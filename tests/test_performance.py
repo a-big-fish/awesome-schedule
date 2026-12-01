@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.dependencies import get_ai_interview_provider
 from app.core.performance import RequestTimings, node_for_path, request_timings, timed_postgres_connect
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
@@ -126,6 +127,10 @@ def test_empty_performance_dashboard_has_an_explicit_healthy_empty_state(tmp_pat
     ("/my-schedule/events/private-id/completion", "POST", "event_write"),
     ("/my-schedule/admin/performance", "GET", None),
     ("/my-schedule/telemetry", "POST", None),
+    ("/my-schedule/note-images/private-id", "GET", "note_image"),
+    ("/my-schedule/resume/assistant/models/private-id", "DELETE", "resume_models"),
+    ("/my-schedule/resume/assistant/reviews/private-id", "GET", "resume_reviews"),
+    ("/download/windows/updates/private-filename", "GET", "windows_update"),
     ("/static/logo.png", "GET", None),
 ])
 def test_nodes_never_retain_resource_ids_or_query_parameters(path, method, node):
@@ -200,6 +205,58 @@ def test_performance_ingestion_permissions_validation_and_no_self_collection(tmp
     assert any(row["source"] == "browser" and row["p95"] == 1234.5 for row in stored["groups"])
     assert all(row["node"] not in {"admin", "telemetry"} for row in stored["groups"])
     assert ordinary.email not in json.dumps(stored) and ordinary.id not in json.dumps(stored)
+
+
+def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path):
+    app, users, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="voice-metrics@example.test", password_hash=hash_password("test-pass"),
+                    email_verified=True)
+    users.create_user(user)
+
+    class FakeSpeech:
+        async def transcribe(self, pcm, cuid):
+            return "明天下午三点面试"
+
+    class FakeProvider:
+        name = "fake"
+
+        async def stream(self, messages, model_config=None):
+            yield '{"title":"模拟面试","event_type":"interview","confidence":0.8}'
+
+    app.state.baidu_speech = FakeSpeech()
+    app.dependency_overrides[get_ai_interview_provider] = FakeProvider
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "test-pass")
+        headers = {"X-CSRF-Token": csrf, "X-Awesome-Client": "android"}
+        speech = client.post("/api/mobile/v1/speech/transcribe", content=b"\x01\x02", headers=headers)
+        assert speech.status_code == 200
+        assert "speech_audio_read;dur=" in speech.headers["server-timing"]
+        body = {"text": speech.json()["text"]}
+        for capture in ("voice", "typed"):
+            result = client.post("/api/mobile/v1/events/interpret", json=body,
+                                 headers={**headers, "X-Awesome-Capture": capture})
+            assert result.json()["engine"] == "llm"
+            assert "event_llm;dur=" in result.headers["server-timing"]
+
+        samples = [
+            {"node": "speech", "metric": "speech_result", "duration": 800, "status": 200},
+            {"node": "voice_interpret", "metric": "draft_result", "duration": 1250, "status": 200},
+            {"node": "voice_interpret", "metric": "draft_result", "duration": 100, "status": 0},
+        ]
+        response = client.post("/my-schedule/telemetry", headers=headers,
+                               data={"csrf_token": csrf, "payload": json.dumps({"samples": samples})})
+        assert response.status_code == 204
+
+    snapshot = app.state.performance.dashboard(channel="android")
+    groups = {(row["node"], row["metric"]): row for row in snapshot["groups"]}
+    assert ("手机语音识别", "request") in groups
+    assert ("语音转写生成日程", "event_llm") in groups
+    assert ("自然语言日程解析", "event_llm") in groups
+    assert groups[("手机语音识别", "speech_result")]["p99"] == 800
+    draft = groups[("语音转写生成日程", "draft_result")]
+    assert (draft["count"], draft["p95"], draft["errors"]) == (2, 1250, 1)
+    assert user.email not in json.dumps(snapshot)
+    assert node_for_path("/my-schedule/experiences/plaza", search=True) == "plaza_search"
 
 
 def test_disabled_performance_does_not_create_files(tmp_path):

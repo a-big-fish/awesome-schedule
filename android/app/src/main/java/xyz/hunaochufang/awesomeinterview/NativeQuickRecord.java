@@ -62,6 +62,7 @@ final class NativeQuickRecord {
     private ValueAnimator pulse;
     private boolean listening;
     private boolean busy;
+    private boolean voiceTranscript;
     private boolean destroyed;
     private long pressedAt;
     private String initialText;
@@ -248,8 +249,9 @@ final class NativeQuickRecord {
         status("正在识别语音…", MUTED);
     }
 
-    void setTranscript(String text) {
-        if (dialog == null || !dialog.isShowing()) return;
+    boolean setTranscript(String text) {
+        if (dialog == null || !dialog.isShowing()) return false;
+        voiceTranscript = true;
         busy = false;
         if (parseButton != null) parseButton.setEnabled(true);
         if (micBar != null) micBar.setEnabled(voiceEnabled && SpeechRecognizer.isRecognitionAvailable(activity));
@@ -259,7 +261,10 @@ final class NativeQuickRecord {
         }
         status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" : "已转写，请核对后解析。",
                 text == null || text.isEmpty() ? DANGER : MUTED);
+        return true;
     }
+
+    boolean hasVoiceTranscript() { return voiceTranscript; }
 
     void showError(String message) {
         setBusy(false);

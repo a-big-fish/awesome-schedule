@@ -6,6 +6,7 @@ from io import BytesIO
 
 from PIL import Image
 
+from app.core.performance import measure_phase
 from app.mapper.base_resume_file_storage import ResumeFileStorage
 
 
@@ -22,7 +23,7 @@ def _object_key(owner_id: str, image_name: str) -> str:
 def save_note_image(storage: ResumeFileStorage, owner_id: str, content: bytes) -> str:
     """Inspect the actual image format and store it under the current account."""
     try:
-        with Image.open(BytesIO(content), formats=_IMAGE_FORMATS) as image:
+        with measure_phase("note_image_validate"), Image.open(BytesIO(content), formats=_IMAGE_FORMATS) as image:
             if not 0 < image.width * image.height <= 24_000_000:
                 raise ValueError("图片尺寸过大，请缩小后再粘贴。")
             extension = image.format.lower()
@@ -32,7 +33,8 @@ def save_note_image(storage: ResumeFileStorage, owner_id: str, content: bytes) -
     except (OSError, SyntaxError) as exc:
         raise ValueError("图片损坏或格式不支持，请粘贴 PNG、JPEG、GIF 或 WebP 图片。") from exc
     name = f"{hashlib.sha256(content).hexdigest()}.{extension}"
-    storage.save_document(content, _object_key(owner_id, name), content_type=_IMAGE_TYPES[extension])
+    with measure_phase("note_image_storage"):
+        storage.save_document(content, _object_key(owner_id, name), content_type=_IMAGE_TYPES[extension])
     return name
 
 
@@ -42,4 +44,5 @@ def read_note_image(storage: ResumeFileStorage, owner_id: str, image_name: str) 
     content_type = _IMAGE_TYPES.get(extension)
     if content_type is None or not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise FileNotFoundError(image_name)
-    return storage.read_document(_object_key(owner_id, image_name), content_type=content_type), content_type
+    with measure_phase("note_image_storage"):
+        return storage.read_document(_object_key(owner_id, image_name), content_type=content_type), content_type

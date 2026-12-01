@@ -210,7 +210,7 @@ class PerformanceService:
             if metric == "longtask":
                 result["longtasks"] += 1
             threshold = 2500 if metric == "lcp" else 200 if metric == "longtask" else 1000
-            if duration >= threshold or metric == "request" and (status == 0 or status >= 400):
+            if duration >= threshold or status == 0 or status >= 400:
                 slow.append({"received": received, "node": NODE_LABELS.get(node, node),
                              "channel": client_channel, "channel_label": CHANNEL_LABELS.get(client_channel, "历史未分类"),
                              "source": source, "metric": METRIC_LABELS.get(metric, metric), "metric_key": metric,
@@ -221,9 +221,9 @@ class PerformanceService:
                                      "channel": client_channel, "channel_label": CHANNEL_LABELS.get(client_channel, "历史未分类"),
                                      "metric": metric, "metric_label": METRIC_LABELS.get(metric, metric),
                                      "count": len(values), "p50": percentile(durations, .5),
-                                     "p95": percentile(durations, .95), "max": round(max(durations), 1),
-                                     "errors": sum(status == 0 or status >= 400 for _, status in values)
-                                     if metric == "request" else 0})
+                                     "p95": percentile(durations, .95), "p99": percentile(durations, .99),
+                                     "max": round(max(durations), 1),
+                                     "errors": sum(status == 0 or status >= 400 for _, status in values)})
         result["groups"].sort(key=lambda row: row["p95"], reverse=True)
         result["trend"] = [{"received": now - hours * 3600 + index * hours * 150,
                             "server": percentile(bucket["server"], .95),

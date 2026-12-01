@@ -20,6 +20,8 @@ from app.model.personal_event import PersonalEventType
 from app.model.personal_event import ReferenceLink
 from app.service.ai_providers.base import AIInterviewProvider
 from app.service.baidu_speech_service import SpeechRecognitionError
+from app.core.performance import measure_phase
+from app.core.postgres_pool import release_shared_connection
 from app.service.event_interpret_service import EventInterpretService
 from app.service.interview_experience_service import InterviewExperienceService
 from app.service.personal_schedule_service import PersonalScheduleService
@@ -87,6 +89,7 @@ async def interpret_event(payload: EventInterpretRequest, request: Request,
         payload = payload.model_copy(update={"workday_start": getattr(user, "workday_start", "08:00")})
     if "workday_end" not in payload.model_fields_set:
         payload = payload.model_copy(update={"workday_end": getattr(user, "workday_end", "18:00")})
+    release_shared_connection()
     result = await EventInterpretService(payload.timezone).interpret(payload, provider)
     return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
@@ -99,11 +102,13 @@ async def transcribe_speech(request: Request) -> JSONResponse:
         raise HTTPException(429, "语音识别过于频繁，请稍后再试", headers={"Retry-After": "60"})
     settings = request.app.state.settings
     limit = settings.baidu_asr_max_seconds * 16000 * 2
+    release_shared_connection()
     content = bytearray()
-    async for chunk in request.stream():
-        content.extend(chunk)
-        if len(content) > limit:
-            raise HTTPException(413, "录音太长，请控制在 60 秒以内")
+    with measure_phase("speech_audio_read"):
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > limit:
+                raise HTTPException(413, "录音太长，请控制在 60 秒以内")
+            content.extend(chunk)
     if not content:
         raise HTTPException(422, "没有录到声音，请重试")
     cuid = hashlib.sha256(request.state.user.id.encode("utf-8")).hexdigest()[:32]

@@ -25,6 +25,11 @@ NODE_LABELS = {
     "ideas": "待安排事项",
     "home": "首页",
     "account": "账号验证/找回",
+    "speech": "手机语音识别", "event_interpret": "自然语言日程解析", "voice_interpret": "语音转写生成日程",
+    "note_image": "日程备注图片", "plaza_search": "面经广场搜索",
+    "resume_assistant": "简历助手", "resume_models": "简历模型配置",
+    "resume_reviews": "简历分析记录",
+    "windows_download": "Windows 下载", "windows_update": "Windows 更新",
 }
 METRIC_LABELS = {
     "request": "请求", "auth": "会话鉴权",
@@ -42,9 +47,16 @@ METRIC_LABELS = {
     "metadata_save": "简历元数据保存",
     "experience_summaries": "面经列表摘要查询",
     "interview_options": "关联面试选项查询",
+    "speech_audio_read": "接收语音录音", "speech_token": "百度语音授权请求",
+    "speech_asr": "百度 ASR 音频转文字", "speech_result": "松手到识别文字显示",
+    "event_rules": "日程规则解析", "event_llm": "LLM 文本转日程草稿",
+    "event_llm_fallback": "LLM 失败后回退到规则", "draft_result": "提交文字到草稿显示",
+    "note_image_validate": "备注图片校验", "note_image_storage": "备注图片存储读写",
+    "resume_context": "简历助手准备 PDF 上下文", "resume_review_first": "简历优化首条建议",
+    "resume_review_total": "简历优化单模型整体耗时", "resume_practice_total": "简历练习完整回复",
     "pdf_extract": "PDF 文本提取", "pdf_render": "PDF 排版生成", "markdown_render": "Markdown 导出生成",
 }
-CLIENT_METRICS = {"request", "ttfb", "load", "lcp", "longtask", "cache_render"}
+CLIENT_METRICS = {"request", "ttfb", "load", "lcp", "longtask", "cache_render", "speech_result", "draft_result"}
 
 CHANNEL_LABELS = {"web": "Web 网页", "windows": "Windows 应用", "android": "Android App", "unknown": "历史未分类"}
 
@@ -62,7 +74,7 @@ def channel_for_request(request) -> str:
     return "web"
 
 
-def node_for_path(path: str, method: str = "GET") -> str | None:
+def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice: bool = False) -> str | None:
     """Map paths to fixed names; never retain IDs, query strings, or titles."""
     path = path.split("?", 1)[0].rstrip("/") or "/"
     if path == "/":
@@ -76,6 +88,10 @@ def node_for_path(path: str, method: str = "GET") -> str | None:
     if path in {"/auth/forgot-password", "/auth/reset-password", "/auth/verify",
                 "/auth/resend-verification"}:
         return "account"
+    if path.startswith("/download/windows/updates/"):
+        return "windows_update"
+    if path in {"/download/windows", "/download/windows/installer", "/download/windows/local"}:
+        return "windows_download"
     if path.startswith("/api/mobile/v1/"):
         tail = path[len("/api/mobile/v1"):]
         if tail == "/workspace/interviews":
@@ -98,8 +114,12 @@ def node_for_path(path: str, method: str = "GET") -> str | None:
             return "resume_upload"
         if tail.startswith("/resumes"):
             return "resume_file"
+        if tail == "/speech/transcribe":
+            return "speech"
+        if tail == "/events/interpret":
+            return "voice_interpret" if voice else "event_interpret"
         if tail == "/plaza":
-            return "plaza"
+            return "plaza_search" if search else "plaza"
         if tail.startswith("/plaza/"):
             return "plaza_detail"
         if tail == "/events/parse":
@@ -114,6 +134,14 @@ def node_for_path(path: str, method: str = "GET") -> str | None:
     tail = path[len("/my-schedule"):]
     if tail in {"/ideas", "/ideas-data"} or tail.startswith(("/ideas/", "/idea-sync/")):
         return "ideas"
+    if tail == "/note-images" or tail.startswith("/note-images/"):
+        return "note_image"
+    if tail == "/resume/assistant":
+        return "resume_assistant"
+    if tail == "/resume/assistant/models" or tail.startswith("/resume/assistant/models/"):
+        return "resume_models"
+    if tail == "/resume/assistant/reviews" or tail.startswith("/resume/assistant/reviews/"):
+        return "resume_reviews"
     if tail == "/resume/current":
         return "resume_state"
     if tail.startswith(("/admin", "/telemetry")):
@@ -143,7 +171,7 @@ def node_for_path(path: str, method: str = "GET") -> str | None:
     if tail.startswith("/profile"):
         return "profile"
     if tail == "/experiences/plaza":
-        return "plaza"
+        return "plaza_search" if search else "plaza"
     if tail.startswith("/experiences/plaza/"):
         return "plaza_detail"
     if tail == "/experiences":
