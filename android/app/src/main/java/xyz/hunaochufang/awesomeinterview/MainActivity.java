@@ -559,6 +559,7 @@ public final class MainActivity extends Activity {
                             showNative(false);
                             resumePendingNow.set(true);
                             syncSnapshot(true);
+                            startBackgroundSync();
                         });
                     } else {
                         String message = reply.optString("detail", "请求完成");
@@ -1331,13 +1332,6 @@ public final class MainActivity extends Activity {
 
     private final android.os.Handler syncHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable retryNative = () -> { if (!isDestroyed()) pushNativeChanges(); };
-    private final Runnable periodicSync = new Runnable() {
-        @Override public void run() {
-            if (isFinishing() || isDestroyed()) return;
-            if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) syncSnapshot(true);
-            syncHandler.postDelayed(this, 60_000);
-        }
-    };
 
     private void pushNativeChanges() {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
@@ -1347,6 +1341,22 @@ public final class MainActivity extends Activity {
             catch (NativeSessionExpired error) {runOnUiThread(this::expireSession);}
             catch (Exception error) {scheduleNativeRetry(30_000);}
         });
+    }
+
+    private void startBackgroundSync() {
+        if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+            stopBackgroundSync();
+            return;
+        }
+        SyncBridge.set(() -> {
+            if (!isFinishing() && !isDestroyed()) syncSnapshot(true);
+        });
+        SyncService.start(this);
+    }
+
+    private void stopBackgroundSync() {
+        SyncBridge.clear();
+        SyncService.stop(this);
     }
 
     private void scheduleNativeRetry(long delay) {
@@ -1817,7 +1827,7 @@ public final class MainActivity extends Activity {
     /** An expired cookie is a sign-out, never an offline/unsynced state. */
     private void expireSession() {
         if (isFinishing() || isDestroyed()) return;
-        syncHandler.removeCallbacks(periodicSync);
+        stopBackgroundSync();
         syncHandler.removeCallbacks(retryNative);
         signOutLocal();
         syncHandler.postDelayed(this::showLoggedOutAccount, 120);
@@ -1831,7 +1841,7 @@ public final class MainActivity extends Activity {
     }
 
     private void signOutLocal() {
-        syncHandler.removeCallbacks(periodicSync);
+        stopBackgroundSync();
         syncHandler.removeCallbacks(retryNative);
         runOnUiThread(() -> {
             clearAccountDisplay();
@@ -2545,6 +2555,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        stopBackgroundSync();
         syncHandler.removeCallbacks(retryNative);
         workspace.close();
         resume.close();
@@ -2561,13 +2572,7 @@ public final class MainActivity extends Activity {
             resumePendingNow.set(true);
             syncSnapshot(false);
         }
-        syncHandler.removeCallbacks(periodicSync);
-        syncHandler.postDelayed(periodicSync, 60_000);
-    }
-
-    @Override protected void onPause() {
-        syncHandler.removeCallbacks(periodicSync);
-        super.onPause();
+        startBackgroundSync();
     }
 
     @Override protected void onNewIntent(Intent intent) {
