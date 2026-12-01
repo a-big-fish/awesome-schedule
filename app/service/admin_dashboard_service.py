@@ -42,3 +42,40 @@ def build_admin_dashboard(auth: BaseAuthMapper,
         "series": series,
         "today": today,
     }
+
+
+def _axis_step(peak: int) -> int:
+    required = max(1, (peak + 3) // 4)
+    magnitude = 10 ** (len(str(required)) - 1)
+    return next(step for step in (magnitude, 2 * magnitude, 5 * magnitude, 10 * magnitude)
+                if step >= required)
+
+
+def build_admin_trend(series: list[dict]) -> dict:
+    """Project the Web trend onto independent user and stacked note axes."""
+    left, right, top, bottom = 46, 714, 33, 246
+    plot_height = bottom - top
+    day_width = (right - left) / max(1, len(series))
+    user_step = _axis_step(max((row["users"] for row in series), default=0))
+    note_step = _axis_step(max((row["public"] + row["private"] for row in series), default=0))
+    user_scale, note_scale = plot_height / (4 * user_step), plot_height / (4 * note_step)
+    days = []
+    for index, row in enumerate(series):
+        public_height = row["public"] * note_scale
+        private_height = row["private"] * note_scale
+        days.append({
+            **row,
+            "x": round(left + (index + 0.5) * day_width, 2),
+            "hit_x": round(left + index * day_width, 2),
+            "user_y": round(bottom - row["users"] * user_scale, 2),
+            "public_y": round(bottom - public_height, 2),
+            "public_bar": round(public_height, 2),
+            "private_y": round(bottom - public_height - private_height, 2),
+            "private_bar": round(private_height, 2),
+        })
+    return {
+        "left": left, "right": right, "top": top, "bottom": bottom,
+        "day_width": round(day_width, 2), "plot_height": plot_height, "days": days,
+        "ticks": [{"y": top + plot_height * (4 - index) / 4,
+                   "users": user_step * index, "notes": note_step * index} for index in range(5)],
+    }

@@ -22,19 +22,33 @@
 
   <div class="admin-panels">
     <section class="admin-panel admin-trend" aria-labelledby="admin-trend-title">
-      <div class="admin-panel-heading"><div><h2 id="admin-trend-title">最近 30 天</h2><p>每天新增用户和面经；面经按当前公开状态着色。</p></div><div class="admin-legend"><span class="legend-users">注册用户</span><span class="legend-public">公开面经</span><span class="legend-private">私密面经</span></div></div>
-      <div class="admin-chart-scroll" tabindex="0" aria-label="最近 30 天逐日统计图，可横向滚动">
-        <div class="admin-chart" role="img" aria-label="最近 30 天新增注册用户 {{ stats.recent_users }} 人，新增面经 {{ stats.recent_notes }} 篇">
-          {% for row in stats.series %}
-          <div class="admin-chart-day" title="{{ row.day }}：注册 {{ row.users }}，公开面经 {{ row.public }}，私密面经 {{ row.private }}">
-            <div class="admin-chart-bars">
-              <span class="admin-user-bar" style="height: {{ row.user_height }}%"></span>
-              <span class="admin-experience-bar"><i class="admin-public-bar" style="height: {{ row.public_height }}%"></i><i class="admin-private-bar" style="height: {{ row.private_height }}%"></i></span>
-            </div>
-            <span class="admin-chart-date">{% if loop.index == 1 or loop.index is divisibleby 5 or loop.last %}{{ row.label }}{% endif %}</span>
-          </div>
+      <div class="admin-panel-heading">
+        <div><h2 id="admin-trend-title">最近 30 天</h2><p>注册用户看左轴，面经按当前可见性堆叠，看右轴。</p></div>
+        <div class="admin-legend"><span class="legend-users">注册用户</span><span class="legend-public">公开面经</span><span class="legend-private">私密面经</span></div>
+      </div>
+      <div class="admin-chart-scroll" tabindex="0" role="region" aria-label="最近 30 天逐日统计图，可横向滚动">
+        <svg class="admin-chart" viewBox="0 0 760 278" role="img" aria-labelledby="admin-trend-title admin-chart-description">
+          <desc id="admin-chart-description">左轴折线为新增注册用户，共 {{ stats.recent_users }} 人。右轴堆叠柱为新增公开和私密面经，共 {{ stats.recent_notes }} 篇。</desc>
+          <text class="admin-chart-axis-users" x="{{ trend.left }}" y="15">用户（人）</text>
+          <text class="admin-chart-axis-notes" x="{{ trend.right }}" y="15" text-anchor="end">面经（篇）</text>
+          {% for tick in trend.ticks %}
+          <line class="admin-chart-gridline" x1="{{ trend.left }}" x2="{{ trend.right }}" y1="{{ tick.y }}" y2="{{ tick.y }}" />
+          <text class="admin-chart-axis-users" x="{{ trend.left - 8 }}" y="{{ tick.y }}" dy=".35em" text-anchor="end">{{ tick.users }}</text>
+          <text class="admin-chart-axis-notes" x="{{ trend.right + 8 }}" y="{{ tick.y }}" dy=".35em">{{ tick.notes }}</text>
           {% endfor %}
-        </div>
+          {% for row in trend.days %}
+            {% if row.public %}<rect class="admin-public-bar" x="{{ row.x - 5 }}" y="{{ row.public_y }}" width="10" height="{{ row.public_bar }}" />{% endif %}
+            {% if row.private %}<rect class="admin-private-bar" x="{{ row.x - 5 }}" y="{{ row.private_y }}" width="10" height="{{ row.private_bar }}" />{% endif %}
+            {% if loop.first or loop.index is divisibleby 5 or loop.last %}<text class="admin-chart-date" x="{{ row.x }}" y="{{ trend.bottom + 22 }}" text-anchor="middle">{{ row.label }}</text>{% endif %}
+          {% endfor %}
+          <polyline class="admin-user-line" points="{% for row in trend.days %}{{ row.x }},{{ row.user_y }} {% endfor %}" />
+          {% for row in trend.days %}
+            {% if row.users %}<circle class="admin-user-point" cx="{{ row.x }}" cy="{{ row.user_y }}" r="3.5" />{% endif %}
+            <rect x="{{ row.hit_x }}" y="{{ trend.top }}" width="{{ trend.day_width }}" height="{{ trend.plot_height }}" fill="transparent" aria-hidden="true">
+              <title>{{ row.day }} · 注册 {{ row.users }} 人 · 公开面经 {{ row.public }} 篇 · 私密面经 {{ row.private }} 篇</title>
+            </rect>
+          {% endfor %}
+        </svg>
       </div>
       <p class="admin-chart-summary">这 30 天新增注册 <strong>{{ stats.recent_users }}</strong> 人，新增面经 <strong>{{ stats.recent_notes }}</strong> 篇。</p>
     </section>

@@ -6,7 +6,7 @@ from fastapi.responses import HTMLResponse
 from app.controller.page_controller import templates
 from app.core.dependencies import get_interview_experience_mapper
 from app.mapper.base_interview_experience_mapper import BaseInterviewExperienceMapper
-from app.service.admin_dashboard_service import build_admin_dashboard
+from app.service.admin_dashboard_service import build_admin_dashboard, build_admin_trend
 from app.core.performance import CHANNEL_LABELS
 
 
@@ -31,7 +31,9 @@ def dashboard(request: Request,
     if not request.state.user.is_admin:
         raise HTTPException(status_code=403, detail="无权访问数据看板")
     stats = build_admin_dashboard(request.app.state.auth_service.mapper, experience_mapper)
-    return templates.TemplateResponse(request, "admin_dashboard.html", {"stats": stats})
+    return templates.TemplateResponse(request, "admin_dashboard.html", {
+        "stats": stats, "trend": build_admin_trend(stats["series"]),
+    })
 
 
 @router.get("/summary")

@@ -10,7 +10,7 @@ from app.mapper.memory_auth_mapper import MemoryAuthMapper
 from app.mapper.memory_interview_experience_mapper import MemoryInterviewExperienceMapper
 from app.model.auth import AuthUser
 from app.model.interview_experience import InterviewExperience
-from app.service.admin_dashboard_service import build_admin_dashboard
+from app.service.admin_dashboard_service import build_admin_dashboard, build_admin_trend
 from app.service.auth_service import hash_password
 from tests.test_public_multiuser import _login, _public_fixture
 
@@ -33,6 +33,23 @@ def test_dashboard_counts_users_and_both_visibility_states_by_creation_day():
     assert stats["series"][-2]["users"] == 2
     assert stats["series"][-1]["private"] == 1
     assert len(stats["series"]) == 30
+
+
+def test_dashboard_trend_keeps_small_registration_counts_visible_next_to_a_large_note_spike():
+    days = [
+        {"users": 0, "public": 0, "private": 0},
+        {"users": 1, "public": 570, "private": 7},
+        {"users": 2, "public": 0, "private": 1},
+    ]
+    trend = build_admin_trend(days)
+    baseline = trend["bottom"]
+    empty, peak, small = trend["days"]
+    assert empty["user_y"] == baseline
+    assert 40 < baseline - peak["user_y"] < baseline - small["user_y"]
+    assert trend["ticks"][-1]["users"] == 4
+    assert trend["ticks"][-1]["notes"] >= 577
+    assert abs(peak["private_y"] + peak["private_bar"] - peak["public_y"]) <= 0.02
+    assert build_admin_trend([days[0]])["ticks"][-1]["notes"] > 0
 
 
 def test_dashboard_requires_admin_and_never_renders_private_note_text(tmp_path):
@@ -66,6 +83,9 @@ def test_dashboard_requires_admin_and_never_renders_private_note_text(tmp_path):
         assert summary.headers["cache-control"] == "no-store"
         assert privileged.get("/api/mobile/v1/session").json()["is_admin"] is True
         assert "注册用户" in response.text and "私密面经" in response.text
+        assert '<polyline class="admin-user-line"' in response.text
+        assert '<rect class="admin-private-bar"' in response.text
+        assert "用户（人）" in response.text and "面经（篇）" in response.text
         assert "绝不展示的私密标题" not in response.text
         assert "数据看板" in privileged.get("/my-schedule/new").text
         assert response.headers["cache-control"] == "no-store"
