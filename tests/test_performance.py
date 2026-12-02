@@ -5,13 +5,16 @@ import sqlite3
 import time
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.dependencies import get_ai_interview_provider
+from app.core.config import Settings
+from app.core.dependencies import get_event_interpret_service
 from app.core.performance import RequestTimings, node_for_path, request_timings, timed_postgres_connect
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
+from app.service.event_text_parser import EventInterpretService
 from app.service.performance_service import PerformanceService
 from app.controller.schema.performance_dto import PerformanceBatch
 from pydantic import ValidationError
@@ -227,14 +230,16 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
         async def transcribe(self, pcm, cuid):
             return "和字节面试", "sensevoice"
 
-    class FakeProvider:
-        name = "fake"
-
-        async def stream(self, messages, model_config=None):
-            yield '{"title":"模拟面试","event_type":"interview","confidence":0.8}'
+    def complete(request):
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content":
+            '{"title":"模拟面试","event_type":"interview","missing_fields":["date","time"]}'
+        }}]})
 
     app.state.speech = FakeSpeech()
-    app.dependency_overrides[get_ai_interview_provider] = FakeProvider
+    settings = Settings(_env_file=None, glm_4_7_flash_key="test-key")
+    app.dependency_overrides[get_event_interpret_service] = lambda: EventInterpretService(
+        settings, transport=httpx.MockTransport(complete),
+    )
     with TestClient(app, base_url="https://testserver") as client:
         csrf = _login(client, user.email, "test-pass")
         headers = {"X-CSRF-Token": csrf, "X-Awesome-Client": "android"}

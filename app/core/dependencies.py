@@ -32,6 +32,7 @@ from app.service.ai_interview_service import AIInterviewService
 from app.service.ai_providers.base import AIInterviewProvider
 from app.service.ai_providers.openai_compatible import OpenAICompatibleProvider
 from app.service.ai_providers.static import StaticAIInterviewProvider
+from app.service.event_text_parser import EventInterpretService
 from app.service.my_interview_service import MyInterviewService
 from app.service.resume_parser_service import ResumeParserService
 from app.service.schedule_service import ScheduleService
@@ -45,6 +46,11 @@ from app.service.personal_resume_service import PersonalResumeStateService
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def get_event_interpret_service(request: Request) -> EventInterpretService:
+    """Configure natural-language schedule parsing for this app instance."""
+    return EventInterpretService(request.app.state.settings)
 
 
 def _build_schedule_mapper(settings: Settings) -> BaseScheduleMapper:

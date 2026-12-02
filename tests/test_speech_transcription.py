@@ -142,6 +142,7 @@ def test_speech_modes_and_independent_attempt_metrics(
     app, users, *_ = _public_fixture(tmp_path)
     settings = app.state.settings
     settings.speech_mode = mode
+    settings.event_text_parser_engine = "rules"
     user = AuthUser(email="voice-mode@example.test", password_hash=hash_password("test-pass"), email_verified=True)
     users.create_user(user)
     calls = []

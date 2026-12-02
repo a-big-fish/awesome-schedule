@@ -1,14 +1,21 @@
 """Natural-language schedule drafts stay validated and read-only."""
 import asyncio
+import json
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from app.controller.schema.event_interpret_dto import EventInterpretRequest
+from app.core.config import Settings
+from app.core.dependencies import get_event_interpret_service
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
-from app.service.event_interpret_service import EventInterpretService
+from app.service.event_text_parser import EventInterpretService
+from app.service.event_text_parser.glm import EventTextParserError
+from app.service.event_text_parser.rules import RuleEventParser
 from tests.test_public_multiuser import _login, _public_fixture
 
 ZONE = ZoneInfo("Asia/Shanghai")
@@ -26,7 +33,8 @@ def _days_to(weekday: int) -> int:
 
 def _draft(text: str, **context):
     request = EventInterpretRequest(text=text, now=NOW, **context)
-    return asyncio.run(EventInterpretService().interpret(request)).draft
+    settings = Settings(_env_file=None, event_text_parser_engine="rules")
+    return asyncio.run(EventInterpretService(settings).interpret(request)).draft
 
 
 def test_rules_parse_interview_with_location_and_reminder():
@@ -125,49 +133,6 @@ def test_invalid_clock_time_is_not_rounded_to_another_time():
     assert "end_at" in draft.missing_fields
 
 
-def test_ambiguous_range_calls_model_and_rejects_implicit_overnight():
-    import json
-
-    class Provider:
-        name = "test"
-        called = False
-
-        async def stream(self, messages):
-            self.called = True
-            yield json.dumps({
-                "title": "会议", "event_type": "meeting", "source_text": "会议",
-                "start_at": _weekday(1, 10).isoformat(), "end_at": _weekday(2, 8).isoformat(),
-            })
-
-    provider = Provider()
-    request = EventInterpretRequest(text="明天十点到八点开会", now=NOW)
-    result = asyncio.run(EventInterpretService().interpret(request, provider))
-    assert provider.called
-    assert result.engine == "rules"
-    assert result.draft.end_at is None
-    assert "end_at" in result.draft.missing_fields
-
-
-def test_model_can_resolve_explicit_correction_with_multiple_times():
-    import json
-
-    class Provider:
-        name = "test"
-
-        async def stream(self, messages):
-            yield json.dumps({
-                "title": "会议", "event_type": "meeting", "source_text": "会议",
-                "start_at": _weekday(1, 15).isoformat(), "end_at": _weekday(1, 16).isoformat(),
-            })
-
-    text = "明天十点到十一点开会，不对，改到下午三点到四点"
-    request = EventInterpretRequest(text=text, now=NOW)
-    result = asyncio.run(EventInterpretService().interpret(request, Provider()))
-    assert result.engine == "llm"
-    assert result.draft.source_text == text
-    assert (result.draft.start_at, result.draft.end_at) == (_weekday(1, 15), _weekday(1, 16))
-
-
 def test_rules_parse_range_meeting_and_repeat():
     meeting = _draft("下周三上午十点开会到十一点")
     assert meeting.event_type == "meeting"
@@ -202,51 +167,101 @@ def test_rules_missing_date_with_time_defaults_today_for_form():
     assert any("未说明日期" in warning for warning in draft.warnings)
 
 
-def test_high_confidence_rule_parse_skips_model_round_trip():
-    class SlowProvider:
-        name = "slow"
-        called = False
-
-        async def stream(self, messages, model_config=None):
-            self.called = True
-            yield '{"title":"不应调用"}'
-
-    provider = SlowProvider()
-    request = EventInterpretRequest(text="今天下午三到四点，在公司的X会议室需要开一场会。", now=NOW)
-    result = asyncio.run(EventInterpretService().interpret(request, provider))
-    assert result.engine == "rules"
-    assert provider.called is False
-    assert result.draft.start_at == datetime.combine(TODAY, time(15), tzinfo=ZONE)
-    assert result.draft.end_at == datetime.combine(TODAY, time(16), tzinfo=ZONE)
+def _completion(draft: dict) -> httpx.Response:
+    return httpx.Response(200, json={"choices": [{
+        "finish_reason": "stop", "message": {"content": json.dumps(draft)},
+    }]})
 
 
-def test_model_output_must_pass_same_schema_and_falls_back():
-    class FakeProvider:
-        name = "fake"
+def _glm_settings(**kwargs):
+    return Settings(_env_file=None, glm_4_7_flash_key="test-key", **kwargs)
 
-        async def stream(self, messages, model_config=None):
-            yield '{"title":"字节面试","event_type":"interview","start_at":"2026-12-01T15:00:00+08:00",' \
-                  '"end_at":"2026-12-01T16:00:00+08:00","source_text":"明天下午三点字节面试",' \
-                  '"confidence":0.8}'
 
-    request = EventInterpretRequest(text="下周一和字节面试", now=NOW)
-    result = asyncio.run(EventInterpretService().interpret(request, FakeProvider()))
+def _meeting_draft() -> dict:
+    return {"title": "项目周会", "event_type": "meeting", "location_text": "科创中心十六楼",
+            "start_at": _weekday(1, 14).isoformat(), "end_at": _weekday(1, 16).isoformat()}
+
+
+def _forbid_rules(*args, **kwargs):
+    pytest.fail("rules must not execute in GLM mode")
+
+
+@pytest.mark.parametrize("base, wraps_answer", [
+    ("https://model.test/v4/", False), ("https://model.test/v4/chat/completions", True),
+])
+def test_glm_is_default_and_requests_structured_output(monkeypatch, base, wraps_answer):
+    monkeypatch.setattr(RuleEventParser, "parse", _forbid_rules)
+    text = "明天下午两点到四点在科创中心十六楼开项目周会"
+    payload = EventInterpretRequest(text=text, now=NOW)
+    settings = _glm_settings(glm_base_url=base)
+
+    def complete(request):
+        assert request.url == httpx.URL("https://model.test/v4/chat/completions")
+        assert request.headers["authorization"] == "Bearer test-key"
+        body = json.loads(request.content)
+        assert body["model"] == "GLM-4.7-Flash"
+        assert body["response_format"] == {"type": "json_object"}
+        assert body["thinking"] == {"type": "disabled"}
+        assert body["stream"] is False and body["do_sample"] is False
+        assert body["messages"][1] == {"role": "user", "content": text}
+        assert NOW.isoformat() in body["messages"][0]["content"]
+        draft = {**_meeting_draft(), "source_text": "模型改写的文本"}
+        return _completion({"answer": draft} if wraps_answer else draft)
+
+    parser = EventInterpretService(settings, transport=httpx.MockTransport(complete))
+    result = asyncio.run(parser.interpret(payload))
     assert result.engine == "llm"
-    assert result.draft.title == "字节面试"
+    assert result.draft.source_text == text
+    assert result.draft.location_text == "科创中心十六楼"
+    assert result.draft.start_at == _weekday(1, 14)
+    assert result.draft.end_at == _weekday(1, 16)
 
-    class BrokenProvider:
-        name = "broken"
 
-        async def stream(self, messages, model_config=None):
-            yield "not json"
+@pytest.mark.parametrize("changes", [
+    {"end_at": _weekday(1, 13).isoformat()},
+    {"start_at": "2026-12-12T14:00:00", "end_at": None, "missing_fields": ["end_at"]},
+    {"start_at": "2026-12-12T14:00:00Z", "end_at": "2026-12-12T16:00:00Z"},
+    {"event_type": "unknown"}, {"missing_fields": ["unknown"]},
+    {"start_at": None, "end_at": None}, {"owner_id": "extra"},
+])
+def test_invalid_model_output_never_falls_back_to_rules(monkeypatch, changes):
+    monkeypatch.setattr(RuleEventParser, "parse", _forbid_rules)
+    transport = httpx.MockTransport(lambda request: _completion({**_meeting_draft(), **changes}))
+    parser = EventInterpretService(_glm_settings(), transport=transport)
+    with pytest.raises(EventTextParserError) as failure:
+        asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会", now=NOW)))
+    assert failure.value.status_code == 502
 
-    fallback = asyncio.run(EventInterpretService().interpret(request, BrokenProvider()))
-    assert fallback.engine == "rules"
-    assert fallback.draft.start_at is not None
+
+@pytest.mark.parametrize("response_code, expected", [(401, 503), (429, 503), (500, 502)])
+def test_upstream_failure_has_safe_status_and_no_fallback(monkeypatch, response_code, expected):
+    monkeypatch.setattr(RuleEventParser, "parse", _forbid_rules)
+    transport = httpx.MockTransport(lambda request: httpx.Response(response_code, text="private response"))
+    parser = EventInterpretService(_glm_settings(), transport=transport)
+    with pytest.raises(EventTextParserError) as failure:
+        asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会")))
+    assert failure.value.status_code == expected
+    assert "private response" not in str(failure.value)
+
+
+def test_unconfigured_glm_does_not_use_rules_or_make_a_request(monkeypatch):
+    monkeypatch.setattr(RuleEventParser, "parse", _forbid_rules)
+    settings = Settings(_env_file=None, glm_4_7_flash_key="")
+    parser = EventInterpretService(settings, transport=httpx.MockTransport(_forbid_rules))
+    with pytest.raises(EventTextParserError) as failure:
+        asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会")))
+    assert failure.value.status_code == 503
 
 
 def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
     app, users, *_ = _public_fixture(tmp_path)
+    transport = httpx.MockTransport(lambda request: _completion({
+        "title": "示例公司面试", "event_type": "interview",
+        "start_at": _weekday(1, 15).isoformat(), "end_at": _weekday(1, 16).isoformat(),
+    }))
+    app.dependency_overrides[get_event_interpret_service] = lambda: EventInterpretService(
+        _glm_settings(), transport=transport,
+    )
     user = AuthUser(email="interpret@example.test", password_hash=hash_password("test-pass"), email_verified=True)
     users.create_user(user)
     with TestClient(app, base_url="https://testserver") as client:
@@ -259,7 +274,7 @@ def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
         assert response.status_code == 200
         body = response.json()
         assert body["schema_version"] == 1
-        assert body["engine"] == "rules"
+        assert body["engine"] == "llm"
         assert body["draft"]["event_type"] == "interview"
         assert body["draft"]["start_at"] is not None
         assert client.get("/api/mobile/v1/snapshot").json()["events"] == before

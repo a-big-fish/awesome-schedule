@@ -1,25 +1,11 @@
-"""Turn a short Chinese instruction into a validated schedule draft.
-
-The deterministic parser is the fallback and the default. An optional model
-provider may improve wording, but its output must pass the same Pydantic model;
-it never writes an event directly.
-"""
+"""Deterministic schedule rules, available for explicit offline development."""
 from __future__ import annotations
 
-import asyncio
-import json
 import re
 from datetime import date, datetime, time, timedelta
-from time import perf_counter
 from zoneinfo import ZoneInfo
 
-from app.core.performance import measure_phase, request_timings
-
-from app.controller.schema.event_interpret_dto import (
-    EventDraft, EventInterpretRequest, EventInterpretResponse,
-)
-from app.model.ai_interview import AIInterviewMessage
-from app.service.ai_providers.base import AIInterviewProvider
+from app.controller.schema.event_interpret_dto import EventDraft, EventInterpretRequest
 
 _WEEKDAYS = {"一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日": 6, "天": 6}
 _CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
@@ -249,95 +235,11 @@ def _infer_priority(text: str) -> int:
     return 10
 
 
-class EventInterpretService:
-    """Rule-first parser with an optional, strictly validated model assist."""
+class RuleEventParser:
+    """Parse natural-language schedule requests without a model."""
 
-    def __init__(self, timezone: str = "Asia/Shanghai") -> None:
-        self.timezone = timezone
-
-    async def interpret(self, request: EventInterpretRequest,
-                        provider: AIInterviewProvider | None = None) -> EventInterpretResponse:
-        zone = ZoneInfo(request.timezone)
-        now = self._effective_now(request, zone)
-        with measure_phase("event_rules"):
-            fallback = EventInterpretResponse(engine="rules", draft=self._rules(request, now, zone))
-        if provider is None or provider.name == "static":
-            return fallback
-        # A complete, high-confidence rule parse is the fast path; only ambiguous
-        # text should pay for a model round-trip.
-        if fallback.draft.confidence >= 0.9 and not fallback.draft.missing_fields:
-            return fallback
-        started = perf_counter()
-        try:
-            draft = await asyncio.wait_for(self._model_draft(request, provider, now, zone), timeout=4)
-            draft = self._review_model_times(draft, fallback.draft, request, zone)
-            result, metric = EventInterpretResponse(engine="llm", draft=draft), "event_llm"
-        except Exception:
-            result, metric = fallback, "event_llm_fallback"
-        if timings := request_timings.get():
-            timings.add(metric, (perf_counter() - started) * 1000)
-        return result
-
-    @staticmethod
-    def _review_model_times(draft: EventDraft, rules: EventDraft,
-                            request: EventInterpretRequest, zone: ZoneInfo) -> EventDraft:
-        # The model can suggest wording and time choices, but a guessed date must
-        # not silently turn a vague end time into an overnight event.
-        if draft.timezone != request.timezone:
-            raise ValueError("model changed the requested timezone")
-        pending = list(draft.missing_fields)
-        warnings = list(draft.warnings)
-        start_at, end_at, date_only = draft.start_at, draft.end_at, draft.date_only
-        has_clock = any(clock[2] >= 0 for clock in _parse_times(request.text))
-        if not has_clock:
-            # Keep the stated date and provisional workday boundaries, if any.
-            start_at, end_at, date_only = rules.start_at, rules.end_at, rules.date_only
-            if "time" not in pending:
-                pending.insert(0, "time")
-            warnings.extend(message for message in rules.assumptions if message not in warnings)
-        if draft.start_at is not None and draft.end_at is not None:
-            start_day, end_day = (value.astimezone(zone).date()
-                                  for value in (draft.start_at, draft.end_at))
-            if (rules.start_at is not None and "date" not in rules.missing_fields
-                    and not _REVISION_RE.search(request.text) and start_day != rules.start_at.date()
-                    and has_clock):
-                raise ValueError("model changed an explicit date")
-            if ("end_at" in rules.missing_fields and "time" not in rules.missing_fields
-                    and rules.start_at != draft.start_at):
-                raise ValueError("model changed a confirmed start time")
-            verified_overnight = (rules.start_at is not None and rules.end_at is not None
-                                  and rules.start_at.date() != rules.end_at.date()
-                                  and rules.start_at.date() == start_day and rules.end_at.date() == end_day)
-            if start_day != end_day and not verified_overnight:
-                raise ValueError("model proposed an unverified overnight event")
-        if start_at is None and rules.start_at is not None:
-            start_at, end_at, date_only = rules.start_at, rules.end_at, rules.date_only
-            if "time" in rules.missing_fields and "time" not in pending:
-                pending.insert(0, "time")
-        for field in ("date", "end_at"):
-            if field in rules.missing_fields and field not in pending:
-                pending.insert(0, field)
-        if "end_at" in rules.missing_fields and "结束时间不明确，请确认结束时间" not in warnings:
-            warnings.insert(0, "结束时间不明确，请确认结束时间")
-        return EventDraft.model_validate({
-            **draft.model_dump(), "source_text": request.text,
-            "location_text": rules.location_text or draft.location_text,
-            "start_at": start_at, "end_at": end_at, "date_only": date_only,
-            "missing_fields": pending[:10], "warnings": warnings[:10],
-        })
-
-    @staticmethod
-    def _effective_now(request: EventInterpretRequest, zone: ZoneInfo) -> datetime:
-        server_now = datetime.now(zone).replace(second=0, microsecond=0)
-        if request.now is None:
-            return server_now
-        candidate = request.now if request.now.tzinfo else request.now.replace(tzinfo=zone)
-        candidate = candidate.astimezone(zone)
-        if abs((candidate - server_now).total_seconds()) <= 300:
-            return candidate.replace(second=0, microsecond=0)
-        return server_now
-
-    def _rules(self, request: EventInterpretRequest, now: datetime, zone: ZoneInfo) -> EventDraft:
+    def parse(self, request: EventInterpretRequest, now: datetime, zone: ZoneInfo) -> EventDraft:
+        """Extract one draft from text with deterministic rules."""
         text = _ROOM_ASR_RE.sub(r"\1会议室", _expand_time_ranges(request.text.strip()))
         location_text, location_span = _parse_location(text)
         if location_span:
@@ -522,34 +424,3 @@ class EventInterpretService:
         value = re.sub(r"[\s，,。；;：:、]+$", "", value)
         value = re.sub(r"\s+", " ", value).strip()
         return value
-
-    async def _model_draft(self, request: EventInterpretRequest, provider: AIInterviewProvider,
-                           now: datetime, zone: ZoneInfo) -> EventDraft:
-        prompt = (
-            "你是日程解析器。只输出一个 JSON 对象，不要 Markdown，不要解释。"
-            "字段沿用给定结构：title,event_type(start_at/end_at 为 ISO 8601 带时区或 null),"
-            "date_only,timezone,location_text,position,note,priority(1-20),"
-            "reminder_offsets_minutes(仅 10/60/1440),repeat_weekdays(0-6),"
-            "source_text,confidence(0-1),assumptions,missing_fields,warnings。"
-            f"当前时间 {now.isoformat()}，时区 {request.timezone}，"
-            f"工作时段 {request.workday_start}-{request.workday_end}。"
-            "缺少日期或时间时把 start_at/end_at 设为 null，并写入 missing_fields；不确定的标题、地点、结束时间不要猜，留 null 或空字符串，不要用工作时段或当前时间兜底。"
-            "地点只填写明确的地理位置、建筑、房间或线上渠道。‘在某事之后’等时间条件属于事项内容。"
-        )
-        messages = [AIInterviewMessage(role="system", content=prompt),
-                    AIInterviewMessage(role="user", content=request.text)]
-        chunks: list[str] = []
-        async for chunk in provider.stream(messages):
-            chunks.append(chunk)
-            if sum(len(part) for part in chunks) > 8000:
-                raise ValueError("model output too long")
-        raw = "".join(chunks).strip()
-        start, end = raw.find("{"), raw.rfind("}")
-        if start < 0 or end <= start:
-            raise ValueError("model did not return JSON")
-        payload = json.loads(raw[start:end + 1])
-        payload.setdefault("source_text", request.text)
-        payload.setdefault("confidence", 0.7)
-        payload.setdefault("timezone", request.timezone)
-        draft = EventDraft.model_validate(payload)
-        return draft

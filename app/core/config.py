@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal
 
 from psycopg.conninfo import make_conninfo
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = 60.0
     ai_max_completion_tokens: int = 1024
     resume_models_db_path: str = "data/resume-models.sqlite3"
+    event_text_parser_engine: Literal["glm", "rules"] = "glm"
+    glm_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
+    glm_4_7_flash_key: SecretStr = SecretStr("")
+    glm_timeout_seconds: float = Field(default=12, gt=0, le=18)
     ai_interview_default_system_prompt: str = (
         "你是一位经验丰富的IT行业资深面试官，正在协助真人面试官评估候选人。"
         "请基于简历和面试岗位，提出深入追问、压力面试问题和评估建议；"

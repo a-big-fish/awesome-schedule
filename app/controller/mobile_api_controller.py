@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from app.controller.schema.event_interpret_dto import EventInterpretRequest
-from app.core.dependencies import (get_ai_interview_provider, get_interview_experience_service,
+from app.core.dependencies import (get_event_interpret_service, get_interview_experience_service,
                                    get_personal_schedule_service, get_personal_todo_service,
                                    get_personal_idea_service)
 from app.core.exceptions import PersonalEventConflictWarning
@@ -18,11 +18,11 @@ from app.controller.schema.todo_sync_dto import TodoSyncInput
 from app.core.exceptions import MeetingParseError
 from app.model.personal_event import PersonalEventType
 from app.model.personal_event import ReferenceLink
-from app.service.ai_providers.base import AIInterviewProvider
 from app.service.baidu_speech_service import SpeechRecognitionError
 from app.core.performance import measure_phase
 from app.core.postgres_pool import release_shared_connection
-from app.service.event_interpret_service import EventInterpretService
+from app.service.event_text_parser import EventInterpretService
+from app.service.event_text_parser.glm import EventTextParserError
 from app.service.interview_experience_service import InterviewExperienceService
 from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.personal_todo_service import PersonalTodoService
@@ -79,7 +79,7 @@ def parse_event(payload: NativeInvitationInput,
 
 @router.post("/events/interpret")
 async def interpret_event(payload: EventInterpretRequest, request: Request,
-                          provider: AIInterviewProvider = Depends(get_ai_interview_provider)) -> JSONResponse:
+                          parser: EventInterpretService = Depends(get_event_interpret_service)) -> JSONResponse:
     """Turn a short instruction into a validated draft; never writes an event."""
     user = request.state.user
     limiter = request.app.state.auth_service.limiter
@@ -90,7 +90,10 @@ async def interpret_event(payload: EventInterpretRequest, request: Request,
     if "workday_end" not in payload.model_fields_set:
         payload = payload.model_copy(update={"workday_end": getattr(user, "workday_end", "18:00")})
     release_shared_connection()
-    result = await EventInterpretService(payload.timezone).interpret(payload, provider)
+    try:
+        result = await parser.interpret(payload)
+    except EventTextParserError as error:
+        raise HTTPException(error.status_code, str(error), headers={"Cache-Control": "no-store"}) from None
     return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
 
