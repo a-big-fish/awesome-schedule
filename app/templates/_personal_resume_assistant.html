@@ -86,7 +86,14 @@
       <p class="muted-text">启用后会做多轮分析，耗时明显更长；不启用则使用快速模式。</p>
       <div><button class="btn" type="submit">开始审阅</button></div>
     </form>
-    <p class="resume-assistant-notice" data-audit-status role="status"></p>
+    <div class="resume-audit-status-row">
+      <p class="resume-assistant-notice" data-audit-status role="status"></p>
+      <button class="resume-audit-info" type="button" data-audit-info hidden
+              aria-label="查看本次审阅使用的 Skill 和参考面经" aria-describedby="audit-sources-tooltip">
+        <span aria-hidden="true">💡</span>
+        <span class="resume-audit-tooltip" id="audit-sources-tooltip" data-audit-info-tooltip role="tooltip"></span>
+      </button>
+    </div>
     <section class="resume-audit-result" data-audit-result hidden>
       <div class="resume-audit-summary" data-audit-summary></div>
       <ol class="resume-audit-suggestions" data-audit-suggestions></ol>

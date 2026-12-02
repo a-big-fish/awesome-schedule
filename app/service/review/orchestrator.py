@@ -47,6 +47,7 @@ async def stream_review(*, provider: AIInterviewProvider, config: AIModelConfig 
                         messages: list[AIInterviewMessage], context: ResumeContext,
                         request_id: str | None, model_id: str | None,
                         save: Callable[..., dict] | None = None,
+                        sources: dict | None = None,
                         timeout: float = DEFAULT_TIMEOUT_SECONDS) -> AsyncIterator[str]:
     """Yield SSE frames: stage → report → saved → done (or error)."""
     started = perf_counter()
@@ -72,6 +73,8 @@ async def stream_review(*, provider: AIInterviewProvider, config: AIModelConfig 
 
     payload = report.model_dump()
     yield event("report", report=payload)
+    if sources is not None:
+        yield event("sources", **sources)
     if save is not None:
         try:
             stored = await run_in_threadpool(save, report=payload)

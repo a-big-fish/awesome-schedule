@@ -348,8 +348,11 @@ def resume_review(
         "use_experiences": payload.use_experiences, "model_id": payload.model_id or "",
     }
     sources = {
-        "skills": [f"{skill.id}@{skill.version}" for skill in criteria],
-        "experience_ids": [match.id for match in matches],
+        "skills": [{"id": skill.id, "name": skill.name, "version": skill.version,
+                    "license": skill.license} for skill in criteria],
+        "experiences": [{"id": match.id, "company": match.company, "position": match.position,
+                         "round": match.round, "source": match.source,
+                         "questions": len(match.questions)} for match in matches],
     }
 
     def save(report: dict) -> dict:
@@ -359,7 +362,7 @@ def resume_review(
 
     stream = stream_review(provider=selected, config=config, messages=messages, context=context,
                            request_id=getattr(request.state, "request_id", None),
-                           model_id=payload.model_id, save=save)
+                           model_id=payload.model_id, save=save, sources=sources)
     return StreamingResponse(stream, media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 

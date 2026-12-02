@@ -143,6 +143,9 @@ def test_review_stream_returns_report_and_saves_it():
                          "issue": "缺少口径", "advice": "补基线", "severity": "high", "source": "jd"}],
     }
     saved: dict = {}
+    sources = {"skills": [{"id": "builtin.review", "name": "内置审阅规则", "version": "1", "license": "internal"}],
+               "experiences": [{"id": "e1", "company": "字节", "position": "Java", "round": "一面",
+                                "source": "own", "questions": 2}]}
 
     def save(report):
         saved.update(report)
@@ -150,7 +153,8 @@ def test_review_stream_returns_report_and_saves_it():
 
     async def collect():
         stream = stream_review(provider=FakeProvider(payload), config=None, messages=[],
-                               context=CONTEXT, request_id="r1", model_id=None, save=save)
+                               context=CONTEXT, request_id="r1", model_id=None, save=save,
+                               sources=sources)
         return [json.loads(frame.removeprefix("data: ")) async for frame in stream]
 
     events = asyncio.run(collect())
@@ -161,6 +165,9 @@ def test_review_stream_returns_report_and_saves_it():
     assert report["suggestions"][0]["page"] == 1
     assert saved["suggestions"][0]["advice"] == "补基线"
     assert any(event["type"] == "saved" and event["review_id"] == "review-1" for event in events)
+    source_event = next(event for event in events if event["type"] == "sources")
+    assert source_event["skills"][0]["id"] == "builtin.review"
+    assert source_event["experiences"][0]["source"] == "own"
 
 
 def test_review_store_persists_review_documents_and_kind(tmp_path):
@@ -173,7 +180,8 @@ def test_review_store_persists_review_documents_and_kind(tmp_path):
     document = store.save_report(
         owner_id="owner-1", resume_id="resume-1", pdf_path=pdf_key,
         inputs={"jd": "Java 后端", "use_skill": False, "use_experiences": True},
-        sources={"skills": ["builtin.review@1"], "experience_ids": []},
+        sources={"skills": [{"id": "builtin.review", "name": "内置审阅规则", "version": "1",
+                              "license": "internal"}], "experiences": []},
         report={"schema": "ReviewReport.v1", "summary": {"verdict": "整体可用"},
                 "suggestions": [{"issue": "缺少口径"}]})
     summaries = store.list(pdf_path=pdf_key, owner_id="owner-1")
@@ -182,6 +190,7 @@ def test_review_store_persists_review_documents_and_kind(tmp_path):
     loaded = store.read(pdf_path=pdf_key, owner_id="owner-1", review_id=document["review_id"])
     assert loaded["report"]["summary"]["verdict"] == "整体可用"
     assert loaded["inputs"]["jd"] == "Java 后端"
+    assert loaded["sources"]["skills"][0]["name"] == "内置审阅规则"
     assert store.list(pdf_path=pdf_key, owner_id="someone-else") == []
 
 
@@ -194,7 +203,8 @@ def test_review_pane_is_rendered_on_the_assistant_page(tmp_path):
         _login(client, user.email, "review-password")
         page = client.get("/my-schedule/interviews").text
         for marker in ('data-assistant-mode="audit"', "data-audit-form", "开始审阅",
-                       "只出审阅意见", "启用简历 Skill", "参考面经"):
+                       "只出审阅意见", "启用简历 Skill", "参考面经",
+                       "data-audit-info", "data-audit-info-tooltip"):
             assert marker in page
 
 

@@ -301,6 +301,8 @@
 
     const auditForm = find('[data-audit-form]');
     const auditStatus = find('[data-audit-status]');
+    const auditInfo = find('[data-audit-info]');
+    const auditTooltip = find('[data-audit-info-tooltip]');
     const auditResult = find('[data-audit-result]');
     const auditSummary = find('[data-audit-summary]');
     const auditList = find('[data-audit-suggestions]');
@@ -326,7 +328,43 @@
       return block;
     }
 
-    function auditRender(report) {
+    function auditSources(sources) {
+      if (!auditInfo || !auditTooltip) return;
+      const skills = (sources && sources.skills) || [];
+      const experiences = (sources && sources.experiences) || [];
+      auditTooltip.replaceChildren();
+      auditTooltip.append(element('strong', '使用的 Skill'));
+      if (skills.length) {
+        const list = document.createElement('ul');
+        for (const skill of skills) {
+          const label = typeof skill === 'string' ? skill
+            : `${skill.name} · v${skill.version}（${skill.license}）`;
+          list.append(element('li', label));
+        }
+        auditTooltip.append(list);
+      } else {
+        auditTooltip.append(element('p', '未使用外部 Skill'));
+      }
+      auditTooltip.append(element('strong', `参考面经（${experiences.length} 条）`));
+      if (experiences.length) {
+        const list = document.createElement('ul');
+        for (const item of experiences) {
+          if (typeof item === 'string') {
+            list.append(element('li', item));
+            continue;
+          }
+          const label = [item.company, item.position, item.round].filter(Boolean).join(' · ');
+          const source = item.source === 'own' ? '我的面经' : '广场面经';
+          list.append(element('li', `${label}（${source}，${item.questions || 0} 题）`));
+        }
+        auditTooltip.append(list);
+      } else {
+        auditTooltip.append(element('p', '未参考面经'));
+      }
+      auditInfo.hidden = false;
+    }
+
+    function auditRender(report, sources) {
       if (!auditSummary || !auditList) return;
       const summary = report.summary || {};
       auditSummary.replaceChildren();
@@ -375,6 +413,7 @@
       }
       auditEmpty.hidden = (report.suggestions || []).length > 0;
       auditResult.hidden = false;
+      if (sources) auditSources(sources);
     }
 
     async function loadAuditHistory() {
@@ -401,7 +440,7 @@
               });
               const document_ = await detail.json().catch(() => null);
               if (!detail.ok || !document_ || !document_.report) throw Error('无法加载这条审阅记录。');
-              auditRender(document_.report);
+              auditRender(document_.report, document_.sources);
               auditHistoryStatus.textContent = '';
             } catch (error) {
               auditHistoryStatus.textContent = error.message;
@@ -437,6 +476,7 @@
       auditRequest = controller;
       const button = form.querySelector('[type=submit]');
       if (button) button.disabled = true;
+      if (auditInfo) auditInfo.hidden = true;
       auditMessage('正在组装审阅材料…');
       try {
         const response = await fetch('/my-schedule/resume/review', {
@@ -452,6 +492,9 @@
           if (event_.type === 'report') {
             auditRender(event_.report);
             auditMessage('审阅完成。');
+          }
+          if (event_.type === 'sources') {
+            auditSources({skills: event_.skills, experiences: event_.experiences});
           }
           if (event_.type === 'saved') {
             auditMessage('审阅完成，已保存到历史。');

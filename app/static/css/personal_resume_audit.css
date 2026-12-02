@@ -13,3 +13,15 @@
 .resume-audit-history { margin-top: 14px; }
 .resume-audit-history-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
 .resume-audit-history-list button { width: 100%; text-align: start; overflow-wrap: anywhere; }
+
+.resume-audit-status-row { display: flex; align-items: center; gap: 8px; }
+.resume-audit-status-row [data-audit-status] { flex: 1; margin: 0; }
+.resume-audit-info { position: relative; flex: 0 0 auto; margin-left: auto; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #dce5f2; border-radius: 999px; background: #fff; cursor: help; font-size: 15px; }
+.resume-audit-info[hidden] { display: none; }
+.resume-audit-info:focus-visible { outline: 2px solid #2459de; outline-offset: 2px; }
+.resume-audit-tooltip { display: none; position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: min(300px, calc(100vw - 24px)); max-height: 320px; overflow: auto; padding: 10px 12px; border: 1px solid #dce5f2; border-radius: 10px; background: #fff; box-shadow: 0 10px 28px rgb(23 32 51 / 14%); color: #43516b; font-size: 12px; line-height: 1.6; text-align: left; white-space: normal; }
+.resume-audit-info:hover .resume-audit-tooltip, .resume-audit-info:focus .resume-audit-tooltip { display: block; }
+.resume-audit-tooltip strong { display: block; margin: 6px 0 2px; color: #2459de; }
+.resume-audit-tooltip strong:first-child { margin-top: 0; }
+.resume-audit-tooltip ul { margin: 2px 0 0; padding-left: 16px; }
+.resume-audit-tooltip p { margin: 2px 0 0; color: #64748b; }
