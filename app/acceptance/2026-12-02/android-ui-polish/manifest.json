@@ -1,0 +1,32 @@
+{
+  "captured_at_china": "2026-12-02 18:35:00",
+  "source_commit": "cea02f5",
+  "worktree_dirty": true,
+  "app_version": "1.4.0-alpha4.307-cea02f5.20261202183145",
+  "version_code": 1307,
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "device": "HIKVYTYLX84PBMIV",
+  "device_model": "Xiaomi 23124RN87C",
+  "android_release": "13",
+  "display": "720x1600",
+  "apk": "android/app/build/outputs/apk/debug/app-debug.apk",
+  "apk_sha256": "46497DD2A99341BAAFC83564F0F0818F167A29863AD6AA5A8ED5F58DC96D326A",
+  "data": "合成账号与日程；个人 Key 为 mock 测试值，不含真实 Key",
+  "screens": [
+    "01-day-current-time.png",
+    "02-model-glm-combined.png",
+    "03-key-unconfigured.png",
+    "04-rounded-dialog.png"
+  ],
+  "verified": [
+    "日视图进入后平滑滚动到当前时间",
+    "模型配置与个人 GLM 合并在同一卡片",
+    "已配置个人 Key 显示删除；删除后恢复新增/粘贴界面",
+    "个人 GLM 关闭 thinking 的提示",
+    "AlertDialog 与操作按钮使用圆角"
+  ],
+  "not_verified": [
+    "系统权限弹窗样式（由 MIUI 控制）",
+    "真实个人 GLM Key 网络时延"
+  ]
+}

@@ -315,7 +315,7 @@ final class NativeDashboard extends LinearLayout {
 
         if (monthView) {
             renderMonth();
-            restoreScroll(Math.max(0, previousOffset));
+            restoreScroll(Math.max(0, previousOffset), false);
         } else {
             addCalendarStrip(calendarHeader);
             List<CalendarProjection.Segment> timed = new ArrayList<>();
@@ -538,20 +538,30 @@ final class NativeDashboard extends LinearLayout {
         body.addView(axes, new LayoutParams(-1, timelinePosition(1440) + dp(36)));
         int initialMinute = selected.equals(LocalDate.now(ZONE)) ? minuteOfDay()
                 : day.isEmpty() ? 8 * 60 : day.get(0).startMinute;
+        boolean animateToFocus = previousOffset < 0 || focusMinute != null;
         int offset = previousOffset >= 0 && focusMinute == null ? previousOffset
                 : Math.max(0, timelinePosition(focusMinute == null ? initialMinute : focusMinute) - dp(42));
         focusMinute = null;
-        restoreScroll(offset);
+        restoreScroll(offset, animateToFocus);
     }
 
-    private void restoreScroll(int offset) {
+    private void restoreScroll(int offset, boolean animate) {
         View firstChild = body.getChildAt(0);
         pendingScroll = offset;
         scroll.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override public void onGlobalLayout() {
                 if (body.getChildAt(0) == firstChild && !scroll.isShown()) return;
                 scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                if (body.getChildAt(0) == firstChild) {
+                if (body.getChildAt(0) != firstChild) return;
+                if (animate && !monthView) {
+                    // Let the new day layout settle, then glide to the current time.
+                    scroll.postDelayed(() -> {
+                        if (body.getChildAt(0) == firstChild) {
+                            scroll.smoothScrollTo(0, offset);
+                            pendingScroll = null;
+                        }
+                    }, 260);
+                } else {
                     scroll.scrollTo(0, offset);
                     pendingScroll = null;
                 }

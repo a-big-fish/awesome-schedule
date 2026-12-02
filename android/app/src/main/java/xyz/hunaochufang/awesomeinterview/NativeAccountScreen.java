@@ -75,7 +75,6 @@ final class NativeAccountScreen {
             return;
         }
 
-        addScheduleGlmCard(value(snapshot, "user_id"));
         JSONObject profile = snapshot == null ? null : snapshot.optJSONObject("profile");
         String email = value(profile, "email");
         String nickname = value(profile, "display_name");
@@ -131,6 +130,8 @@ final class NativeAccountScreen {
         profileCard.addView(save, saveParams);
         body.addView(profileCard);
 
+        addModelAndParseCard(value(snapshot, "user_id"));
+
         LinearLayout syncCard = card();
         addLabel(syncCard, "同步");
         int pending = snapshot == null || snapshot.optJSONArray("outbox") == null
@@ -150,14 +151,6 @@ final class NativeAccountScreen {
         syncCard.addView(syncButtons);
         body.addView(syncCard);
 
-        LinearLayout modelCard = card();
-        addLabel(modelCard, "模型配置");
-        addCaption(modelCard, "管理简历助手使用的 OpenAI 兼容模型，与 Web 端共用同一份配置。");
-        android.widget.Button models = NativeButtons.make(activity, "管理模型", NativeButtons.Role.OUTLINED);
-        models.setOnClickListener(v -> actions.openModels());
-        modelCard.addView(models, new LinearLayout.LayoutParams(-1, dp(46)));
-        body.addView(modelCard);
-
         addVersionCard();
 
         LinearLayout accountCard = card();
@@ -168,24 +161,56 @@ final class NativeAccountScreen {
         body.addView(accountCard);
     }
 
-    private void addScheduleGlmCard(String owner) {
+    private void addModelAndParseCard(String owner) {
         LinearLayout settings = card();
-        addLabel(settings, "日程解析");
-        TextView explanation = addCaption(settings,
-                "服务端 GLM 解析并发量优先。配置个人 Key 可提高解析质量；Key 仅加密保存在本机，不上传服务端。");
-        explanation.setPadding(0, 0, 0, dp(8));
-        TextView status = addCaption(settings, "");
-        Button open = NativeButtons.make(activity, "配置个人 GLM Key", NativeButtons.Role.OUTLINED);
-        Runnable refresh = () -> {
-            boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
-            status.setText(configured ? "已在本机配置 · 优先使用个人 GLM"
-                    : "当前使用共享 GLM；个人 Key 未配置。");
-            open.setText(configured ? "管理个人 GLM Key" : "配置个人 GLM Key");
-        };
-        refresh.run();
-        open.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, refresh));
-        settings.addView(open, new LinearLayout.LayoutParams(-1, dp(48)));
+        addLabel(settings, "模型与解析");
+        addCaption(settings, "简历助手模型与 Web 共用同一份配置。");
+        Button models = NativeButtons.make(activity, "管理简历助手模型", NativeButtons.Role.OUTLINED);
+        models.setOnClickListener(view -> actions.openModels());
+        settings.addView(models, new LinearLayout.LayoutParams(-1, dp(46)));
+
+        View divider = new View(activity);
+        divider.setBackgroundColor(Color.rgb(225, 235, 238));
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(-1, dp(1));
+        dividerParams.topMargin = dp(16);
+        settings.addView(divider, dividerParams);
+
+        LinearLayout glmArea = new LinearLayout(activity);
+        glmArea.setOrientation(LinearLayout.VERTICAL);
+        settings.addView(glmArea, new LinearLayout.LayoutParams(-1, -2));
+        renderGlmArea(glmArea, owner);
         body.addView(settings);
+    }
+
+    private void renderGlmArea(LinearLayout area, String owner) {
+        area.removeAllViews();
+        addLabel(area, "日程解析 GLM");
+        boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
+        addCaption(area, configured ? "状态：已配置 · 优先使用个人 GLM"
+                : "状态：未配置 · 当前使用共享 GLM");
+        if (configured) {
+            Button remove = NativeButtons.make(activity, "删除个人 GLM Key", NativeButtons.Role.DANGER);
+            remove.setOnClickListener(view -> new android.app.AlertDialog.Builder(activity)
+                    .setTitle("删除个人 GLM Key？")
+                    .setMessage("删除后将回到服务端共享 GLM，不会影响日程数据。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("删除", (dialog, which) -> {
+                        try {
+                            OfflineStore.removePersonalGlmKey(activity, owner);
+                            renderGlmArea(area, owner);
+                            Toast.makeText(activity, "已删除个人 Key", Toast.LENGTH_SHORT).show();
+                        } catch (Exception error) {
+                            Toast.makeText(activity, "删除失败，请重试", Toast.LENGTH_SHORT).show();
+                        }
+                    }).show());
+            area.addView(remove, new LinearLayout.LayoutParams(-1, dp(46)));
+        } else {
+            Button add = NativeButtons.make(activity, "新增 / 粘贴个人 GLM Key", NativeButtons.Role.OUTLINED);
+            add.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, () -> renderGlmArea(area, owner)));
+            area.addView(add, new LinearLayout.LayoutParams(-1, dp(46)));
+        }
+        addCaption(area, "服务端 GLM 解析并发量优先；配置个人 Key 可提高解析质量。"
+                + "个人 GLM 关闭思考模式（thinking disabled），只补充类型/岗位/备注，Key 仅加密保存在本机、不上传服务端。");
     }
 
     private void addVersionCard() {

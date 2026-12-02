@@ -4,5 +4,38 @@
         <item name="android:colorAccent">#007A7F</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">#F8FBFC</item>
+        <item name="android:alertDialogTheme">@style/Theme.AwesomeInterview.Dialog</item>
+        <item name="android:datePickerDialogTheme">@style/Theme.AwesomeInterview.Dialog</item>
+        <item name="android:timePickerDialogTheme">@style/Theme.AwesomeInterview.Dialog</item>
+        <item name="android:buttonStyle">@style/Widget.AwesomeInterview.Button</item>
+        <item name="android:buttonBarButtonStyle">@style/Widget.AwesomeInterview.DialogButton</item>
+        <item name="android:borderlessButtonStyle">@style/Widget.AwesomeInterview.DialogButton</item>
+    </style>
+
+    <style name="Theme.AwesomeInterview.Dialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:colorAccent">#007A7F</item>
+        <item name="android:windowMinWidthMajor">58%</item>
+        <item name="android:windowMinWidthMinor">80%</item>
+        <item name="android:buttonBarButtonStyle">@style/Widget.AwesomeInterview.DialogButton</item>
+    </style>
+
+    <style name="Widget.AwesomeInterview.Button" parent="android:style/Widget.Material.Button">
+        <item name="android:background">@drawable/bg_rounded_button</item>
+        <item name="android:textColor">#007A7F</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
+    </style>
+
+    <style name="Widget.AwesomeInterview.DialogButton" parent="android:style/Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/bg_dialog_button</item>
+        <item name="android:textColor">#007A7F</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:paddingLeft">14dp</item>
+        <item name="android:paddingRight">14dp</item>
     </style>
 </resources>
