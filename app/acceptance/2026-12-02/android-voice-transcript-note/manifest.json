@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-02",
+  "time_zone": "Asia/Shanghai",
+  "feature_commit": "4ab1165",
+  "android_api": 35,
+  "abi": "x86_64",
+  "fixture_version_code": 9012,
+  "data": "合成账号、Zipformer test_wavs/0.wav 样本、本地验收 API",
+  "transcript_characters": 43,
+  "saved_note_equals_unedited_transcript": true,
+  "screenshots": [
+    "01-local-transcript.png",
+    "02-note-keeps-full-transcript.png"
+  ],
+  "release_batch_item": 1,
+  "published": false
+}
