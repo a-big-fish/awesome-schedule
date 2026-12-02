@@ -248,6 +248,7 @@ def test_upstream_failure_uses_local_parser(monkeypatch, response_code):
     parser = EventInterpretService(_glm_settings(), transport=transport)
     result = asyncio.run(parser.interpret(EventInterpretRequest(text="明天下午三点开会", now=NOW)))
     assert result.engine == "rules"
+    assert result.fallback_reason == "unavailable"
     assert result.draft.title == "开会"
 
 
@@ -257,6 +258,7 @@ def test_unconfigured_glm_uses_local_parser_without_network(monkeypatch):
     parser = EventInterpretService(settings, transport=httpx.MockTransport(_forbid_rules))
     result = asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会", now=NOW)))
     assert result.engine == "rules"
+    assert result.fallback_reason == "unavailable"
     assert result.draft.all_day
 
 
@@ -277,8 +279,9 @@ def test_glm_fast_timeout_and_busy_requests_do_not_wait():
         first = asyncio.create_task(parser.interpret(payload))
         await asyncio.wait_for(started.wait(), timeout=10)
         second = await parser.interpret(payload)
-        assert second.engine == "rules" and not first.done()
-        assert (await first).engine == "rules"
+        assert second.engine == "rules" and second.fallback_reason == "busy" and not first.done()
+        timed_out = await first
+        assert timed_out.engine == "rules" and timed_out.fallback_reason == "unavailable"
         assert second.draft.location_text == "科创中心十六楼"
 
     asyncio.run(run())
@@ -328,9 +331,21 @@ def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
         body = response.json()
         assert body["schema_version"] == 1
         assert body["engine"] == "llm"
+        assert "fallback_reason" not in body
         assert body["draft"]["event_type"] == "interview"
         assert body["draft"]["start_at"] is not None
         assert client.get("/api/mobile/v1/snapshot").json()["events"] == before
+        app.dependency_overrides[get_event_interpret_service] = lambda: EventInterpretService(
+            _glm_settings(), transport=httpx.MockTransport(
+                lambda request: httpx.Response(429, json={"error": "rate limit"})),
+        )
+        request = {"text": "明天下午三点面试", "now": NOW.isoformat()}
+        fallback = client.post("/api/mobile/v1/events/interpret", json=request, headers={"X-CSRF-Token": csrf})
+        assert fallback.json()["fallback_reason"] == "unavailable"
+        rule_only = client.post("/api/mobile/v1/events/interpret", json=request,
+                                headers={"X-CSRF-Token": csrf, "X-Awesome-Parser": "rules"})
+        assert rule_only.json()["engine"] == "rules"
+        assert "fallback_reason" not in rule_only.json()
         ambiguous = client.post("/api/mobile/v1/events/interpret", json={"text": "七点到八点开会"},
                                 headers={"X-CSRF-Token": csrf})
         assert ambiguous.status_code == 422

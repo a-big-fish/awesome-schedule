@@ -1,0 +1,36 @@
+{
+  "captured_at_china": "2026-12-02 17:50:00",
+  "source_commit": "4d8bc2d",
+  "worktree_dirty": true,
+  "app_version": "1.4.0-alpha4.302-4d8bc2d.20261202174928",
+  "version_code": 1302,
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "device": "HIKVYTYLX84PBMIV",
+  "device_model": "Xiaomi 23124RN87C",
+  "android_release": "13",
+  "display": "720x1600",
+  "apk": "android/app/build/outputs/apk/debug/app-debug.apk",
+  "apk_sha256": "C36C25A69028875FB01164B7FE3E67B28F4B1E666E22D21ED357B0CB91F65669",
+  "server_origin": "http://127.0.0.1:8878 via adb reverse",
+  "personal_glm": "本机 mock 8879；未使用真实 Key",
+  "data": "合成账号、合成日程与合成 GLM 输出；不含真实 Key 或个人资料",
+  "screens": [
+    "01-rules-fallback-notice.png",
+    "02-schedule-glm-settings.png",
+    "03-personal-glm-configured.png",
+    "04-personal-glm-preview.png",
+    "05-personal-provider-unavailable.png"
+  ],
+  "verified": [
+    "我的页展示服务端 GLM 并发优先、个人 Key 建议与本地保存说明",
+    "服务端回退时显示短时底部提示并可跳转个人 Key 配置",
+    "个人 Key 配置状态与移除入口",
+    "个人 GLM 成功时补充类型，失败时回退并提示检查 Key",
+    "Key 使用 FLAG_SECURE 输入，不进入截图、日志或服务端"
+  ],
+  "not_verified": [
+    "真实智谱 API Key 与真实 GLM-4.7-Flash 输出",
+    "真机弱网/超时下个人 GLM 的耗时",
+    "服务端共享 GLM 实际并发限流"
+  ]
+}

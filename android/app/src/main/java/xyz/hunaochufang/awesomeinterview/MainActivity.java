@@ -91,6 +91,7 @@ public final class MainActivity extends Activity {
     private NativeAppUpdate appUpdate;
     private NativeDashboard dashboard;
     private NativeEventScreen eventScreen;
+    private View glmNotice;
     private NativeExportScreen exportScreen;
     private NativeExperienceList experienceList;
     private NativeWorkspace workspace;
@@ -665,7 +666,7 @@ public final class MainActivity extends Activity {
         }
         if ("account".equals(screen)) {
             try {
-                currentSnapshot = new JSONObject("{\"user_id\":\"demo\",\"profile\":{" +
+                currentSnapshot = new JSONObject("{\"user_id\":\"00000000-0000-0000-0000-000000000001\",\"profile\":{" +
                         "\"email\":\"demo@example.com\",\"display_name\":\"演示用户\"," +
                         "\"workday_start\":\"09:00\",\"workday_end\":\"18:00\"},\"outbox\":[]}");
                 accountScreen.show(currentSnapshot, true);
@@ -899,6 +900,7 @@ public final class MainActivity extends Activity {
     }
 
     private void selectTab(int index) {
+        hideGlmNotice();
         if (exportScreen.getVisibility() == View.VISIBLE) leaveExport();
         activeTab = index;
         updateNavigation();
@@ -921,6 +923,7 @@ public final class MainActivity extends Activity {
         showAccountScreen();
     }
     private void showNative(boolean calendar) {
+        hideGlmNotice();
         long started = android.os.SystemClock.elapsedRealtime();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
@@ -938,6 +941,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showEventScreen() {
+        hideGlmNotice();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
         offline.setVisibility(View.GONE);
@@ -1084,7 +1088,8 @@ public final class MainActivity extends Activity {
 
     private void interpretText(String text) {
         long started = SystemClock.elapsedRealtime();
-        String transcript = quickRecord == null ? "" : quickRecord.voiceTranscript();
+        NativeQuickRecord capture = quickRecord;
+        String transcript = capture == null ? "" : capture.voiceTranscript();
         boolean fromVoice = !transcript.isEmpty();
         String node = fromVoice ? "voice_interpret" : "event_interpret";
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
@@ -1098,11 +1103,24 @@ public final class MainActivity extends Activity {
             try {
                 String csrf = currentCsrf(cookie);
                 if (csrf == null) throw new IllegalStateException("登录已过期");
+                String owner = sessionOwner;
+                boolean configured = OfflineStore.hasPersonalGlmKey(this, owner);
+                JSONObject personal = null;
+                if (configured && cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) {
+                    try {
+                        String key = OfflineStore.loadPersonalGlmKey(this, owner);
+                        if (NativePersonalGlm.validKey(key)) personal = NativePersonalGlm.parse(key, text);
+                    } catch (Exception ignored) {
+                        // Keep the shared parser available when the personal provider fails.
+                    }
+                }
+                if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
                 connection = (HttpURLConnection) new URL(ORIGIN + "/api/mobile/v1/events/interpret").openConnection();
                 connection.setRequestMethod("POST");
                 connection.setRequestProperty("Cookie", cookie);
                 connection.setRequestProperty("X-CSRF-Token", csrf);
                 connection.setRequestProperty("X-Awesome-Client", "android");
+                if (personal != null) connection.setRequestProperty("X-Awesome-Parser", "rules");
                 if (fromVoice) connection.setRequestProperty("X-Awesome-Capture", "voice");
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 connection.setConnectTimeout(10000);
@@ -1136,7 +1154,14 @@ public final class MainActivity extends Activity {
                 JSONObject response = new JSONObject(readResponse(connection.getInputStream()));
                 JSONObject draft = response.optJSONObject("draft");
                 if (draft == null) throw new IllegalStateException("解析结果为空，请改用表单");
-                JSONObject meta = new JSONObject(draft.toString()).put("engine", response.optString("engine"))
+                String engine = response.optString("engine");
+                if (personal != null) {
+                    draft = NativePersonalGlm.merge(personal, text, draft);
+                    engine = "personal_glm";
+                }
+                boolean enhanced = "personal_glm".equals(engine);
+                boolean fallback = "rules".equals(engine) && !response.isNull("fallback_reason");
+                JSONObject meta = new JSONObject(draft.toString()).put("engine", engine)
                         .put("capture_node", node);
                 JSONObject form = new JSONObject(draft.toString());
                 form.put("type", draft.optString("event_type", "personal"));
@@ -1147,18 +1172,22 @@ public final class MainActivity extends Activity {
                     }
                 }
                 runOnUiThread(() -> {
-                    if (quickRecord != null) quickRecord.dismissNow();
+                    if (!captureIsCurrent(capture, cookie)) return;
+                    if (capture != null) capture.dismissNow();
                     activeTab = 2;
                     updateNavigation();
                     eventScreen.showInterpreted(form, "快速记录", meta);
                     showEventScreen();
+                    if (enhanced) Toast.makeText(this, "已使用本机配置的个人 GLM", Toast.LENGTH_SHORT).show();
+                    else if (fallback) showGlmFallback(owner, configured);
                     recordCaptureResult(node, "draft_result", started, 200, cookie);
                 });
             } catch (Exception error) {
                 String message = error.getMessage();
                 int failure = status >= 400 ? status : 0;
                 runOnUiThread(() -> {
-                    if (quickRecord != null) quickRecord.showError(message == null
+                    if (!captureIsCurrent(capture, cookie)) return;
+                    if (capture != null) capture.showError(message == null
                             ? "暂时无法解析，请改用表单" : message);
                     else Toast.makeText(this, message == null ? "解析失败，请重试" : message,
                             Toast.LENGTH_LONG).show();
@@ -1168,6 +1197,50 @@ public final class MainActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         });
+    }
+
+    private boolean captureIsCurrent(NativeQuickRecord capture, String cookie) {
+        return !isFinishing() && !isDestroyed() && cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))
+                && capture == quickRecord && (capture == null || capture.isShowing());
+    }
+
+    private void showGlmFallback(String owner, boolean configured) {
+        FrameLayout parent = (FrameLayout) eventScreen.getParent();
+        LinearLayout notice = new LinearLayout(this);
+        notice.setGravity(Gravity.CENTER_VERTICAL);
+        notice.setPadding(dp(12), dp(8), dp(8), dp(8));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0xff1b373a);
+        shape.setCornerRadius(dp(12));
+        notice.setBackground(shape);
+        notice.setElevation(dp(8));
+
+        TextView message = new TextView(this);
+        message.setText(configured ? "个人 GLM 暂不可用，已用规则解析。可在「我的 → 日程解析」检查 Key。"
+                : "共享 GLM 已回退，已用规则解析。可在「我的 → 日程解析」配置个人 Key。");
+        message.setTextColor(Color.WHITE);
+        message.setTextSize(13);
+        message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        notice.addView(message, new LinearLayout.LayoutParams(0, -2, 1));
+        Button action = NativeButtons.make(this, configured ? "检查 Key" : "去配置", NativeButtons.Role.TONAL);
+        action.setOnClickListener(view -> {
+            hideGlmNotice();
+            NativeGlmSettings.show(this, owner, () -> {});
+        });
+        LinearLayout.LayoutParams buttonSlot = new LinearLayout.LayoutParams(-2, -2);
+        buttonSlot.setMarginStart(dp(8));
+        notice.addView(action, buttonSlot);
+        FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        slot.setMargins(dp(12), 0, dp(12), dp(70));
+        parent.addView(notice, slot);
+        glmNotice = notice;
+        notice.postDelayed(() -> { if (glmNotice == notice) hideGlmNotice(); }, 6500);
+    }
+
+    private void hideGlmNotice() {
+        if (glmNotice == null) return;
+        if (glmNotice.getParent() instanceof android.view.ViewGroup parent) parent.removeView(glmNotice);
+        glmNotice = null;
     }
 
     private void writeEventRequest(String method, String id, JSONObject payload) {
@@ -2083,6 +2156,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showAccountScreen() {
+        hideGlmNotice();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
         offline.setVisibility(View.GONE);

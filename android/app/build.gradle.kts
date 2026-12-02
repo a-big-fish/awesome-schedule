@@ -51,6 +51,9 @@ android {
             val fixtureHost = if (usbFixture) "127.0.0.1" else "10.0.2.2"
             buildConfigField("String", "SERVER_ORIGIN", "\"http://$fixtureHost:8878\"")
             buildConfigField("String", "ANDROID_UPDATE_FEED", "\"http://$fixtureHost:8878/android/\"")
+            if (providers.gradleProperty("mockPersonalGlm").orNull == "true") {
+                buildConfigField("String", "PERSONAL_GLM_URL", "\"http://$fixtureHost:8879/chat/completions\"")
+            }
         }
     }
 
@@ -65,6 +68,7 @@ android {
         buildConfigField("String", "BUILD_STAMP", "\"$buildStamp\"")
         buildConfigField("String", "ANDROID_UPDATE_FEED", "\"https://cfr2.hunaochufang.xyz/android/\"")
         buildConfigField("String", "ANDROID_UPDATE_ABI", "\"$asrAbi\"")
+        buildConfigField("String", "PERSONAL_GLM_URL", "\"https://open.bigmodel.cn/api/paas/v4/chat/completions\"")
         val serverOrigin = providers.gradleProperty("serverOrigin")
             .getOrElse("https://example.invalid").trimEnd('/')
         val originUri = URI(serverOrigin)

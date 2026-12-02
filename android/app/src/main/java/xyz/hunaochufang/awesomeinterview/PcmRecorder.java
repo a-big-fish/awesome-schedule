@@ -1,5 +1,6 @@
 package xyz.hunaochufang.awesomeinterview;
 
+import android.annotation.SuppressLint;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -22,6 +23,7 @@ final class PcmRecorder {
         this.record = record;
     }
 
+    @SuppressLint("MissingPermission")
     static PcmRecorder start(Consumer<float[]> consumer) {
         int minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT);

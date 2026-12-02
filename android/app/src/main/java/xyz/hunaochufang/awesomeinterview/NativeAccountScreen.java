@@ -75,6 +75,7 @@ final class NativeAccountScreen {
             return;
         }
 
+        addScheduleGlmCard(value(snapshot, "user_id"));
         JSONObject profile = snapshot == null ? null : snapshot.optJSONObject("profile");
         String email = value(profile, "email");
         String nickname = value(profile, "display_name");
@@ -134,7 +135,7 @@ final class NativeAccountScreen {
         addLabel(syncCard, "同步");
         int pending = snapshot == null || snapshot.optJSONArray("outbox") == null
                 ? 0 : snapshot.optJSONArray("outbox").length();
-        addCaption(syncCard, "前台每 1 分钟自动同步" +
+        addCaption(syncCard, "后台服务每 1 分钟同步" +
                 (pending > 0 ? " · " + pending + " 条待同步修改" : " · 全部已同步"));
         LinearLayout syncButtons = new LinearLayout(activity);
         syncButtons.setOrientation(LinearLayout.HORIZONTAL);
@@ -165,6 +166,26 @@ final class NativeAccountScreen {
         logout.setOnClickListener(v -> actions.logout());
         accountCard.addView(logout, new LinearLayout.LayoutParams(-1, dp(48)));
         body.addView(accountCard);
+    }
+
+    private void addScheduleGlmCard(String owner) {
+        LinearLayout settings = card();
+        addLabel(settings, "日程解析");
+        TextView explanation = addCaption(settings,
+                "服务端 GLM 解析并发量优先。配置个人 Key 可提高解析质量；Key 仅加密保存在本机，不上传服务端。");
+        explanation.setPadding(0, 0, 0, dp(8));
+        TextView status = addCaption(settings, "");
+        Button open = NativeButtons.make(activity, "配置个人 GLM Key", NativeButtons.Role.OUTLINED);
+        Runnable refresh = () -> {
+            boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
+            status.setText(configured ? "已在本机配置 · 优先使用个人 GLM"
+                    : "当前使用共享 GLM；个人 Key 未配置。");
+            open.setText(configured ? "管理个人 GLM Key" : "配置个人 GLM Key");
+        };
+        refresh.run();
+        open.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, refresh));
+        settings.addView(open, new LinearLayout.LayoutParams(-1, dp(48)));
+        body.addView(settings);
     }
 
     private void addVersionCard() {

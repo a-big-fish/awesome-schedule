@@ -36,7 +36,7 @@ class EventInterpretService:
         self.settings = settings
         self.transport = transport
 
-    async def interpret(self, request: EventInterpretRequest) -> EventInterpretResponse:
+    async def interpret(self, request: EventInterpretRequest, *, use_shared_glm: bool = True) -> EventInterpretResponse:
         """Return one validated draft without writing to the calendar."""
         zone = ZoneInfo(request.timezone)
         now = self._effective_now(request, zone)
@@ -53,9 +53,14 @@ class EventInterpretService:
         if result.status != "success":
             raise LocalScheduleError(result)
         local = self._draft(result, request)
-        if self.settings.event_text_parser_engine == "glm" and self.settings.glm_4_7_flash_key.get_secret_value():
+        if not use_shared_glm or self.settings.event_text_parser_engine != "glm":
+            return EventInterpretResponse(engine="rules", draft=local)
+        fallback = "unavailable"
+        if self.settings.glm_4_7_flash_key.get_secret_value():
             with try_glm_slot() as acquired:
-                if acquired:
+                if not acquired:
+                    fallback = "busy"
+                else:
                     try:
                         with measure_phase("event_llm"):
                             model = await asyncio.wait_for(
@@ -63,15 +68,14 @@ class EventInterpretService:
                                 timeout=self.settings.glm_fast_timeout_seconds,
                             )
                         if self._matches_local(model, local):
-                            # User-approved semantics come from exact text spans and verified time bounds.
                             enriched = local.model_copy(update={"event_type": model.event_type,
                                                                 "note": model.note, "position": model.position})
                             return EventInterpretResponse(engine="llm", draft=enriched)
+                        fallback = "invalid_result"
                     except (EventTextParserError, asyncio.TimeoutError):
                         pass
-            with measure_phase("event_llm_fallback"):
-                return EventInterpretResponse(engine="rules", draft=local)
-        return EventInterpretResponse(engine="rules", draft=local)
+        with measure_phase("event_llm_fallback"):
+            return EventInterpretResponse(engine="rules", draft=local, fallback_reason=fallback)
 
     @staticmethod
     def _draft(result: Result, request: EventInterpretRequest) -> EventDraft:

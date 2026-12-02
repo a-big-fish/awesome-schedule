@@ -252,6 +252,10 @@ final class NativeQuickRecord {
         if (dialog != null) dialog.dismiss();
     }
 
+    boolean isShowing() {
+        return dialog != null && dialog.isShowing();
+    }
+
     void setBusy(boolean value) {
         busy = value;
         if (parseButton != null) parseButton.setEnabled(!value);

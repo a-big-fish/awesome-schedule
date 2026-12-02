@@ -36,7 +36,7 @@ final class OfflineStore {
         return new File(context.getFilesDir(), FILE_NAME);
     }
 
-    private static SecretKey key() throws Exception {
+    private static synchronized SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
         if (store.containsAlias(KEY_ALIAS)) {
@@ -82,6 +82,36 @@ final class OfflineStore {
 
     static byte[] loadResume(Context context) throws Exception {
         return loadEncrypted(new File(context.getFilesDir(), RESUME_FILE));
+    }
+
+    private static File personalGlmFile(Context context, String owner) {
+        if (owner == null || owner.isEmpty()) return null;
+        try {
+            return new File(context.getNoBackupFilesDir(), "schedule-glm-" + java.util.UUID.fromString(owner) + ".bin");
+        } catch (IllegalArgumentException error) {
+            return null;
+        }
+    }
+
+    static boolean hasPersonalGlmKey(Context context, String owner) {
+        File file = personalGlmFile(context, owner);
+        return file != null && file.isFile();
+    }
+
+    static synchronized String loadPersonalGlmKey(Context context, String owner) throws Exception {
+        File file = personalGlmFile(context, owner);
+        return file == null || !file.isFile() ? "" : new String(loadEncrypted(file), StandardCharsets.UTF_8);
+    }
+
+    static synchronized void savePersonalGlmKey(Context context, String owner, String value) throws Exception {
+        File file = personalGlmFile(context, owner);
+        if (file == null) throw new IllegalArgumentException("需要当前账号");
+        saveEncrypted(file, value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    static synchronized void removePersonalGlmKey(Context context, String owner) throws java.io.IOException {
+        File file = personalGlmFile(context, owner);
+        if (file != null) Files.deleteIfExists(file.toPath());
     }
 
     static void clearResume(Context context) {

@@ -93,7 +93,7 @@ async def interpret_event(payload: EventInterpretRequest, request: Request,
         payload = payload.model_copy(update={"workday_end": getattr(user, "workday_end", "18:00")})
     release_shared_connection()
     try:
-        result = await parser.interpret(payload)
+        result = await parser.interpret(payload, use_shared_glm=request.headers.get("X-Awesome-Parser") != "rules")
     except LocalScheduleError as error:
         return JSONResponse({"detail": str(error), "status": error.result.status,
                              "errors": [asdict(item) for item in error.result.errors],
@@ -101,7 +101,8 @@ async def interpret_event(payload: EventInterpretRequest, request: Request,
                             status_code=422, headers={"Cache-Control": "no-store"})
     except EventTextParserError as error:
         raise HTTPException(error.status_code, str(error), headers={"Cache-Control": "no-store"}) from None
-    return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+    excluded = {"fallback_reason"} if result.fallback_reason is None else set()
+    return JSONResponse(result.model_dump(mode="json", exclude=excluded), headers={"Cache-Control": "no-store"})
 
 
 @router.post("/speech/transcribe")
