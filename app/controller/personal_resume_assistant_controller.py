@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from app.controller.schema.resume_assistant_dto import ResumeAssistantInput, ResumeModelCredentials, ResumeModelInput
+from app.controller.schema.review_dto import ReviewInput
 from app.core.dependencies import (
     get_ai_interview_provider, get_interview_experience_service,
     get_personal_resume_state_service, get_resume_file_storage, get_resume_parser_service,
@@ -30,6 +31,10 @@ from app.service.ai_providers.base import AIInterviewProvider
 from app.service.ai_providers.openai_compatible import OpenAICompatibleProvider
 from app.service.ai_providers.resume_model_endpoint import CustomResumeProvider, discover_resume_models, model_endpoint
 from app.service.resume_review_store import ResumeReviewStore
+from app.service.review.context import review_messages
+from app.service.review.matcher import ExperienceMatcher
+from app.service.review.orchestrator import stream_review
+from app.service.skills.registry import SkillRegistry
 from app.service.interview_experience_service import InterviewExperienceService
 from app.service.personal_resume_service import PersonalResumeStateService
 from app.service.resume_assistant_service import (
@@ -290,6 +295,73 @@ async def _save_review(review_store: ResumeReviewStore, owner_id: str, resume, p
     except Exception:  # noqa: BLE001 - history is a convenience, never fail the stream
         logger.warning("Resume review persistence failed owner=%s resume=%s", owner_id, resume.id)
         return False
+
+
+@router.post("/resume/review")
+def resume_review(
+    payload: ReviewInput,
+    request: Request,
+    state: PersonalResumeStateService = Depends(get_personal_resume_state_service),
+    parser: ResumeParserService = Depends(get_resume_parser_service),
+    experiences: InterviewExperienceService = Depends(get_interview_experience_service),
+    provider: AIInterviewProvider = Depends(get_ai_interview_provider),
+    custom: AIInterviewProvider = Depends(get_custom_resume_provider),
+    store: ResumeModelStore = Depends(get_resume_model_store),
+    review_store: ResumeReviewStore = Depends(get_resume_review_store),
+) -> StreamingResponse:
+    """Review-only resume advice; never rewrites the document."""
+    current = state.current()
+    if not current:
+        raise HTTPException(404, "请先上传 PDF 简历。")
+    if payload.version != current["version"]:
+        raise HTTPException(409, "简历已更换，请同步简历后重试。")
+    resume = parser.get_resume(current["id"])
+    if not resume or resume.owner_id != state.owner_id:
+        raise HTTPException(404, "简历不存在。")
+    try:
+        context = ResumeContext.read(parser, resume)
+    except ResumeFileNotFoundError as exc:
+        raise HTTPException(404, "无法读取简历，请同步或重新上传。") from exc
+    if not context.pages:
+        raise HTTPException(422, "这份 PDF 没有可提取的文字，请上传可选中文字的 PDF。")
+
+    matches = ExperienceMatcher(experiences).match(
+        company=payload.company, role=payload.role) if payload.use_experiences else []
+    criteria = SkillRegistry().for_review(use_skill=payload.use_skill)
+    messages = review_messages(context, payload, matches, criteria, resume.candidate_name)
+
+    selected = _review_provider(provider)
+    config: AIModelConfig | None = None
+    if payload.model_id and payload.model_id != _DEFAULT_MODEL:
+        try:
+            config = store.get(state.owner_id, payload.model_id)
+        except (OSError, InvalidToken, ValueError) as exc:
+            raise HTTPException(503, "无法读取已保存的模型密钥。") from exc
+        if config is None:
+            raise HTTPException(404, "模型配置不可用，请重新选择。")
+        selected = custom
+
+    release_shared_connection()
+    inputs = {
+        "jd": payload.jd, "company": payload.company, "role": payload.role,
+        "requirements": payload.requirements, "use_skill": payload.use_skill,
+        "use_experiences": payload.use_experiences, "model_id": payload.model_id or "",
+    }
+    sources = {
+        "skills": [f"{skill.id}@{skill.version}" for skill in criteria],
+        "experience_ids": [match.id for match in matches],
+    }
+
+    def save(report: dict) -> dict:
+        return review_store.save_report(owner_id=state.owner_id, resume_id=resume.id,
+                                        pdf_path=resume.pdf_path, inputs=inputs,
+                                        sources=sources, report=report)
+
+    stream = stream_review(provider=selected, config=config, messages=messages, context=context,
+                           request_id=getattr(request.state, "request_id", None),
+                           model_id=payload.model_id, save=save)
+    return StreamingResponse(stream, media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @router.post("/resume/assistant")

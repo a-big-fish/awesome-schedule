@@ -1,0 +1,149 @@
+"""Resume review module: contracts, matching, validation and streaming."""
+
+import asyncio
+import json
+
+from fastapi.testclient import TestClient
+
+from app.controller.schema.review_dto import ReviewInput
+from app.core.dependencies import get_interview_experience_mapper
+from app.mapper.memory_interview_experience_mapper import MemoryInterviewExperienceMapper
+from app.mapper.memory_my_resume_mapper import MemoryMyResumeMapper
+from app.mapper.memory_personal_event_mapper import MemoryPersonalEventMapper
+from app.model.auth import AuthUser
+from app.model.interview_experience import InterviewExperience, InterviewQuestion
+from app.service.ai_providers.base import AIInterviewProvider
+from app.service.auth_service import hash_password
+from app.service.interview_experience_service import InterviewExperienceService
+from app.service.personal_schedule_service import PersonalScheduleService
+from app.service.resume_assistant_service import ResumeContext
+from app.service.review.matcher import ExperienceMatcher
+from app.service.review.orchestrator import stream_review
+from app.service.review.validator import validate_report
+from app.service.skills.registry import SkillRegistry
+from tests.test_public_multiuser import _login, _public_fixture
+
+CONTEXT = ResumeContext(page_count=2, pages={
+    1: "负责订单系统重构，QPS 从 800 提升到 2400，延迟 p99 从 1.2s 降到 320ms。",
+    2: "技能：Python、Go、PostgreSQL、Redis。",
+})
+
+
+def test_validator_anchors_dedupes_and_orders_suggestions():
+    data = {
+        "summary": {"verdict": "整体可用", "highlights": ["技术栈匹配"], "risks": ["缺少量化"]},
+        "suggestions": [
+            {"category": "project", "page": 2, "original": "QPS 从 800 提升到 2400",
+             "issue": "缺少基线口径", "advice": "补改造前数据", "severity": "high", "source": "jd"},
+            {"category": "project", "page": 1, "original": "QPS 从 800 提升到 2400",
+             "issue": "缺少基线口径", "advice": "补改造前数据", "severity": "low", "source": "jd"},
+            {"category": "wording", "original": "我是一名优秀的工程师", "issue": "空话",
+             "advice": "删掉", "severity": "medium", "source": "skill"},
+        ],
+    }
+    report = validate_report(data, CONTEXT)
+    assert report.summary.verdict == "整体可用"
+    assert len(report.suggestions) == 1
+    suggestion = report.suggestions[0]
+    assert suggestion.page == 1  # corrected from the model's wrong page
+    assert suggestion.severity == "high"
+    assert suggestion.advice == "补改造前数据"
+
+
+def test_matcher_prefers_own_experiences_then_public_ones():
+    mapper = MemoryInterviewExperienceMapper()
+    schedule = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    owner = "owner-1"
+    own = mapper.save_experience(InterviewExperience(
+        owner_id=owner, title="字节一面", company="字节跳动", position="Java后端", feeling="概述"))
+    mapper.save_question(InterviewQuestion(experience_id=own.id, category="project", asked_order=1,
+                                           question_text="讲讲你的项目"), owner)
+    other = mapper.save_experience(InterviewExperience(
+        owner_id="owner-2", title="字节二面", company="字节跳动", position="Java后端", feeling="概述"))
+    mapper.save_question(InterviewQuestion(experience_id=other.id, category="project", asked_order=1,
+                                           question_text="为什么用消息队列"), "owner-2")
+    unrelated = mapper.save_experience(InterviewExperience(
+        owner_id="owner-2", title="美团", company="美团", position="产品", feeling="概述"))
+    mapper.save_question(InterviewQuestion(experience_id=unrelated.id, category="project", asked_order=1,
+                                           question_text="聊聊产品"), "owner-2")
+
+    service = InterviewExperienceService(mapper, schedule, owner)
+    matches = ExperienceMatcher(service).match(company="字节跳动", role="Java")
+    assert [match.source for match in matches] == ["own", "plaza"]
+    assert [match.company for match in matches] == ["字节跳动", "字节跳动"]
+    assert matches[0].questions == ("讲讲你的项目",)
+
+
+def test_skill_registry_lists_local_review_packages(tmp_path):
+    package = tmp_path / "resume-engineering"
+    package.mkdir()
+    (package / "SKILL.md").write_text("只按 STAR 结构审阅。", encoding="utf-8")
+    (package / "skill.json").write_text(json.dumps({
+        "id": "offerhunter.resume-engineering", "name": "OfferHunter", "version": "1.0.0",
+        "license": "MIT", "entry": "SKILL.md", "capabilities": ["resume.review"],
+    }), encoding="utf-8")
+    disabled = tmp_path / "disabled"
+    disabled.mkdir()
+    (disabled / "SKILL.md").write_text("不该出现", encoding="utf-8")
+    (disabled / "skill.json").write_text(json.dumps({
+        "id": "x", "enabled": False, "entry": "SKILL.md"}), encoding="utf-8")
+
+    registry = SkillRegistry(root=tmp_path)
+    assert [skill.id for skill in registry.for_review(use_skill=False)] == ["builtin.review"]
+    enabled = registry.for_review(use_skill=True)
+    assert [skill.id for skill in enabled] == ["builtin.review", "offerhunter.resume-engineering"]
+    assert enabled[1].license == "MIT"
+
+
+class FakeProvider(AIInterviewProvider):
+    name = "fake"
+
+    def __init__(self, payload: dict) -> None:
+        self.payload = payload
+
+    async def stream(self, messages, config=None, **kwargs):
+        text = json.dumps(self.payload, ensure_ascii=False)
+        yield text[:20]
+        yield text[20:]
+
+
+def test_review_stream_returns_report_and_saves_it():
+    payload = {
+        "schema": "ReviewReport.v1",
+        "summary": {"verdict": "整体可用", "highlights": [], "risks": []},
+        "suggestions": [{"category": "project", "original": "QPS 从 800 提升到 2400",
+                         "issue": "缺少口径", "advice": "补基线", "severity": "high", "source": "jd"}],
+    }
+    saved: dict = {}
+
+    def save(report):
+        saved.update(report)
+        return {"review_id": "review-1"}
+
+    async def collect():
+        stream = stream_review(provider=FakeProvider(payload), config=None, messages=[],
+                               context=CONTEXT, request_id="r1", model_id=None, save=save)
+        return [json.loads(frame.removeprefix("data: ")) async for frame in stream]
+
+    events = asyncio.run(collect())
+    kinds = [event["type"] for event in events]
+    assert kinds[0] == "stage" and kinds[-1] == "done"
+    report = next(event for event in events if event["type"] == "report")["report"]
+    assert report["summary"]["verdict"] == "整体可用"
+    assert report["suggestions"][0]["page"] == 1
+    assert saved["suggestions"][0]["advice"] == "补基线"
+    assert any(event["type"] == "saved" and event["review_id"] == "review-1" for event in events)
+
+
+def test_review_route_requires_a_resume(tmp_path):
+    app, users, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="review@example.com", password_hash=hash_password("review-password"),
+                    email_verified=True)
+    users.create_user(user)
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "review-password")
+        response = client.post("/my-schedule/resume/review", json={
+            "version": "missing", "jd": "Java 后端", "role": "Java",
+            "requirements": "按简约风格审", "use_skill": True, "use_experiences": True,
+        }, headers={"X-CSRF-Token": csrf})
+        assert response.status_code == 404

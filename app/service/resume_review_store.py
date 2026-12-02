@@ -42,6 +42,29 @@ class ResumeReviewStore:
         )
         return document
 
+    def save_report(self, *, owner_id: str, resume_id: str, pdf_path: str, inputs: dict,
+                    sources: dict, report: dict) -> dict:
+        """Persist one review report (kind=review) beside the resume."""
+        created = datetime.now(timezone.utc)
+        review_id = f"{created:%Y%m%dT%H%M%S}-{uuid4().hex[:8]}"
+        document = {
+            "schema_version": 1,
+            "review_id": review_id,
+            "resume_id": resume_id,
+            "owner_id": owner_id,
+            "created_at": created.isoformat(),
+            "kind": "review",
+            "suggestion_count": len(report.get("suggestions") or []),
+            "inputs": inputs,
+            "sources": sources,
+            "report": report,
+        }
+        self.storage.save_document(
+            json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+            f"{review_prefix(pdf_path)}/{review_id}.json",
+        )
+        return document
+
     def list(self, *, pdf_path: str, owner_id: str, limit: int = 20) -> list[dict]:
         """Newest first, metadata only, so the list stays small."""
         keys = self.storage.list_documents(review_prefix(pdf_path))
@@ -53,6 +76,7 @@ class ResumeReviewStore:
             summaries.append({
                 "id": document["review_id"],
                 "created_at": document["created_at"],
+                "kind": document.get("kind", "suggest"),
                 "position": document.get("position", ""),
                 "suggestion_count": document.get("suggestion_count", 0),
                 "models": [model.get("name") or model.get("model_id") for model in document.get("models", [])],
