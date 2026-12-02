@@ -7,7 +7,7 @@ from app.core.performance import timed_phase
 from app.mapper.base_my_resume_mapper import BaseMyResumeMapper
 from app.mapper.base_personal_event_mapper import BasePersonalEventMapper
 from app.model.meeting_entry import MeetingEntry
-from app.model.personal_event import DEFAULT_EVENT_PRIORITY, PersonalEvent, PersonalEventPriority, PersonalEventType
+from app.model.personal_event import DEFAULT_EVENT_PRIORITY, PersonalEvent, PersonalEventPriority, PersonalEventType, is_full_day_range
 from app.shared.invitation_parser import InvitationParser
 
 
@@ -142,6 +142,7 @@ class PersonalScheduleService:
         repeat_weekdays: list[int] | None = None,
         skip_weekends: bool | None = None,
         workday_only: bool = False,
+        all_day: bool = False,
         priority: PersonalEventPriority = DEFAULT_EVENT_PRIORITY,
         reminder_offsets_minutes: list[int] | None = None,
         confirm_overlap: bool = False,
@@ -159,6 +160,7 @@ class PersonalScheduleService:
             type=event_type,
             repeat_weekdays=repeat_weekdays or [],
             workday_only=workday_only,
+            all_day=all_day,
             priority=priority,
             skip_weekends=skip_weekends if skip_weekends is not None else start_at.weekday() < 5,
             title=title.strip(),
@@ -201,6 +203,7 @@ class PersonalScheduleService:
         repeat_weekdays: list[int] | None = None,
         skip_weekends: bool | None = None,
         workday_only: bool = False,
+        all_day: bool = False,
         priority: PersonalEventPriority = DEFAULT_EVENT_PRIORITY,
         reminder_offsets_minutes: list[int] | None = None,
     ) -> PersonalEvent:
@@ -215,6 +218,7 @@ class PersonalScheduleService:
             type=resolved_type,
             repeat_weekdays=repeat_weekdays or [],
             workday_only=workday_only,
+            all_day=all_day,
             priority=priority,
             skip_weekends=skip_weekends if skip_weekends is not None else (start_at or facts.start_time).weekday() < 5,
             title=(title or facts.subject or ("未命名面试" if resolved_type == "interview" else "未命名会议")).strip(),
@@ -257,6 +261,9 @@ class PersonalScheduleService:
         for key in ("start_at", "end_at"):
             if key in changes and isinstance(changes[key], datetime):
                 changes[key] = _localize(changes[key], timezone)
+        if current.all_day and "all_day" not in changes:
+            changes["all_day"] = is_full_day_range(changes.get("start_at", current.start_at),
+                                                    changes.get("end_at", current.end_at), ZoneInfo(timezone))
         updated = PersonalEvent.model_validate({**current.model_dump(), **changes})
         return self.save_event(updated, confirm_overlap)
 

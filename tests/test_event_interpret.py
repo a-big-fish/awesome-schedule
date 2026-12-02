@@ -1,6 +1,8 @@
 """Natural-language schedule drafts stay validated and read-only."""
 import asyncio
 import json
+import subprocess
+import sys
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -13,14 +15,20 @@ from app.core.config import Settings
 from app.core.dependencies import get_event_interpret_service
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
-from app.service.event_text_parser import EventInterpretService
-from app.service.event_text_parser.glm import EventTextParserError
+from app.service.event_text_parser import EventInterpretService, LocalScheduleError
+from app.service.event_text_parser import glm_slot
 from app.service.event_text_parser.rules import RuleEventParser
 from tests.test_public_multiuser import _login, _public_fixture
 
 ZONE = ZoneInfo("Asia/Shanghai")
-NOW = datetime.now(ZONE).replace(second=0, microsecond=0)
+NOW = datetime(2026, 12, 2, 10, 30, tzinfo=ZONE)
 TODAY = NOW.date()
+
+
+@pytest.fixture(autouse=True)
+def fixed_clock(monkeypatch):
+    monkeypatch.setattr(EventInterpretService, "_effective_now",
+                        staticmethod(lambda request, zone: (request.now or NOW).astimezone(zone)))
 
 
 def _weekday(days: int, hour: int) -> datetime:
@@ -33,7 +41,7 @@ def _days_to(weekday: int) -> int:
 
 def _draft(text: str, **context):
     request = EventInterpretRequest(text=text, now=NOW, **context)
-    settings = Settings(_env_file=None, event_text_parser_engine="rules")
+    settings = Settings(_env_file=None, event_text_parser_engine="legacy")
     return asyncio.run(EventInterpretService(settings).interpret(request)).draft
 
 
@@ -178,7 +186,7 @@ def _glm_settings(**kwargs):
 
 
 def _meeting_draft() -> dict:
-    return {"title": "项目周会", "event_type": "meeting", "location_text": "科创中心十六楼",
+    return {"title": "开项目周会", "event_type": "meeting", "location_text": "科创中心十六楼",
             "start_at": _weekday(1, 14).isoformat(), "end_at": _weekday(1, 16).isoformat()}
 
 
@@ -224,39 +232,84 @@ def test_glm_is_default_and_requests_structured_output(monkeypatch, base, wraps_
     {"event_type": "unknown"}, {"missing_fields": ["unknown"]},
     {"start_at": None, "end_at": None}, {"owner_id": "extra"},
 ])
-def test_invalid_model_output_never_falls_back_to_rules(monkeypatch, changes):
+def test_invalid_model_output_uses_local_parser(monkeypatch, changes):
     monkeypatch.setattr(RuleEventParser, "parse", _forbid_rules)
     transport = httpx.MockTransport(lambda request: _completion({**_meeting_draft(), **changes}))
     parser = EventInterpretService(_glm_settings(), transport=transport)
-    with pytest.raises(EventTextParserError) as failure:
-        asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会", now=NOW)))
-    assert failure.value.status_code == 502
+    result = asyncio.run(parser.interpret(EventInterpretRequest(text="明天下午两点到四点开会", now=NOW)))
+    assert result.engine == "rules"
+    assert result.draft.start_at == _weekday(1, 14)
 
 
-@pytest.mark.parametrize("response_code, expected", [(401, 503), (429, 503), (500, 502)])
-def test_upstream_failure_has_safe_status_and_no_fallback(monkeypatch, response_code, expected):
+@pytest.mark.parametrize("response_code", [401, 429, 500])
+def test_upstream_failure_uses_local_parser(monkeypatch, response_code):
     monkeypatch.setattr(RuleEventParser, "parse", _forbid_rules)
     transport = httpx.MockTransport(lambda request: httpx.Response(response_code, text="private response"))
     parser = EventInterpretService(_glm_settings(), transport=transport)
-    with pytest.raises(EventTextParserError) as failure:
-        asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会")))
-    assert failure.value.status_code == expected
-    assert "private response" not in str(failure.value)
+    result = asyncio.run(parser.interpret(EventInterpretRequest(text="明天下午三点开会", now=NOW)))
+    assert result.engine == "rules"
+    assert result.draft.title == "开会"
 
 
-def test_unconfigured_glm_does_not_use_rules_or_make_a_request(monkeypatch):
+def test_unconfigured_glm_uses_local_parser_without_network(monkeypatch):
     monkeypatch.setattr(RuleEventParser, "parse", _forbid_rules)
     settings = Settings(_env_file=None, glm_4_7_flash_key="")
     parser = EventInterpretService(settings, transport=httpx.MockTransport(_forbid_rules))
-    with pytest.raises(EventTextParserError) as failure:
-        asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会")))
-    assert failure.value.status_code == 503
+    result = asyncio.run(parser.interpret(EventInterpretRequest(text="明天开会", now=NOW)))
+    assert result.engine == "rules"
+    assert result.draft.all_day
+
+
+def test_glm_fast_timeout_and_busy_requests_do_not_wait():
+    payload = EventInterpretRequest(text="明天下午两点到四点在科创中心十六楼开项目周会", now=NOW)
+
+    async def run():
+        started = asyncio.Event()
+        release = asyncio.Event()
+
+        async def delayed(request):
+            started.set()
+            await release.wait()
+            return _completion({**_meeting_draft(), "title": "开项目周会"})
+
+        parser = EventInterpretService(_glm_settings(glm_fast_timeout_seconds=0.25),
+                                       transport=httpx.MockTransport(delayed))
+        first = asyncio.create_task(parser.interpret(payload))
+        await asyncio.wait_for(started.wait(), timeout=10)
+        second = await parser.interpret(payload)
+        assert second.engine == "rules" and not first.done()
+        assert (await first).engine == "rules"
+        assert second.draft.location_text == "科创中心十六楼"
+
+    asyncio.run(run())
+
+
+def test_unsupported_local_input_does_not_call_glm():
+    parser = EventInterpretService(_glm_settings(), transport=httpx.MockTransport(_forbid_rules))
+    with pytest.raises(LocalScheduleError) as failure:
+        asyncio.run(parser.interpret(EventInterpretRequest(text="每周五下午三点开会", now=NOW)))
+    assert failure.value.result.status == "unsupported"
+    assert failure.value.result.errors[0].code == "recurring_event"
+
+
+def test_glm_slot_cannot_be_acquired_by_second_local_process(tmp_path, monkeypatch):
+    slot = tmp_path / "cross-process.lock"
+    monkeypatch.setattr(glm_slot, "_SLOT_FILE", slot)
+    child = (
+        "import sys; from pathlib import Path; from app.service.event_text_parser import glm_slot\n"
+        "glm_slot._SLOT_FILE = Path(sys.argv[1])\n"
+        "with glm_slot.try_glm_slot() as acquired:\n    print(acquired)\n"
+    )
+    with glm_slot.try_glm_slot() as acquired:
+        assert acquired
+        result = subprocess.check_output([sys.executable, "-c", child, str(slot)], text=True, timeout=10)
+    assert result.strip() == "False"
 
 
 def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
     app, users, *_ = _public_fixture(tmp_path)
     transport = httpx.MockTransport(lambda request: _completion({
-        "title": "示例公司面试", "event_type": "interview",
+        "title": "面试", "event_type": "interview",
         "start_at": _weekday(1, 15).isoformat(), "end_at": _weekday(1, 16).isoformat(),
     }))
     app.dependency_overrides[get_event_interpret_service] = lambda: EventInterpretService(
@@ -278,5 +331,10 @@ def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
         assert body["draft"]["event_type"] == "interview"
         assert body["draft"]["start_at"] is not None
         assert client.get("/api/mobile/v1/snapshot").json()["events"] == before
+        ambiguous = client.post("/api/mobile/v1/events/interpret", json={"text": "七点到八点开会"},
+                                headers={"X-CSRF-Token": csrf})
+        assert ambiguous.status_code == 422
+        assert ambiguous.json()["status"] == "ambiguous"
+        assert ambiguous.json()["errors"][0]["code"] == "ambiguous_clock"
         assert client.post("/api/mobile/v1/events/interpret", json={"text": ""},
                            headers={"X-CSRF-Token": csrf}).status_code == 422

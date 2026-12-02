@@ -311,7 +311,7 @@ final class NativeDashboard extends LinearLayout {
             List<CalendarProjection.Segment> timed = new ArrayList<>();
             List<CalendarProjection.Segment> spanning = new ArrayList<>();
             for (CalendarProjection.Segment segment : segments(selected)) {
-                (segment.before || segment.after ? spanning : timed).add(segment);
+                (segment.before || segment.after || segment.event.optBoolean("all_day") ? spanning : timed).add(segment);
             }
             if (!spanning.isEmpty()) addSpanningSummary(spanning);
             timed.sort(java.util.Comparator.comparingInt(segment -> segment.startMinute));
@@ -420,18 +420,21 @@ final class NativeDashboard extends LinearLayout {
 
     private void addSpanningSummary(List<CalendarProjection.Segment> spanning) {
         String first = spanning.get(0).event.optString("title");
-        String heading = "跨天 · " + spanning.size() + " 项";
+        boolean hasAllDay = spanning.stream().anyMatch(item -> item.event.optBoolean("all_day"));
+        boolean hasTimed = spanning.stream().anyMatch(item -> !item.event.optBoolean("all_day"));
+        String section = hasAllDay ? (hasTimed ? "全天与跨天" : "全天") : "跨天";
+        String heading = section + " · " + spanning.size() + " 项";
         TextView summary = NativeButtons.make(getContext(), "", NativeButtons.Role.TONAL);
         summary.setText(heading + "　" + first + (spanning.size() > 1 ? " 等  ›" : "  ›"));
         summary.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         summary.setSingleLine(true);
         summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        summary.setContentDescription(heading + "，查看跨天安排");
+        summary.setContentDescription(heading + "，查看" + section + "安排");
         summary.setOnClickListener(view -> {
             String[] rows = spanning.stream().map(segment -> segment.event.optString("title") + "\n"
                     + eventDateTime(segment.event, "start_at") + " — " + eventDateTime(segment.event, "end_at"))
                     .toArray(String[]::new);
-            new AlertDialog.Builder(getContext()).setTitle("跨天安排")
+            new AlertDialog.Builder(getContext()).setTitle(section + "安排")
                     .setItems(rows, (dialog, index) -> actions.openEvent(spanning.get(index).event.optString("id")))
                     .setNegativeButton("关闭", null).show();
         });
@@ -485,6 +488,7 @@ final class NativeDashboard extends LinearLayout {
                     segment.startMinute / 60, segment.startMinute % 60, segment.endMinute / 60, segment.endMinute % 60);
             if (segment.before) when += " · 从前一天延续";
             if (segment.after) when += " · 延续到次日";
+            if (item.optBoolean("all_day")) when = "全天";
             words.addView(text(when, 12, MUTED, false));
             line.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
             line.setOnClickListener(v -> actions.openEvent(item.optString("id")));

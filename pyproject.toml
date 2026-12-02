@@ -20,6 +20,7 @@ dependencies = [
     "boto3>=1.43.93",
     "cryptography>=44,<50",
     "pillow>=12.2",
+    "jionlp==1.5.33",
 ]
 
 [project.scripts]

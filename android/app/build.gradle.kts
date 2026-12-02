@@ -24,6 +24,7 @@ val buildStamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
 val versionCodeOverride = providers.gradleProperty("versionCode").orNull?.toIntOrNull()
 val versionNameOverride = providers.gradleProperty("versionName").orNull
 val emulatorFixture = providers.gradleProperty("emulatorFixture").orNull == "true"
+val usbFixture = providers.gradleProperty("usbFixture").orNull == "true"
 val asrPackages = layout.projectDirectory.dir("asr")
 val sherpaAar = asrPackages.file("sherpa-onnx-2.0.3.aar")
 val asrAbi = providers.gradleProperty("asrAbi").getOrElse(
@@ -45,10 +46,11 @@ android {
     ))
     sourceSets.getByName("debug").assets.srcDir("../../tests/fixtures")
     buildTypes.getByName("debug") {
-        if (emulatorFixture) {
+        if (emulatorFixture || usbFixture) {
             applicationIdSuffix = ".acceptance"
-            buildConfigField("String", "SERVER_ORIGIN", "\"http://10.0.2.2:8878\"")
-            buildConfigField("String", "ANDROID_UPDATE_FEED", "\"http://10.0.2.2:8878/android/\"")
+            val fixtureHost = if (usbFixture) "127.0.0.1" else "10.0.2.2"
+            buildConfigField("String", "SERVER_ORIGIN", "\"http://$fixtureHost:8878\"")
+            buildConfigField("String", "ANDROID_UPDATE_FEED", "\"http://$fixtureHost:8878/android/\"")
         }
     }
 

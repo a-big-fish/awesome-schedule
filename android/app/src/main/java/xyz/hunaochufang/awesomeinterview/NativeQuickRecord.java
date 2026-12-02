@@ -59,6 +59,8 @@ final class NativeQuickRecord {
     private TextView micLabel;
     private LinearLayout micBar;
     private Button parseButton;
+    private Button manualButton;
+    private java.util.function.Consumer<String> manualEntry;
     private SpeechRecognizer recognizer;
     private ValueAnimator pulse;
     private boolean listening;
@@ -82,6 +84,8 @@ final class NativeQuickRecord {
     void show() { show(null, null); }
 
     void show(String text) { show(text, null); }
+
+    void setManualEntry(java.util.function.Consumer<String> action) { manualEntry = action; }
 
     @SuppressLint("ClickableViewAccessibility")
     void show(String text, String notice) {
@@ -194,6 +198,16 @@ final class NativeQuickRecord {
         LinearLayout.LayoutParams parseParams = new LinearLayout.LayoutParams(-1, dp(52));
         parseParams.topMargin = dp(8);
         sheet.addView(parseButton, parseParams);
+        manualButton = NativeButtons.make(activity, "手动填写", NativeButtons.Role.OUTLINED);
+        manualButton.setVisibility(View.GONE);
+        manualButton.setOnClickListener(view -> {
+            String note = voiceTranscript.isEmpty() ? input.getText().toString() : voiceTranscript;
+            dismissNow();
+            if (manualEntry != null) manualEntry.accept(note);
+        });
+        LinearLayout.LayoutParams manualParams = new LinearLayout.LayoutParams(-1, dp(48));
+        manualParams.topMargin = dp(8);
+        sheet.addView(manualButton, manualParams);
 
         micBar.setOnTouchListener(this::onMicTouch);
         micBar.setOnClickListener(v -> toggleListening());
@@ -241,6 +255,7 @@ final class NativeQuickRecord {
     void setBusy(boolean value) {
         busy = value;
         if (parseButton != null) parseButton.setEnabled(!value);
+        if (value && manualButton != null) manualButton.setVisibility(View.GONE);
         if (micBar != null) micBar.setEnabled(!value && SpeechRecognizer.isRecognitionAvailable(activity));
         if (value) status("正在解析，请稍候…", MUTED);
     }
@@ -273,6 +288,7 @@ final class NativeQuickRecord {
         setBusy(false);
         if (input != null) input.setEnabled(true);
         status(message == null || message.isEmpty() ? "解析失败，请重试" : message, DANGER);
+        if (manualButton != null && manualEntry != null) manualButton.setVisibility(View.VISIBLE);
     }
 
     void onPermissionResult(boolean granted) {

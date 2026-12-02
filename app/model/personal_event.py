@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, time
 from typing import Annotated, Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -34,6 +34,14 @@ def is_map_url(value: str) -> bool:
         host in {"google.com", "www.google.com", "www.google.cn"} and parsed.path.startswith("/maps"))
 
 
+def is_full_day_range(start: datetime, end: datetime, zone: ZoneInfo) -> bool:
+    """Check that both bounds are midnight on distinct days in the event zone."""
+    if start.utcoffset() is None or end.utcoffset() is None:
+        return False
+    first, last = start.astimezone(zone), end.astimezone(zone)
+    return first.time() == last.time() == time.min and first.date() < last.date()
+
+
 class ReferenceLink(BaseModel):
     title: str = Field(default="", max_length=200)
     url: HttpUrl = Field(max_length=2048)
@@ -59,6 +67,7 @@ class PersonalEvent(BaseModel):
     start_at: datetime
     end_at: datetime
     timezone: str = "Asia/Shanghai"
+    all_day: bool = False
     skip_weekends: bool = False
     workday_only: bool = False
     repeat_weekdays: list[int] = Field(default_factory=list)
@@ -107,7 +116,7 @@ class PersonalEvent(BaseModel):
     @model_validator(mode="after")
     def validate_event(self) -> "PersonalEvent":
         try:
-            ZoneInfo(self.timezone)
+            zone = ZoneInfo(self.timezone)
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError("时区无效") from exc
         self.start_at = ensure_timezone(self.start_at)
@@ -122,6 +131,11 @@ class PersonalEvent(BaseModel):
             self.skip_weekends = False
         if self.end_at <= self.start_at:
             raise ValueError("结束时间必须晚于开始时间")
+        if self.all_day:
+            if not is_full_day_range(self.start_at, self.end_at, zone):
+                raise ValueError("全天日程必须以所选时区的本地零点为边界")
+            self.workday_only = False
+            self.skip_weekends = False
         if self.type != "interview" and self.resume_id:
             raise ValueError("只有面试事件可以关联简历")
         if self.repeat_weekdays:

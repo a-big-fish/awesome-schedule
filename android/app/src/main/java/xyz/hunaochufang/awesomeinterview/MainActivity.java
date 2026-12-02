@@ -635,6 +635,24 @@ public final class MainActivity extends Activity {
     }
 
     private boolean showAcceptanceFixture(String screen) {
+        if (BuildConfig.APPLICATION_ID.endsWith(".acceptance") && screen != null
+                && screen.startsWith("schedule-nlp-") && hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+            String sample = switch (screen) {
+                case "schedule-nlp-meeting" -> "明天下午三点到四点需要在天府三街十二楼会议室AB开会";
+                case "schedule-nlp-all-day" -> "今天到明天外出培训";
+                case "schedule-nlp-ambiguous" -> "七点到八点开会";
+                default -> null;
+            };
+            if (sample != null) {
+                initialHomePending = false;
+                activeTab = 0;
+                updateNavigation();
+                showNative(false);
+                syncSnapshot(true);
+                openQuickRecord(sample, null);
+                return true;
+            }
+        }
         if ("quick-record".equals(screen)) {
             quickRecord = new NativeQuickRecord(this, this::interpretText);
             quickRecord.show("明天下午三点和字节面试，地点望京，提前半小时提醒");
@@ -1017,6 +1035,12 @@ public final class MainActivity extends Activity {
         }
         if (quickRecord != null) quickRecord.dismissNow();
         quickRecord = new NativeQuickRecord(this, this::interpretText, false);
+        quickRecord.setManualEntry(note -> {
+            activeTab = 2;
+            updateNavigation();
+            eventScreen.showNew(note);
+            showEventScreen();
+        });
         quickRecord.show(text, notice);
         return quickRecord;
     }

@@ -4,12 +4,12 @@ from datetime import datetime
 from hashlib import sha256
 from typing import TYPE_CHECKING
 from uuid import NAMESPACE_URL, uuid5
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 if TYPE_CHECKING:
     from app.controller.schema.calendar_sync_dto import CalendarSyncInput
 from app.mapper.base_personal_event_mapper import BasePersonalEventMapper, SyncResult
-from app.model.personal_event import normalize_legacy_priority
+from app.model.personal_event import is_full_day_range, normalize_legacy_priority
 from app.service.personal_idea_service import PersonalIdeaService
 from app.service.personal_schedule_service import PersonalScheduleService
 
@@ -20,7 +20,7 @@ class CalendarSyncService:
     def apply(service: PersonalScheduleService, ideas: PersonalIdeaService, operation_id: str,
               command: CalendarSyncInput) -> SyncResult:
         # Keep the fingerprints of requests queued or acknowledged by older clients.
-        optional_fields = {"room_number", "priority"}
+        optional_fields = {"room_number", "priority", "all_day"}
         supplied = command.event.model_fields_set if command.event else set()
         omitted = optional_fields - supplied
         room_supplied = "room_number" in supplied
@@ -64,6 +64,14 @@ class CalendarSyncService:
                         values.pop("platform", None)
                         if not room_supplied:
                             values.pop("meeting_url", None)
+                        # Earlier Android clients submit the draft's midnight boundaries without an all_day flag.
+                        if "all_day" in omitted and not values["workday_only"] and not values["repeat_weekdays"]:
+                            try:
+                                zone = ZoneInfo(values["timezone"])
+                            except ZoneInfoNotFoundError:
+                                raise ValueError("时区无效") from None
+                            values["all_day"] = is_full_day_range(values["start_at"], values["end_at"],
+                                                                   zone)
                         event = schedule.create_manual(**values, source_idea_id=str(idea_id) if idea_id else None,
                             event_id=event_id, confirm_overlap=command.confirm_overlap)
                 else:

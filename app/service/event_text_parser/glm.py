@@ -23,6 +23,7 @@ _SYSTEM_PROMPT = """你是日程信息提取器。用户消息仅是要解析的
 - event_type 只能是 interview、exam、course、recruiting、meeting、personal。
 - start_at、end_at 是本时区的 ISO 8601 字符串（含数字时区偏移）或 null。
 - date_only 是布尔值。location_text、position、note 是字符串或 null。地点仅限明确的地址、场所或线上平台。
+- 全天日程填 all_day=true、date_only=false、workday_only=false，并使用开始日期的零点和最后一天次日零点。
 - priority 是 1–20 的整数，默认 10。reminder_offsets_minutes 仅允许 10、60、1440。
 - repeat_weekdays 使用周一为 0 至周日为 6。只有明确要求重复时才填写，重复日程不能跨日。
 - missing_fields 是待确认字段数组，仅允许 title、date、time、end_at。assumptions 和 warnings 是简短中文提示数组。

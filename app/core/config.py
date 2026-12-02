@@ -58,10 +58,13 @@ class Settings(BaseSettings):
     ai_timeout_seconds: float = 60.0
     ai_max_completion_tokens: int = 1024
     resume_models_db_path: str = "data/resume-models.sqlite3"
-    event_text_parser_engine: Literal["glm", "rules"] = "glm"
+    event_text_parser_engine: Literal["glm", "rules", "legacy"] = "glm"
     glm_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
     glm_4_7_flash_key: SecretStr = SecretStr("")
     glm_timeout_seconds: float = Field(default=12, gt=0, le=18)
+    glm_fast_timeout_seconds: float = Field(default=1.5, gt=0, le=3)
+    event_default_duration_minutes: int = Field(default=60, ge=1, le=1440)
+    event_clock_policy: Literal["strict", "am", "pm"] = "strict"
     ai_interview_default_system_prompt: str = (
         "你是一位经验丰富的IT行业资深面试官，正在协助真人面试官评估候选人。"
         "请基于简历和面试岗位，提出深入追问、压力面试问题和评估建议；"

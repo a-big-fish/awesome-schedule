@@ -3,6 +3,8 @@
 import json
 import sqlite3
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from unittest.mock import MagicMock
 
 import httpx
@@ -228,12 +230,13 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
 
     class FakeSpeech:
         async def transcribe(self, pcm, cuid):
-            return "和字节面试", "sensevoice"
+            return "明天下午三点和字节面试", "sensevoice"
 
     def complete(request):
-        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content":
-            '{"title":"模拟面试","event_type":"interview","missing_fields":["date","time"]}'
-        }}]})
+        tomorrow = (datetime.now(ZoneInfo("Asia/Shanghai")) + timedelta(days=1)).replace(hour=15, minute=0, second=0, microsecond=0)
+        draft = {"title": "和字节面试", "event_type": "interview", "start_at": tomorrow.isoformat(),
+                 "end_at": (tomorrow + timedelta(hours=1)).isoformat()}
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(draft)}}]})
 
     app.state.speech = FakeSpeech()
     settings = Settings(_env_file=None, glm_4_7_flash_key="test-key")

@@ -53,6 +53,7 @@ final class NativeEventScreen extends ScrollView {
     private String rawInvitation;
     private JSONObject sourceIdea;
     private boolean dateOnly;
+    private boolean allDay;
     private JSONObject interpretation;
     private String interpretationSource;
 
@@ -70,6 +71,10 @@ final class NativeEventScreen extends ScrollView {
     String editingEventId() { return eventId; }
 
     void showNew() {
+        showNew("");
+    }
+
+    void showNew(String note) {
         dateOnly = false;
         sourceIdea = null;
         event = null;
@@ -79,7 +84,7 @@ final class NativeEventScreen extends ScrollView {
         interpretationSource = null;
         start = ZonedDateTime.now(ZONE).plusHours(1).withMinute(0).withSecond(0).withNano(0);
         end = start.plusHours(1);
-        showForm(null);
+        showForm(note.isEmpty() ? null : NativeWorkspace.object("note", note));
     }
 
     void arrangeIdea(JSONObject idea) {
@@ -241,29 +246,53 @@ final class NativeEventScreen extends ScrollView {
 
     private void pickDateTime(boolean starting) {
         ZonedDateTime current = starting ? start : end;
+        ZonedDateTime pickerDate = allDay && !starting ? current.minusDays(1) : current;
         new DatePickerDialog(getContext(), (picker, year, month, day) -> {
             var date = java.time.LocalDate.of(year, month + 1, day);
-            if (dateOnly) {
+            if (allDay) {
+                acceptDateTime(starting, (starting ? date : date.plusDays(1)).atStartOfDay(current.getZone()));
+            } else if (dateOnly) {
                 acceptDateTime(starting, date.atTime(actions.workTime(starting)).atZone(current.getZone()));
             } else new TimePickerDialog(getContext(), (clock, hour, minute) ->
                     acceptDateTime(starting, date.atTime(hour, minute).atZone(current.getZone())),
                     current.getHour(), current.getMinute(), true).show();
         },
-                current.getYear(), current.getMonthValue() - 1, current.getDayOfMonth()).show();
+                pickerDate.getYear(), pickerDate.getMonthValue() - 1, pickerDate.getDayOfMonth()).show();
     }
 
     private void acceptDateTime(boolean starting, ZonedDateTime picked) {
         if (starting) {
             start = picked;
-            if (eventId == null) end = dateOnly
+            if (allDay && !end.isAfter(start)) end = start.plusDays(1);
+            else if (!allDay && eventId == null) end = dateOnly
                     ? picked.toLocalDate().atTime(actions.workTime(false)).atZone(picked.getZone())
                     : picked.plusHours(1);
         } else end = picked;
-        startLabel.setText(displayDate(start));
-        endLabel.setText(displayDate(end));
+        updateTimeLabels();
+    }
+
+    private String boundaryLabel(ZonedDateTime value, boolean ending, boolean wholeDay) {
+        if (!wholeDay) return displayDate(value);
+        return (ending ? value.minusDays(1) : value).format(DateTimeFormatter.ofPattern("yyyy年M月d日"));
+    }
+
+    private String dayRange(ZonedDateTime first, ZonedDateTime exclusiveEnd) {
+        ZonedDateTime last = exclusiveEnd.minusDays(1);
+        String pattern = first.getYear() == ZonedDateTime.now(first.getZone()).getYear() && first.getYear() == last.getYear()
+                ? "M月d日" : "yyyy年M月d日";
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
+        String firstDate = first.format(formatter);
+        String lastDate = last.format(formatter);
+        return "全天 · " + firstDate + (firstDate.equals(lastDate) ? "" : " — " + lastDate);
+    }
+
+    private void updateTimeLabels() {
+        startLabel.setText(boundaryLabel(start, false, allDay));
+        endLabel.setText(boundaryLabel(end, true, allDay));
     }
 
     private void showForm(JSONObject initial) {
+        allDay = initial != null && initial.optBoolean("all_day");
         if (initial != null && initial.has("start_at")) {
             start = parseDate(initial.optString("start_at"), ZonedDateTime.now(ZONE));
             end = parseDate(initial.optString("end_at"), start.plusHours(1));
@@ -337,6 +366,7 @@ final class NativeEventScreen extends ScrollView {
         dateMode.setText("仅选日期，使用个人工作时间");
         dateMode.setMinHeight(dp(48));
         dateMode.setChecked(dateOnly);
+        dateMode.setEnabled(!allDay);
         dateMode.setOnCheckedChangeListener((view, checked) -> {
             dateOnly = checked;
             if (checked) {
@@ -346,16 +376,21 @@ final class NativeEventScreen extends ScrollView {
                 endLabel.setText(displayDate(end));
             }
         });
+        CheckBox allDayMode = new CheckBox(getContext());
+        allDayMode.setText("全天日程");
+        allDayMode.setMinHeight(dp(48));
+        allDayMode.setChecked(allDay);
+        body.addView(allDayMode);
         body.addView(dateMode);
         addLabel("开始时间");
-        startLabel = text(displayDate(start), 16, false);
+        startLabel = text(boundaryLabel(start, false, allDay), 16, false);
         startLabel.setGravity(Gravity.CENTER_VERTICAL);
         startLabel.setPadding(dp(12), 0, dp(12), 0);
         startLabel.setBackground(background(Color.WHITE));
         startLabel.setOnClickListener(v -> pickDateTime(true));
         body.addView(startLabel, new LinearLayout.LayoutParams(-1, dp(52)));
         addLabel("结束时间");
-        endLabel = text(displayDate(end), 16, false);
+        endLabel = text(boundaryLabel(end, true, allDay), 16, false);
         endLabel.setGravity(Gravity.CENTER_VERTICAL);
         endLabel.setPadding(dp(12), 0, dp(12), 0);
         endLabel.setBackground(background(Color.WHITE));
@@ -386,6 +421,9 @@ final class NativeEventScreen extends ScrollView {
         skipWeekend.setChecked(initial != null && initial.optBoolean("skip_weekends"));
         JSONArray oldDays = initial == null ? null : initial.optJSONArray("repeat_weekdays");
         repeatTask.setChecked(oldDays != null && oldDays.length() > 0);
+        workday.setEnabled(!allDay);
+        skipWeekend.setEnabled(!allDay);
+        repeatTask.setEnabled(!allDay);
         body.addView(workday); body.addView(skipWeekend); body.addView(repeatTask);
         LinearLayout repeatDays = new LinearLayout(getContext());
         repeatDays.setOrientation(LinearLayout.VERTICAL);
@@ -399,6 +437,22 @@ final class NativeEventScreen extends ScrollView {
         }
         repeatDays.setVisibility(repeatTask.isChecked() ? VISIBLE : GONE);
         repeatTask.setOnCheckedChangeListener((button, enabled) -> repeatDays.setVisibility(enabled ? VISIBLE : GONE));
+        allDayMode.setOnCheckedChangeListener((button, checked) -> {
+            allDay = checked;
+            dateMode.setEnabled(!checked);
+            workday.setEnabled(!checked);
+            skipWeekend.setEnabled(!checked);
+            repeatTask.setEnabled(!checked);
+            if (checked) {
+                dateMode.setChecked(false);
+                workday.setChecked(false);
+                skipWeekend.setChecked(false);
+                repeatTask.setChecked(false);
+                start = start.toLocalDate().atStartOfDay(start.getZone());
+                end = end.minusNanos(1).toLocalDate().plusDays(1).atStartOfDay(start.getZone());
+            }
+            updateTimeLabels();
+        });
         body.addView(repeatDays);
         EditText references = field("参考资料（每行一条，可用 名称 | 链接）", referenceText(initial));
         references.setSingleLine(false);
@@ -455,6 +509,7 @@ final class NativeEventScreen extends ScrollView {
                 payload.put("timezone", zone.getId());
                 payload.put("repeat_weekdays", repeat);
                 payload.put("workday_only", workday.isChecked());
+                payload.put("all_day", allDay);
                 payload.put("skip_weekends", !repeatTask.isChecked() && skipWeekend.isChecked());
                 String roomNumber = room.getText().toString().trim();
                 String meetingUrl = meeting.getText().toString().trim();
@@ -523,7 +578,8 @@ final class NativeEventScreen extends ScrollView {
         String startText = timePending && interpretation.isNull("start_at") ? "开始时间待确认" : displayDate(start);
         String endText = interpretation.isNull("end_at") || lines(fields).contains("end_at")
                 ? "结束时间待确认" : displayDate(end);
-        TextView summary = text(TYPES[typeIndex] + " · " + startText + " — " + endText, 15, true);
+        String timeSummary = allDay ? dayRange(start, end) : startText + " — " + endText;
+        TextView summary = text(TYPES[typeIndex] + " · " + timeSummary, 15, true);
         summary.setPadding(0, dp(6), 0, 0);
         card.addView(summary);
 
@@ -612,8 +668,10 @@ final class NativeEventScreen extends ScrollView {
         }
         int index = 0;
         for (int i = 0; i < VALUES.length; i++) if (VALUES[i].equals(event.optString("type"))) index = i;
-        body.addView(text(TYPES[index] + " · " + displayDate(parseDate(event.optString("start_at"), ZonedDateTime.now(ZONE))) +
-                " — " + displayDate(parseDate(event.optString("end_at"), ZonedDateTime.now(ZONE))), 15, false));
+        ZonedDateTime first = parseDate(event.optString("start_at"), ZonedDateTime.now(ZONE));
+        ZonedDateTime last = parseDate(event.optString("end_at"), ZonedDateTime.now(ZONE));
+        String period = event.optBoolean("all_day") ? dayRange(first, last) : displayDate(first) + " — " + displayDate(last);
+        body.addView(text(TYPES[index] + " · " + period, 15, false));
         for (String key : new String[]{"position", "location_text", "note"}) {
             String value = event.optString(key);
             if (!value.isEmpty() && !"null".equals(value)) {

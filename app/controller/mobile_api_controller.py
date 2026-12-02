@@ -2,6 +2,7 @@
 
 import math
 import hashlib
+from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
@@ -21,7 +22,7 @@ from app.model.personal_event import ReferenceLink
 from app.service.baidu_speech_service import SpeechRecognitionError
 from app.core.performance import measure_phase
 from app.core.postgres_pool import release_shared_connection
-from app.service.event_text_parser import EventInterpretService
+from app.service.event_text_parser import EventInterpretService, LocalScheduleError
 from app.service.event_text_parser.glm import EventTextParserError
 from app.service.interview_experience_service import InterviewExperienceService
 from app.service.personal_schedule_service import PersonalScheduleService
@@ -48,6 +49,7 @@ class NativeEventInput(BaseModel):
     raw_invitation: str | None = None
     skip_weekends: bool | None = None
     workday_only: bool = False
+    all_day: bool = False
     source_idea_id: UUID | None = None
     repeat_weekdays: list[int] = Field(default_factory=list)
     location_url: str | None = None
@@ -92,6 +94,11 @@ async def interpret_event(payload: EventInterpretRequest, request: Request,
     release_shared_connection()
     try:
         result = await parser.interpret(payload)
+    except LocalScheduleError as error:
+        return JSONResponse({"detail": str(error), "status": error.result.status,
+                             "errors": [asdict(item) for item in error.result.errors],
+                             "corrections": [asdict(item) for item in error.result.corrections]},
+                            status_code=422, headers={"Cache-Control": "no-store"})
     except EventTextParserError as error:
         raise HTTPException(error.status_code, str(error), headers={"Cache-Control": "no-store"}) from None
     return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
@@ -142,6 +149,7 @@ def create_event(payload: NativeEventInput, request: Request, background: Backgr
                       reminder_offsets_minutes=payload.reminder_offsets_minutes,
                       skip_weekends=payload.skip_weekends,
                       workday_only=payload.workday_only,
+                      all_day=payload.all_day,
                       repeat_weekdays=payload.repeat_weekdays,
                       location_url=payload.location_url,
                       reference_links=[link.model_dump(mode="json") for link in payload.reference_links],
@@ -171,7 +179,7 @@ def update_event(event_id: str, payload: NativeEventInput, request: Request, bac
             location_text=payload.location_text, note=payload.note,
             reminder_offsets_minutes=payload.reminder_offsets_minutes,
             **{key: value for key, value in payload.model_dump(mode="python", exclude_unset=True).items()
-               if key in {"skip_weekends", "workday_only", "repeat_weekdays", "location_url", "reference_links"}},
+               if key in {"skip_weekends", "workday_only", "all_day", "repeat_weekdays", "location_url", "reference_links"}},
             confirm_overlap=payload.confirm_overlap,
         )
     except LookupError as error:

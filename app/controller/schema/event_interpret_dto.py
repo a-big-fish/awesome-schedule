@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
-from app.model.personal_event import PersonalEventType, ReferenceLink
+from app.model.personal_event import PersonalEventType, ReferenceLink, is_full_day_range
 
 _ALLOWED_REMINDERS = {10, 60, 1440}
 
@@ -22,6 +22,7 @@ class EventInterpretRequest(BaseModel):
     now: datetime | None = None
     workday_start: str = Field(default="08:00", pattern=r"^\d{2}:\d{2}$")
     workday_end: str = Field(default="18:00", pattern=r"^\d{2}:\d{2}$")
+    custom_locations: list[str] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def validate_context(self):
@@ -35,6 +36,8 @@ class EventInterpretRequest(BaseModel):
                 raise ValueError("工作时段必须是有效时间")
         if self.workday_start >= self.workday_end:
             raise ValueError("工作时段结束必须晚于开始")
+        if any(not name.strip() or len(name) > 65 for name in self.custom_locations):
+            raise ValueError("自定义地点长度须为 1 至 65 字符")
         return self
 
 
@@ -48,6 +51,7 @@ class EventDraft(BaseModel):
     start_at: datetime | None = None
     end_at: datetime | None = None
     date_only: bool = False
+    all_day: bool = False
     timezone: str = "Asia/Shanghai"
     workday_only: bool = True
     skip_weekends: bool = False
@@ -68,7 +72,7 @@ class EventDraft(BaseModel):
     @model_validator(mode="after")
     def validate_draft(self):
         try:
-            ZoneInfo(self.timezone)
+            zone = ZoneInfo(self.timezone)
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ValueError("请提供有效时区") from exc
         if self.end_at is not None and self.start_at is None:
@@ -82,14 +86,19 @@ class EventDraft(BaseModel):
                 raise ValueError("开始和结束时间必须带时区")
             if self.end_at <= self.start_at:
                 raise ValueError("结束时间必须晚于开始时间")
-            if (self.end_at - self.start_at).total_seconds() > 31 * 24 * 3600:
+            too_long = ((self.end_at.astimezone(zone).date() - self.start_at.astimezone(zone).date()).days > 31
+                        if self.all_day else (self.end_at - self.start_at).total_seconds() > 31 * 24 * 3600)
+            if too_long:
                 raise ValueError("单次日程不能超过 31 天")
+        if self.all_day and (not self.start_at or not self.end_at or self.date_only or self.workday_only
+                             or self.skip_weekends or not is_full_day_range(self.start_at, self.end_at, zone)):
+            raise ValueError("全天日程必须以所选时区的本地零点为边界")
         if len(set(self.repeat_weekdays)) != len(self.repeat_weekdays):
             raise ValueError("重复星期不能重复")
         if any(day < 0 or day > 6 for day in self.repeat_weekdays):
             raise ValueError("重复星期必须在 0 到 6 之间")
         if self.repeat_weekdays and self.start_at and self.end_at:
-            if self.start_at.date() != self.end_at.date():
+            if self.start_at.astimezone(zone).date() != self.end_at.astimezone(zone).date():
                 raise ValueError("重复任务必须使用单日内的起止时间")
         if any(offset not in _ALLOWED_REMINDERS for offset in self.reminder_offsets_minutes):
             raise ValueError("提醒只支持 10 分钟、1 小时或 1 天")
@@ -105,4 +114,5 @@ class EventInterpretResponse(BaseModel):
 
     schema_version: Literal[1] = 1
     engine: Literal["rules", "llm"]
+    status: Literal["success"] = "success"
     draft: EventDraft

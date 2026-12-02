@@ -16,6 +16,7 @@ class CalendarEventInput(BaseModel):
     start_at: datetime
     end_at: datetime
     timezone: str = "Asia/Shanghai"
+    all_day: bool = False
     skip_weekends: bool = False
     workday_only: bool = False
     repeat_weekdays: list[int] = Field(default_factory=list, max_length=7)
