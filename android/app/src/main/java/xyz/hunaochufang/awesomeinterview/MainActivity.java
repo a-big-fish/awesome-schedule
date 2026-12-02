@@ -1500,12 +1500,12 @@ public final class MainActivity extends Activity {
         SyncBridge.set(() -> {
             if (!isFinishing() && !isDestroyed()) syncSnapshot(true);
         });
-        SyncService.start(this);
+        SyncJobService.schedule(this);
     }
 
     private void stopBackgroundSync() {
         SyncBridge.clear();
-        SyncService.stop(this);
+        SyncJobService.cancel(this);
     }
 
     private void scheduleNativeRetry(long delay) {

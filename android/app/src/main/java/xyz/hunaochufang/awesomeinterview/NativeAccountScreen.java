@@ -135,7 +135,7 @@ final class NativeAccountScreen {
         addLabel(syncCard, "同步");
         int pending = snapshot == null || snapshot.optJSONArray("outbox") == null
                 ? 0 : snapshot.optJSONArray("outbox").length();
-        addCaption(syncCard, "后台服务每 1 分钟同步" +
+        addCaption(syncCard, "后台任务约每 1 分钟同步（系统可能延迟）" +
                 (pending > 0 ? " · " + pending + " 条待同步修改" : " · 全部已同步"));
         LinearLayout syncButtons = new LinearLayout(activity);
         syncButtons.setOrientation(LinearLayout.HORIZONTAL);
