@@ -1,0 +1,47 @@
+{
+  "examples": 40,
+  "warm_samples": 400,
+  "joint_accuracy": {
+    "correct": 25,
+    "total": 25,
+    "rate": 1.0
+  },
+  "time_accuracy": {
+    "correct": 25,
+    "total": 25,
+    "rate": 1.0
+  },
+  "location_exact": {
+    "correct": 25,
+    "total": 25,
+    "rate": 1.0
+  },
+  "title_exact": {
+    "correct": 25,
+    "total": 25,
+    "rate": 1.0
+  },
+  "accepted_precision": {
+    "correct": 25,
+    "total": 25,
+    "rate": 1.0
+  },
+  "clear_schedule_coverage": {
+    "correct": 25,
+    "total": 25,
+    "rate": 1.0
+  },
+  "ambiguous_false_acceptance": {
+    "correct": 0,
+    "total": 6,
+    "rate": 0.0
+  },
+  "all_rejected_false_acceptance": {
+    "correct": 0,
+    "total": 15,
+    "rate": 0.0
+  },
+  "warm_p50_ms": 0.516,
+  "warm_p95_ms": 1.196,
+  "mismatches": []
+}
