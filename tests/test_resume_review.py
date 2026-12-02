@@ -135,6 +135,28 @@ def test_review_stream_returns_report_and_saves_it():
     assert any(event["type"] == "saved" and event["review_id"] == "review-1" for event in events)
 
 
+def test_review_store_persists_review_documents_and_kind(tmp_path):
+    from app.mapper.local_resume_file_storage import LocalResumeFileStorage
+    from app.service.resume_review_store import ResumeReviewStore
+
+    storage = LocalResumeFileStorage(tmp_path)
+    pdf_key = storage.save_pdf(b"%PDF-1.4", "cv.pdf", "resume-1")
+    store = ResumeReviewStore(storage)
+    document = store.save_report(
+        owner_id="owner-1", resume_id="resume-1", pdf_path=pdf_key,
+        inputs={"jd": "Java 后端", "use_skill": False, "use_experiences": True},
+        sources={"skills": ["builtin.review@1"], "experience_ids": []},
+        report={"schema": "ReviewReport.v1", "summary": {"verdict": "整体可用"},
+                "suggestions": [{"issue": "缺少口径"}]})
+    summaries = store.list(pdf_path=pdf_key, owner_id="owner-1")
+    assert summaries[0]["kind"] == "review"
+    assert summaries[0]["suggestion_count"] == 1
+    loaded = store.read(pdf_path=pdf_key, owner_id="owner-1", review_id=document["review_id"])
+    assert loaded["report"]["summary"]["verdict"] == "整体可用"
+    assert loaded["inputs"]["jd"] == "Java 后端"
+    assert store.list(pdf_path=pdf_key, owner_id="someone-else") == []
+
+
 def test_review_pane_is_rendered_on_the_assistant_page(tmp_path):
     app, users, *_ = _public_fixture(tmp_path)
     user = AuthUser(email="review-pane@example.com", password_hash=hash_password("review-password"),
