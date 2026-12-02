@@ -63,7 +63,7 @@ final class NativeQuickRecord {
     private ValueAnimator pulse;
     private boolean listening;
     private boolean busy;
-    private boolean voiceTranscript;
+    private String voiceTranscript = "";
     private boolean destroyed;
     private long pressedAt;
     private String initialText;
@@ -253,7 +253,7 @@ final class NativeQuickRecord {
 
     boolean setTranscript(String text) {
         if (dialog == null || !dialog.isShowing()) return false;
-        voiceTranscript = true;
+        voiceTranscript = text == null ? "" : text;
         busy = false;
         if (parseButton != null) parseButton.setEnabled(true);
         if (micBar != null) micBar.setEnabled(voiceEnabled && SpeechRecognizer.isRecognitionAvailable(activity));
@@ -267,7 +267,7 @@ final class NativeQuickRecord {
         return true;
     }
 
-    boolean hasVoiceTranscript() { return voiceTranscript; }
+    String voiceTranscript() { return voiceTranscript; }
 
     void showError(String message) {
         setBusy(false);

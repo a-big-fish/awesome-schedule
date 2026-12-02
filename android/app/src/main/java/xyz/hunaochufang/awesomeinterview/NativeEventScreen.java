@@ -404,6 +404,12 @@ final class NativeEventScreen extends ScrollView {
         references.setSingleLine(false);
         EditText note = field("备注", NativeWorkspace.value(initial, "note"));
         note.setHint("补充准备事项或其他信息（选填）");
+        note.setSingleLine(false);
+        note.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        note.setGravity(Gravity.TOP | Gravity.START);
+        note.setMinLines(3);
+        note.setMaxLines(6);
+        note.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         addLabel("系统提醒（默认关闭）");
         int[] offsets = {10, 60, 1440};
         String[] reminders = {"提前 10 分钟", "提前 1 小时", "提前 1 天"};

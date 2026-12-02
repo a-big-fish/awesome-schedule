@@ -1060,7 +1060,8 @@ public final class MainActivity extends Activity {
 
     private void interpretText(String text) {
         long started = SystemClock.elapsedRealtime();
-        boolean fromVoice = quickRecord != null && quickRecord.hasVoiceTranscript();
+        String transcript = quickRecord == null ? "" : quickRecord.voiceTranscript();
+        boolean fromVoice = !transcript.isEmpty();
         String node = fromVoice ? "voice_interpret" : "event_interpret";
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (cookie == null || cookie.isEmpty()) {
@@ -1115,6 +1116,12 @@ public final class MainActivity extends Activity {
                         .put("capture_node", node);
                 JSONObject form = new JSONObject(draft.toString());
                 form.put("type", draft.optString("event_type", "personal"));
+                if (fromVoice) {
+                    String note = NativeWorkspace.value(draft, "note");
+                    if (!note.equals(transcript)) {
+                        form.put("note", note.trim().isEmpty() ? transcript : note + "\n\n语音转写\n" + transcript);
+                    }
+                }
                 runOnUiThread(() -> {
                     if (quickRecord != null) quickRecord.dismissNow();
                     activeTab = 2;
