@@ -41,9 +41,13 @@ def validate_report(data: dict, context: ResumeContext) -> ReviewReport:
     coverage: list[CoverageItem] = []
     for item in summary_raw.get("coverage") or []:
         try:
-            coverage.append(CoverageItem.model_validate(item))
+            entry = CoverageItem.model_validate(item)
         except ValidationError:
             continue
+        # Only keep evidence that really appears in the resume text.
+        if entry.evidence and _anchor_page(entry.evidence, pages) is None:
+            entry.evidence = ""
+        coverage.append(entry)
 
     summary = ReviewSummary(
         verdict=str(summary_raw.get("verdict") or "")[:600],

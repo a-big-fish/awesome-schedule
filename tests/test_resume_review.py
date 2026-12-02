@@ -50,6 +50,24 @@ def test_validator_anchors_dedupes_and_orders_suggestions():
     assert suggestion.advice == "补改造前数据"
 
 
+def test_validator_drops_coverage_evidence_that_is_not_in_the_resume():
+    data = {
+        "summary": {
+            "verdict": "整体可用",
+            "coverage": [
+                {"requirement": "消息队列", "status": "covered", "source": "jd",
+                 "evidence": "项目二使用 Kafka 削峰"},
+                {"requirement": "高并发", "status": "covered", "source": "jd",
+                 "evidence": "QPS 从 800 提升到 2400"},
+            ],
+        },
+        "suggestions": [],
+    }
+    report = validate_report(data, CONTEXT)
+    assert report.summary.coverage[0].evidence == ""
+    assert report.summary.coverage[1].evidence == "QPS 从 800 提升到 2400"
+
+
 def test_matcher_prefers_own_experiences_then_public_ones():
     mapper = MemoryInterviewExperienceMapper()
     schedule = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
