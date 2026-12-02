@@ -81,6 +81,15 @@ def test_skill_registry_lists_local_review_packages(tmp_path):
     (package / "skill.json").write_text(json.dumps({
         "id": "offerhunter.resume-engineering", "name": "OfferHunter", "version": "1.0.0",
         "license": "MIT", "entry": "SKILL.md", "capabilities": ["resume.review"],
+        "conformance": {"status": "passed"},
+    }), encoding="utf-8")
+    pending = tmp_path / "pending"
+    pending.mkdir()
+    (pending / "SKILL.md").write_text("待准入", encoding="utf-8")
+    (pending / "skill.json").write_text(json.dumps({
+        "id": "pending.review", "name": "Pending", "version": "0.1", "license": "MIT",
+        "entry": "SKILL.md", "capabilities": ["resume.review"],
+        "conformance": {"status": "pending"},
     }), encoding="utf-8")
     disabled = tmp_path / "disabled"
     disabled.mkdir()
@@ -93,6 +102,7 @@ def test_skill_registry_lists_local_review_packages(tmp_path):
     enabled = registry.for_review(use_skill=True)
     assert [skill.id for skill in enabled] == ["builtin.review", "offerhunter.resume-engineering"]
     assert enabled[1].license == "MIT"
+    assert "pending.review" not in [skill.id for skill in enabled]
 
 
 class FakeProvider(AIInterviewProvider):

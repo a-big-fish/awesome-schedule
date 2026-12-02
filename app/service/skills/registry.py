@@ -27,6 +27,8 @@ class SkillCriteria:
     version: str
     license: str
     prompt: str
+    path: str = ""
+    enabled: bool = True
 
 
 class SkillRegistry:
@@ -39,13 +41,14 @@ class SkillRegistry:
         if not self.root.is_dir():
             return []
         found: list[SkillCriteria] = []
-        for manifest_path in sorted(self.root.glob("*/skill.json")):
+        manifests = sorted({*self.root.glob("*/skill.json"), *self.root.glob("*/*/skill.json")})
+        for manifest_path in manifests:
             try:
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 logger.warning("Skipping unreadable skill manifest: %s", manifest_path)
                 continue
-            if not isinstance(manifest, dict) or manifest.get("enabled") is False:
+            if not isinstance(manifest, dict):
                 continue
             capabilities = manifest.get("capabilities") or ["resume.review"]
             if "resume.review" not in capabilities:
@@ -62,11 +65,24 @@ class SkillRegistry:
                 version=str(manifest.get("version") or "0"),
                 license=str(manifest.get("license") or "unknown"),
                 prompt=prompt.strip(),
+                path=str(manifest_path),
+                enabled=manifest.get("enabled") is not False,
             ))
         return found
 
     def for_review(self, *, use_skill: bool) -> list[SkillCriteria]:
         criteria = [SkillCriteria("builtin.review", "内置审阅规则", "1", "internal", BUILTIN_CRITERIA)]
         if use_skill:
-            criteria.extend(self.list_skills())
+            criteria.extend(skill for skill in self.list_skills()
+                            if skill.enabled and self._status(skill) == "passed")
         return criteria
+
+    @staticmethod
+    def _status(skill: SkillCriteria) -> str:
+        if not skill.path:
+            return "pending"
+        try:
+            manifest = json.loads(Path(skill.path).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return "pending"
+        return str((manifest.get("conformance") or {}).get("status") or "pending")
