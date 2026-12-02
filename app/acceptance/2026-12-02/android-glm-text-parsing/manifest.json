@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-02",
+  "time_zone": "Asia/Shanghai",
+  "feature_commit": "0fd7d1d",
+  "android_api": 35,
+  "abi": "x86_64",
+  "fixture_version_code": 9012,
+  "scope": "仅变更服务端，复用现有 Android 验收包",
+  "screenshots": [
+    "01-validated-draft-preview.png",
+    "02-provider-unavailable.png"
+  ],
+  "screenshot_sources": {
+    "01-validated-draft-preview.png": "HTTP MockTransport 模拟模型响应，经过真实服务端解析校验和 Android 界面",
+    "02-provider-unavailable.png": "真实 GLM 上游超时"
+  },
+  "model": "GLM-4.7-Flash",
+  "rules_enabled": false,
+  "upstream_error": "HTTP 429 / 1305",
+  "full_suite": {
+    "passed": 367,
+    "skipped": 1
+  }
+}
