@@ -1,7 +1,6 @@
 package xyz.hunaochufang.awesomeinterview;
 
-import android.app.DatePickerDialog;
-import android.app.TimePickerDialog;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -21,12 +20,13 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.time.OffsetDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
 /** Native event detail and manual editor backed by the personal schedule API. */
-final class NativeEventScreen extends ScrollView {
+final class NativeEventScreen extends LinearLayout {
     interface Actions {
         void save(String eventId, JSONObject payload);
         void parse(String rawText);
@@ -42,12 +42,18 @@ final class NativeEventScreen extends ScrollView {
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final String[] TYPES = {"面试", "笔试", "课程", "招聘活动", "会议", "个人事项"};
     private static final String[] VALUES = {"interview", "exam", "course", "recruiting", "meeting", "personal"};
+    private static final String[] REMINDER_LABELS =
+            {"开始时", "提前 10 分钟", "提前 30 分钟", "提前 1 小时", "提前 3 小时", "提前 1 天"};
     private final Actions actions;
+    private final ScrollView scroll;
     private final LinearLayout body;
+    private final LinearLayout footer;
     private JSONObject event;
     private String eventId;
     private ZonedDateTime start;
     private ZonedDateTime end;
+    private LocalTime timedStart;
+    private LocalTime timedEnd;
     private TextView startLabel;
     private TextView endLabel;
     private String rawInvitation;
@@ -56,19 +62,34 @@ final class NativeEventScreen extends ScrollView {
     private boolean allDay;
     private JSONObject interpretation;
     private String interpretationSource;
+    private View reminderControl;
 
     NativeEventScreen(Context context, Actions actions) {
         super(context);
         this.actions = actions;
-        setFillViewport(true);
+        setOrientation(VERTICAL);
         setBackgroundColor(Color.rgb(248, 251, 252));
+        scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
+        addView(scroll, new LayoutParams(-1, 0, 1));
         body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(20), dp(20), dp(20), dp(36));
-        addView(body, new LayoutParams(-1, -2));
+        body.setFocusableInTouchMode(true);
+        body.setPadding(dp(20), dp(16), dp(20), dp(16));
+        scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+        footer = new LinearLayout(context);
+        footer.setPadding(dp(20), dp(8), dp(20), dp(8));
+        footer.setBackgroundColor(Color.WHITE);
+        footer.setVisibility(GONE);
+        addView(footer, new LayoutParams(-1, -2));
     }
 
     String editingEventId() { return eventId; }
+
+    void openReminderChoices() {
+        if (reminderControl != null) reminderControl.performClick();
+    }
 
     void showNew() {
         showNew("");
@@ -107,6 +128,8 @@ final class NativeEventScreen extends ScrollView {
         rawInvitation = null;
         interpretation = null;
         interpretationSource = null;
+        footer.setVisibility(GONE);
+        reminderControl = null;
         renderDetail();
     }
 
@@ -200,29 +223,62 @@ final class NativeEventScreen extends ScrollView {
     private void addHeading(String title) {
         body.removeAllViews();
         TextView heading = text(title, 24, true);
-        heading.setPadding(0, 0, 0, dp(20));
+        heading.setPadding(0, 0, 0, dp(12));
         body.addView(heading);
     }
 
     private void addLabel(String label) {
+        addLabel(body, label);
+    }
+
+    private void addLabel(LinearLayout parent, String label) {
         TextView view = text(label, 14, true);
-        view.setPadding(0, dp(14), 0, dp(6));
-        body.addView(view);
+        view.setPadding(0, dp(10), 0, dp(4));
+        parent.addView(view);
     }
 
     private EditText field(String label, String value) {
-        addLabel(label);
+        return field(body, label, value);
+    }
+
+    private EditText field(LinearLayout parent, String label, String value) {
+        addLabel(parent, label);
         EditText input = new EditText(getContext());
         input.setSingleLine(true);
         input.setId(View.generateViewId());
-        ((TextView) body.getChildAt(body.getChildCount() - 1)).setLabelFor(input.getId());
+        ((TextView) parent.getChildAt(parent.getChildCount() - 1)).setLabelFor(input.getId());
         input.setHint("请输入" + label.replace("（面试可选）", ""));
         input.setText(value);
         input.setTextSize(16);
         input.setPadding(dp(12), dp(10), dp(12), dp(10));
         input.setBackground(background(Color.WHITE));
-        body.addView(input, new LinearLayout.LayoutParams(-1, dp(52)));
+        parent.addView(input, new LinearLayout.LayoutParams(-1, dp(48)));
         return input;
+    }
+
+    private LinearLayout optionalSection(String title) {
+        LinearLayout group = new LinearLayout(getContext());
+        group.setOrientation(VERTICAL);
+        Button control = NativeButtons.make(getContext(), title + "  ▾", NativeButtons.Role.OUTLINED);
+        control.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        LayoutParams params = new LayoutParams(-1, -2);
+        params.topMargin = dp(8);
+        body.addView(control, params);
+        body.addView(group);
+        group.setVisibility(GONE);
+        control.setOnClickListener(view -> {
+            boolean open = group.getVisibility() != VISIBLE;
+            group.setVisibility(open ? VISIBLE : GONE);
+            control.setText(title + (open ? "  ▴" : "  ▾"));
+        });
+        group.setTag(control);
+        return group;
+    }
+
+    private void showFieldError(LinearLayout section, EditText field, String message) {
+        if (section.getVisibility() != VISIBLE) ((View) section.getTag()).performClick();
+        field.setError(message);
+        field.requestFocus();
     }
 
     private Button button(String label, NativeButtons.Role role) {
@@ -247,17 +303,14 @@ final class NativeEventScreen extends ScrollView {
     private void pickDateTime(boolean starting) {
         ZonedDateTime current = starting ? start : end;
         ZonedDateTime pickerDate = allDay && !starting ? current.minusDays(1) : current;
-        new DatePickerDialog(getContext(), (picker, year, month, day) -> {
-            var date = java.time.LocalDate.of(year, month + 1, day);
+        NativeDateTimePicker.show(getContext(), starting ? "开始时间" : "结束时间", pickerDate, !allDay && !dateOnly, picked -> {
+            var date = picked.toLocalDate();
             if (allDay) {
                 acceptDateTime(starting, (starting ? date : date.plusDays(1)).atStartOfDay(current.getZone()));
             } else if (dateOnly) {
                 acceptDateTime(starting, date.atTime(actions.workTime(starting)).atZone(current.getZone()));
-            } else new TimePickerDialog(getContext(), (clock, hour, minute) ->
-                    acceptDateTime(starting, date.atTime(hour, minute).atZone(current.getZone())),
-                    current.getHour(), current.getMinute(), true).show();
-        },
-                pickerDate.getYear(), pickerDate.getMonthValue() - 1, pickerDate.getDayOfMonth()).show();
+            } else acceptDateTime(starting, picked);
+        });
     }
 
     private void acceptDateTime(boolean starting, ZonedDateTime picked) {
@@ -289,6 +342,41 @@ final class NativeEventScreen extends ScrollView {
     private void updateTimeLabels() {
         startLabel.setText(boundaryLabel(start, false, allDay));
         endLabel.setText(boundaryLabel(end, true, allDay));
+        endLabel.setError(null);
+        startLabel.setContentDescription("开始时间 " + startLabel.getText());
+        endLabel.setContentDescription("结束时间 " + endLabel.getText());
+    }
+
+    private void rememberClockTimes() {
+        timedStart = start.toLocalTime();
+        timedEnd = end.toLocalTime();
+    }
+
+    private void restoreClockTimes(java.time.LocalDate lastDay) {
+        start = start.toLocalDate().atTime(timedStart).atZone(start.getZone());
+        end = lastDay.atTime(timedEnd).atZone(start.getZone());
+        if (!end.isAfter(start)) end = start.plusHours(1);
+    }
+
+    private TextView timeField(LinearLayout row, String label, boolean starting) {
+        LinearLayout column = new LinearLayout(getContext());
+        column.setOrientation(VERTICAL);
+        TextView caption = text(label, 13, true);
+        caption.setPadding(0, dp(10), 0, dp(4));
+        column.addView(caption);
+        TextView value = text("", 15, false);
+        value.setId(View.generateViewId());
+        caption.setLabelFor(value.getId());
+        value.setGravity(Gravity.CENTER_VERTICAL);
+        value.setPadding(dp(10), dp(4), dp(10), dp(4));
+        value.setMinHeight(dp(48));
+        value.setBackground(background(Color.WHITE));
+        value.setOnClickListener(view -> pickDateTime(starting));
+        column.addView(value, new LayoutParams(-1, -2));
+        LayoutParams slot = new LayoutParams(0, -2, 1);
+        if (!starting) slot.leftMargin = dp(8);
+        row.addView(column, slot);
+        return value;
     }
 
     private void showForm(JSONObject initial) {
@@ -303,6 +391,8 @@ final class NativeEventScreen extends ScrollView {
             } catch (java.time.DateTimeException ignored) { }
         }
         addHeading(eventId == null ? "添加日程" : "编辑日程");
+        timedStart = allDay || dateOnly ? actions.workTime(true) : start.toLocalTime();
+        timedEnd = allDay || dateOnly ? actions.workTime(false) : end.toLocalTime();
         if (interpretation != null) body.addView(interpretationCard());
         CheckBox reviewBox = null;
         if (interpretation != null && interpretation.optJSONArray("missing_fields") != null
@@ -315,43 +405,43 @@ final class NativeEventScreen extends ScrollView {
             body.addView(reviewBox);
         }
         CheckBox finalReview = reviewBox;
-        LinearLayout invitationGroup = null;
+        Button invitationAction = null;
+        LinearLayout invitationFields = null;
         if (eventId == null && sourceIdea == null && interpretation == null) {
-            invitationGroup = new LinearLayout(getContext());
-            invitationGroup.setOrientation(LinearLayout.VERTICAL);
-            body.addView(invitationGroup);
-            EditText invitation = field("粘贴面试邀请（可选）", rawInvitation == null ? "" : rawInvitation);
+            LinearLayout header = new LinearLayout(getContext());
+            header.setGravity(Gravity.CENTER_VERTICAL);
+            TextView heading = (TextView) body.getChildAt(0);
+            body.removeViewAt(0);
+            heading.setPadding(0, 0, 0, 0);
+            header.addView(heading, new LayoutParams(0, -2, 1));
+            body.addView(header, 0, new LayoutParams(-1, -2));
+            Button expand = NativeButtons.make(getContext(), "导入邀请", NativeButtons.Role.TEXT);
+            header.addView(expand, new LayoutParams(-2, -2));
+            invitationAction = expand;
+
+            LinearLayout fields = new LinearLayout(getContext());
+            fields.setOrientation(VERTICAL);
+            invitationFields = fields;
+            body.addView(fields);
+            EditText invitation = field(fields, "粘贴面试邀请（可选）", rawInvitation == null ? "" : rawInvitation);
             invitation.setSingleLine(false);
             invitation.setMinLines(3);
             invitation.setGravity(Gravity.TOP);
             invitation.getLayoutParams().height = dp(116);
-            Button parse = button("解析邀请并填入下方", NativeButtons.Role.TONAL);
+            Button parse = NativeButtons.make(getContext(), "解析并填写", NativeButtons.Role.TONAL);
+            LayoutParams parseSlot = new LayoutParams(-1, -2);
+            parseSlot.topMargin = dp(8);
+            fields.addView(parse, parseSlot);
             parse.setOnClickListener(v -> {
                 String raw = invitation.getText().toString().trim();
                 if (raw.isEmpty()) invitation.setError("请先粘贴邀请内容");
                 else actions.parse(raw);
             });
-            int groupIndex = body.indexOfChild(invitationGroup);
-            for (int i = 0; i < 3; i++) {
-                View child = body.getChildAt(groupIndex + 1);
-                body.removeView(child);
-                invitationGroup.addView(child);
-            }
-            LinearLayout invitationFields = new LinearLayout(getContext());
-            invitationFields.setOrientation(LinearLayout.VERTICAL);
-            while (invitationGroup.getChildCount() > 0) {
-                View child = invitationGroup.getChildAt(0);
-                invitationGroup.removeView(child);
-                invitationFields.addView(child);
-            }
-            Button expand = NativeButtons.make(getContext(), "从面试邀请快速填写  ▾", NativeButtons.Role.TONAL);
-            invitationGroup.addView(expand, new LinearLayout.LayoutParams(-1, dp(48)));
-            invitationGroup.addView(invitationFields);
-            invitationFields.setVisibility(GONE);
+            fields.setVisibility(GONE);
             expand.setOnClickListener(v -> {
-                boolean open = invitationFields.getVisibility() != VISIBLE;
-                invitationFields.setVisibility(open ? VISIBLE : GONE);
-                expand.setText(open ? "收起面试邀请  ▴" : "从面试邀请快速填写  ▾");
+                boolean open = fields.getVisibility() != VISIBLE;
+                fields.setVisibility(open ? VISIBLE : GONE);
+                expand.setText(open ? "收起邀请" : "导入邀请");
             });
         }
         EditText title = field("日程标题", initial == null ? "" : initial.optString("title"));
@@ -361,58 +451,70 @@ final class NativeEventScreen extends ScrollView {
         type.setAdapter(new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, TYPES));
         String initialType = initial == null ? "interview" : initial.optString("type", "interview");
         for (int i = 0; i < VALUES.length; i++) if (VALUES[i].equals(initialType)) type.setSelection(i);
-        body.addView(type, new LinearLayout.LayoutParams(-1, dp(52)));
+        body.addView(type, new LinearLayout.LayoutParams(-1, dp(48)));
         CheckBox dateMode = new CheckBox(getContext());
-        dateMode.setText("仅选日期，使用个人工作时间");
+        dateMode.setText("使用工作时段");
         dateMode.setMinHeight(dp(48));
         dateMode.setChecked(dateOnly);
         dateMode.setEnabled(!allDay);
         dateMode.setOnCheckedChangeListener((view, checked) -> {
+            if (checked && !allDay) rememberClockTimes();
             dateOnly = checked;
             if (checked) {
                 start = start.toLocalDate().atTime(actions.workTime(true)).atZone(start.getZone());
                 end = end.toLocalDate().atTime(actions.workTime(false)).atZone(end.getZone());
-                startLabel.setText(displayDate(start));
-                endLabel.setText(displayDate(end));
-            }
+            } else if (!allDay) restoreClockTimes(end.toLocalDate());
+            updateTimeLabels();
         });
         CheckBox allDayMode = new CheckBox(getContext());
         allDayMode.setText("全天日程");
         allDayMode.setMinHeight(dp(48));
         allDayMode.setChecked(allDay);
-        body.addView(allDayMode);
-        body.addView(dateMode);
-        addLabel("开始时间");
-        startLabel = text(boundaryLabel(start, false, allDay), 16, false);
-        startLabel.setGravity(Gravity.CENTER_VERTICAL);
-        startLabel.setPadding(dp(12), 0, dp(12), 0);
-        startLabel.setBackground(background(Color.WHITE));
-        startLabel.setOnClickListener(v -> pickDateTime(true));
-        body.addView(startLabel, new LinearLayout.LayoutParams(-1, dp(52)));
-        addLabel("结束时间");
-        endLabel = text(boundaryLabel(end, true, allDay), 16, false);
-        endLabel.setGravity(Gravity.CENTER_VERTICAL);
-        endLabel.setPadding(dp(12), 0, dp(12), 0);
-        endLabel.setBackground(background(Color.WHITE));
-        endLabel.setOnClickListener(v -> pickDateTime(false));
-        body.addView(endLabel, new LinearLayout.LayoutParams(-1, dp(52)));
-        EditText position = field("应聘岗位（面试可选）", NativeWorkspace.value(initial, "position"));
-        View positionLabel = body.getChildAt(body.getChildCount() - 2);
-        LinearLayout finalInvitationGroup = invitationGroup;
+        LinearLayout timeRow = new LinearLayout(getContext());
+        startLabel = timeField(timeRow, "开始时间", true);
+        endLabel = timeField(timeRow, "结束时间", false);
+        updateTimeLabels();
+        body.addView(timeRow);
+        LinearLayout dateModes = new LinearLayout(getContext());
+        dateModes.addView(allDayMode, new LayoutParams(0, -2, 1));
+        dateModes.addView(dateMode, new LayoutParams(0, -2, 1));
+        body.addView(dateModes);
+        JSONArray saved = initial == null ? null : initial.optJSONArray("reminder_offsets_minutes");
+        boolean[] reminders = addReminderChoices(saved);
+        LinearLayout essentials = optionalSection("地点与备注");
+        EditText location = field(essentials, "地点", NativeWorkspace.value(initial, "location_text"));
+        EditText note = field(essentials, "备注", NativeWorkspace.value(initial, "note"));
+        note.setHint("补充准备事项或其他信息（选填）");
+        note.setSingleLine(false);
+        note.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        note.setGravity(Gravity.TOP | Gravity.START);
+        note.setMinLines(3);
+        note.setMaxLines(6);
+        note.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout details = optionalSection("更多设置");
+        EditText position = field(details, "应聘岗位（面试可选）", NativeWorkspace.value(initial, "position"));
+        View positionLabel = details.getChildAt(details.getChildCount() - 2);
+        Button invitationButton = invitationAction;
+        LinearLayout invitationPanel = invitationFields;
         type.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int selected, long id) {
                 position.setVisibility(selected == 0 ? View.VISIBLE : View.GONE);
                 positionLabel.setVisibility(selected == 0 ? View.VISIBLE : View.GONE);
-                if (finalInvitationGroup != null)
-                    finalInvitationGroup.setVisibility(selected == 0 || "meeting".equals(VALUES[selected]) ? View.VISIBLE : View.GONE);
+                if (invitationButton != null) {
+                    boolean supportsInvite = selected == 0 || "meeting".equals(VALUES[selected]);
+                    invitationButton.setVisibility(supportsInvite ? VISIBLE : GONE);
+                    if (!supportsInvite) {
+                        invitationPanel.setVisibility(GONE);
+                        invitationButton.setText("导入邀请");
+                    }
+                }
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
-        EditText room = field("会议号", NativeWorkspace.value(initial, "room_number"));
-        EditText meeting = field("入会链接", NativeWorkspace.value(initial, "meeting_url"));
-        EditText location = field("地点", NativeWorkspace.value(initial, "location_text"));
-        EditText zoneField = field("时区（例如 Asia/Shanghai）", initial == null ? ZONE.getId() : initial.optString("timezone", ZONE.getId()));
-        EditText map = field("地图链接", initial == null || initial.isNull("location_url") ? "" : initial.optString("location_url"));
+        EditText room = field(details, "会议号", NativeWorkspace.value(initial, "room_number"));
+        EditText meeting = field(details, "入会链接", NativeWorkspace.value(initial, "meeting_url"));
+        EditText zoneField = field(details, "时区（例如 Asia/Shanghai）", initial == null ? ZONE.getId() : initial.optString("timezone", ZONE.getId()));
+        EditText map = field(details, "地图链接", initial == null || initial.isNull("location_url") ? "" : initial.optString("location_url"));
         CheckBox workday = new CheckBox(getContext()), skipWeekend = new CheckBox(getContext()), repeatTask = new CheckBox(getContext());
         workday.setText("仅工作时间显示");
         skipWeekend.setText("任务跳过周末");
@@ -424,7 +526,9 @@ final class NativeEventScreen extends ScrollView {
         workday.setEnabled(!allDay);
         skipWeekend.setEnabled(!allDay);
         repeatTask.setEnabled(!allDay);
-        body.addView(workday); body.addView(skipWeekend); body.addView(repeatTask);
+        details.addView(workday);
+        details.addView(skipWeekend);
+        details.addView(repeatTask);
         LinearLayout repeatDays = new LinearLayout(getContext());
         repeatDays.setOrientation(LinearLayout.VERTICAL);
         CheckBox[] weekdays = new CheckBox[7];
@@ -438,6 +542,7 @@ final class NativeEventScreen extends ScrollView {
         repeatDays.setVisibility(repeatTask.isChecked() ? VISIBLE : GONE);
         repeatTask.setOnCheckedChangeListener((button, enabled) -> repeatDays.setVisibility(enabled ? VISIBLE : GONE));
         allDayMode.setOnCheckedChangeListener((button, checked) -> {
+            if (checked && !dateOnly) rememberClockTimes();
             allDay = checked;
             dateMode.setEnabled(!checked);
             workday.setEnabled(!checked);
@@ -450,42 +555,34 @@ final class NativeEventScreen extends ScrollView {
                 repeatTask.setChecked(false);
                 start = start.toLocalDate().atStartOfDay(start.getZone());
                 end = end.minusNanos(1).toLocalDate().plusDays(1).atStartOfDay(start.getZone());
-            }
+            } else restoreClockTimes(end.minusDays(1).toLocalDate());
             updateTimeLabels();
         });
-        body.addView(repeatDays);
-        EditText references = field("参考资料（每行一条，可用 名称 | 链接）", referenceText(initial));
+        details.addView(repeatDays);
+        EditText references = field(details, "参考资料（每行一条，可用 名称 | 链接）", referenceText(initial));
         references.setSingleLine(false);
-        EditText note = field("备注", NativeWorkspace.value(initial, "note"));
-        note.setHint("补充准备事项或其他信息（选填）");
-        note.setSingleLine(false);
-        note.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        note.setGravity(Gravity.TOP | Gravity.START);
-        note.setMinLines(3);
-        note.setMaxLines(6);
-        note.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
-        addLabel("系统提醒（默认关闭）");
-        int[] offsets = {10, 60, 1440};
-        String[] reminders = {"提前 10 分钟", "提前 1 小时", "提前 1 天"};
-        CheckBox[] checks = new CheckBox[3];
-        JSONArray saved = initial == null ? null : initial.optJSONArray("reminder_offsets_minutes");
-        for (int i = 0; i < checks.length; i++) {
-            checks[i] = new CheckBox(getContext());
-            checks[i].setText(reminders[i]);
-            checks[i].setTextSize(14);
-            checks[i].setMinHeight(dp(48));
-            if (saved != null) for (int j = 0; j < saved.length(); j++)
-                if (saved.optInt(j) == offsets[i]) checks[i].setChecked(true);
-            body.addView(checks[i]);
-        }
-        Button save = button(interpretation == null ? "保存日程" : "确认并保存", NativeButtons.Role.PRIMARY);
+        footer.removeAllViews();
+        Button back = NativeButtons.make(getContext(), "返回", NativeButtons.Role.TEXT);
+        back.setOnClickListener(v -> actions.back());
+        footer.addView(back, new LayoutParams(-2, dp(48)));
+        Button save = NativeButtons.make(getContext(), interpretation == null ? "保存日程" : "确认并保存", NativeButtons.Role.PRIMARY);
+        LayoutParams saveSlot = new LayoutParams(0, dp(48), 1);
+        saveSlot.leftMargin = dp(8);
+        footer.addView(save, saveSlot);
+        footer.setVisibility(VISIBLE);
         if (finalReview != null) {
             save.setEnabled(false);
             finalReview.setOnCheckedChangeListener((button, checked) -> save.setEnabled(checked));
         }
         save.setOnClickListener(v -> {
-            if (title.getText().toString().trim().isEmpty() || !end.isAfter(start)) {
-                title.setError("请填写标题，并确认结束时间晚于开始时间");
+            if (title.getText().toString().trim().isEmpty()) {
+                title.setError("请填写日程标题");
+                title.requestFocus();
+                return;
+            }
+            if (!end.isAfter(start)) {
+                endLabel.setError("结束时间必须晚于开始时间");
+                android.widget.Toast.makeText(getContext(), "结束时间必须晚于开始时间", android.widget.Toast.LENGTH_SHORT).show();
                 return;
             }
             try {
@@ -494,14 +591,16 @@ final class NativeEventScreen extends ScrollView {
                 payload.put("event_type", VALUES[type.getSelectedItemPosition()]);
                 ZoneId zone;
                 try {zone = ZoneId.of(zoneField.getText().toString().trim());}
-                catch (java.time.DateTimeException error) {zoneField.setError("请输入有效时区"); return;}
+                catch (java.time.DateTimeException error) {showFieldError(details, zoneField, "请输入有效时区"); return;}
                 ZonedDateTime localStart = start.toLocalDateTime().atZone(zone);
                 ZonedDateTime localEnd = end.toLocalDateTime().atZone(zone);
                 JSONArray repeat = new JSONArray();
                 if (repeatTask.isChecked()) {
                     for (int i = 0; i < weekdays.length; i++) if (weekdays[i].isChecked()) repeat.put(i);
                     if (repeat.length() == 0 || !localStart.toLocalDate().equals(localEnd.toLocalDate())) {
-                        repeatTask.setError("请选择星期，重复任务的起止必须在同一天"); return;
+                        if (details.getVisibility() != VISIBLE) ((View) details.getTag()).performClick();
+                        repeatTask.setError("请选择星期，重复任务的起止必须在同一天");
+                        return;
                     }
                 }
                 payload.put("start_at", localStart.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
@@ -513,7 +612,10 @@ final class NativeEventScreen extends ScrollView {
                 payload.put("skip_weekends", !repeatTask.isChecked() && skipWeekend.isChecked());
                 String roomNumber = room.getText().toString().trim();
                 String meetingUrl = meeting.getText().toString().trim();
-                if (!meetingUrl.isEmpty() && !isWebUrl(meetingUrl)) {meeting.setError("请输入有效的 HTTP 或 HTTPS 链接"); return;}
+                if (!meetingUrl.isEmpty() && !isWebUrl(meetingUrl)) {
+                    showFieldError(details, meeting, "请输入有效的 HTTP 或 HTTPS 链接");
+                    return;
+                }
                 payload.put("room_number", roomNumber.isEmpty() ? JSONObject.NULL : roomNumber);
                 payload.put("meeting_url", meetingUrl.isEmpty() ? JSONObject.NULL : meetingUrl);
                 payload.put("location_url", map.getText().toString().trim().isEmpty() ? JSONObject.NULL : map.getText().toString().trim());
@@ -525,7 +627,8 @@ final class NativeEventScreen extends ScrollView {
                     android.net.Uri uri = android.net.Uri.parse(url);
                     if (links.length() >= 20 || uri.getHost() == null ||
                             (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme())) || uri.getUserInfo() != null) {
-                        references.setError("请输入最多 20 条有效的 HTTP 或 HTTPS 链接"); return;
+                        showFieldError(details, references, "请输入最多 20 条有效的 HTTP 或 HTTPS 链接");
+                        return;
                     }
                     links.put(new JSONObject().put("title", parts.length == 2 ? parts[0].trim() : "").put("url", url));
                 }
@@ -538,13 +641,50 @@ final class NativeEventScreen extends ScrollView {
                     payload.put("source_idea_id", sourceIdea.getString("id"));
                 }
                 JSONArray choices = new JSONArray();
-                for (int i = 0; i < checks.length; i++) if (checks[i].isChecked()) choices.put(offsets[i]);
+                for (int i = 0; i < reminders.length; i++)
+                    if (reminders[i]) choices.put(ReminderScheduler.OFFSETS_MINUTES[i]);
                 payload.put("reminder_offsets_minutes", choices);
                 actions.save(eventId, payload);
             } catch (Exception error) { title.setError("无法保存日程"); }
         });
-        button("返回", NativeButtons.Role.OUTLINED).setOnClickListener(v -> actions.back());
-        scrollTo(0, 0);
+        body.requestFocus();
+        scroll.scrollTo(0, 0);
+    }
+
+    private boolean[] addReminderChoices(JSONArray saved) {
+        boolean[] checked = new boolean[ReminderScheduler.OFFSETS_MINUTES.length];
+        for (int i = 0; saved != null && i < saved.length(); i++) {
+            int index = java.util.Arrays.binarySearch(ReminderScheduler.OFFSETS_MINUTES, saved.optInt(i, -1));
+            if (index >= 0) checked[index] = true;
+        }
+        int visibleCount = checked[checked.length - 1] ? checked.length : checked.length - 1;
+        String[] labels = java.util.Arrays.copyOf(REMINDER_LABELS, visibleCount);
+        addLabel("系统提醒");
+        Button control = NativeButtons.make(getContext(), reminderSummary(checked), NativeButtons.Role.OUTLINED);
+        control.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        control.setSingleLine(true);
+        control.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        control.setOnClickListener(view -> {
+            boolean[] selection = java.util.Arrays.copyOf(checked, visibleCount);
+            new AlertDialog.Builder(getContext()).setTitle("系统提醒")
+                    .setMultiChoiceItems(labels, selection, (dialog, index, enabled) -> selection[index] = enabled)
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("确定", (dialog, which) -> {
+                        System.arraycopy(selection, 0, checked, 0, selection.length);
+                        control.setText(reminderSummary(checked));
+                    }).show();
+        });
+        body.addView(control, new LayoutParams(-1, -2));
+        reminderControl = control;
+        return checked;
+    }
+
+    private String reminderSummary(boolean[] checked) {
+        java.util.List<String> selected = new java.util.ArrayList<>();
+        for (int i = 0; i < checked.length; i++) if (checked[i]) selected.add(REMINDER_LABELS[i]);
+        if (selected.isEmpty()) return "不提醒  ›";
+        if (selected.size() > 2) return "已选 " + selected.size() + " 项提醒  ›";
+        return String.join("、", selected) + "  ›";
     }
 
     private View interpretationCard() {
@@ -719,7 +859,8 @@ final class NativeEventScreen extends ScrollView {
             delete.setTextColor(Color.rgb(174, 45, 64));
             delete.setOnClickListener(v -> actions.delete(eventId));
         }
-        scrollTo(0, 0);
+        body.requestFocus();
+        scroll.scrollTo(0, 0);
     }
 
     private void addLink(String title, String url) {
@@ -741,14 +882,11 @@ final class NativeEventScreen extends ScrollView {
 
     private void chooseDeadline() {
         ZonedDateTime initial = ZonedDateTime.now(ZONE).plusHours(1);
-        new DatePickerDialog(getContext(), (picker, year, month, day) ->
-                new TimePickerDialog(getContext(), (clock, hour, minute) -> {
-                    ZonedDateTime deadline = ZonedDateTime.of(year, month + 1, day, hour, minute, 0, 0, ZONE);
-                    if (!deadline.isAfter(ZonedDateTime.now(ZONE))) {
-                        android.widget.Toast.makeText(getContext(), "新结束时间必须晚于当前时间", android.widget.Toast.LENGTH_SHORT).show();
-                    } else actions.resolve(eventId, "defer", deadline);
-                }, initial.getHour(), initial.getMinute(), true).show(),
-                initial.getYear(), initial.getMonthValue() - 1, initial.getDayOfMonth()).show();
+        NativeDateTimePicker.show(getContext(), "新结束时间", initial, true, deadline -> {
+            if (!deadline.isAfter(ZonedDateTime.now(ZONE))) {
+                android.widget.Toast.makeText(getContext(), "新结束时间必须晚于当前时间", android.widget.Toast.LENGTH_SHORT).show();
+            } else actions.resolve(eventId, "defer", deadline);
+        });
     }
 
     private void confirm(String title, Runnable action) {

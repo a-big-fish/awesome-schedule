@@ -63,6 +63,8 @@ final class NativeDashboard extends LinearLayout {
     private boolean calendar;
     private LocalDate shownDay;
     private boolean monthShown;
+    private Integer focusMinute;
+    private Integer pendingScroll;
     private float touchX, touchY;
     private boolean swiping, verticalDrag;
     private View currentLine;
@@ -106,6 +108,12 @@ final class NativeDashboard extends LinearLayout {
         render();
     }
 
+    void showSavedEvent(java.time.ZonedDateTime startsAt) {
+        selected = startsAt.toLocalDate();
+        monthView = false;
+        focusMinute = startsAt.getHour() * 60 + startsAt.getMinute();
+    }
+
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + .5f);
     }
@@ -130,7 +138,7 @@ final class NativeDashboard extends LinearLayout {
 
     private void render() {
         boolean sameCalendarPage = calendar && monthView == monthShown && selected.equals(shownDay);
-        int previousOffset = sameCalendarPage ? scroll.getScrollY() : -1;
+        int previousOffset = sameCalendarPage ? (pendingScroll == null ? scroll.getScrollY() : pendingScroll) : -1;
         currentLine = null;
         calendarHeader.removeAllViews();
         calendarHeader.setVisibility(calendar ? VISIBLE : GONE);
@@ -298,6 +306,8 @@ final class NativeDashboard extends LinearLayout {
         TextView today = NativeButtons.make(getContext(), "今天", NativeButtons.Role.TEXT);
         today.setOnClickListener(view -> {
             shownDay = null;
+            monthView = false;
+            focusMinute = minuteOfDay();
             selectDate(LocalDate.now(ZONE));
         });
         options.addView(today, new LayoutParams(-2, -2));
@@ -526,15 +536,26 @@ final class NativeDashboard extends LinearLayout {
             currentLine = now;
         }
         body.addView(axes, new LayoutParams(-1, timelinePosition(1440) + dp(36)));
-        int initialMinute = day.isEmpty() ? 8 * 60 : Math.max(0, day.get(0).startMinute - 30);
-        int offset = previousOffset < 0 ? timelinePosition(initialMinute) - dp(9) : previousOffset;
+        int initialMinute = selected.equals(LocalDate.now(ZONE)) ? minuteOfDay()
+                : day.isEmpty() ? 8 * 60 : day.get(0).startMinute;
+        int offset = previousOffset >= 0 && focusMinute == null ? previousOffset
+                : Math.max(0, timelinePosition(focusMinute == null ? initialMinute : focusMinute) - dp(42));
+        focusMinute = null;
         restoreScroll(offset);
     }
 
     private void restoreScroll(int offset) {
         View firstChild = body.getChildAt(0);
-        scroll.post(() -> {
-            if (body.getChildAt(0) == firstChild) scroll.scrollTo(0, offset);
+        pendingScroll = offset;
+        scroll.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override public void onGlobalLayout() {
+                if (body.getChildAt(0) == firstChild && !scroll.isShown()) return;
+                scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                if (body.getChildAt(0) == firstChild) {
+                    scroll.scrollTo(0, offset);
+                    pendingScroll = null;
+                }
+            }
         });
     }
 

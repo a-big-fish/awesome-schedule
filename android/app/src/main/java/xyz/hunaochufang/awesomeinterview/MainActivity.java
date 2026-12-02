@@ -836,7 +836,7 @@ public final class MainActivity extends Activity {
             eventScreen.showNew();
             showEventScreen();
             if ("event-reminders".equals(screen))
-                eventScreen.post(() -> eventScreen.scrollTo(0, eventScreen.getChildAt(0).getHeight()));
+                eventScreen.post(eventScreen::openReminderChoices);
             return true;
         }
         if (!"export".equals(screen) && !"export-page2".equals(screen) &&
@@ -1250,8 +1250,8 @@ public final class MainActivity extends Activity {
                 showEventFromSnapshot(occurrenceId);
             } else {
                 JSONObject event = command.optJSONObject("event");
-                if (event != null) dashboard.selectDate(OffsetDateTime.parse(event.optString("start_at"))
-                        .atZoneSameInstant(CalendarProjection.DISPLAY_ZONE).toLocalDate());
+                if (event != null) dashboard.showSavedEvent(OffsetDateTime.parse(event.optString("start_at"))
+                        .atZoneSameInstant(CalendarProjection.DISPLAY_ZONE));
                 activeTab = 1;
                 updateNavigation();
                 showNative(true);
@@ -1390,6 +1390,9 @@ public final class MainActivity extends Activity {
                     } catch (org.json.JSONException ignored) { }
                     NativeOutbox.fail(next, sent, status, reason);
                     persistNative(next);
+                    JSONObject failedCommand = sent.getJSONObject("command");
+                    if ("events".equals(sent.optString("kind")) && failedCommand.has("event"))
+                        runOnUiThread(() -> showCalendarSaveFailure(owner, sent));
                     continue;
                 }
                 int attempts = sent.optInt("attempts") + 1;
@@ -1478,6 +1481,29 @@ public final class MainActivity extends Activity {
                         }
                     }).show());
         }
+        dialog.show();
+    }
+
+    private void showCalendarSaveFailure(String owner, JSONObject operation) {
+        JSONObject snapshot = currentSnapshot;
+        if (isFinishing() || isDestroyed() || !hasWindowFocus() || activeTab != 1
+                || snapshot == null || !owner.equals(snapshot.optString("user_id"))) return;
+        JSONObject command = operation.optJSONObject("command");
+        JSONObject draft = command.optJSONObject("event");
+        String id = operation.optString("id");
+        boolean conflict = operation.optInt("status") == 409;
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle(conflict ? "日程时间重叠" : "日程未能同步")
+                .setMessage(draft.optString("title") + "\n" + (conflict ? "该时段已有日程。可以调整时间，或确认重叠后保存。"
+                        : "修改已保留在「待同步修改」中，可以打开草稿修改后重试。"))
+                .setNegativeButton("稍后", null)
+                .setNeutralButton("修改草稿", (view, which) -> {
+                    failedEventOperation = id;
+                    eventScreen.showDraft(draft, "create".equals(command.optString("action"))
+                            ? null : command.optString("event_id"));
+                    showEventScreen();
+                });
+        if (conflict) dialog.setPositiveButton("确认重叠并保存", (view, which) -> changePending(id, false, true));
         dialog.show();
     }
 
