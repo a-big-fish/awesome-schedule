@@ -148,7 +148,7 @@ class ResumeParserService:
         )
         resume_id = str(uuid4())
         with timer.step("save_pdf"), measure_phase("resume_storage_write"):
-            pdf_key = self.file_storage.save_pdf(content, file_name, resume_id)
+            pdf_key = self.file_storage.save_pdf(content, file_name, resume_id, owner_id=owner_id)
         try:
             with timer.step("open_pdf"), measure_phase("pdf_open"):
                 doc = fitz.open(stream=content, filetype="pdf")
@@ -171,7 +171,7 @@ class ResumeParserService:
                     seen_xrefs.add(xref)
                     with timer.step("extract_images"), measure_phase("pdf_images"):
                         image, bgr = self._extract_image(
-                            doc, xref, resume_id, page_number, image_index
+                            doc, xref, resume_id, page_number, image_index, owner_id=owner_id
                         )
                     if image:
                         images.append(image)
@@ -191,7 +191,7 @@ class ResumeParserService:
 
         raw_text = "\n".join(part.strip() for part in text_parts if part and part.strip())
         with timer.step("save_text"), measure_phase("resume_storage_write"):
-            text_key = self.file_storage.save_text(raw_text, resume_id)
+            text_key = self.file_storage.save_text(raw_text, resume_id, owner_id=owner_id)
         with timer.step("select_photo"), measure_phase("photo_select"):
             selection = self.photo_selector.select_one(photo_candidates)
         candidate_photo_id = selection.selected.image_id if selection.selected else None
@@ -239,6 +239,8 @@ class ResumeParserService:
         resume_id: str,
         page_number: int,
         image_index: int,
+        *,
+        owner_id: str | None = None,
     ) -> tuple[ResumeImage | None, np.ndarray | None]:
         try:
             pix = fitz.Pixmap(doc, xref)
@@ -256,7 +258,7 @@ class ResumeParserService:
             bgr = pixmap_to_bgr(pix)
             png_bytes = pix.tobytes("png")
             storage_key = self.file_storage.save_image(
-                png_bytes, resume_id, f"{page_number}-{image_index}"
+                png_bytes, resume_id, f"{page_number}-{image_index}", owner_id=owner_id
             )
             image = ResumeImage(
                 image_id=f"{page_number}-{image_index}",

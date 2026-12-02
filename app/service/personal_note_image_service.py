@@ -7,6 +7,7 @@ from io import BytesIO
 from PIL import Image
 
 from app.core.performance import measure_phase
+from app.core.storage_keys import user_storage_root
 from app.mapper.base_resume_file_storage import ResumeFileStorage
 
 
@@ -16,8 +17,7 @@ _IMAGE_FORMATS = tuple(extension.upper() for extension in _IMAGE_TYPES)
 
 
 def _object_key(owner_id: str, image_name: str) -> str:
-    owner_key = hashlib.sha256(owner_id.encode("utf-8")).hexdigest()
-    return f"schedule_note_images/{owner_key}/{image_name}"
+    return f"{user_storage_root(owner_id)}/schedule-notes/{image_name}"
 
 
 def save_note_image(storage: ResumeFileStorage, owner_id: str, content: bytes) -> str:

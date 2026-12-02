@@ -11,6 +11,8 @@ def review_prefix(pdf_storage_key: str) -> str:
     """Directory holding the resume's saved reviews, named after the resume."""
     directory, _, file_name = pdf_storage_key.rpartition("/")
     stem = file_name.rsplit(".", 1)[0]
+    if stem == "resume":  # users/<hash>/resumes/<id>/resume.pdf
+        return f"{directory}/reviews"
     if directory.rpartition("/")[2] == stem:  # already resumes/<year>/<month>/<id>/<id>.pdf
         return f"{directory}/reviews"
     return f"{directory}/{stem}/reviews"

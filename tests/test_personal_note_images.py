@@ -43,7 +43,8 @@ def test_calendar_note_image_is_private_and_sync_keeps_its_position(tmp_path):
         url = uploaded.json()["url"]
         assert owner.post(upload_url, headers=headers, content=png).json()["url"] == url
         key, = bucket.objects
-        assert key.startswith("schedule_note_images/")
+        assert key.startswith("users/")
+        assert "/schedule-notes/" in key
         assert bucket.objects[key] == (png, {"ContentType": "image/png"})
 
         assert other.get(url, follow_redirects=False).status_code == 303

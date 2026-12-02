@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from app.core.exceptions import ResumeParseError
+from app.core.storage_keys import resume_bundle
 from app.mapper.local_resume_file_storage import LocalResumeFileStorage
 from app.service.resume_parser_service import ResumeParserService
 
@@ -35,7 +36,7 @@ def test_parse_pdf_extracts_text_and_basic_fields(tmp_path):
     assert resume.phone == "13800000000"
     assert resume.email == "zhangsan@example.com"
     assert service.read_pdf(resume.id) == content
-    assert resume.text_path == f"resume_info/{resume.id}.txt"
+    assert resume.text_path == f"{resume_bundle('local', resume.id)}/resume.txt"
     assert service.read_text(resume.id).startswith("Name ZhangSan")
 
 

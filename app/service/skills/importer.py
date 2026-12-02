@@ -9,9 +9,7 @@ import hashlib
 import json
 import re
 import shutil
-import subprocess
 import sys
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -75,7 +73,7 @@ def import_skill(source: Path | str, *, root: Path, vendor: str | None = None,
     """Copy a local skill directory and register it as pending admission."""
     source = Path(source).resolve()
     if not source.is_dir():
-        raise SkillImportError("技能包必须是一个目录（或先用 git/zip 解压）。")
+        raise SkillImportError("技能包必须是一个目录（zip 请先解压）。")
     files = _package_files(source)
     total = sum(path.stat().st_size for path in files)
     if total > MAX_PACKAGE_BYTES:
@@ -153,23 +151,9 @@ def _update_lock(root: Path, record: dict, destination: Path) -> None:
     lock_path.write_text(json.dumps(lock, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def import_from_git(url: str, *, root: Path, ref: str | None = None, vendor: str | None = None) -> dict:
-    with tempfile.TemporaryDirectory() as temp:
-        target = Path(temp) / "skill"
-        command = ["git", "clone", "--depth", "1"]
-        if ref:
-            command += ["--branch", ref]
-        command += [url, str(target)]
-        try:
-            subprocess.run(command, check=True, capture_output=True, timeout=300)
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise SkillImportError(f"无法拉取技能包：{exc}") from exc
-        return import_skill(target, root=root, vendor=vendor, revision=ref)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Import a resume-review skill package.")
-    parser.add_argument("source", help="本地目录或 git URL")
+    parser.add_argument("source", help="解压后的技能包目录")
     parser.add_argument("--vendor")
     parser.add_argument("--revision")
     parser.add_argument("--root", default=str(Path(__file__).resolve().parents[3] / "skills"))
@@ -177,10 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = Path(args.root)
     try:
-        if args.source.startswith(("http://", "https://", "git@")):
-            record = import_from_git(args.source, root=root, ref=args.revision, vendor=args.vendor)
-        else:
-            record = import_skill(args.source, root=root, vendor=args.vendor, revision=args.revision)
+        record = import_skill(args.source, root=root, vendor=args.vendor, revision=args.revision)
     except SkillImportError as exc:
         print(f"导入失败：{exc}", file=sys.stderr)
         return 1

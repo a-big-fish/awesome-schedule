@@ -5,7 +5,8 @@ class ResumeFileStorage(ABC):
     """Storage boundary for resume files and parsed resume artifacts."""
 
     @abstractmethod
-    def save_pdf(self, content: bytes, file_name: str, resume_id: str) -> str:
+    def save_pdf(self, content: bytes, file_name: str, resume_id: str,
+                 *, owner_id: str | None = None) -> str:
         """Store a resume PDF and return its storage key."""
         raise NotImplementedError
 
@@ -15,7 +16,8 @@ class ResumeFileStorage(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def save_image(self, content: bytes, resume_id: str, image_id: str) -> str:
+    def save_image(self, content: bytes, resume_id: str, image_id: str,
+                   *, owner_id: str | None = None) -> str:
         """Store an extracted resume image and return its storage key."""
         raise NotImplementedError
 
@@ -25,7 +27,7 @@ class ResumeFileStorage(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def save_text(self, content: str, resume_id: str) -> str:
+    def save_text(self, content: str, resume_id: str, *, owner_id: str | None = None) -> str:
         """Store parsed resume text and return its storage key."""
         raise NotImplementedError
 

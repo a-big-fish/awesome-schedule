@@ -8,6 +8,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 
 from app.core.config import Settings
+from app.core.storage_keys import resume_bundle
 from app.mapper.base_resume_file_storage import ResumeFileStorage
 from interviewschedule.utils.time_utils import now as default_now
 
@@ -60,34 +61,31 @@ class S3CompatibleResumeFileStorage(ResumeFileStorage):
         if ensure_bucket:
             self._ensure_bucket()
 
-    def save_pdf(self, content: bytes, file_name: str, resume_id: str) -> str:
+    def save_pdf(self, content: bytes, file_name: str, resume_id: str,
+                 *, owner_id: str | None = None) -> str:
         suffix = Path(file_name).suffix.lower() or ".pdf"
-        storage_key = self._storage_key("resumes", resume_id, f"{resume_id}{suffix}")
+        storage_key = (f"{resume_bundle(owner_id, resume_id)}/resume{suffix}" if owner_id
+                       else self._storage_key("resumes", resume_id, f"{resume_id}{suffix}"))
         self._upload(content, storage_key, "application/pdf")
         return storage_key
 
     def read_pdf(self, storage_key: str) -> bytes:
         return self._read(storage_key)
 
-    def save_image(self, content: bytes, resume_id: str, image_id: str) -> str:
-        storage_key = self._storage_key(
-            "resume_images",
-            resume_id,
-            f"{image_id}.png",
-            nested_resume_id=True,
-        )
+    def save_image(self, content: bytes, resume_id: str, image_id: str,
+                   *, owner_id: str | None = None) -> str:
+        storage_key = (f"{resume_bundle(owner_id, resume_id)}/images/{image_id}.png" if owner_id
+                       else self._storage_key("resume_images", resume_id, f"{image_id}.png",
+                                              nested_resume_id=True))
         self._upload(content, storage_key, "image/png")
         return storage_key
 
     def read_image(self, storage_key: str) -> bytes:
         return self._read(storage_key)
 
-    def save_text(self, content: str, resume_id: str) -> str:
-        storage_key = self._storage_key(
-            "resume_info",
-            resume_id,
-            f"{resume_id}.txt",
-        )
+    def save_text(self, content: str, resume_id: str, *, owner_id: str | None = None) -> str:
+        storage_key = (f"{resume_bundle(owner_id, resume_id)}/resume.txt" if owner_id
+                       else self._storage_key("resume_info", resume_id, f"{resume_id}.txt"))
         self._upload(content.encode("utf-8"), storage_key, "text/plain")
         return storage_key
 

@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 
 from app.core.performance import timed_postgres_connect
 from app.core.config import Settings
+from app.core.storage_keys import resume_bundle
 from app.core.postgres import ensure_postgres_database
 from app.mapper.base_resume_file_storage import ResumeFileStorage
 
@@ -50,25 +51,30 @@ class PostgresResumeFileStorage(ResumeFileStorage):
                 )
             connection.commit()
 
-    def save_pdf(self, content: bytes, file_name: str, resume_id: str) -> str:
+    def save_pdf(self, content: bytes, file_name: str, resume_id: str,
+                 *, owner_id: str | None = None) -> str:
         suffix = self._suffix(file_name)
-        storage_key = f"resumes/{resume_id}{suffix}"
+        storage_key = (f"{resume_bundle(owner_id, resume_id)}/resume{suffix}" if owner_id
+                       else f"resumes/{resume_id}{suffix}")
         self._save(storage_key, resume_id, "application/pdf", content)
         return storage_key
 
     def read_pdf(self, storage_key: str) -> bytes:
         return self._read(storage_key, "application/pdf")
 
-    def save_image(self, content: bytes, resume_id: str, image_id: str) -> str:
-        storage_key = f"resume_images/{resume_id}/{image_id}.png"
+    def save_image(self, content: bytes, resume_id: str, image_id: str,
+                   *, owner_id: str | None = None) -> str:
+        storage_key = (f"{resume_bundle(owner_id, resume_id)}/images/{image_id}.png" if owner_id
+                       else f"resume_images/{resume_id}/{image_id}.png")
         self._save(storage_key, resume_id, "image/png", content)
         return storage_key
 
     def read_image(self, storage_key: str) -> bytes:
         return self._read(storage_key, "image/png")
 
-    def save_text(self, content: str, resume_id: str) -> str:
-        storage_key = f"resume_info/{resume_id}.txt"
+    def save_text(self, content: str, resume_id: str, *, owner_id: str | None = None) -> str:
+        storage_key = (f"{resume_bundle(owner_id, resume_id)}/resume.txt" if owner_id
+                       else f"resume_info/{resume_id}.txt")
         self._save(storage_key, resume_id, "text/plain", content.encode("utf-8"))
         return storage_key
 

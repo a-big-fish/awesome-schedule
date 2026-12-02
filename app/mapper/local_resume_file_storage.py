@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from app.core.storage_keys import resume_bundle
 from app.mapper.base_resume_file_storage import ResumeFileStorage
 
 
@@ -13,25 +14,30 @@ class LocalResumeFileStorage(ResumeFileStorage):
         self.image_dir = self.root_path / "resume_images"
         self.text_dir = self.root_path / "resume_info"
 
-    def save_pdf(self, content: bytes, file_name: str, resume_id: str) -> str:
+    def save_pdf(self, content: bytes, file_name: str, resume_id: str,
+                 *, owner_id: str | None = None) -> str:
         suffix = Path(file_name).suffix.lower() or ".pdf"
-        path = self.pdf_dir / f"{resume_id}{suffix}"
+        path = (self.root_path / resume_bundle(owner_id, resume_id) / f"resume{suffix}" if owner_id
+                else self.pdf_dir / f"{resume_id}{suffix}")
         self._write(path, content)
         return self._storage_key(path)
 
     def read_pdf(self, storage_key: str) -> bytes:
         return self._read(storage_key)
 
-    def save_image(self, content: bytes, resume_id: str, image_id: str) -> str:
-        path = self.image_dir / resume_id / f"{image_id}.png"
+    def save_image(self, content: bytes, resume_id: str, image_id: str,
+                   *, owner_id: str | None = None) -> str:
+        path = (self.root_path / resume_bundle(owner_id, resume_id) / "images" / f"{image_id}.png"
+                if owner_id else self.image_dir / resume_id / f"{image_id}.png")
         self._write(path, content)
         return self._storage_key(path)
 
     def read_image(self, storage_key: str) -> bytes:
         return self._read(storage_key)
 
-    def save_text(self, content: str, resume_id: str) -> str:
-        path = self.text_dir / f"{resume_id}.txt"
+    def save_text(self, content: str, resume_id: str, *, owner_id: str | None = None) -> str:
+        path = (self.root_path / resume_bundle(owner_id, resume_id) / "resume.txt" if owner_id
+                else self.text_dir / f"{resume_id}.txt")
         self._write(path, content.encode("utf-8"))
         return self._storage_key(path)
 
