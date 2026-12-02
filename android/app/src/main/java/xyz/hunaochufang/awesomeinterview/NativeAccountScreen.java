@@ -38,6 +38,8 @@ final class NativeAccountScreen {
     private NativeAppUpdate update;
     private View versionBadge;
     private TextView updateStatus;
+    private TextView updateBytes;
+    private android.widget.ProgressBar updateProgress;
     private Button checkUpdate;
     private Button installUpdate;
 
@@ -182,6 +184,13 @@ final class NativeAccountScreen {
                 "\n服务端 " + BuildConfig.SERVER_ORIGIN);
         updateStatus = addCaption(versionCard, "");
         updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        updateProgress = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        updateProgress.setMax(100);
+        updateProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff007a7f));
+        updateProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffdce9ec));
+        updateProgress.setContentDescription("安装包下载进度");
+        versionCard.addView(updateProgress, new LinearLayout.LayoutParams(-1, dp(10)));
+        updateBytes = addCaption(versionCard, "");
         checkUpdate = NativeButtons.make(activity, "检查更新", NativeButtons.Role.OUTLINED);
         checkUpdate.setOnClickListener(view -> { if (update != null) update.check(true); });
         versionCard.addView(checkUpdate, new LinearLayout.LayoutParams(-1, dp(48)));
@@ -200,12 +209,22 @@ final class NativeAccountScreen {
         boolean available = update != null && update.available();
         String status = update == null ? "" : update.status();
         versionBadge.setVisibility(available ? View.VISIBLE : View.GONE);
-        updateStatus.setText(status);
+        if (!status.contentEquals(updateStatus.getText())) updateStatus.setText(status);
         updateStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+        NativeAppUpdate.DownloadProgress progress = update == null ? null : update.progress();
+        updateProgress.setVisibility(progress == null ? View.GONE : View.VISIBLE);
+        updateBytes.setVisibility(progress == null ? View.GONE : View.VISIBLE);
+        if (progress != null) {
+            updateProgress.setProgress(progress.percent());
+            updateBytes.setText(String.format(java.util.Locale.ROOT, "%d%% · %.1f / %.1f MB", progress.percent(),
+                    progress.received() / 1_000_000.0, progress.total() / 1_000_000.0));
+        }
         checkUpdate.setEnabled(update != null && !update.busy());
         installUpdate.setVisibility(available ? View.VISIBLE : View.GONE);
         installUpdate.setEnabled(available && !update.busy());
-        installUpdate.setText(available && update.readyToInstall() ? "安装更新" : "下载并安装");
+        String action = available && update.readyToInstall() ? "安装更新"
+                : progress != null && !update.busy() ? "继续下载" : "下载并安装";
+        if (!action.contentEquals(installUpdate.getText())) installUpdate.setText(action);
     }
 
     static View updateBadge(Activity activity) {

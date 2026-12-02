@@ -2,6 +2,7 @@ package xyz.hunaochufang.awesomeinterview;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -22,18 +23,23 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 
 /** The public update feed is independent of account and schedule requests. */
 final class NativeAppUpdate {
     static final int INSTALL_PERMISSION_REQUEST = 29;
     private static final long MAX_APK_BYTES = 512L * 1024 * 1024;
     private static final int MAX_FEED_BYTES = 32 * 1024;
+    private static final Object DOWNLOAD_LOCK = new Object();
     private final Activity activity;
     private final Runnable render;
+    private final BooleanSupplier updateScreenVisible;
+    private final SharedPreferences tasks;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private Release latest;
     private File ready;
@@ -42,20 +48,51 @@ final class NativeAppUpdate {
     private boolean downloading;
     private boolean waitingForPermission;
     private boolean foreground;
-    private boolean closed;
+    private volatile boolean closed;
+    private boolean restorePending = true;
+    private DownloadProgress progress;
 
-    NativeAppUpdate(Activity activity, Runnable render) {
+    record DownloadProgress(long received, long total) {
+        int percent() { return (int) (received * 100 / total); }
+    }
+
+    NativeAppUpdate(Activity activity, Runnable render, BooleanSupplier updateScreenVisible) {
         this.activity = activity;
         this.render = render;
+        this.updateScreenVisible = updateScreenVisible;
+        tasks = activity.getSharedPreferences("android-update", Activity.MODE_PRIVATE);
+        String pending = tasks.getString("release", "");
+        if (!pending.isEmpty()) {
+            try {
+                Release release = new Release(new JSONObject(pending));
+                if (release.versionCode > BuildConfig.VERSION_CODE) {
+                    latest = release;
+                    long bytes = partial(release).length();
+                    if (bytes > 0 && bytes <= release.size) progress = new DownloadProgress(bytes, release.size);
+                    status = "正在恢复更新任务…";
+                } else {
+                    tasks.edit().remove("release").apply();
+                }
+            } catch (Exception error) {
+                tasks.edit().remove("release").apply();
+            }
+        }
     }
 
     boolean available() { return latest != null; }
     boolean busy() { return checking || downloading || waitingForPermission; }
     String status() { return status; }
+    DownloadProgress progress() { return progress; }
     boolean readyToInstall() { return ready != null && ready.isFile(); }
 
     void check(boolean manual) {
         if (closed || busy()) return;
+        boolean resume = restorePending && !manual && latest != null;
+        restorePending = false;
+        if (resume) {
+            startDownload(latest, false);
+            return;
+        }
         checking = true;
         if (manual || latest == null) setStatus("正在检查更新…");
         else render.run();
@@ -64,9 +101,14 @@ final class NativeAppUpdate {
                 Release release = fetchRelease();
                 post(() -> {
                     checking = false;
-                    if (release == null || latest == null || !release.sha256.equals(latest.sha256)) ready = null;
+                    if (release == null || latest == null || !release.sha256.equals(latest.sha256)) {
+                        ready = null;
+                        progress = null;
+                        tasks.edit().remove("release").apply();
+                    }
                     latest = release != null && release.versionCode > BuildConfig.VERSION_CODE ? release : null;
-                    setStatus(latest != null ? String.format(Locale.ROOT, "发现新版本 %s · %.1f MB",
+                    setStatus(progress != null ? "下载已暂停，可继续下载。" : readyToInstall() ? "更新已下载，可以安装。"
+                            : latest != null ? String.format(Locale.ROOT, "发现新版本 %s · %.1f MB",
                             latest.versionName, latest.size / 1_000_000.0)
                             : release == null ? "更新源暂无可用版本" : "当前已是最新版本");
                 });
@@ -99,23 +141,40 @@ final class NativeAppUpdate {
             openInstaller(ready);
             return;
         }
-        Release release = latest;
+        startDownload(latest, true);
+    }
+
+    private void startDownload(Release release, boolean openWhenReady) {
         downloading = true;
+        ready = null;
+        if (progress == null) progress = new DownloadProgress(0, release.size);
         setStatus("正在下载更新…");
         worker.execute(() -> {
             try {
-                File file = download(release);
+                File file;
+                synchronized (DOWNLOAD_LOCK) {
+                    if (closed) return;
+                    if (release.minSdk > Build.VERSION.SDK_INT || !release.signer.equals(installedSigner())) {
+                        tasks.edit().remove("release").commit();
+                        throw new UpdateException("当前设备无法安装此版本，请检查更新。");
+                    }
+                    tasks.edit().putString("release", release.json).commit();
+                    file = download(release);
+                }
                 post(() -> {
                     ready = file;
                     downloading = false;
-                    if (foreground) openInstaller(file);
+                    progress = null;
+                    if (openWhenReady && foreground && updateScreenVisible.getAsBoolean()) openInstaller(file);
                     else setStatus("更新已下载，可以安装。");
                 });
             } catch (Exception error) {
                 post(() -> {
                     downloading = false;
+                    long bytes = partial(release).length();
+                    progress = bytes > 0 && bytes <= release.size ? new DownloadProgress(bytes, release.size) : null;
                     setStatus(error instanceof UpdateException ? error.getMessage()
-                            : "更新下载失败，请检查网络和存储空间后重试。");
+                            : progress != null ? "下载已暂停，可继续下载。" : "更新下载失败，请检查网络和存储空间后重试。");
                 });
             }
         });
@@ -176,47 +235,80 @@ final class NativeAppUpdate {
             verifyPackage(apk, release);
             return apk;
         }
-        // A private, unique partial file avoids sharing unverified bytes with the installer.
-        File partial = File.createTempFile("download-", ".apk", directory);
-        HttpURLConnection request = null;
+        File partial = partial(release);
+        File[] obsolete = directory.listFiles((dir, name) -> name.endsWith(".part.apk") && !name.equals(partial.getName()));
+        if (obsolete != null) for (File file : obsolete) file.delete();
         try {
-            request = connect(release.filename);
-            if (request.getResponseCode() != 200) throw new IOException("APK unavailable");
-            long length = request.getContentLengthLong();
-            if (length >= 0 && length != release.size) throw new UpdateException("安装包大小不匹配。");
-            MessageDigest hash = MessageDigest.getInstance("SHA-256");
-            long written = 0;
-            try (InputStream input = request.getInputStream();
-                 OutputStream output = Files.newOutputStream(partial.toPath())) {
-                byte[] buffer = new byte[64 * 1024];
-                int lastProgress = 0;
-                for (int count; (count = input.read(buffer)) >= 0; ) {
-                    if (Thread.currentThread().isInterrupted()) throw new IOException("Download cancelled");
-                    written += count;
-                    if (written > release.size) throw new UpdateException("安装包大小不匹配。");
-                    hash.update(buffer, 0, count);
-                    output.write(buffer, 0, count);
-                    int percent = (int) (written * 100 / release.size);
-                    if (percent - lastProgress >= 5) {
-                        lastProgress = percent;
-                        post(() -> setStatus("正在下载更新 · " + percent + "%"));
-                    }
-                }
-            }
-            if (written != release.size || !hex(hash.digest()).equals(release.sha256)) {
+            if (partial.length() > release.size) Files.delete(partial.toPath());
+            if (partial.length() < release.size) transfer(release, partial);
+            if (closed) throw new IOException("Download stopped");
+            if (partial.length() != release.size) throw new IOException("Incomplete APK response");
+            post(() -> setStatus("正在验证安装包…"));
+            if (!digest(partial).equals(release.sha256)) {
                 throw new UpdateException("安装包校验失败，请重新下载。");
             }
-            post(() -> setStatus("正在验证安装包…"));
             verifyPackage(partial, release);
             Files.move(partial.toPath(), apk.toPath(), StandardCopyOption.REPLACE_EXISTING);
             File[] old = directory.listFiles((dir, name) ->
                     name.matches("[a-f0-9]{64}\\.apk") && !name.equals(apk.getName()));
             if (old != null) for (File file : old) file.delete();
             return apk;
-        } finally {
-            if (request != null) request.disconnect();
+        } catch (UpdateException error) {
             partial.delete();
+            throw error;
         }
+    }
+
+    private File partial(Release release) {
+        return new File(UpdateApkProvider.directory(activity), release.sha256 + ".part.apk");
+    }
+
+    private void transfer(Release release, File partial) throws IOException {
+        long written = partial.length();
+        HttpURLConnection request = connect(release.filename);
+        try {
+            if (written > 0) request.setRequestProperty("Range", "bytes=" + written + "-");
+            int code = request.getResponseCode();
+            if (code == 200) {
+                written = 0;
+            } else if (code != 206 || written == 0 || !("bytes " + written + "-" + (release.size - 1) + "/" + release.size)
+                    .equals(request.getHeaderField("Content-Range"))) {
+                throw new IOException("APK response does not match the requested range");
+            }
+            long length = request.getContentLengthLong();
+            if (length >= 0 && length != release.size - written) throw new UpdateException("安装包大小不匹配。");
+            int lastPercent = showProgress(written, release.size);
+            long lastUpdate = android.os.SystemClock.elapsedRealtime();
+            try (InputStream input = request.getInputStream();
+                 OutputStream output = Files.newOutputStream(partial.toPath(), StandardOpenOption.CREATE,
+                         StandardOpenOption.WRITE, written == 0 ? StandardOpenOption.TRUNCATE_EXISTING : StandardOpenOption.APPEND)) {
+                byte[] buffer = new byte[64 * 1024];
+                while (!closed) {
+                    int count = input.read(buffer);
+                    if (count < 0 || closed) break;
+                    written += count;
+                    if (written > release.size) throw new UpdateException("安装包大小不匹配。");
+                    output.write(buffer, 0, count);
+                    int percent = (int) (written * 100 / release.size);
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (percent > lastPercent && (percent == 100 || now - lastUpdate >= 1250)) {
+                        lastPercent = showProgress(written, release.size);
+                        lastUpdate = now;
+                    }
+                }
+            }
+        } finally {
+            request.disconnect();
+        }
+    }
+
+    private int showProgress(long bytes, long total) {
+        DownloadProgress current = new DownloadProgress(bytes, total);
+        post(() -> {
+            progress = current;
+            render.run();
+        });
+        return current.percent();
     }
 
     private void verifyPackage(File apk, Release release) throws Exception {
@@ -325,8 +417,10 @@ final class NativeAppUpdate {
         final String sha256;
         final String signer;
         final int minSdk;
+        final String json;
 
         Release(JSONObject data) throws Exception {
+            json = data.toString();
             versionCode = data.getLong("version_code");
             versionName = data.getString("version_name");
             filename = data.getString("filename");

@@ -521,6 +521,13 @@ final class NativeEventScreen extends ScrollView {
         summary.setPadding(0, dp(6), 0, 0);
         card.addView(summary);
 
+        String location = NativeWorkspace.value(interpretation, "location_text");
+        if (!location.isEmpty()) {
+            TextView place = text("地点 " + location, 13, false);
+            place.setPadding(0, dp(6), 0, 0);
+            card.addView(place);
+        }
+
         String original = interpretation.optString("source_text", "");
         if (!original.isEmpty()) {
             TextView source = text("原文：" + (original.length() > 80 ? original.substring(0, 80) + "…" : original),

@@ -469,7 +469,8 @@ public final class MainActivity extends Activity {
                 navigation.addView(tab, params);
             }
         }
-        appUpdate = new NativeAppUpdate(this, this::renderAppUpdate);
+        appUpdate = new NativeAppUpdate(this, this::renderAppUpdate,
+                () -> accountScreen.view().getVisibility() == View.VISIBLE);
         renderAppUpdate();
         updateNavigation();
         navigation.setVisibility(View.GONE);
@@ -691,6 +692,29 @@ public final class MainActivity extends Activity {
                 return false;
             } finally {OfflineStore.clear(files);}
         }
+        if ("calendar-now".equals(screen)) {
+            try {
+                var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE);
+                var midnight = now.toLocalDate().atStartOfDay(CalendarProjection.DISPLAY_ZONE);
+                var start = now.minusHours(1).isBefore(midnight) ? midnight : now.minusHours(1);
+                JSONObject event = new JSONObject().put("id", "fixture-in-progress")
+                        .put("title", "正在进行的日程").put("type", "meeting")
+                        .put("start_at", start.toOffsetDateTime().toString())
+                        .put("end_at", midnight.plusDays(1).toOffsetDateTime().toString());
+                JSONObject fixture = new JSONObject().put("events", new JSONArray().put(event));
+                initialHomePending = false;
+                activeTab = 1;
+                updateNavigation();
+                currentSnapshot = fixture;
+                dashboard.setSnapshot(fixture);
+                dashboard.selectDate(now.toLocalDate());
+                showNative(true);
+                return true;
+            } catch (Exception error) {
+                android.util.Log.e("CalendarLayout", "Could not show the active event", error);
+                return false;
+            }
+        }
         if ("calendar-layout".equals(screen)) {
             try {
                 JSONArray events = new JSONArray(readResponse(getAssets().open("android_calendar_layout.json")));
@@ -849,8 +873,11 @@ public final class MainActivity extends Activity {
 
     private void renderAppUpdate() {
         accountScreen.renderUpdate(appUpdate);
-        myUpdateBadge.setVisibility(appUpdate.available() ? View.VISIBLE : View.GONE);
-        updateNavigation();
+        int badgeVisibility = appUpdate.available() ? View.VISIBLE : View.GONE;
+        if (myUpdateBadge.getVisibility() != badgeVisibility) {
+            myUpdateBadge.setVisibility(badgeVisibility);
+            updateNavigation();
+        }
     }
 
     private void selectTab(int index) {

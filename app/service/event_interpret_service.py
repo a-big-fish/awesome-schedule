@@ -26,14 +26,20 @@ _CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四":
               "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
 _PERIODS = ("上午", "早上", "早晨", "凌晨", "中午", "下午", "傍晚", "晚上", "夜里", "今晚", "明晚")
 _PM_PERIODS = {"下午", "傍晚", "晚上", "夜里", "今晚", "明晚"}
+_DAY_NUMBER = r"(?:\d{1,2}|[一二三四五六七八九十两]{1,3})"
+_MONTH_DAY_RE = re.compile(rf"(?<![\d一二三四五六七八九十两])({_DAY_NUMBER})\s*月\s*({_DAY_NUMBER})\s*[日号]?")
+_BARE_DAY_RE = re.compile(
+    rf"(?<![第\d一二三四五六七八九十两])({_DAY_NUMBER})\s*(?:日|号)(?!\s*[楼门口线院站座厅馆房桌车])"
+)
 
 _DATE_PATTERNS = (
     re.compile(r"\d{4}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}\s*[日号]?"),
-    re.compile(r"\d{1,2}\s*月\s*\d{1,2}\s*[日号]?"),
+    _MONTH_DAY_RE,
     re.compile(r"(?<!\d)\d{1,2}\s*/\s*\d{1,2}(?!\d)"),
     re.compile(r"(?:大后天|后天|明天|明日|今天|今日|明晚|今晚)"),
     re.compile(r"(?:这|本|下)?\s*(?:周|星期|礼拜)\s*[一二三四五六日天]"),
     re.compile(r"(?:\d+|[一二三四五六七八九十两]+)\s*天\s*后"),
+    _BARE_DAY_RE,
 )
 _TIME_RE = re.compile(
     r"(?:(上午|早上|早晨|凌晨|中午|下午|傍晚|晚上|夜里|今晚|明晚)\s*)?"
@@ -51,7 +57,21 @@ _RANGE_TIME_RE = re.compile(
     r"(\d{1,2}|[一二三四五六七八九十两]{1,3})\s*(?:点|时)"
 )
 _REMINDER_RE = re.compile(r"提前\s*(半\s*小时|(\d+)\s*(分钟|分|小时|钟头|天))")
-_LOCATION_RE = re.compile(r"(?:地点|地址|位于|(?<![现正])在)\s*[:：]?\s*([^，,。；;\n]+)")
+_LOCATION_RE = re.compile(r"(地点|地址|位于|(?<![现正还存所])在)\s*[:：]?\s*")
+_CLAUSE_END_RE = re.compile(r"[，,。；;\n]")
+_PLACE_RE = re.compile(
+    r"会议室|办公室|教室|报告厅|实验室|工位|园区|写字楼|广场|大厦|中心|总部|公司|学校|大学|酒店|"
+    r"图书馆|餐厅|咖啡馆|地铁站|机场|车站|医院|线上|线下|远程|腾讯会议|飞书会议|"
+    r"(?:[A-Za-z\d一二三四五六七八九十两]+\s*(?:座|楼|层|号楼|号门|号房))|(?:路|街|巷|大道|路口)(?=\S|$)"
+)
+_PLACE_ACTION_RE = re.compile(
+    r"(?:需要|准备|要)(?=\s*(?:开|举行|进行|参加|面试|笔试|上课))|"
+    r"开\s*(?:(?:一场|一个|个|一次)\s*)?会|开(?=\S{1,12}(?:会议|周会|例会))|"
+    r"举行|参加|集合|碰面|面试(?!间|室|中心)|面谈|笔试|上课|写(?:周报|日报|报告)|"
+    r"提交|处理|交(?=材料|作业|简历)|看书"
+)
+_TEMPORAL_LOCATION_RE = re.compile(r"(?:完成|结束|开始|测试|工作|面试).*(?:之前|之后|以前|以后|期间|时|后|前)$")
+_ROOM_ASR_RE = re.compile(r"((?:楼|层)(?:的)?\s*[A-Za-z][A-Za-z0-9-]*\s*)会是(?=\s*开会)")
 _REPEAT_RE = re.compile(r"每\s*(?:周|星期|礼拜)\s*([一二三四五六日天])")
 _RANGE_RE = re.compile(r"到|至|[-—~～]")
 _NEXT_DAY_RE = re.compile(r"次日|第二天|隔天")
@@ -88,6 +108,20 @@ def _next_weekday(today: date, weekday: int) -> date:
     return today + timedelta(days=(weekday - today.weekday()) % 7)
 
 
+def _upcoming_day(today: date, day: int) -> date:
+    if not 1 <= day <= 31:
+        raise ValueError("day of month out of range")
+    month = today.replace(day=1)
+    while True:
+        try:
+            candidate = month.replace(day=day)
+            if candidate >= today:
+                return candidate
+        except ValueError:
+            pass
+        month = (month + timedelta(days=32)).replace(day=1)
+
+
 def _parse_date(text: str, today: date) -> tuple[date | None, list[str]]:
     """Return the resolved date and every matched date phrase."""
     matched: list[str] = []
@@ -100,11 +134,13 @@ def _parse_date(text: str, today: date) -> tuple[date | None, list[str]]:
                 if re.fullmatch(r"\d{4}\s*[-/年]\s*\d{1,2}\s*[-/月]\s*\d{1,2}\s*[日号]?", raw):
                     numbers = re.findall(r"\d+", raw)
                     value = date(int(numbers[0]), int(numbers[1]), int(numbers[2]))
-                elif re.fullmatch(r"\d{1,2}\s*月\s*\d{1,2}\s*[日号]?", raw):
-                    numbers = re.findall(r"\d+", raw)
-                    value = date(today.year, int(numbers[0]), int(numbers[1]))
+                elif pattern is _MONTH_DAY_RE:
+                    month, day = map(_number, match.groups())
+                    value = date(today.year, month, day)
                     if value < today:
                         value = value.replace(year=today.year + 1)
+                elif pattern is _BARE_DAY_RE:
+                    value = _upcoming_day(today, _number(match.group(1)))
                 elif re.fullmatch(r"\d{1,2}\s*/\s*\d{1,2}", raw):
                     month, day = (int(part) for part in raw.split("/"))
                     value = date(today.year, month, day)
@@ -138,6 +174,25 @@ def _parse_date(text: str, today: date) -> tuple[date | None, list[str]]:
             matched.append(raw)
             return value, matched
     return None, matched
+
+
+def _parse_location(text: str) -> tuple[str | None, tuple[int, int] | None]:
+    heads = sorted(_LOCATION_RE.finditer(text), key=lambda match: match.group(1) == "在")
+    for match in heads:
+        prefix = match.group(1)
+        clause = _CLAUSE_END_RE.split(text[match.end():], maxsplit=1)[0]
+        action = _PLACE_ACTION_RE.search(clause)
+        candidate = (clause[:action.start()] if action and action.start() else clause).rstrip(" ，,。；;：:")
+        if not candidate:
+            continue
+        if prefix == "在" and (not _PLACE_RE.search(candidate) or _parse_times(candidate)
+                              or _TEMPORAL_LOCATION_RE.search(candidate)):
+            continue
+        return candidate, (match.start(), match.end() + len(candidate))
+    for token in ("线上", "线下", "远程"):
+        if token in text:
+            return token, None
+    return None, None
 
 
 def _parse_times(text: str) -> list[tuple[int, int, int, str]]:
@@ -177,7 +232,7 @@ def _infer_type(text: str) -> str:
         return "interview"
     if re.search(r"笔试|考试", text):
         return "exam"
-    if re.search(r"开\s*(?:一?个|一场|一次)?\s*会|会议|例会|周会|评审", text):
+    if re.search(r"开\s*(?:一?个|一场|一次|项目|部门|团队)?\s*会|会议|例会|周会|评审", text):
         return "meeting"
     if re.search(r"上课|课程|培训", text):
         return "course"
@@ -266,6 +321,7 @@ class EventInterpretService:
             warnings.insert(0, "结束时间不明确，请确认结束时间")
         return EventDraft.model_validate({
             **draft.model_dump(), "source_text": request.text,
+            "location_text": rules.location_text or draft.location_text,
             "start_at": start_at, "end_at": end_at, "date_only": date_only,
             "missing_fields": pending[:10], "warnings": warnings[:10],
         })
@@ -282,7 +338,11 @@ class EventInterpretService:
         return server_now
 
     def _rules(self, request: EventInterpretRequest, now: datetime, zone: ZoneInfo) -> EventDraft:
-        text = _expand_time_ranges(request.text.strip())
+        text = _ROOM_ASR_RE.sub(r"\1会议室", _expand_time_ranges(request.text.strip()))
+        location_text, location_span = _parse_location(text)
+        if location_span:
+            start, end = location_span
+            text = text[:start] + " " + text[end:]
         today = now.date()
         times = _parse_times(text)
         gap = text[times[0][1]:times[1][0]] if len(times) >= 2 else ""
@@ -299,22 +359,8 @@ class EventInterpretService:
         assumptions: list[str] = []
         warnings: list[str] = []
         missing: list[str] = []
-
-        location_text = None
-        location_match = _LOCATION_RE.search(text)
-        if location_match:
-            candidate = location_match.group(1)
-            candidate = re.split(
-                r"(?:需要|要|准备|安排|举行|进行|开(?!会)|开会|面试|面谈|笔试|上课|培训|招聘)",
-                candidate)[0]
-            location_text = candidate.strip(" ，,。；;：:")
-            if not location_text:
-                location_text = None
-        if not location_text:
-            for token in ("线上", "线下", "远程"):
-                if token in text:
-                    location_text = token
-                    break
+        if parsed_date is not None and date_phrases and _BARE_DAY_RE.fullmatch(date_phrases[0]):
+            assumptions.append(f"只说了几号，已按最近的 {parsed_date.month} 月 {parsed_date.day} 日处理")
 
         reminder_offsets: list[int] = []
         reminder_match = _REMINDER_RE.search(text)
@@ -392,7 +438,7 @@ class EventInterpretService:
             if start_at < now:
                 warnings.append("时间早于当前时间，请确认日期")
 
-        title = self._title(text, date_phrases, times, location_match, reminder_match, repeat_match)
+        title = self._title(text, date_phrases, times, is_range, reminder_match, repeat_match)
         if not title:
             title = {"interview": "面试", "meeting": "会议", "exam": "笔试",
                      "course": "课程", "recruiting": "招聘活动"}.get(type_value, "新日程")
@@ -448,27 +494,31 @@ class EventInterpretService:
 
     @staticmethod
     def _title(text: str, date_phrases: list[str], times: list[tuple[int, int, int, str]],
-               location_match: re.Match | None, reminder_match: re.Match | None,
+               is_range: bool, reminder_match: re.Match | None,
                repeat_match: re.Match | None) -> str:
-        value = text
-        if repeat_match:
-            value = value.replace(repeat_match.group(0), " ")
-        if reminder_match:
-            value = value.replace(reminder_match.group(0), " ")
-        for _, _, _, raw in times:
-            value = value.replace(raw, " ")
+        spans = [(start, end) for start, end, _, _ in times]
+        if is_range:
+            start, end = times[0][1], times[1][0]
+            connectors = list(_RANGE_RE.finditer(text, start, end))
+            if connectors:
+                spans.append(connectors[0].span())
+        for match in (repeat_match, reminder_match):
+            if match:
+                spans.append(match.span())
+        characters = list(text)
+        for start, end in spans:
+            characters[start:end] = " " * (end - start)
+        value = "".join(characters)
         for phrase in sorted(set(date_phrases), key=len, reverse=True):
-            value = value.replace(phrase, " ")
-        if location_match:
-            value = value.replace(location_match.group(0), " ")
-        for token in ("线上", "线下", "远程"):
-            value = value.replace(token, " ")
-        value = re.sub(r"提醒", " ", value)
-        value = re.sub(r"\s*[到至]\s*", " ", value)
+            value = value.replace(phrase, " ", 1)
+        if reminder_match:
+            value = re.sub(r"提醒\s*[。.!！?？]?\s*$", " ", value)
         value = re.sub(r"[，,、；;：:]+", " ", value)
-        value = re.sub(r"^[\s，,。；;：:、和跟与去在参加安排有个一个]+", "", value)
+        value = re.sub(r"^[\s，,。；;：:、]+", "", value)
+        value = re.sub(r"^(?:和|跟|与|去|参加|安排|有一个|有个)\s*", "", value)
         value = re.sub(r"^(?:我\s*)?(?:需要|要|准备|安排)\s*(?:开|举行|进行)\s*(?:一场|一个|个)?\s*(?:会|会议)?\s*[。.!！?？]?\s*$", "", value)
         value = re.sub(r"^(?:开|举行|进行)\s*(?:一场|一个)\s*(?:会|会议)\s*[。.!！?？]?\s*$", "", value)
+        value = re.sub(r"^我\s*(?:需要|要|准备|安排)\s*", "", value)
         value = re.sub(r"[\s，,。；;：:、]+$", "", value)
         value = re.sub(r"\s+", " ", value).strip()
         return value
@@ -484,6 +534,7 @@ class EventInterpretService:
             f"当前时间 {now.isoformat()}，时区 {request.timezone}，"
             f"工作时段 {request.workday_start}-{request.workday_end}。"
             "缺少日期或时间时把 start_at/end_at 设为 null，并写入 missing_fields；不确定的标题、地点、结束时间不要猜，留 null 或空字符串，不要用工作时段或当前时间兜底。"
+            "地点只填写明确的地理位置、建筑、房间或线上渠道。‘在某事之后’等时间条件属于事项内容。"
         )
         messages = [AIInterviewMessage(role="system", content=prompt),
                     AIInterviewMessage(role="user", content=request.text)]

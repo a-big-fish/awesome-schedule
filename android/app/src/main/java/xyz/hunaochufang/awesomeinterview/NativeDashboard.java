@@ -509,6 +509,7 @@ final class NativeDashboard extends LinearLayout {
             ruleLayout.topMargin = dp(hour * 52 + 9);
             axes.addView(rule, ruleLayout);
         }
+        addTimedCards(axes, day);
         if (selected.equals(LocalDate.now(ZONE))) {
             var time = java.time.LocalTime.now(ZONE);
             View now = new View(getContext());
@@ -520,7 +521,6 @@ final class NativeDashboard extends LinearLayout {
             axes.addView(now, position);
             currentLine = now;
         }
-        addTimedCards(axes, day);
         body.addView(axes, new LayoutParams(-1, timelinePosition(1440) + dp(36)));
         int initialMinute = day.isEmpty() ? 8 * 60 : Math.max(0, day.get(0).startMinute - 30);
         int offset = previousOffset < 0 ? timelinePosition(initialMinute) - dp(9) : previousOffset;

@@ -68,6 +68,44 @@ def test_noon_in_spoken_range_is_same_day_and_detects_meeting():
     assert not draft.missing_fields
 
 
+def test_spoken_day_and_room_transcription_keep_time_and_place_separate(monkeypatch):
+    dec_2 = datetime(2026, 12, 2, 10, tzinfo=ZONE)
+    monkeypatch.setattr(EventInterpretService, "_effective_now", staticmethod(lambda request, zone: dec_2))
+    original = "十二号下午二点到四点我需要在示例街科创中心 A座十六楼的 AB会是开会"
+    draft = _draft(original)
+    assert (draft.start_at, draft.end_at) == (dec_2.replace(day=12, hour=14), dec_2.replace(day=12, hour=16))
+    assert draft.location_text == "示例街科创中心 A座十六楼的 AB会议室"
+    assert draft.event_type == "meeting"
+    assert draft.title == "会议"
+    assert draft.source_text == original
+    assert "date" not in draft.missing_fields
+    assert any("12 月 12 日" in note for note in draft.assumptions)
+
+
+def test_spoken_day_skips_past_and_invalid_months(monkeypatch):
+    dec_31 = datetime(2026, 12, 31, 10, tzinfo=ZONE)
+    monkeypatch.setattr(EventInterpretService, "_effective_now", staticmethod(lambda request, zone: dec_31))
+    assert _draft("十二号九点提交报告").start_at == datetime(2027, 1, 12, 9, tzinfo=ZONE)
+    assert _draft("二月三日九点提交报告").start_at == datetime(2027, 2, 3, 9, tzinfo=ZONE)
+    building = _draft("下午三点在十二号楼交材料")
+    assert building.start_at == dec_31.replace(hour=15)
+    assert building.location_text == "十二号楼"
+    assert building.title == "交材料"
+
+
+def test_temporal_zai_clause_is_retained_and_explicit_location_has_priority():
+    temporal = _draft("明天四点在完成测试后提交报告")
+    assert temporal.location_text is None
+    assert temporal.title == "在完成测试后提交报告"
+    spatial = _draft("明天四点在办公室写周报")
+    assert spatial.location_text == "办公室"
+    assert spatial.title == "写周报"
+    explicit = _draft("明天四点在工作结束前提交报告，地点望京")
+    assert explicit.location_text == "望京"
+    assert explicit.title == "在工作结束前提交报告"
+    assert _draft("明天四点到达车站").title == "到达车站"
+
+
 def test_explicit_overnight_and_unconfirmed_end_time():
     explicit = _draft("今晚十一点到明天凌晨一点开会")
     assert (explicit.start_at, explicit.end_at) == (_weekday(0, 23), _weekday(1, 1))
