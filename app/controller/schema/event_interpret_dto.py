@@ -7,9 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
-from app.model.personal_event import PersonalEventType, ReferenceLink, is_full_day_range
-
-_ALLOWED_REMINDERS = {10, 60, 1440}
+from app.model.personal_event import REMINDER_OFFSETS_MINUTES, PersonalEventType, ReferenceLink, is_full_day_range
 
 
 class EventInterpretRequest(BaseModel):
@@ -60,7 +58,7 @@ class EventDraft(BaseModel):
     position: str | None = Field(default=None, max_length=200)
     note: str | None = Field(default=None, max_length=20000)
     priority: int = Field(default=10, ge=1, le=20)
-    reminder_offsets_minutes: list[int] = Field(default_factory=list, max_length=3)
+    reminder_offsets_minutes: list[int] = Field(default_factory=list, max_length=len(REMINDER_OFFSETS_MINUTES))
     repeat_weekdays: list[int] = Field(default_factory=list, max_length=7)
     reference_links: list[ReferenceLink] = Field(default_factory=list, max_length=20)
     source_text: str = Field(min_length=1, max_length=500)
@@ -100,7 +98,7 @@ class EventDraft(BaseModel):
         if self.repeat_weekdays and self.start_at and self.end_at:
             if self.start_at.astimezone(zone).date() != self.end_at.astimezone(zone).date():
                 raise ValueError("重复任务必须使用单日内的起止时间")
-        if any(offset not in _ALLOWED_REMINDERS for offset in self.reminder_offsets_minutes):
+        if any(offset not in REMINDER_OFFSETS_MINUTES for offset in self.reminder_offsets_minutes):
             raise ValueError("提醒只支持 10 分钟、1 小时或 1 天")
         if self.date_only and self.start_at is None:
             raise ValueError("仅日期模式需要开始日期")

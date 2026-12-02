@@ -12,6 +12,7 @@ PersonalEventType = Literal[
     "interview", "exam", "course", "recruiting", "meeting", "personal"
 ]
 DEFAULT_EVENT_PRIORITY = 10
+REMINDER_OFFSETS_MINUTES = frozenset({0, 10, 30, 60, 180, 1440})
 PersonalEventPriority = Annotated[int, Field(strict=True, ge=1, le=20)]
 LegacyEventPriority = Literal["high", "normal", "low"]
 PriorityOrder = Annotated[str, Field(min_length=1, max_length=256, pattern=r"^[0-9a-z]*[1-9a-z]$")]
@@ -146,8 +147,8 @@ class PersonalEvent(BaseModel):
             if local_start.date() != local_end.date():
                 raise ValueError("重复任务的开始和结束时间必须在同一天")
             self.skip_weekends = False
-        allowed_reminders = {10, 60, 1440}
-        if len(self.reminder_offsets_minutes) != len(set(self.reminder_offsets_minutes)) or not set(self.reminder_offsets_minutes) <= allowed_reminders:
+        offsets = set(self.reminder_offsets_minutes)
+        if len(self.reminder_offsets_minutes) != len(offsets) or not offsets <= REMINDER_OFFSETS_MINUTES:
             raise ValueError("提醒时间无效")
         self.reminder_offsets_minutes.sort()
         return self

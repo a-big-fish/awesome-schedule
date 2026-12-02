@@ -4,7 +4,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, ConfigDict
 
-from app.model.personal_event import DEFAULT_EVENT_PRIORITY, LegacyEventPriority, PersonalEventType, PriorityOrder, ReferenceLink
+from app.model.personal_event import (
+    DEFAULT_EVENT_PRIORITY, REMINDER_OFFSETS_MINUTES, LegacyEventPriority, PersonalEventType, PriorityOrder, ReferenceLink,
+)
 
 SyncPriority = Annotated[int, Field(strict=True, ge=1, le=100)]
 
@@ -20,7 +22,7 @@ class CalendarEventInput(BaseModel):
     skip_weekends: bool = False
     workday_only: bool = False
     repeat_weekdays: list[int] = Field(default_factory=list, max_length=7)
-    reminder_offsets_minutes: list[int] = Field(default_factory=list, max_length=3)
+    reminder_offsets_minutes: list[int] = Field(default_factory=list, max_length=len(REMINDER_OFFSETS_MINUTES))
     location_text: str | None = None
     location_url: str | None = None
     note: str | None = Field(default=None, max_length=100000)

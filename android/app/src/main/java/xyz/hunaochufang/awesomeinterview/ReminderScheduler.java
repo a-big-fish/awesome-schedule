@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.List;
 
 final class ReminderScheduler {
+    static final int[] OFFSETS_MINUTES = {0, 10, 30, 60, 180, 1440};
     private static final String IDS = "alarm_ids";
     private static final int DAYS = 30, LIMIT = 500;
 
@@ -97,8 +98,8 @@ final class ReminderScheduler {
         if (!start.isAfter(now) || start.isAfter(until)) return;
         String id = event.getString("id");
         for (int i = 0; i < offsets.length(); i++) {
-            int offset = offsets.optInt(i);
-            if (offset != 10 && offset != 60 && offset != 1440) continue;
+            int offset = offsets.optInt(i, -1);
+            if (java.util.Arrays.binarySearch(OFFSETS_MINUTES, offset) < 0) continue;
             Instant trigger = start.minus(offset, ChronoUnit.MINUTES);
             if (trigger.isAfter(now)) plan.add(new Entry(owner + "/" + id + "/" + offset, id,
                     event.optString("title"), trigger.toEpochMilli()));

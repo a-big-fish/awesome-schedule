@@ -64,6 +64,29 @@ def test_stored_priority_migration_preserves_new_scores():
     assert PersonalEvent.from_storage({**event, "priority": 18, "priority_scale": 20}).priority == 18
 
 
+def test_sync_preserves_mobile_reminder_choices_and_legacy_offset(tmp_path):
+    app, users, _, _, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="reminders@example.com", password_hash=hash_password("password"), email_verified=True)
+    users.create_user(user)
+    operation = uuid4()
+    event_id = str(uuid5(NAMESPACE_URL, f"calendar:{user.id}:{operation}"))
+    offsets = [180, 0, 30, 10, 60, 1440]
+    event = {"title": "多档提醒", "type": "personal", "start_at": "2026-12-08T15:00:00+08:00",
+             "end_at": "2026-12-08T16:00:00+08:00", "reminder_offsets_minutes": offsets}
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = {"X-CSRF-Token": _login(client, user.email, "password")}
+        command = {"action": "create", "event_id": event_id, "event": event}
+        created = client.post(f"/my-schedule/calendar-sync/{operation}", json=command, headers=headers)
+        assert created.status_code == 200, created.text
+        assert created.json()["event"]["reminder_offsets_minutes"] == sorted(offsets)
+        assert client.get("/api/mobile/v1/snapshot").json()["events"][0]["reminder_offsets_minutes"] == sorted(offsets)
+
+        command["action"] = "edit"
+        for invalid in ([0, 0], [15], [-1]):
+            command["event"]["reminder_offsets_minutes"] = invalid
+            assert client.post(f"/my-schedule/calendar-sync/{uuid4()}", json=command, headers=headers).status_code == 422
+
+
 def test_sync_retries_replay_committed_receipt_and_never_resurrect_deleted_event(tmp_path):
     app, users, _, events, *_ = _public_fixture(tmp_path)
     user = AuthUser(email='outbox@example.com', password_hash=hash_password('password'), email_verified=True)
