@@ -135,6 +135,19 @@ def test_review_stream_returns_report_and_saves_it():
     assert any(event["type"] == "saved" and event["review_id"] == "review-1" for event in events)
 
 
+def test_review_pane_is_rendered_on_the_assistant_page(tmp_path):
+    app, users, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="review-pane@example.com", password_hash=hash_password("review-password"),
+                    email_verified=True)
+    users.create_user(user)
+    with TestClient(app, base_url="https://testserver") as client:
+        _login(client, user.email, "review-password")
+        page = client.get("/my-schedule/interviews").text
+        for marker in ('data-assistant-mode="audit"', "data-audit-form", "开始审阅",
+                       "只出审阅意见", "启用简历 Skill", "参考面经"):
+            assert marker in page
+
+
 def test_review_route_requires_a_resume(tmp_path):
     app, users, *_ = _public_fixture(tmp_path)
     user = AuthUser(email="review@example.com", password_hash=hash_password("review-password"),

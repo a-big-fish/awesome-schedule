@@ -275,10 +275,10 @@
     const reviewHistoryList = find('[data-review-history-list]');
     const reviewHistoryStatus = find('[data-review-history-status]');
     let historyLoaded = false;
-    const notices = {practice: '', optimize: ''};
+    const notices = {practice: '', optimize: '', audit: ''};
     let mode = 'practice', version = resume.dataset.resumeVersion || '', request = null;
     let options = {}, history = [], ended = false;
-    let error = {practice: false, optimize: false};
+    let error = {practice: false, optimize: false, audit: false};
     const modelPicker = initModels(find, controls);
 
     function showStatus(text, isError = false, target = mode) {
@@ -296,7 +296,178 @@
       modelPicker.show(mode === 'optimize');
       showStatus(notices[mode], error[mode]);
       if (mode === 'optimize') loadHistory();
+      if (mode === 'audit') loadAuditHistory();
     }
+
+    const auditForm = find('[data-audit-form]');
+    const auditStatus = find('[data-audit-status]');
+    const auditResult = find('[data-audit-result]');
+    const auditSummary = find('[data-audit-summary]');
+    const auditList = find('[data-audit-suggestions]');
+    const auditEmpty = find('[data-audit-empty]');
+    const auditHistory = find('[data-audit-history]');
+    const auditHistoryList = find('[data-audit-history-list]');
+    const auditHistoryStatus = find('[data-audit-history-status]');
+    let auditRequest = null, auditHistoryLoaded = false;
+
+    function auditMessage(text, isError = false) {
+      if (!auditStatus) return;
+      auditStatus.textContent = text;
+      auditStatus.toggleAttribute('data-error', isError);
+    }
+
+    function auditListBlock(title, values) {
+      if (!values || !values.length) return null;
+      const block = element('div', '');
+      block.append(element('strong', title));
+      const list = document.createElement('ul');
+      for (const value of values) list.append(element('li', String(value)));
+      block.append(list);
+      return block;
+    }
+
+    function auditRender(report) {
+      if (!auditSummary || !auditList) return;
+      const summary = report.summary || {};
+      auditSummary.replaceChildren();
+      const verdict = element('h3', summary.verdict || '审阅完成');
+      auditSummary.append(verdict);
+      const highlights = auditListBlock('亮点', summary.highlights);
+      const risks = auditListBlock('风险', summary.risks);
+      if (highlights) auditSummary.append(highlights);
+      if (risks) auditSummary.append(risks);
+      if (summary.coverage && summary.coverage.length) {
+        const statusLabels = {covered: '已覆盖', partial: '部分覆盖', missing: '缺失'};
+        const sourceLabels = {jd: 'JD', own_experience: '我的面经', plaza: '广场面经'};
+        const block = element('div', '');
+        block.append(element('strong', '覆盖检查'));
+        const list = document.createElement('ul');
+        for (const item of summary.coverage) {
+          const source = sourceLabels[item.source] || item.source || '';
+          const text = `${item.requirement} · ${statusLabels[item.status] || item.status}${source ? ` · ${source}` : ''}`
+            + (item.evidence ? ` · ${item.evidence}` : '');
+          list.append(element('li', text));
+        }
+        block.append(list);
+        auditSummary.append(block);
+      }
+      auditList.replaceChildren();
+      const severityLabels = {high: '高', medium: '中', low: '低'};
+      const sourceLabels = {skill: 'Skill', jd: 'JD', own_experience: '我的面经', plaza: '广场面经', review: '综合'};
+      for (const item of report.suggestions || []) {
+        const row = element('li', '');
+        row.className = 'resume-audit-item';
+        row.dataset.severity = item.severity || 'medium';
+        const meta = element('p', `${severityLabels[item.severity] || '中'} · 第 ${item.page || '?'} 页 · ${sourceLabels[item.source] || item.source || ''}`);
+        meta.className = 'resume-audit-meta';
+        row.append(meta, element('strong', item.issue || ''));
+        if (item.original) {
+          const original = element('blockquote', item.original);
+          original.className = 'resume-audit-original';
+          row.append(original);
+        }
+        if (item.advice) {
+          const advice = element('p', item.advice);
+          advice.className = 'resume-audit-advice';
+          row.append(advice);
+        }
+        auditList.append(row);
+      }
+      auditEmpty.hidden = (report.suggestions || []).length > 0;
+      auditResult.hidden = false;
+    }
+
+    async function loadAuditHistory() {
+      if (auditHistoryLoaded || !auditHistory) return;
+      auditHistoryLoaded = true;
+      try {
+        const response = await fetch(assistantUrl + '/reviews', {
+          cache: 'no-store', credentials: 'same-origin', headers: {Accept: 'application/json', ...csrfHeader()},
+        });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) throw Error('无法加载审阅历史。');
+        const items = (data.reviews || []).filter(record => record.kind === 'review').slice(0, 10).map(record => {
+          const item = document.createElement('li');
+          const button = element('button',
+            `${formatReviewTime(record.created_at)} · ${record.suggestion_count || 0} 条建议`);
+          button.type = 'button';
+          button.className = 'btn secondary small';
+          button.addEventListener('click', async () => {
+            auditHistoryStatus.textContent = '正在加载记录…';
+            try {
+              const detail = await fetch(`${assistantUrl}/reviews/${encodeURIComponent(record.id)}`, {
+                cache: 'no-store', credentials: 'same-origin',
+                headers: {Accept: 'application/json', ...csrfHeader()},
+              });
+              const document_ = await detail.json().catch(() => null);
+              if (!detail.ok || !document_ || !document_.report) throw Error('无法加载这条审阅记录。');
+              auditRender(document_.report);
+              auditHistoryStatus.textContent = '';
+            } catch (error) {
+              auditHistoryStatus.textContent = error.message;
+            }
+          });
+          item.append(button);
+          return item;
+        });
+        auditHistoryList.replaceChildren(...items);
+        auditHistory.hidden = !items.length;
+        auditHistoryStatus.textContent = items.length ? '' : '完成一次审阅后，记录会保存在这份简历旁边。';
+      } catch (error) {
+        auditHistoryStatus.textContent = error.message;
+      }
+    }
+
+    async function submitAudit(event) {
+      event.preventDefault();
+      if (auditRequest) return;
+      if (!version) {
+        auditMessage('请先上传或同步 PDF 简历。', true);
+        return;
+      }
+      const form = event.target;
+      const value = name => String(form.elements[name]?.value || '').trim();
+      const payload = {
+        version, jd: value('jd'), company: value('company'), role: value('role'),
+        requirements: value('requirements'),
+        use_skill: form.elements.use_skill.checked,
+        use_experiences: form.elements.use_experiences.checked,
+      };
+      const controller = new AbortController();
+      auditRequest = controller;
+      const button = form.querySelector('[type=submit]');
+      if (button) button.disabled = true;
+      auditMessage('正在组装审阅材料…');
+      try {
+        const response = await fetch('/my-schedule/resume/review', {
+          method: 'POST', cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
+          headers: {'Content-Type': 'application/json', Accept: 'text/event-stream', ...csrfHeader()},
+          body: JSON.stringify(payload),
+        });
+        await readEvents(response, event_ => {
+          if (event_.type === 'stage') {
+            const labels = {assembling: '正在组装审阅材料…', reviewing: '正在审阅简历…', refining: '正在复核建议…'};
+            auditMessage(labels[event_.phase] || '正在处理…');
+          }
+          if (event_.type === 'report') {
+            auditRender(event_.report);
+            auditMessage('审阅完成。');
+          }
+          if (event_.type === 'saved') {
+            auditMessage('审阅完成，已保存到历史。');
+            auditHistoryLoaded = false;
+            loadAuditHistory();
+          }
+        });
+      } catch (error) {
+        if (error.name !== 'AbortError') auditMessage(error.message, true);
+      } finally {
+        if (button) button.disabled = false;
+        if (auditRequest === controller) auditRequest = null;
+      }
+    }
+
+    if (auditForm) auditForm.addEventListener('submit', submitAudit);
 
     function formatReviewTime(value) {
       const date = new Date(value);
