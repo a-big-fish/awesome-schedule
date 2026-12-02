@@ -1,6 +1,6 @@
-{
+﻿{
   "captured_at_china": "2026-12-02 17:50:00",
-  "source_commit": "ab12974",
+  "source_commit": "ef9e259",
   "worktree_dirty": false,
   "app_version": "1.4.0-alpha4.302-4d8bc2d.20261202174928",
   "version_code": 1302,
@@ -34,3 +34,4 @@
     "服务端共享 GLM 实际并发限流"
   ]
 }
+

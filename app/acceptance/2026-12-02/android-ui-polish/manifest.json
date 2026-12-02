@@ -1,7 +1,7 @@
-{
+﻿{
   "captured_at_china": "2026-12-02 18:35:00",
-  "source_commit": "cea02f5",
-  "worktree_dirty": true,
+  "source_commit": "ef9e259",
+  "worktree_dirty": false,
   "app_version": "1.4.0-alpha4.307-cea02f5.20261202183145",
   "version_code": 1307,
   "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
@@ -30,3 +30,4 @@
     "真实个人 GLM Key 网络时延"
   ]
 }
+
