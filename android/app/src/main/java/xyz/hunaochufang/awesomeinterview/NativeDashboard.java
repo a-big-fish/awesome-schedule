@@ -59,6 +59,7 @@ final class NativeDashboard extends LinearLayout {
     private final LinearLayout body;
     private final int touchSlop;
     private JSONObject snapshot;
+    private Runnable demoLogin;
     private final java.util.Map<LocalDate, List<CalendarProjection.Segment>> segmentsByDay =
             new java.util.LinkedHashMap<>();
     private LocalDate selected = LocalDate.now(ZONE);
@@ -110,7 +111,16 @@ final class NativeDashboard extends LinearLayout {
     }
 
     void setSnapshot(JSONObject value) {
+        setSnapshot(value, null);
+    }
+
+    void setDemo(JSONObject value, Runnable login) { setSnapshot(value, login); }
+    boolean showingDemo() { return demoLogin != null; }
+    boolean showingCalendar() { return calendar; }
+
+    private void setSnapshot(JSONObject value, Runnable login) {
         snapshot = value;
+        demoLogin = login;
         segmentsByDay.clear();
         render();
     }
@@ -318,6 +328,17 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void renderCalendar(int previousOffset) {
+        if (showingDemo()) {
+            LinearLayout banner = new LinearLayout(getContext());
+            banner.setGravity(Gravity.CENTER_VERTICAL);
+            banner.setPadding(dp(12), 0, dp(4), 0);
+            banner.setBackground(background(PALE, 12, Color.TRANSPARENT));
+            banner.addView(text("示例日程", 13, INK, true), new LayoutParams(0, -2, 1));
+            View login = NativeButtons.make(getContext(), "登录", NativeButtons.Role.TEXT);
+            login.setOnClickListener(view -> { if (demoLogin != null) demoLogin.run(); });
+            banner.addView(login, new LayoutParams(-2, dp(44)));
+            calendarHeader.addView(banner, new LayoutParams(-1, -2));
+        }
         LinearLayout dateRow = new LinearLayout(getContext());
         dateRow.setGravity(Gravity.CENTER_VERTICAL);
         String datePattern = isMonth() ? "yyyy年M月" : "yyyy年M月d日";
@@ -557,19 +578,21 @@ final class NativeDashboard extends LinearLayout {
         StringBuilder message = new StringBuilder(time);
         if (!location.isEmpty()) message.append("\n\n").append(location);
         if (!note.isEmpty()) message.append("\n\n").append(note.length() <= 180 ? note : note.substring(0, 180) + "…");
-        new AlertDialog.Builder(getContext())
+        AlertDialog.Builder dialog = new AlertDialog.Builder(getContext())
                 .setTitle(event.optString("title"))
                 .setMessage(message)
-                .setNegativeButton("关闭", null)
-                .setPositiveButton("完整详情", (dialog, button) -> actions.openEvent(event.optString("id")))
-                .show();
+                .setNegativeButton("关闭", null);
+        if (!showingDemo())
+            dialog.setPositiveButton("完整详情", (view, button) -> actions.openEvent(event.optString("id")));
+        dialog.show();
     }
 
     void showCalendarOptions() {
         long count = items("ideas").stream().filter(item -> item.isNull("arranged_event_id") &&
                 !"abandoned".equals(item.optString("status"))).count();
-        String[] options = {showCompleted ? "隐藏已完成日程" : "显示已完成日程",
-                count == 0 ? "待安排" : "待安排 · " + count};
+        String completed = showCompleted ? "隐藏已完成日程" : "显示已完成日程";
+        String[] options = showingDemo() ? new String[]{completed} :
+                new String[]{completed, count == 0 ? "待安排" : "待安排 · " + count};
         new AlertDialog.Builder(getContext()).setTitle("日历选项")
                 .setItems(options, (dialog, index) -> {
                     if (index == 0) {

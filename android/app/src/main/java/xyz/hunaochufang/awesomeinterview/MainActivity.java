@@ -67,9 +67,11 @@ public final class MainActivity extends Activity {
     private static final int EXPORT_PDF_REQUEST = 15;
     private static final int NATIVE_UPLOAD_REQUEST = 16;
     private static final int VOICE_MIC_REQUEST = 22;
+    private static final int CALENDAR_TAB = 0, ADD_TAB = 1, EXPERIENCES_TAB = 2, ACCOUNT_TAB = 3;
 
     private NativeQuickRecord quickRecord;
     private NativeAccountScreen accountScreen;
+    private FrameLayout content;
     private LinearLayout voiceEntry;
     private NativeVoiceCapture voiceCapture;
     private LocalSpeechRecognizer localSpeech;
@@ -110,13 +112,13 @@ public final class MainActivity extends Activity {
     private int experienceGeneration;
     private String exportExperienceId;
     private int exportGeneration;
-    private final TextView[] tabs = new TextView[5];
+    private final TextView[] tabs = new TextView[4];
     private volatile JSONObject currentSnapshot;
     private volatile String sessionCsrf;
     private volatile String sessionCookie;
     private volatile String sessionOwner;
     private AlertDialog authDialog;
-    private int activeTab = 0;
+    private int activeTab = CALENDAR_TAB;
     private boolean initialHomePending = true;
     private Button retry;
     private String downloadUrl;
@@ -152,7 +154,11 @@ public final class MainActivity extends Activity {
                 if (navigation != null && ((eventScreen != null && eventScreen.getVisibility() == View.VISIBLE)
                         || (experienceHub != null && experienceHub.getVisibility() == View.VISIBLE))) {
                     boolean editing = eventScreen.getVisibility() == View.VISIBLE || experienceHub.isEditing();
-                    navigation.setVisibility(editing && insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
+                    boolean keyboard = insets.isVisible(WindowInsets.Type.ime());
+                    navigation.setVisibility(editing && keyboard ? View.GONE : View.VISIBLE);
+                    if (eventScreen.getVisibility() == View.VISIBLE && eventScreen.editingEventId() == null
+                            && voiceEntry != null && voiceEntry.getParent() == eventScreen.voiceSlot())
+                        eventScreen.voiceSlot().setVisibility(keyboard ? View.GONE : View.VISIBLE);
                 }
             } else {
                 // Before API 30 the decor already fits content inside system bars.
@@ -181,7 +187,10 @@ public final class MainActivity extends Activity {
         brand.setCompoundDrawablesRelative(logo, null, null, null);
         brand.setCompoundDrawablePadding(dp(8));
         brand.setContentDescription(getString(R.string.app_name) + "，返回今天的日视图");
-        brand.setOnClickListener(v -> selectTab(1));
+        brand.setOnClickListener(v -> {
+            selectTab(CALENDAR_TAB);
+            dashboard.showToday();
+        });
         top.addView(brand, new LinearLayout.LayoutParams(0, dp(54), 1));
         android.widget.ImageButton quick = new android.widget.ImageButton(this);
         quick.setImageResource(R.drawable.ic_mic);
@@ -199,12 +208,14 @@ public final class MainActivity extends Activity {
             boolean onCalendar = dashboard.getVisibility() == View.VISIBLE;
             var entries = new java.util.ArrayList<String>();
             if (onCalendar) entries.add("日历选项");
+            if (onCalendar && !dashboard.showingDemo()) entries.add("本周待办");
             entries.addAll(java.util.Arrays.asList("我的面试", "本机与同步", "待同步修改"));
             if (administrator) entries.add("管理员看板");
             String[] options = entries.toArray(new String[0]);
             new AlertDialog.Builder(this).setTitle("更多选项").setItems(options, (dialog, which) -> {
                 switch (options[which]) {
                     case "日历选项" -> dashboard.showCalendarOptions();
+                    case "本周待办" -> showNative(false);
                     case "我的面试" -> workspace.interviews(currentSnapshot, LocalDate.now(CalendarProjection.DISPLAY_ZONE));
                     case "本机与同步" -> showDeviceStatus();
                     case "待同步修改" -> showPendingChanges();
@@ -214,7 +225,7 @@ public final class MainActivity extends Activity {
         });
         top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(top);
-        FrameLayout content = new FrameLayout(this);
+        content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         CookieManager.getInstance().setAcceptCookie(true);
         dashboard = new NativeDashboard(this, new NativeDashboard.Actions() {
@@ -230,7 +241,7 @@ public final class MainActivity extends Activity {
                         .show();
             }
             @Override public void openEvent(String id) {
-                activeTab = 2;
+                activeTab = ADD_TAB;
                 updateNavigation();
                 showEventFromSnapshot(id);
             }
@@ -258,7 +269,7 @@ public final class MainActivity extends Activity {
             @Override public void openResume() {resume.open(() -> pickNativeFile(BASE + "/resume", resume::updated));}
             @Override public void back() {
                 failedEventOperation = null;
-                activeTab = 1;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 showNative(true);
             }
@@ -443,7 +454,7 @@ public final class MainActivity extends Activity {
                         return true;
                     }
                     navigation.setVisibility(View.GONE);
-                    voiceCapture.begin(event.getRawY());
+                    voiceCapture.begin(event.getRawY(), hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
                     syncHandler.removeCallbacks(voiceLevelTick);
                     syncHandler.post(voiceLevelTick);
                     return true;
@@ -474,10 +485,10 @@ public final class MainActivity extends Activity {
         navigation.setPadding(dp(8), dp(5), dp(8), dp(5));
         navigation.setBackgroundColor(Color.WHITE);
         navigation.setElevation(dp(8));
-        String[] labels = {"首页", "日程表", "添加", "面经", "我的"};
-        int[] icons = {R.drawable.nav_home, R.drawable.nav_calendar, R.drawable.nav_add,
+        String[] labels = {"日程表", "添加", "面经", "我的"};
+        int[] icons = {R.drawable.nav_calendar, R.drawable.nav_add,
                 R.drawable.nav_notes, R.drawable.nav_profile};
-        for (int i : new int[]{0, 2, 1, 3, 4}) {
+        for (int i = 0; i < tabs.length; i++) {
             final int index = i;
             TextView tab = new TextView(this);
             tab.setText(labels[i]);
@@ -492,7 +503,7 @@ public final class MainActivity extends Activity {
             tabs[i] = tab;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(58), 1);
             params.setMargins(dp(2), 0, dp(2), 0);
-            if (i == 4) {
+            if (i == ACCOUNT_TAB) {
                 FrameLayout item = new FrameLayout(this);
                 item.addView(tab, new FrameLayout.LayoutParams(-1, -1));
                 myUpdateBadge = NativeAccountScreen.updateBadge(this);
@@ -519,18 +530,14 @@ public final class MainActivity extends Activity {
         String eventId = getIntent().getStringExtra("event_id");
         if (eventId != null) {
             initialHomePending = false;
-            activeTab = 1;
+            activeTab = CALENDAR_TAB;
             pendingEventId = eventId;
             updateNavigation();
         }
         if (BuildConfig.DEBUG && showAcceptanceFixture(getIntent().getStringExtra("acceptance_screen"))) return;
         initialHomePending = false;
-        if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) showAccountScreen();
-        else {
-            if (activeTab == 0) dashboard.showWeek();
-            showNative(true);
-            syncSnapshot(true);
-        }
+        showNative(true);
+        if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) syncSnapshot(true);
     }
 
     private void showNativeAuth(String mode) {
@@ -604,10 +611,12 @@ public final class MainActivity extends Activity {
                         sessionCsrf = null;
                         runOnUiThread(() -> {
                             form.dismiss();
-                            activeTab = 0;
-                            updateNavigation();
-                            dashboard.showWeek();
-                            showNative(true);
+                            if (activeTab != ADD_TAB || eventScreen.getVisibility() != View.VISIBLE) {
+                                activeTab = CALENDAR_TAB;
+                                updateNavigation();
+                                showNative(true);
+                                dashboard.showToday();
+                            }
                             resumePendingNow.set(true);
                             syncSnapshot(true);
                             startBackgroundSync();
@@ -691,7 +700,7 @@ public final class MainActivity extends Activity {
             };
             if (sample != null) {
                 initialHomePending = false;
-                activeTab = 0;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 showNative(false);
                 syncSnapshot(true);
@@ -717,7 +726,7 @@ public final class MainActivity extends Activity {
                 accountScreen.show(currentSnapshot, true);
                 accountScreen.view().setVisibility(View.VISIBLE);
                 navigation.setVisibility(View.VISIBLE);
-                activeTab = 4;
+                activeTab = ACCOUNT_TAB;
                 updateNavigation();
                 return true;
             } catch (Exception error) {
@@ -767,7 +776,7 @@ public final class MainActivity extends Activity {
                         .put("end_at", midnight.plusDays(1).toOffsetDateTime().toString());
                 JSONObject fixture = new JSONObject().put("events", new JSONArray().put(event));
                 initialHomePending = false;
-                activeTab = 1;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 currentSnapshot = fixture;
                 dashboard.setSnapshot(fixture);
@@ -784,7 +793,7 @@ public final class MainActivity extends Activity {
                 JSONArray events = new JSONArray(readResponse(getAssets().open("android_calendar_layout.json")));
                 JSONObject fixture = new JSONObject().put("events", events);
                 initialHomePending = false;
-                activeTab = 1;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 currentSnapshot = fixture;
                 dashboard.setSnapshot(fixture);
@@ -819,7 +828,7 @@ public final class MainActivity extends Activity {
                 fixture.put("profile", new JSONObject().put("workday_start", fixture.getString("workday_start"))
                         .put("workday_end", fixture.getString("workday_end")));
                 initialHomePending = false;
-                activeTab = 1;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 currentSnapshot = fixture;
                 dashboard.setSnapshot(fixture);
@@ -850,7 +859,7 @@ public final class MainActivity extends Activity {
                 currentSnapshot = new JSONObject().put("events", sample);
                 dashboard.setSnapshot(currentSnapshot);
                 initialHomePending = false;
-                activeTab = 1;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 showNative(true);
                 return true;
@@ -861,7 +870,7 @@ public final class MainActivity extends Activity {
         if ("dashboard-home".equals(screen) || "dashboard-calendar".equals(screen) ||
                 "dashboard-next-day".equals(screen)) {
             initialHomePending = false;
-            activeTab = "dashboard-home".equals(screen) ? 0 : 1;
+            activeTab = CALENDAR_TAB;
             updateNavigation();
             try {
                 LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"));
@@ -884,7 +893,7 @@ public final class MainActivity extends Activity {
         }
         if ("event-detail".equals(screen)) {
             initialHomePending = false;
-            activeTab = 2;
+            activeTab = ADD_TAB;
             updateNavigation();
             try {
                 eventScreen.showEvent(new JSONObject("{\"id\":\"acceptance-event\",\"title\":\"示例面试\"," +
@@ -896,7 +905,7 @@ public final class MainActivity extends Activity {
         }
         if ("event".equals(screen) || "event-reminders".equals(screen)) {
             initialHomePending = false;
-            activeTab = 2;
+            activeTab = ADD_TAB;
             updateNavigation();
             eventScreen.showNew();
             showEventScreen();
@@ -911,7 +920,7 @@ public final class MainActivity extends Activity {
             try (InputStream input = getAssets().open("acceptance-export.pdf");
                  OutputStream output = new FileOutputStream(fixture)) { copy(input, output); }
             initialHomePending = false;
-            activeTab = 3;
+            activeTab = EXPERIENCES_TAB;
             updateNavigation();
             dashboard.setVisibility(View.GONE);
             eventScreen.setVisibility(View.GONE);
@@ -958,7 +967,7 @@ public final class MainActivity extends Activity {
             tab.setTypeface(null, active ? Typeface.BOLD : Typeface.NORMAL);
             tab.setContentDescription(tab.getText().toString() +
                     (active ? "，当前页面" : "") +
-                    (i == 4 && appUpdate != null && appUpdate.available() ? "，有新版本" : ""));
+                    (i == ACCOUNT_TAB && appUpdate != null && appUpdate.available() ? "，有新版本" : ""));
         }
     }
 
@@ -976,20 +985,18 @@ public final class MainActivity extends Activity {
         if (exportScreen.getVisibility() == View.VISIBLE) leaveExport();
         activeTab = index;
         updateNavigation();
-        if (index <= 1) {
-            if (index == 0) dashboard.showWeek();
-            else dashboard.showToday();
+        if (index == CALENDAR_TAB) {
             showNative(true);
             syncSnapshot(false);
             return;
         }
-        if (index == 2) {
+        if (index == ADD_TAB) {
             failedEventOperation = null;
             eventScreen.showNew();
             showEventScreen();
             return;
         }
-        if (index == 3) {
+        if (index == EXPERIENCES_TAB) {
             showExperienceHub();
             return;
         }
@@ -1007,11 +1014,16 @@ public final class MainActivity extends Activity {
         exportScreen.setVisibility(View.GONE);
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         dashboard.setVisibility(View.VISIBLE);
+        if (currentSnapshot == null && !hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+            if (!dashboard.showingDemo())
+                dashboard.setDemo(DemoCalendar.snapshot(java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE)),
+                        () -> showNativeAuth("login"));
+        } else if (dashboard.showingDemo()) dashboard.setSnapshot(currentSnapshot);
         dashboard.showCalendar(calendar);
         if (currentSnapshot != null) dashboard.post(() ->
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
         navigation.setVisibility(View.VISIBLE);
-        if (voiceEntry != null) voiceEntry.setVisibility(View.VISIBLE);
+        placeVoiceEntry(content, true);
     }
 
     private void showEventScreen() {
@@ -1026,8 +1038,24 @@ public final class MainActivity extends Activity {
         exportScreen.setVisibility(View.GONE);
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         navigation.setVisibility(View.VISIBLE);
-        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         cancelVoiceInput();
+        FrameLayout voiceSlot = eventScreen.voiceSlot();
+        boolean adding = eventScreen.editingEventId() == null;
+        voiceSlot.setVisibility(adding ? View.VISIBLE : View.GONE);
+        placeVoiceEntry(voiceSlot, adding);
+    }
+
+    private void placeVoiceEntry(FrameLayout parent, boolean visible) {
+        if (voiceEntry.getParent() != parent) {
+            android.view.ViewGroup previous = (android.view.ViewGroup) voiceEntry.getParent();
+            if (previous != null) previous.removeView(voiceEntry);
+            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(-1, dp(56), Gravity.BOTTOM);
+            boolean floating = parent == content;
+            position.setMargins(dp(16), floating ? 0 : dp(6), dp(16), dp(floating ? 12 : 4));
+            parent.addView(voiceEntry, position);
+            voiceEntry.setElevation(dp(floating ? 8 : 0));
+        }
+        voiceEntry.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     private void showEventFromSnapshot(String id) {
@@ -1107,15 +1135,10 @@ public final class MainActivity extends Activity {
     }
 
     private NativeQuickRecord openQuickRecord(String text, String notice) {
-        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
-        if (cookie == null || cookie.isEmpty()) {
-            showLoggedOutAccount();
-            return null;
-        }
         if (quickRecord != null) quickRecord.dismissNow();
         quickRecord = new NativeQuickRecord(this, this::interpretText, false);
         quickRecord.setManualEntry(note -> {
-            activeTab = 2;
+            activeTab = ADD_TAB;
             updateNavigation();
             eventScreen.showNew(note);
             showEventScreen();
@@ -1125,7 +1148,7 @@ public final class MainActivity extends Activity {
     }
 
     private void recordCaptureResult(String node, String metric, long started, int status, String cookie, String trace) {
-        if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
+        if (!hasSessionCookie(cookie) || !cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
         performance.record(node, metric, started, status, trace);
         performance.flush(cookie, sessionCsrf);
     }
@@ -1138,17 +1161,15 @@ public final class MainActivity extends Activity {
         String trace = voiceTrace;
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         NativeQuickRecord target = openQuickRecord("", null);
-        if (target == null) {
-            cancelVoiceInput();
-            return;
-        }
         target.beginTranscription(trace, () -> {
             if (voiceSession == session) cancelVoiceInput();
         });
         session.stop();
         session.finished.whenComplete((pcm, error) -> runOnUiThread(() -> {
             if (voiceSession != session || !captureIsCurrent(target, cookie)) return;
-            performance.recordDuration("speech", "asr_audio_capture", releasedAt - recordedAt, error == null ? 200 : 0, trace);
+            boolean signedIn = hasSessionCookie(cookie);
+            if (signedIn) performance.recordDuration("speech", "asr_audio_capture", releasedAt - recordedAt,
+                    error == null ? 200 : 0, trace);
             if (error != null || pcm.length < PcmRecorder.RATE * 2 / 5) {
                 voiceSession = null;
                 target.showError(error != null ? "录音中断，请重试。" : "录音太短，请再说一次。");
@@ -1156,8 +1177,8 @@ public final class MainActivity extends Activity {
                 return;
             }
             java.util.function.BooleanSupplier cancelled = () -> voiceSession != session ||
-                    !cookie.equals(CookieManager.getInstance().getCookie(ORIGIN));
-            if (getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
+                    !java.util.Objects.equals(cookie, CookieManager.getInstance().getCookie(ORIGIN));
+            if (!signedIn || getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
                 transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
                 return;
             }
@@ -1186,13 +1207,15 @@ public final class MainActivity extends Activity {
             voiceSession = null;
             int status = result.error() != null ? 0 : result.text().isEmpty() ? 422 : 200;
             LocalSpeechRecognizer.PhaseTimes phases = result.phases();
-            if (phases.modelInitNs() > 0) performance.recordDuration(
-                    "speech", "asr_model_init", phases.modelInitNs() / 1_000_000d, status, trace);
-            if (phases.streamDecodeNs() > 0) performance.recordDuration(
-                    "speech", "asr_stream_decode", phases.streamDecodeNs() / 1_000_000d, status, trace);
-            if (phases.finalDecodeNs() > 0) performance.recordDuration(
-                    "speech", "asr_final_decode", phases.finalDecodeNs() / 1_000_000d, status, trace);
-            performance.record("speech", "asr_zipformer_fallback", started, status, trace);
+            if (hasSessionCookie(cookie)) {
+                if (phases.modelInitNs() > 0) performance.recordDuration(
+                        "speech", "asr_model_init", phases.modelInitNs() / 1_000_000d, status, trace);
+                if (phases.streamDecodeNs() > 0) performance.recordDuration(
+                        "speech", "asr_stream_decode", phases.streamDecodeNs() / 1_000_000d, status, trace);
+                if (phases.finalDecodeNs() > 0) performance.recordDuration(
+                        "speech", "asr_final_decode", phases.finalDecodeNs() / 1_000_000d, status, trace);
+                performance.record("speech", "asr_zipformer_fallback", started, status, trace);
+            }
             if (status == 200) target.setTranscript(result.text(), false);
             else target.showError(result.error() == null ? "没有听清，请重试或直接输入。" : result.error());
             recordCaptureResult("speech", "speech_result", releasedAt, status, cookie, trace);
@@ -1215,8 +1238,8 @@ public final class MainActivity extends Activity {
         String trace = fromVoice && capture.voiceTrace() != null ? capture.voiceTrace() : NativePerformance.traceId();
         String node = fromVoice ? "voice_interpret" : "event_interpret";
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
-        if (cookie == null || cookie.isEmpty()) {
-            if (quickRecord != null) quickRecord.showError("请先登录后再记录日程");
+        if (!hasSessionCookie(cookie)) {
+            if (quickRecord != null) quickRecord.showError("请登录后解析日程，也可将文字带入手动表单。");
             return;
         }
         executor.execute(() -> {
@@ -1307,7 +1330,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (!captureIsCurrent(capture, cookie)) return;
                     if (capture != null) capture.dismissNow();
-                    activeTab = 2;
+                    activeTab = ADD_TAB;
                     updateNavigation();
                     eventScreen.showInterpreted(form, "快速记录", meta);
                     showEventScreen();
@@ -1335,7 +1358,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean captureIsCurrent(NativeQuickRecord capture, String cookie) {
-        return !isFinishing() && !isDestroyed() && cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))
+        return !isFinishing() && !isDestroyed() && java.util.Objects.equals(cookie, CookieManager.getInstance().getCookie(ORIGIN))
                 && capture == quickRecord && (capture == null || capture.isShowing());
     }
 
@@ -1386,6 +1409,10 @@ public final class MainActivity extends Activity {
     }
 
     private void writeEventRequest(String method, String id, JSONObject payload) {
+        if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+            showNativeAuth("login");
+            return;
+        }
         JSONObject snapshot = currentSnapshot;
         if (snapshot == null || snapshot.isNull("user_id")) {
             Toast.makeText(this, "请先同步日程", Toast.LENGTH_SHORT).show();
@@ -1467,7 +1494,7 @@ public final class MainActivity extends Activity {
                 JSONObject event = command.optJSONObject("event");
                 if (event != null) dashboard.showSavedEvent(OffsetDateTime.parse(event.optString("start_at"))
                         .atZoneSameInstant(CalendarProjection.DISPLAY_ZONE));
-                activeTab = 1;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 showNative(true);
             }
@@ -1705,7 +1732,7 @@ public final class MainActivity extends Activity {
 
     private void showCalendarSaveFailure(String owner, JSONObject operation) {
         JSONObject snapshot = currentSnapshot;
-        if (isFinishing() || isDestroyed() || !hasWindowFocus() || activeTab != 1
+        if (isFinishing() || isDestroyed() || !hasWindowFocus() || activeTab != CALENDAR_TAB
                 || snapshot == null || !owner.equals(snapshot.optString("user_id"))) return;
         JSONObject command = operation.optJSONObject("command");
         JSONObject draft = command.optJSONObject("event");
@@ -2095,7 +2122,7 @@ public final class MainActivity extends Activity {
                     if (pendingEventId != null) {
                         String requested = pendingEventId;
                         pendingEventId = null;
-                        activeTab = 2;
+                        activeTab = ADD_TAB;
                         updateNavigation();
                         showEventFromSnapshot(requested);
                     }
@@ -2155,7 +2182,7 @@ public final class MainActivity extends Activity {
                 String token = cookie == null ? null : currentCsrf(cookie);
                 authForm("/auth/logout", "csrf_token=" + formValue(token == null ? "" : token));
                 signOutLocal();
-                syncHandler.postDelayed(this::showLoggedOutAccount, 120);
+                syncHandler.postDelayed(() -> selectTab(CALENDAR_TAB), 120);
             } catch (Exception error) {
                 runOnUiThread(() -> Toast.makeText(this, "暂时无法退出，请检查网络后重试", Toast.LENGTH_LONG).show());
             }
@@ -2184,7 +2211,7 @@ public final class MainActivity extends Activity {
 
     private void showLoggedOutAccount() {
         cancelVoiceInput();
-        activeTab = 4;
+        activeTab = ACCOUNT_TAB;
         updateNavigation();
         showAccountScreen();
     }
@@ -2246,7 +2273,6 @@ public final class MainActivity extends Activity {
             JSONObject snapshot = OfflineStore.load(this);
             currentSnapshot = snapshot;
             dashboard.setSnapshot(snapshot);
-            if (activeTab == 0) dashboard.showWeek();
             showNative(true);
             Toast.makeText(this, "已打开本机缓存，修改将在联网后同步", Toast.LENGTH_LONG).show();
         } catch (Exception error) {
@@ -2282,7 +2308,7 @@ public final class MainActivity extends Activity {
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         exportExperienceId = id;
-        activeTab = 3;
+        activeTab = EXPERIENCES_TAB;
         updateNavigation();
         dashboard.setVisibility(View.GONE);
         eventScreen.setVisibility(View.GONE);
@@ -2339,7 +2365,7 @@ public final class MainActivity extends Activity {
                 hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
         accountScreen.view().setVisibility(View.VISIBLE);
         navigation.setVisibility(View.VISIBLE);
-        activeTab = 4;
+        activeTab = ACCOUNT_TAB;
         updateNavigation();
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
     }
@@ -2433,7 +2459,7 @@ public final class MainActivity extends Activity {
         dashboard.setVisibility(View.GONE);
         experienceList.setSnapshot(currentSnapshot);
         experienceList.setVisibility(View.VISIBLE);
-        activeTab = 3;
+        activeTab = EXPERIENCES_TAB;
         updateNavigation();
     }
 
@@ -2453,7 +2479,7 @@ public final class MainActivity extends Activity {
         experienceHub.setVisibility(View.VISIBLE);
         experienceHub.setOwner(NativeWorkspace.value(currentSnapshot, "user_id"));
         experienceHub.openPlaza();
-        activeTab = 3;
+        activeTab = EXPERIENCES_TAB;
         updateNavigation();
     }
 
@@ -2497,12 +2523,12 @@ public final class MainActivity extends Activity {
                 JSONObject result = readNativeJson(path, cookie);
                 cacheExperience(owner, path, result);
                 runOnUiThread(() -> {
-                    if (generation == experienceGeneration && activeTab == 3 &&
+                    if (generation == experienceGeneration && activeTab == EXPERIENCES_TAB &&
                             cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) experienceList.pageResult(result);
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
-                    if (generation == experienceGeneration && activeTab == 3)
+                    if (generation == experienceGeneration && activeTab == EXPERIENCES_TAB)
                         Toast.makeText(this, "暂时无法刷新，已保留当前列表", Toast.LENGTH_SHORT).show();
                 });
             }
@@ -2961,21 +2987,21 @@ public final class MainActivity extends Activity {
             return;
         }
         if (experienceHub.getVisibility() == View.VISIBLE) {
-            if (!experienceHub.goBack()) selectTab(0);
+            if (!experienceHub.goBack()) selectTab(CALENDAR_TAB);
         } else if (experienceList.getVisibility() == View.VISIBLE) {
             showExperienceHub();
         } else if (exportScreen.getVisibility() == View.VISIBLE) {
             leaveExport();
         } else if (eventScreen.getVisibility() == View.VISIBLE) {
-            activeTab = 1;
+            activeTab = CALENDAR_TAB;
             updateNavigation();
             showNative(true);
         } else if (offlineVisible) {
             retryConnection();
-        } else if (activeTab == 0 && dashboard.getVisibility() == View.VISIBLE) {
-            activeTab = 1;
-            updateNavigation();
+        } else if (dashboard.getVisibility() == View.VISIBLE && !dashboard.showingCalendar()) {
             showNative(true);
+        } else if (activeTab == ACCOUNT_TAB) {
+            selectTab(CALENDAR_TAB);
         } else {
             finish();
         }

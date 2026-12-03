@@ -11,6 +11,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -47,6 +48,7 @@ final class NativeEventScreen extends LinearLayout {
     private final Actions actions;
     private final ScrollView scroll;
     private final LinearLayout body;
+    private final FrameLayout voiceSlot;
     private final LinearLayout footer;
     private JSONObject event;
     private String eventId;
@@ -78,6 +80,10 @@ final class NativeEventScreen extends LinearLayout {
         body.setFocusableInTouchMode(true);
         body.setPadding(dp(20), dp(16), dp(20), dp(16));
         scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+        voiceSlot = new FrameLayout(context);
+        voiceSlot.setBackgroundColor(Color.WHITE);
+        voiceSlot.setVisibility(GONE);
+        addView(voiceSlot, new LayoutParams(-1, -2));
         footer = new LinearLayout(context);
         footer.setPadding(dp(20), dp(8), dp(20), dp(8));
         footer.setBackgroundColor(Color.WHITE);
@@ -86,6 +92,8 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     String editingEventId() { return eventId; }
+
+    FrameLayout voiceSlot() { return voiceSlot; }
 
     void openReminderChoices() {
         if (reminderControl != null) reminderControl.performClick();

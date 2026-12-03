@@ -34,6 +34,7 @@ final class NativeVoiceCapture {
     private final FrameLayout overlay;
     private final TextView title;
     private final TextView hint;
+    private final TextView processing;
     private final Waveform waveform;
     private final float density;
     private boolean active;
@@ -91,8 +92,7 @@ final class NativeVoiceCapture {
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
         hintParams.topMargin = dp(10);
         content.addView(hint, hintParams);
-        TextView processing = new TextView(context);
-        processing.setText("松手后经应用服务器发送至百度云转写，失败时使用本机转写");
+        processing = new TextView(context);
         processing.setTextColor(0xE6FFFFFF);
         processing.setTextSize(12);
         processing.setGravity(Gravity.CENTER);
@@ -104,11 +104,14 @@ final class NativeVoiceCapture {
         overlay.bringToFront();
     }
 
-    void begin(float y) {
+    void begin(float y, boolean cloud) {
         if (active) return;
         active = true;
         cancel = false;
         startY = y;
+        processing.setText(cloud ? "松手后经应用服务器发送至百度云转写，失败时使用本机转写"
+                : "未登录时使用本机转写");
+        overlay.bringToFront();
         overlay.setVisibility(View.VISIBLE);
         overlay.setAlpha(0f);
         overlay.animate().alpha(1f).setDuration(140).setInterpolator(new DecelerateInterpolator()).start();

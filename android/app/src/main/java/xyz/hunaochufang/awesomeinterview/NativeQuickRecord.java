@@ -274,10 +274,10 @@ final class NativeQuickRecord {
         dismissAction = dismissed;
         setBusy(true);
         if (input != null) input.setEnabled(false);
-        status("正在使用百度云转写…", MUTED);
+        status("正在转写…", MUTED);
     }
 
-    void showLocalTranscription() { status("正在切换到本机转写…", MUTED); }
+    void showLocalTranscription() { status("正在使用本机转写…", MUTED); }
 
     boolean setTranscript(String text, boolean fromBaidu) {
         if (dialog == null || !dialog.isShowing()) return false;
