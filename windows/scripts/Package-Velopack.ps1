@@ -101,14 +101,24 @@ try {
     & $dotnet publish $project -c Release -r win-x64 --self-contained true -o $publish --nologo -v:q `
         "-p:Version=$Version" "-p:WindowsUpdatePublicKey=$publicKey" "-p:WindowsUpdateFeed=$($FeedUrl.AbsoluteUri)" '-p:DebugType=none'
     $deltaArgs = if (!$PreviousReleaseDir) { @('--delta', 'None') } else { @() }
+    $msiArgs = if (!$CertificateThumbprint) { @('--msi') } else { @() }
     & $vpk pack --outputDir $release --packId $packageId --packVersion $Version --packDir $publish `
         --packTitle 'Awesome Schedule' --mainExe AwesomeInterview.NativeDemo.exe --channel win --runtime win-x64 `
-        --instLocation PerUser --noPortable --icon $icon --releaseNotes $notesPath @deltaArgs @signArgs
+        --instLocation PerUser --noPortable --icon $icon --releaseNotes $notesPath @deltaArgs @signArgs @msiArgs
 
     $setup = Join-Path $release "$packageId-win-Setup.exe"
     $manifest = Join-Path $release $feedName
     $installerName = "AwesomeSchedule-Windows-$Version-x64-Setup.exe"
     $installer = Join-Path $release $installerName
+    $directoryInstaller = $null
+    if (!$CertificateThumbprint) {
+        $msi = Join-Path $release "$packageId-win.msi"
+        & (Join-Path $PSScriptRoot 'Set-MsiInstallFolderDialog.ps1') -Path $msi
+        $msiName = "AwesomeSchedule-Windows-$Version-x64.msi"
+        $namedMsi = Join-Path $release $msiName
+        Move-Item -LiteralPath $msi -Destination $namedMsi
+        $directoryInstaller = [ordered]@{ filename = $msiName; sha256 = (Get-FileHash -LiteralPath $namedMsi).Hash }
+    }
     if ($CertificateThumbprint) {
         $signature = Get-AuthenticodeSignature -LiteralPath $setup
         if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $CertificateThumbprint) {
@@ -135,6 +145,7 @@ try {
         if ($SigningNote) { $signing.note = $SigningNote }
         $catalog.signing = $signing
         if ($PublicDownloadUrl) { $catalog.url = $PublicDownloadUrl }
+        if ($directoryInstaller) { $catalog.directory_installer = $directoryInstaller }
         $catalog | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $release release.json) -Encoding utf8NoBOM
     }
 

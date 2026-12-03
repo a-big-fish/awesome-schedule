@@ -86,7 +86,9 @@ $key = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh/awesome_sch
 
 后续版本复用同一密钥，让已安装客户端继续通过公钥验证。更换密钥时需由用户重新安装信任新公钥的 EXE。程序内的更新源默认为本站 `/download/windows/updates/`，其他部署可在打包时用 `-FeedUrl` 指定自己的 HTTPS 更新目录。
 
-如果将来需要 Windows 可验证的发布者身份，可使用 `-CertificateThumbprint` 模式。此模式需要 Windows SDK 的 SignTool 以及 `Cert:\CurrentUser\My` 中可用的 RSA 代码签名证书和私钥。准备切换签名密钥时，应一并考虑已安装客户端的迁移。
+使用 RSA 更新密钥打包时，额外生成一个可选择安装目录的 MSI。向导在确认页提供 **Change install folder…**，默认使用当前用户目录。`publish_r2.py` 会校验并上传 MSI，在 `release.json` 中生成 `directory_installer` 的下载地址。已安装用户仍可按原路径更新。用已有 EXE 安装的用户要切换目录时，应先从托盘退出并卸载旧版，再用 MSI 安装，避免产生两个安装实例。
+
+如果将来需要 Windows 可验证的发布者身份，可使用 `-CertificateThumbprint` 模式。此模式需要 Windows SDK 的 SignTool 以及 `Cert:\CurrentUser\My` 中可用的 RSA 代码签名证书和私钥，目前仅生成签名 EXE。若要同时分发 MSI，需在修改安装向导后为 MSI 签名。准备切换签名密钥时，应一并考虑已安装客户端的迁移。
 
 ## 发布最新版完整包
 

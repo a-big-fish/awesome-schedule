@@ -6,6 +6,7 @@
   <p class="muted-text">适用于 Windows 10／11 x64</p>
   {% if release %}
   {% set mirror = release.github_mirror %}
+  {% set msi = release.directory_installer if release.directory_installer and release.directory_installer.url else none %}
   <dl class="client-release-details">
     <dt>当前版本</dt><dd>{{ release.version }}</dd>
     <dt>安装包</dt><dd>{{ size_mib }} MiB · {{ "ZIP 压缩包" if release.filename.endswith(".zip") else "EXE 安装程序" }}</dd>
@@ -18,8 +19,11 @@
   </div>
   {% endif %}
   <div class="client-release-actions">
+    {% if msi %}
+    <a class="btn" href="{{ msi.url }}" rel="noopener">自选安装位置（MSI）</a>
+    {% endif %}
     {% if release.url %}
-    <a class="btn" href="{{ release.url }}" rel="noopener">下载安装程序（CDN）</a>
+    <a class="btn{% if msi %} secondary{% endif %}" href="{{ release.url }}" rel="noopener">{{ "快速安装（EXE）" if msi else "下载安装程序（CDN）" }}</a>
     {% else %}
     <a class="btn" href="/download/windows/installer">{{ "下载 ZIP" if release.filename.endswith(".zip") else "下载安装程序" }}</a>
     {% endif %}
@@ -30,6 +34,9 @@
     <a class="btn secondary" href="{{ mirror.url }}" rel="noopener">从 GitHub 下载 {{ mirror.label }}</a>
     {% endif %}
   </div>
+  {% if msi %}
+  <p class="client-release-note">打开 MSI，在安装确认页点击 <strong>Change install folder…</strong> 选择目录。</p>
+  {% endif %}
   {% if release.url %}
   <p class="client-release-note">CDN 下载由 Cloudflare R2 提供，不经过本站服务器。</p>
   {% endif %}
@@ -50,8 +57,12 @@
   {% endif %}
   <details>
     <summary>查看 SHA-256 校验值</summary>
-    {% if mirror %}<p>安装包（CDN / 本站）</p>{% endif %}
+    {% if mirror or msi %}<p>安装包（CDN / 本站）</p>{% endif %}
     <code class="client-release-digest">{{ release.sha256 | lower }}</code>
+    {% if msi %}
+    <p>自选安装位置（MSI）</p>
+    <code class="client-release-digest">{{ msi.sha256 | lower }}</code>
+    {% endif %}
     {% if mirror %}
     <p>GitHub {{ mirror.label }}</p>
     <code class="client-release-digest">{{ mirror.sha256 | lower }}</code>

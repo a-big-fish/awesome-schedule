@@ -134,6 +134,14 @@ def validate_artifacts(release_dir: Path) -> tuple[dict, dict, list[tuple[Path, 
         (package, PUBLIC_PREFIX + package.name, OCTET, IMMUTABLE),
         (installer, PUBLIC_PREFIX + installer.name, OCTET, IMMUTABLE),
     ]
+    if metadata.directory_installer:
+        msi = release_dir / metadata.directory_installer.filename
+        expected = f"AwesomeSchedule-Windows-{metadata.version}-x64.msi"
+        if msi.name != expected or not msi.is_file():
+            raise PublishError(f"发布目录缺少同版本 MSI {expected}")
+        if file_sha256(msi) != metadata.directory_installer.sha256.upper():
+            raise PublishError("MSI SHA-256 与 release.json 不一致")
+        plan.append((msi, PUBLIC_PREFIX + msi.name, OCTET, IMMUTABLE))
     return release, feed, plan
 
 
@@ -143,6 +151,13 @@ def build_manifest(release: dict, installer_size: int, public_base: str,
     manifest = {key: release[key] for key in ("version", "filename", "sha256", "notes", "signing") if key in release}
     manifest["size"] = installer_size
     manifest["url"] = f"{public_base.rstrip('/')}/{PUBLIC_PREFIX}{release['filename']}"
+    if directory_installer := release.get("directory_installer"):
+        manifest["directory_installer"] = {
+            **directory_installer,
+            "url": f"{public_base.rstrip('/')}/{PUBLIC_PREFIX}{directory_installer['filename']}",
+        }
+    elif existing and existing.get("version") == release.get("version") and existing.get("directory_installer"):
+        manifest["directory_installer"] = existing["directory_installer"]
     if github_file is not None:
         manifest["github_file"] = github_file
     elif release.get("github_file") or release.get("github_zip"):
@@ -155,7 +170,7 @@ def build_manifest(release: dict, installer_size: int, public_base: str,
         WindowsRelease.model_validate(manifest)
     except Exception as exc:
         raise PublishError(f"合并后的 release.json 无效: {exc}") from exc
-    ordered = {key: manifest[key] for key in ("version", "filename", "sha256", "size", "url", "notes", "signing", "github_file")
+    ordered = {key: manifest[key] for key in ("version", "filename", "sha256", "size", "url", "notes", "signing", "github_file", "directory_installer")
                if key in manifest}
     return ordered
 
@@ -212,7 +227,7 @@ def copy_local(plan: list[tuple[Path, str, str, str]], target: Path) -> None:
     """Keep one installable copy for the "本站直连" fallback and feed migration."""
     target.mkdir(parents=True, exist_ok=True)
     for path, _key, _content_type, _cache in plan:
-        if path.parent == target:
+        if path.parent == target or path.suffix.lower() == ".msi":
             continue
         shutil.copy2(path, target / path.name)
         print(f"local copy {path.name}")
@@ -235,9 +250,9 @@ def verify_public(public_base: str, plan: list[tuple[Path, str, str, str]]) -> N
             failures.append(f"HEAD {key}: status={status} length={length} expected={path.stat().st_size}")
             continue
         print(f"verified {key}")
-    installer = next((item for item in plan if item[0].suffix.lower() == ".exe"), None)
-    if installer is not None:
-        path, key, _content_type, _cache = installer
+    for path, key, _content_type, _cache in plan:
+        if path.suffix.lower() not in {".exe", ".msi"}:
+            continue
         request = urllib.request.Request(base + key, headers={"Range": "bytes=0-1023", "User-Agent": "publish-r2"})
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
@@ -245,7 +260,9 @@ def verify_public(public_base: str, plan: list[tuple[Path, str, str, str]]) -> N
         except Exception as exc:
             failures.append(f"RANGE {key}: {exc}")
         else:
-            if remote != path.read_bytes()[:1024]:
+            with path.open("rb") as source:
+                expected = source.read(1024)
+            if remote != expected:
                 failures.append(f"RANGE {key}: 前缀字节不一致")
             else:
                 print(f"verified range {key}")

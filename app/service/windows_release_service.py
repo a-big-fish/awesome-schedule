@@ -19,6 +19,28 @@ _INSTALLER_NAME = r"^Awesome(?:Interview|Schedule)[A-Za-z0-9.-]*\.(?:zip|exe)$"
 _UPDATE_NAME = re.compile(r"(?:releases\.win\.json(?:\.sig)?|AwesomeInterviewWindows-[A-Za-z0-9.-]+-(?:full|delta)\.nupkg)")
 
 
+def _https_address(value: str | None) -> str | None:
+    if value is None:
+        return None
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        parsed = None
+    if (parsed is None or parsed.scheme != "https" or not parsed.netloc or parsed.username
+            or parsed.password or parsed.fragment or any(character.isspace() for character in value)):
+        logger.warning("Ignoring a Windows release address that is not plain HTTPS")
+        return None
+    return value
+
+
+class WindowsDirectoryInstaller(BaseModel):
+    filename: str = Field(max_length=160, pattern=r"^AwesomeSchedule-Windows-[A-Za-z0-9.-]+-x64\.msi$")
+    sha256: str = Field(pattern=r"^[0-9A-Fa-f]{64}$")
+    url: str | None = Field(default=None, max_length=2048)
+
+    _check_address = field_validator("url")(_https_address)
+
+
 class WindowsGithubDownload(BaseModel):
     """A public GitHub Release asset: either the Setup EXE or a ZIP wrapping it."""
 
@@ -72,26 +94,13 @@ class WindowsRelease(BaseModel):
     signing: WindowsSigning | None = None
     github_file: WindowsGithubDownload | None = None
     github_zip: WindowsGithubDownload | None = None
+    directory_installer: WindowsDirectoryInstaller | None = None
 
     @property
     def github_mirror(self) -> WindowsGithubDownload | None:
         return self.github_file or self.github_zip
 
-    @field_validator("url")
-    @classmethod
-    def _https_address(cls, value: str | None) -> str | None:
-        """Keep the release usable when the optional CDN address is malformed."""
-        if value is None:
-            return None
-        try:
-            parsed = urlsplit(value)
-        except ValueError:
-            parsed = None
-        if (parsed is None or parsed.scheme != "https" or not parsed.netloc or parsed.username
-                or parsed.password or parsed.fragment or any(character.isspace() for character in value)):
-            logger.warning("Ignoring a Windows release address that is not plain HTTPS")
-            return None
-        return value
+    _check_address = field_validator("url")(_https_address)
 
     @field_validator("size", mode="before")
     @classmethod

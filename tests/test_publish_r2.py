@@ -70,6 +70,23 @@ def test_validate_artifacts_rejects_an_installer_that_does_not_match_its_manifes
         publish.validate_artifacts(tmp_path)
 
 
+def test_msi_upload_requires_the_current_version_and_matching_checksum(tmp_path):
+    installer, _ = _staging(tmp_path)
+    path = tmp_path / f"AwesomeSchedule-Windows-{VERSION}-x64.msi"
+    path.write_bytes(b"fixture msi")
+    manifest_path = tmp_path / "release.json"
+    release = publish.load_json(manifest_path)
+    release["directory_installer"] = {"filename": path.name, "sha256": publish.file_sha256(path)}
+    manifest_path.write_text(json.dumps(release), encoding="utf-8")
+    _, _, plan = publish.validate_artifacts(tmp_path)
+    assert plan[-1][0] == path
+    manifest = publish.build_manifest(release, installer.stat().st_size, "https://dl.example.test", None, None)
+    assert manifest["directory_installer"]["url"] == f"https://dl.example.test/win/{path.name}"
+    path.write_bytes(b"tampered")
+    with pytest.raises(publish.PublishError, match="MSI SHA-256"):
+        publish.validate_artifacts(tmp_path)
+
+
 def test_manifest_adds_cdn_url_and_preserves_a_matching_github_mirror(tmp_path):
     release = {"version": VERSION, "filename": EXE, "sha256": "a" * 64, "notes": ["n"]}
     existing = {"version": VERSION, "github_zip": {"tag": f"windows-v{VERSION}", "filename": ZIP, "sha256": "b" * 64}}

@@ -181,15 +181,14 @@ def compose_body(notes: str, exe_sha: str, zip_sha: str | None) -> str:
 
 def merge_manifest(staging: dict, existing: dict | None, github_file: dict) -> dict:
     base = existing if existing and existing.get("version") == staging.get("version") else staging
-    manifest = {key: base[key] for key in ("version", "filename", "sha256", "size", "url", "notes", "signing")
+    manifest = {key: base[key] for key in ("version", "filename", "sha256", "size", "url", "notes", "signing", "directory_installer")
                 if key in base}
     manifest["github_file"] = github_file
     try:
         WindowsRelease.model_validate(manifest)
     except Exception as exc:
         raise PublishError(f"合并后的 release.json 无效: {exc}") from exc
-    return {key: manifest[key] for key in ("version", "filename", "sha256", "size", "url", "notes", "signing", "github_file")
-            if key in manifest}
+    return manifest
 
 
 def verify_assets(assets: list[dict]) -> None:

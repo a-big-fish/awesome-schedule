@@ -71,6 +71,10 @@ def test_merge_manifest_keeps_the_cdn_and_records_the_exe_asset():
     assert manifest["url"] == existing["url"] and manifest["size"] == 42
     assert manifest["github_file"]["filename"] == EXE
     assert list(manifest) == ["version", "filename", "sha256", "size", "url", "notes", "github_file"]
+    msi = f"AwesomeSchedule-Windows-{VERSION}-x64.msi"
+    existing["directory_installer"] = {"filename": msi, "url": f"https://dl.example.test/win/{msi}", "sha256": "b" * 64}
+    refreshed = publish.merge_manifest(staging, existing, manifest["github_file"])
+    assert refreshed["directory_installer"] == existing["directory_installer"]
 
 
 def test_merge_manifest_uses_staging_for_a_new_version():

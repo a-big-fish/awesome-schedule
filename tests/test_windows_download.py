@@ -113,6 +113,20 @@ def test_cdn_primary_and_github_mirror_need_no_local_installer(tmp_path):
         assert client.get("/download/windows/local").status_code == 404
 
 
+def test_msi_is_offered_with_its_own_checksum_and_the_exe_stays_available(tmp_path):
+    name = "AwesomeSchedule-Windows-1.6.0-preview.36-x64.msi"
+    msi_url = f"https://dl.example.test/win/{name}"
+    msi_sha = "e" * 64
+    _write_manifest(tmp_path, url=CDN, directory_installer={"filename": name, "url": msi_url, "sha256": msi_sha})
+    with _client(tmp_path) as client:
+        page = client.get("/download/windows")
+        assert f'href="{msi_url}"' in page.text and "自选安装位置（MSI）" in page.text
+        assert msi_sha in page.text
+        assert "Change install folder" in page.text
+        assert f'href="{CDN}"' in page.text
+        assert client.head("/download/windows/installer", follow_redirects=False).headers["location"] == CDN
+
+
 def test_signing_notice_is_rendered_until_the_installer_is_signed(tmp_path):
     _write_manifest(tmp_path, url=CDN, signing={"status": "pending"})
     with _client(tmp_path) as client:
