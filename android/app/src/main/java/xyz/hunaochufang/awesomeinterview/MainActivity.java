@@ -71,8 +71,8 @@ public final class MainActivity extends Activity {
 
     private NativeQuickRecord quickRecord;
     private NativeAccountScreen accountScreen;
-    private FrameLayout content;
     private LinearLayout voiceEntry;
+    private NativeVoiceButton addVoiceButton;
     private NativeVoiceCapture voiceCapture;
     private LocalSpeechRecognizer localSpeech;
     private BaiduVoiceClient baiduVoice;
@@ -155,10 +155,11 @@ public final class MainActivity extends Activity {
                         || (experienceHub != null && experienceHub.getVisibility() == View.VISIBLE))) {
                     boolean editing = eventScreen.getVisibility() == View.VISIBLE || experienceHub.isEditing();
                     boolean keyboard = insets.isVisible(WindowInsets.Type.ime());
-                    navigation.setVisibility(editing && keyboard ? View.GONE : View.VISIBLE);
-                    if (eventScreen.getVisibility() == View.VISIBLE && eventScreen.editingEventId() == null
-                            && voiceEntry != null && voiceEntry.getParent() == eventScreen.voiceSlot())
-                        eventScreen.voiceSlot().setVisibility(keyboard ? View.GONE : View.VISIBLE);
+                    boolean recording = voiceCapture != null && voiceCapture.isActive();
+                    navigation.setVisibility(recording || editing && keyboard ? View.GONE : View.VISIBLE);
+                    if (addVoiceButton != null && eventScreen.getVisibility() == View.VISIBLE)
+                        addVoiceButton.setVisibility(!keyboard && eventScreen.editingEventId() == null
+                                ? View.VISIBLE : View.GONE);
                 }
             } else {
                 // Before API 30 the decor already fits content inside system bars.
@@ -225,7 +226,7 @@ public final class MainActivity extends Activity {
         });
         top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(top);
-        content = new FrameLayout(this);
+        FrameLayout content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         CookieManager.getInstance().setAcceptCookie(true);
         dashboard = new NativeDashboard(this, new NativeDashboard.Actions() {
@@ -438,32 +439,13 @@ public final class MainActivity extends Activity {
         voiceEntry.setOnTouchListener((view, event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, VOICE_MIC_REQUEST);
-                        Toast.makeText(this, "请允许麦克风权限后再按住说话", Toast.LENGTH_SHORT).show();
-                        return true;
-                    }
-                    try {
-                        cancelVoiceInput();
-                        voiceTrace = NativePerformance.traceId();
-                        voiceStarted = SystemClock.elapsedRealtime();
-                        voiceSession = PcmRecorder.start();
-                    } catch (RuntimeException error) {
-                        cancelVoiceInput();
-                        Toast.makeText(this, "无法开始录音，请检查麦克风", Toast.LENGTH_SHORT).show();
-                        return true;
-                    }
-                    navigation.setVisibility(View.GONE);
-                    voiceCapture.begin(event.getRawY(), hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
-                    syncHandler.removeCallbacks(voiceLevelTick);
-                    syncHandler.post(voiceLevelTick);
+                    startVoiceCapture(event.getRawY());
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     voiceCapture.move(event.getRawY());
                     return true;
                 case MotionEvent.ACTION_UP:
-                    syncHandler.removeCallbacks(voiceLevelTick);
-                    voiceCapture.finish();
+                    releaseVoiceCapture();
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     cancelVoiceInput();
@@ -476,6 +458,16 @@ public final class MainActivity extends Activity {
         voiceEntry.setOnClickListener(view -> {
             if (!voiceCapture.isActive()) openQuickRecord("", null);
         });
+        addVoiceButton = new NativeVoiceButton(eventScreen.editorArea(), new NativeVoiceButton.Capture() {
+            @Override public boolean start(float y) { return startVoiceCapture(y); }
+            @Override public void move(float y) { voiceCapture.move(y); }
+            @Override public void finish() { releaseVoiceCapture(); }
+            @Override public void cancel() {
+                cancelVoiceInput();
+                navigation.setVisibility(View.VISIBLE);
+            }
+        });
+        addVoiceButton.setOnClickListener(view -> openQuickRecord("", null));
         retry = NativeButtons.make(this, "重试连接", NativeButtons.Role.PRIMARY);
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(v -> retryConnection());
@@ -1025,7 +1017,7 @@ public final class MainActivity extends Activity {
         if (currentSnapshot != null) dashboard.post(() ->
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
         navigation.setVisibility(View.VISIBLE);
-        placeVoiceEntry(content, true);
+        voiceEntry.setVisibility(View.VISIBLE);
     }
 
     private void showEventScreen() {
@@ -1041,23 +1033,8 @@ public final class MainActivity extends Activity {
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         navigation.setVisibility(View.VISIBLE);
         cancelVoiceInput();
-        FrameLayout voiceSlot = eventScreen.voiceSlot();
-        boolean adding = eventScreen.editingEventId() == null;
-        voiceSlot.setVisibility(adding ? View.VISIBLE : View.GONE);
-        placeVoiceEntry(voiceSlot, adding);
-    }
-
-    private void placeVoiceEntry(FrameLayout parent, boolean visible) {
-        if (voiceEntry.getParent() != parent) {
-            android.view.ViewGroup previous = (android.view.ViewGroup) voiceEntry.getParent();
-            if (previous != null) previous.removeView(voiceEntry);
-            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(-1, dp(56), Gravity.BOTTOM);
-            boolean floating = parent == content;
-            position.setMargins(dp(16), floating ? 0 : dp(6), dp(16), dp(floating ? 12 : 4));
-            parent.addView(voiceEntry, position);
-            voiceEntry.setElevation(dp(floating ? 8 : 0));
-        }
-        voiceEntry.setVisibility(visible ? View.VISIBLE : View.GONE);
+        voiceEntry.setVisibility(View.GONE);
+        addVoiceButton.setVisibility(eventScreen.editingEventId() == null ? View.VISIBLE : View.GONE);
     }
 
     private void showEventFromSnapshot(String id) {
@@ -1153,6 +1130,33 @@ public final class MainActivity extends Activity {
         if (!hasSessionCookie(cookie) || !cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
         performance.record(node, metric, started, status, trace);
         performance.flush(cookie, sessionCsrf);
+    }
+
+    private boolean startVoiceCapture(float y) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, VOICE_MIC_REQUEST);
+            Toast.makeText(this, "请允许麦克风权限后再按住说话", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        try {
+            cancelVoiceInput();
+            voiceTrace = NativePerformance.traceId();
+            voiceStarted = SystemClock.elapsedRealtime();
+            voiceSession = PcmRecorder.start();
+        } catch (RuntimeException error) {
+            cancelVoiceInput();
+            Toast.makeText(this, "无法开始录音，请检查麦克风", Toast.LENGTH_SHORT).show();
+            return false;
+        }
+        navigation.setVisibility(View.GONE);
+        voiceCapture.begin(y, hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
+        syncHandler.post(voiceLevelTick);
+        return true;
+    }
+
+    private void releaseVoiceCapture() {
+        syncHandler.removeCallbacks(voiceLevelTick);
+        voiceCapture.finish();
     }
 
     private void finishVoiceInput() {
@@ -1813,6 +1817,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         if (experienceHub != null) experienceHub.flushDraft();
         if (appUpdate != null) appUpdate.setForeground(false);
+        if (addVoiceButton != null) addVoiceButton.cancelGesture();
         if (voiceCapture != null && voiceCapture.isActive()) {
             cancelVoiceInput();
             navigation.setVisibility(View.VISIBLE);

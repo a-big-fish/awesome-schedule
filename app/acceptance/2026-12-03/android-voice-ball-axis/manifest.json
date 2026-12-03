@@ -1,0 +1,14 @@
+{
+  "date_china": "2026-12-03",
+  "device": "Xiaomi 23124RN87C (Android 13, USB)",
+  "build": "9035 (隔离验收包)",
+  "data": "应用内合成示例日程及合成语音。",
+  "screens": [
+    "01-day-left-current-time.png",
+    "02-week-left-current-time.png",
+    "03-add-floating-mic.png",
+    "04-dragged-mic.png",
+    "05-hold-mic-recording.png",
+    "06-mic-transcription.png"
+  ]
+}

@@ -48,7 +48,7 @@ final class NativeEventScreen extends LinearLayout {
     private final Actions actions;
     private final ScrollView scroll;
     private final LinearLayout body;
-    private final FrameLayout voiceSlot;
+    private final FrameLayout editorArea;
     private final LinearLayout footer;
     private JSONObject event;
     private String eventId;
@@ -74,16 +74,14 @@ final class NativeEventScreen extends LinearLayout {
         scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
-        addView(scroll, new LayoutParams(-1, 0, 1));
+        editorArea = new FrameLayout(context);
+        editorArea.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        addView(editorArea, new LayoutParams(-1, 0, 1));
         body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setFocusableInTouchMode(true);
         body.setPadding(dp(20), dp(16), dp(20), dp(16));
         scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
-        voiceSlot = new FrameLayout(context);
-        voiceSlot.setBackgroundColor(Color.WHITE);
-        voiceSlot.setVisibility(GONE);
-        addView(voiceSlot, new LayoutParams(-1, -2));
         footer = new LinearLayout(context);
         footer.setPadding(dp(20), dp(8), dp(20), dp(8));
         footer.setBackgroundColor(Color.WHITE);
@@ -93,7 +91,7 @@ final class NativeEventScreen extends LinearLayout {
 
     String editingEventId() { return eventId; }
 
-    FrameLayout voiceSlot() { return voiceSlot; }
+    FrameLayout editorArea() { return editorArea; }
 
     void openReminderChoices() {
         if (reminderControl != null) reminderControl.performClick();
