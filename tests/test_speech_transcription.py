@@ -37,6 +37,38 @@ def test_speech_endpoint_proxies_pcm_and_returns_text(tmp_path):
                            headers={"X-CSRF-Token": csrf}).status_code == 422
 
 
+def test_android_baidu_attempt_returns_before_any_server_fallback(tmp_path):
+    app, users, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="android-baidu@example.test", password_hash=hash_password("test-pass"), email_verified=True)
+    users.create_user(user)
+
+    class FakeSpeech:
+        failure = None
+
+        async def transcribe_baidu(self, pcm, cuid):
+            assert pcm == b"\x01\x02" and len(cuid) == 32
+            if self.failure is not None:
+                raise self.failure
+            return "明天下午开会"
+
+        async def transcribe(self, pcm, cuid):
+            raise AssertionError("Android handles its own fallback")
+
+    speech = app.state.speech = FakeSpeech()
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "test-pass")
+        url = "/api/mobile/v1/speech/transcribe?engine=baidu"
+        headers = {"X-CSRF-Token": csrf, "Content-Type": "application/octet-stream"}
+        assert client.post(url, content=b"\x01\x02").status_code == 403
+        response = client.post(url, content=b"\x01\x02", headers=headers)
+        assert response.json() == {"text": "明天下午开会", "engine": "baidu"}
+        assert response.headers["cache-control"] == "no-store"
+        speech.failure = SpeechRecognitionError("没有听清")
+        assert client.post(url, content=b"\x01\x02", headers=headers).status_code == 422
+        speech.failure = asyncio.TimeoutError()
+        assert client.post(url, content=b"\x01\x02", headers=headers).status_code == 504
+
+
 def test_baidu_service_caches_token_and_parses_result():
     class Response:
         def __init__(self, payload):

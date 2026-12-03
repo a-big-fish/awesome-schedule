@@ -274,10 +274,12 @@ final class NativeQuickRecord {
         dismissAction = dismissed;
         setBusy(true);
         if (input != null) input.setEnabled(false);
-        status("正在本机转写…", MUTED);
+        status("正在使用百度云转写…", MUTED);
     }
 
-    boolean setTranscript(String text) {
+    void showLocalTranscription() { status("正在切换到本机转写…", MUTED); }
+
+    boolean setTranscript(String text, boolean fromBaidu) {
         if (dialog == null || !dialog.isShowing()) return false;
         voiceTranscript = text == null ? "" : text;
         busy = false;
@@ -288,7 +290,8 @@ final class NativeQuickRecord {
             input.setText(text);
             input.setSelection(input.getText().length());
         }
-        status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" : "本机转写完成，请核对后解析。",
+        status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" :
+                        fromBaidu ? "百度云转写完成，请核对后解析。" : "本机转写完成，请核对后解析。",
                 text == null || text.isEmpty() ? DANGER : MUTED);
         return true;
     }

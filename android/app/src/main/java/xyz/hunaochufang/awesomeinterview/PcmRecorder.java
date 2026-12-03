@@ -5,8 +5,8 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 
+import java.io.ByteArrayOutputStream;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
 
 /** Captures a bounded, in-memory stream of 16 kHz mono samples. */
 final class PcmRecorder {
@@ -14,7 +14,7 @@ final class PcmRecorder {
     private static final int MAX_SAMPLES = RATE * 60;
     private static final int CHUNK_SAMPLES = RATE / 10;
 
-    final CompletableFuture<Integer> finished = new CompletableFuture<>();
+    final CompletableFuture<byte[]> finished = new CompletableFuture<>();
     private final AudioRecord record;
     private volatile boolean stopping;
     private volatile float level;
@@ -24,7 +24,7 @@ final class PcmRecorder {
     }
 
     @SuppressLint("MissingPermission")
-    static PcmRecorder start(Consumer<float[]> consumer) {
+    static PcmRecorder start() {
         int minimum = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT);
         if (minimum <= 0) throw new IllegalStateException("麦克风不支持此录音格式");
@@ -40,7 +40,7 @@ final class PcmRecorder {
                 throw new IllegalStateException("麦克风未开始录音");
             }
             PcmRecorder recorder = new PcmRecorder(device);
-            new Thread(() -> recorder.read(consumer), "voice-pcm").start();
+            new Thread(recorder::read, "voice-pcm").start();
             return recorder;
         } catch (RuntimeException error) {
             device.release();
@@ -48,26 +48,29 @@ final class PcmRecorder {
         }
     }
 
-    private void read(Consumer<float[]> consumer) {
+    private void read() {
         int captured = 0;
         RuntimeException failure = null;
+        ByteArrayOutputStream output = new ByteArrayOutputStream(CHUNK_SAMPLES * 2);
         try {
             short[] pcm = new short[CHUNK_SAMPLES];
+            byte[] bytes = new byte[CHUNK_SAMPLES * 2];
             while (!stopping && captured < MAX_SAMPLES) {
                 int count = record.read(pcm, 0, Math.min(pcm.length, MAX_SAMPLES - captured));
                 if (count <= 0) {
                     if (stopping) break;
                     throw new IllegalStateException("读取麦克风失败: " + count);
                 }
-                float[] samples = new float[count];
                 double squares = 0;
                 for (int i = 0; i < count; i++) {
-                    samples[i] = pcm[i] / 32768f;
-                    squares += samples[i] * samples[i];
+                    bytes[2 * i] = (byte) pcm[i];
+                    bytes[2 * i + 1] = (byte) (pcm[i] >> 8);
+                    double sample = pcm[i] / 32768.0;
+                    squares += sample * sample;
                 }
                 level = Math.min(1f, (float) Math.sqrt(squares / count) * 9f);
                 captured += count;
-                consumer.accept(samples);
+                output.write(bytes, 0, count * 2);
             }
         } catch (RuntimeException error) {
             failure = error;
@@ -78,7 +81,7 @@ final class PcmRecorder {
             }
             level = 0f;
         }
-        if (failure == null) finished.complete(captured);
+        if (failure == null) finished.complete(output.toByteArray());
         else finished.completeExceptionally(failure);
     }
 

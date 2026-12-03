@@ -1,9 +1,11 @@
 """Authenticated Android snapshot and dated tasks."""
 
+import asyncio
 import math
 import hashlib
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request, Response
@@ -20,7 +22,7 @@ from app.core.exceptions import MeetingParseError
 from app.model.personal_event import PersonalEventType
 from app.model.personal_event import ReferenceLink
 from app.service.baidu_speech_service import SpeechRecognitionError
-from app.core.performance import measure_phase
+from app.core.performance import measure_phase, request_timings
 from app.core.postgres_pool import release_shared_connection
 from app.service.event_text_parser import EventInterpretService, LocalScheduleError
 from app.service.event_text_parser.glm import EventTextParserError
@@ -106,8 +108,8 @@ async def interpret_event(payload: EventInterpretRequest, request: Request,
 
 
 @router.post("/speech/transcribe")
-async def transcribe_speech(request: Request) -> JSONResponse:
-    """Recognize short PCM recordings according to the server's ASR mode."""
+async def transcribe_speech(request: Request, engine: Literal["default", "baidu"] = "default") -> JSONResponse:
+    """Recognize short PCM recordings with the server policy or one bounded Baidu attempt."""
     settings = request.app.state.settings
     if settings.speech_mode == 0:
         raise HTTPException(503, "服务端已关闭语音识别，请直接输入文字。")
@@ -126,7 +128,15 @@ async def transcribe_speech(request: Request) -> JSONResponse:
         raise HTTPException(422, "没有录到声音，请重试")
     cuid = hashlib.sha256(request.state.user.id.encode("utf-8")).hexdigest()[:32]
     try:
-        text, engine = await request.app.state.speech.transcribe(bytes(content), cuid)
+        speech = request.app.state.speech
+        if engine == "baidu":
+            text = await asyncio.wait_for(speech.transcribe_baidu(bytes(content), cuid), timeout=4.0)
+        else:
+            text, engine = await speech.transcribe(bytes(content), cuid)
+    except asyncio.TimeoutError:
+        if timings := request_timings.get():
+            timings.set_status("speech_cloud_total", 504)
+        raise HTTPException(504, "百度语音识别超时") from None
     except SpeechRecognitionError as error:
         raise HTTPException(422, str(error)) from error
     return JSONResponse({"text": text, "engine": engine}, headers={"Cache-Control": "no-store"})

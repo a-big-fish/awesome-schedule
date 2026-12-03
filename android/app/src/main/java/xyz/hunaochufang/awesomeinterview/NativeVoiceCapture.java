@@ -91,6 +91,14 @@ final class NativeVoiceCapture {
         LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
         hintParams.topMargin = dp(10);
         content.addView(hint, hintParams);
+        TextView processing = new TextView(context);
+        processing.setText("松手后经应用服务器发送至百度云转写，失败时使用本机转写");
+        processing.setTextColor(0xE6FFFFFF);
+        processing.setTextSize(12);
+        processing.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams processingParams = new LinearLayout.LayoutParams(-1, -2);
+        processingParams.topMargin = dp(8);
+        content.addView(processing, processingParams);
 
         container.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         overlay.bringToFront();

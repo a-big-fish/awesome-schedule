@@ -77,6 +77,9 @@ class SpeechRecognitionService:
         self.baidu = baidu
         self.sensevoice = sensevoice
 
+    async def transcribe_baidu(self, pcm: bytes, cuid: str) -> str:
+        return await self._attempt(self.baidu, "speech_cloud_total", pcm, cuid)
+
     async def transcribe(self, pcm: bytes, cuid: str) -> tuple[str, str]:
         mode = self.settings.speech_mode
         if mode == 0:
@@ -88,7 +91,7 @@ class SpeechRecognitionService:
             if mode == 1:
                 raise
             try:
-                return await self._attempt(self.baidu, "speech_cloud_total", pcm, cuid), "baidu"
+                return await self.transcribe_baidu(pcm, cuid), "baidu"
             except SpeechRecognitionError:
                 raise local_error from None
             finally:

@@ -73,19 +73,21 @@ public final class MainActivity extends Activity {
     private LinearLayout voiceEntry;
     private NativeVoiceCapture voiceCapture;
     private LocalSpeechRecognizer localSpeech;
-    private LocalSpeechRecognizer.Session voiceSession;
+    private BaiduVoiceClient baiduVoice;
+    private volatile PcmRecorder voiceSession;
     private long voiceStarted;
     private String voiceTrace;
     private final Runnable voiceLevelTick = new Runnable() {
         @Override public void run() {
-            LocalSpeechRecognizer.Session session = voiceSession;
+            PcmRecorder session = voiceSession;
             if (session == null || !voiceCapture.isActive()) return;
             voiceCapture.setLevel(session.level());
-            if (session.recording()) syncHandler.postDelayed(this, 60);
+            if (!session.finished.isDone()) syncHandler.postDelayed(this, 60);
         }
     };
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService localWrites = Executors.newSingleThreadExecutor();
+    private final ExecutorService voiceNetwork = Executors.newSingleThreadExecutor();
     private final Object nativeStateLock = new Object();
     private final NativePerformance performance = new NativePerformance(ORIGIN);
     private TextView offline;
@@ -410,6 +412,7 @@ public final class MainActivity extends Activity {
         content.addView(voiceEntry, voiceParams);
         voiceEntry.setVisibility(View.GONE);
         localSpeech = new LocalSpeechRecognizer(getAssets());
+        baiduVoice = new BaiduVoiceClient(ORIGIN, (cookie, trace) -> currentCsrf(cookie, 1500, trace), performance);
         voiceCapture = new NativeVoiceCapture(this, content, new NativeVoiceCapture.Host() {
             @Override public void onReleased() {
                 navigation.setVisibility(View.VISIBLE);
@@ -433,7 +436,7 @@ public final class MainActivity extends Activity {
                         cancelVoiceInput();
                         voiceTrace = NativePerformance.traceId();
                         voiceStarted = SystemClock.elapsedRealtime();
-                        voiceSession = localSpeech.start();
+                        voiceSession = PcmRecorder.start();
                     } catch (RuntimeException error) {
                         cancelVoiceInput();
                         Toast.makeText(this, "无法开始录音，请检查麦克风", Toast.LENGTH_SHORT).show();
@@ -1128,7 +1131,7 @@ public final class MainActivity extends Activity {
     }
 
     private void finishVoiceInput() {
-        LocalSpeechRecognizer.Session session = voiceSession;
+        PcmRecorder session = voiceSession;
         if (session == null) return;
         long releasedAt = SystemClock.elapsedRealtime();
         long recordedAt = voiceStarted;
@@ -1142,31 +1145,65 @@ public final class MainActivity extends Activity {
         target.beginTranscription(trace, () -> {
             if (voiceSession == session) cancelVoiceInput();
         });
-        session.finish((text, error) -> runOnUiThread(() -> {
+        session.stop();
+        session.finished.whenComplete((pcm, error) -> runOnUiThread(() -> {
             if (voiceSession != session || !captureIsCurrent(target, cookie)) return;
+            performance.recordDuration("speech", "asr_audio_capture", releasedAt - recordedAt, error == null ? 200 : 0, trace);
+            if (error != null || pcm.length < PcmRecorder.RATE * 2 / 5) {
+                voiceSession = null;
+                target.showError(error != null ? "录音中断，请重试。" : "录音太短，请再说一次。");
+                recordCaptureResult("speech", "speech_result", releasedAt, error == null ? 422 : 0, cookie, trace);
+                return;
+            }
+            java.util.function.BooleanSupplier cancelled = () -> voiceSession != session ||
+                    !cookie.equals(CookieManager.getInstance().getCookie(ORIGIN));
+            if (getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
+                transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
+                return;
+            }
+            voiceNetwork.execute(() -> {
+                if (cancelled.getAsBoolean()) return;
+                String text = baiduVoice.transcribe(pcm, cookie, trace, cancelled);
+                runOnUiThread(() -> {
+                    if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
+                    if (text.isEmpty()) transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
+                    else {
+                        voiceSession = null;
+                        if (target.setTranscript(text, true))
+                            recordCaptureResult("speech", "speech_result", releasedAt, 200, cookie, trace);
+                    }
+                });
+            });
+        }));
+    }
+
+    private void transcribeLocally(byte[] pcm, java.util.function.BooleanSupplier cancelled, NativeQuickRecord target,
+                                   long releasedAt, String cookie, String trace) {
+        target.showLocalTranscription();
+        long started = SystemClock.elapsedRealtime();
+        localSpeech.transcribe(pcm, cancelled, result -> runOnUiThread(() -> {
+            if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
             voiceSession = null;
-            performance.recordDuration("speech", "asr_audio_capture", releasedAt - recordedAt, 200, trace);
-            LocalSpeechRecognizer.PhaseTimes phases = session.phaseTimes();
-            int status = error == null ? 200 : 0;
+            int status = result.error() != null ? 0 : result.text().isEmpty() ? 422 : 200;
+            LocalSpeechRecognizer.PhaseTimes phases = result.phases();
             if (phases.modelInitNs() > 0) performance.recordDuration(
                     "speech", "asr_model_init", phases.modelInitNs() / 1_000_000d, status, trace);
             if (phases.streamDecodeNs() > 0) performance.recordDuration(
                     "speech", "asr_stream_decode", phases.streamDecodeNs() / 1_000_000d, status, trace);
             if (phases.finalDecodeNs() > 0) performance.recordDuration(
                     "speech", "asr_final_decode", phases.finalDecodeNs() / 1_000_000d, status, trace);
-            if (error != null || text.isEmpty()) {
-                target.showError(error != null ? error : "没有听清，请重试或直接输入。");
-                recordCaptureResult("speech", "speech_result", releasedAt, error == null ? 422 : 0, cookie, trace);
-            } else if (target.setTranscript(text)) {
-                recordCaptureResult("speech", "speech_result", releasedAt, 200, cookie, trace);
-            }
+            performance.record("speech", "asr_zipformer_fallback", started, status, trace);
+            if (status == 200) target.setTranscript(result.text(), false);
+            else target.showError(result.error() == null ? "没有听清，请重试或直接输入。" : result.error());
+            recordCaptureResult("speech", "speech_result", releasedAt, status, cookie, trace);
         }));
     }
 
     private void cancelVoiceInput() {
         syncHandler.removeCallbacks(voiceLevelTick);
+        PcmRecorder session = voiceSession;
         voiceSession = null;
-        if (localSpeech != null) localSpeech.cancel();
+        if (session != null) session.stop();
         if (voiceCapture != null) voiceCapture.reset();
     }
 
@@ -2211,7 +2248,6 @@ public final class MainActivity extends Activity {
             dashboard.setSnapshot(snapshot);
             if (activeTab == 0) dashboard.showWeek();
             showNative(true);
-            if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
             Toast.makeText(this, "已打开本机缓存，修改将在联网后同步", Toast.LENGTH_LONG).show();
         } catch (Exception error) {
             showOfflineMessage("无法连接服务器，且本机暂无可用的离线内容。");
@@ -2957,6 +2993,7 @@ public final class MainActivity extends Activity {
         exportScreen.close();
         executor.shutdown();
         localWrites.shutdown();
+        voiceNetwork.shutdownNow();
         super.onDestroy();
     }
 

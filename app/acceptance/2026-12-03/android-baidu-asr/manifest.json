@@ -1,0 +1,14 @@
+{
+  "date_china": "2026-12-03",
+  "device": "Xiaomi 23124RN87C (Android 13, USB)",
+  "build": "9031 (隔离验收包)",
+  "data": "合成音频、合成账号。百度成功路径调用真实服务，失败路径由隔离服务模拟。",
+  "screens": [
+    "01-recording-disclosure.png",
+    "02-baidu-transcript.png",
+    "03-zipformer-fallback.png",
+    "04-separate-schedule-preview.png",
+    "05-cloud-timings.png",
+    "06-fallback-timings.png"
+  ]
+}
