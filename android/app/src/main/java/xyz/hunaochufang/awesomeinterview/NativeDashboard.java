@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -49,7 +50,8 @@ final class NativeDashboard extends LinearLayout {
     private static final int PALE = Color.rgb(226, 247, 245);
     private static final int LINE = Color.rgb(222, 231, 235);
     private static final int CALENDAR_INSET = 12;
-    private static final int TIME_GUTTER = 45;
+    private static final int CURRENT_TIME_SP = 16;
+    private static final Typeface CLOCK_FACE = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
     private static final String[] WEEKDAYS = {"一", "二", "三", "四", "五", "六", "日"};
     private static final String[] WEEK_HEADER = {"日", "1", "2", "3", "4", "5", "六"};
     private static final java.time.temporal.WeekFields SUNDAY_WEEK =
@@ -63,6 +65,8 @@ final class NativeDashboard extends LinearLayout {
     private final TextView todayButton;
     private final LinearLayout body;
     private final int touchSlop;
+    private final int timeGutter;
+    private final TextView[] hourLabels = new TextView[25];
     private JSONObject snapshot;
     private Runnable demoLogin;
     private final java.util.Map<LocalDate, List<CalendarProjection.Segment>> segmentsByDay =
@@ -81,6 +85,8 @@ final class NativeDashboard extends LinearLayout {
     private boolean swiping, verticalDrag, resizing, resizeFromHeader, paging, draggingToday;
     private View currentLine;
     private TextView currentTimeLabel;
+    private int hiddenHour = -1;
+    private LocalDate timelineToday = LocalDate.now(ZONE);
 
     NativeDashboard(Context context, Actions actions) {
         super(context);
@@ -88,6 +94,11 @@ final class NativeDashboard extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(Color.rgb(248, 251, 252));
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        Paint clock = new Paint();
+        clock.setTypeface(CLOCK_FACE);
+        clock.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CURRENT_TIME_SP,
+                getResources().getDisplayMetrics()));
+        timeGutter = Math.max(dp(56), (int) Math.ceil(clock.measureText("88:88")) + dp(12));
         calendarHeader = vertical(CALENDAR_INSET, 0, CALENDAR_INSET, 0);
         calendarHeader.setBackgroundColor(Color.WHITE);
         addView(calendarHeader, new LayoutParams(-1, -2));
@@ -191,6 +202,7 @@ final class NativeDashboard extends LinearLayout {
         stopTimelineScroll();
         currentLine = null;
         currentTimeLabel = null;
+        hiddenHour = -1;
         todayButton.setVisibility(calendar ? VISIBLE : GONE);
         calendarHeader.removeAllViews();
         calendarHeader.setVisibility(calendar ? VISIBLE : GONE);
@@ -678,16 +690,16 @@ final class NativeDashboard extends LinearLayout {
     private void renderWeek(int previousOffset) {
         LocalDate sunday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         LinearLayout dates = new LinearLayout(getContext());
-        dates.setPadding(dp(TIME_GUTTER), 0, 0, 0);
+        dates.setPadding(timeGutter, 0, 0, 0);
         LinearLayout allDayRow = new LinearLayout(getContext());
-        allDayRow.addView(text("全天", 10, MUTED, true), new LayoutParams(dp(TIME_GUTTER), dp(32)));
+        allDayRow.addView(text("全天", 10, MUTED, true), new LayoutParams(timeGutter, dp(32)));
         boolean hasSpanning = false;
         FrameLayout axes = new FrameLayout(getContext());
         axes.setBackgroundColor(Color.WHITE);
         addTimeGrid(axes);
         LinearLayout columns = new LinearLayout(getContext());
         FrameLayout.LayoutParams columnsSlot = new FrameLayout.LayoutParams(-1, -1);
-        columnsSlot.leftMargin = dp(TIME_GUTTER);
+        columnsSlot.leftMargin = timeGutter;
         axes.addView(columns, columnsSlot);
         for (int i = 0; i < 7; i++) {
             LocalDate day = sunday.plusDays(i);
@@ -733,13 +745,16 @@ final class NativeDashboard extends LinearLayout {
     private void addTimeGrid(FrameLayout axes) {
         for (int hour = 0; hour <= 24; hour++) {
             TextView time = text(String.format(java.util.Locale.ROOT, "%02d:00", hour), 12, MUTED, false);
-            FrameLayout.LayoutParams hourLabel = new FrameLayout.LayoutParams(dp(TIME_GUTTER), dp(20));
+            time.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            time.setPadding(dp(4), 0, dp(8), 0);
+            FrameLayout.LayoutParams hourLabel = new FrameLayout.LayoutParams(timeGutter, dp(20));
             hourLabel.topMargin = dp(hour * 52);
             axes.addView(time, hourLabel);
+            hourLabels[hour] = time;
             View rule = new View(getContext());
             rule.setBackgroundColor(LINE);
             FrameLayout.LayoutParams ruleLayout = new FrameLayout.LayoutParams(-1, dp(1));
-            ruleLayout.leftMargin = dp(TIME_GUTTER);
+            ruleLayout.leftMargin = timeGutter;
             ruleLayout.topMargin = dp(hour * 52 + 9);
             axes.addView(rule, ruleLayout);
         }
@@ -784,36 +799,40 @@ final class NativeDashboard extends LinearLayout {
     private void addCurrentTime(FrameLayout axes) {
         LinearLayout marker = new LinearLayout(getContext());
         marker.setGravity(Gravity.CENTER_VERTICAL);
-        addCurrentTimeStroke(marker);
         int minute = minuteOfDay();
-        currentTimeLabel = text(formatTime(minute), 12, NOW_RED, true);
-        currentTimeLabel.setMaxLines(1);
-        currentTimeLabel.setGravity(Gravity.CENTER);
+        currentTimeLabel = text(formatTime(minute), CURRENT_TIME_SP, NOW_RED, true);
+        currentTimeLabel.setTypeface(CLOCK_FACE);
+        currentTimeLabel.setSingleLine(true);
+        currentTimeLabel.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         currentTimeLabel.setIncludeFontPadding(false);
-        currentTimeLabel.setPadding(dp(5), 0, dp(5), 0);
-        marker.addView(currentTimeLabel, new LayoutParams(-2, -2));
-        addCurrentTimeStroke(marker);
+        currentTimeLabel.setPadding(dp(4), 0, dp(8), 0);
+        marker.addView(currentTimeLabel, new LayoutParams(timeGutter, -2));
+        View stroke = new View(getContext());
+        stroke.setBackgroundColor(NOW_RED);
+        marker.addView(stroke, new LayoutParams(0, dp(1), 1));
         marker.setContentDescription("当前时间 " + currentTimeLabel.getText());
         currentTimeLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(-1, -2);
-        position.leftMargin = dp(TIME_GUTTER);
         position.topMargin = timelinePosition(minute) - dp(8);
         axes.addView(marker, position);
         marker.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (bottom - top != oldBottom - oldTop) positionCurrentTime(view, minuteOfDay());
         });
         currentLine = marker;
+        hideNearestHour(minute);
     }
 
-    private void addCurrentTimeStroke(LinearLayout marker) {
-        View stroke = new View(getContext());
-        stroke.setBackgroundColor(NOW_RED);
-        marker.addView(stroke, new LayoutParams(0, dp(1), 1));
+    private void hideNearestHour(int minute) {
+        int nearest = (minute + 30) / 60;
+        if (nearest == hiddenHour) return;
+        if (hiddenHour >= 0) hourLabels[hiddenHour].setVisibility(VISIBLE);
+        hourLabels[nearest].setVisibility(INVISIBLE);
+        hiddenHour = nearest;
     }
 
     private void positionCurrentTime(View marker, int minute) {
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) marker.getLayoutParams();
-        int top = timelinePosition(minute) - marker.getHeight() / 2;
+        int top = Math.max(0, timelinePosition(minute) - marker.getHeight() / 2);
         if (params.topMargin != top) {
             params.topMargin = top;
             marker.setLayoutParams(params);
@@ -918,7 +937,7 @@ final class NativeDashboard extends LinearLayout {
             desiredWidths.add(Math.max(dp(74), (int) Math.ceil(textWidth) + dp(18)));
         }
         while (widths.size() < cards.size()) widths.add(laneEnds.size());
-        int leftGutter = dp(48);
+        int leftGutter = timeGutter + dp(3);
         axes.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left == oldRight - oldLeft) return;
             int available = Math.max(1, right - left - leftGutter);
@@ -943,9 +962,15 @@ final class NativeDashboard extends LinearLayout {
 
     private final Runnable tickTime = new Runnable() {
         @Override public void run() {
+            LocalDate today = LocalDate.now(ZONE);
+            if (!today.equals(timelineToday)) {
+                timelineToday = today;
+                if (calendar && !isMonth()) render();
+            }
             if (currentLine != null) {
                 int minute = minuteOfDay();
                 positionCurrentTime(currentLine, minute);
+                hideNearestHour(minute);
                 String value = formatTime(minute);
                 currentLine.setContentDescription("当前时间 " + value);
                 currentTimeLabel.setText(value);
