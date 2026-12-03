@@ -1,4 +1,4 @@
-using AwesomeInterview.NativeDemo.Data;
+﻿using AwesomeInterview.NativeDemo.Data;
 using System.Net;
 using System.Net.Http;
 using System.IO;
@@ -39,6 +39,12 @@ var seed = """
 var snapshot = Wire.Read<Snapshot>(seed); snapshot.Validate("a");
 Check(snapshot.Events[0].StartAt.Offset == TimeSpan.FromHours(8), "offset and full snapshot deserialize");
 Check(snapshot.Events[0].Extra!.ContainsKey("future_field"), "unknown fields retained");
+var priorityEvent=Wire.Read<EventData>("""{"id":"p","owner_id":"a","type":"personal","title":"p","start_at":"2026-11-05T09:00:00+08:00","end_at":"2026-11-05T10:00:00+08:00","priority":17,"priority_scale":20,"priority_order":"m2r"}""");
+Check(priorityEvent.Priority==17&&priorityEvent.PriorityScale==20&&priorityEvent.PriorityOrder=="m2r","event priority fields deserialize");
+var priorityPayload=Wire.Read<CalendarEventPayload>("""{"title":"p","type":"personal","start_at":"2026-11-05T09:00:00+08:00","end_at":"2026-11-05T10:00:00+08:00","priority":14}""");
+Check(priorityPayload.Priority==14,"event payload carries priority");
+var priorityCommand=JsonSerializer.Serialize(new CalendarSyncCommand("priority","p",Priority:16,PriorityOrder:"m2r"),Wire.Json);
+Check(priorityCommand.Contains("\"priority\":16")&&priorityCommand.Contains("\"priority_scale\":20")&&priorityCommand.Contains("\"priority_order\":\"m2r\""),"priority command serializes scale and order");
 Check(snapshot.Events[0].OnDay(new(2026,11,6)) != null && snapshot.Events[0].OnDay(new(2026,11,7)) == null, "cross-day and weekend projection");
 try { snapshot.Validate("b"); throw new Exception("cross-account accepted"); } catch (InvalidDataException) { Check(true,"cross-account rejected"); }
 try { Wire.Read<Snapshot>("{\"schema_version\":1}"); throw new Exception("partial accepted"); } catch (JsonException) { Check(true,"partial snapshot rejected"); }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -133,21 +133,45 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             for(int h=0;h<=span;h++){var line=new Border{Height=1,Background=Brush("#EBEFF6")};Canvas.SetTop(line,h*timelineHeight/span);canvas.Children.Add(line);line.SetBinding(FrameworkElement.WidthProperty,new System.Windows.Data.Binding("ActualWidth"){Source=canvas});}
             var items=EventsFor(day).Where(e=>!hideCompleted||e.CompletedAt==null).ToList();
             // Recalculate lanes from visible entries, so hidden completed events never leave empty columns.
-            var laneEnds=new List<DateTime>();var placed=new List<(EventData Item,int Lane,DateTime Start,DateTime End)>();
-            foreach(var item in items){var segment=CalendarProjection.Segment(item,day,WorkTime(false),WorkTime(true));if(segment==null)continue;var (from,to)=segment.Value;int lane=laneEnds.FindIndex(e=>e<=from);if(lane<0){lane=laneEnds.Count;laneEnds.Add(to);}else laneEnds[lane]=to;placed.Add((item,lane,from,to));}
-            var laneWidths=new double[laneEnds.Count];
+            // Overlapping events always get distinct lanes; priority decides who is placed leftmost.
+            var segments=new List<(EventData Item,DateTime From,DateTime To)>();
+            foreach(var item in items.OrderBy(entry=>entry.StartAt)){var segment=CalendarProjection.Segment(item,day,WorkTime(false),WorkTime(true));if(segment==null)continue;var (from,to)=segment.Value;segments.Add((item,from,to));}
+            var placed=new List<(EventData Item,int Lane,DateTime Start,DateTime End)>();
+            int laneCount=0,index=0;
+            while(index<segments.Count){
+                var cluster=new List<(EventData Item,DateTime From,DateTime To)>{segments[index]};
+                var clusterEnd=segments[index].To;
+                int next=index+1;
+                while(next<segments.Count&&segments[next].From<clusterEnd){cluster.Add(segments[next]);if(segments[next].To>clusterEnd)clusterEnd=segments[next].To;next++;}
+                var lanes=new List<List<(DateTime From,DateTime To,int Priority)>>();
+                foreach(var segment in cluster.OrderByDescending(entry=>entry.Item.Priority)
+                    .ThenBy(entry=>entry.Item.PriorityOrder??"",StringComparer.Ordinal)
+                    .ThenBy(entry=>entry.From)){
+                    int firstLane=0;
+                    for(int lane=0;lane<lanes.Count;lane++)
+                        if(lanes[lane].Any(entry=>entry.From<segment.To&&segment.From<entry.To&&entry.Priority>segment.Item.Priority))firstLane=Math.Max(firstLane,lane+1);
+                    int target=firstLane;
+                    while(target<lanes.Count&&lanes[target].Any(entry=>entry.From<segment.To&&segment.From<entry.To))target++;
+                    if(target==lanes.Count)lanes.Add(new());
+                    lanes[target].Add((segment.From,segment.To,segment.Item.Priority));
+                    placed.Add((segment.Item,target+laneCount,segment.From,segment.To));
+                }
+                laneCount+=lanes.Count;
+                index=next;
+            }
+            var laneWidths=new double[laneCount];
             var cards=new List<(Button Card,int Lane,double MinWidth)>();
             foreach(var row in placed){
                 var item=row.Item;
                 string prefix=CalendarProjection.DisplayTime(item.StartAt).Date<day?"‹ ":"";
                 string suffix=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1)?" ›":"";
-                var card=CalendarEntry(item,item.Title,15,compact:true,prefix:prefix,suffix:suffix);
-                if(card.Content is TextBlock titleBlock)titleBlock.TextAlignment=TextAlignment.Center;
+                var card=CalendarEntry(item,item.Title,15,compact:true,prefix:prefix,suffix:suffix,showMeta:item.Title.Trim().Length>6);
                 card.FontFamily=FontFamily;card.Padding=new(12,3,12,3);card.MinHeight=0;
                 card.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
                 double minWidth=item.Title.Trim().Length<=6?72:96;
                 laneWidths[row.Lane]=Math.Max(laneWidths[row.Lane],Math.Clamp(card.DesiredSize.Width,minWidth,260));
                 card.Height=Math.Clamp((row.End-row.Start).TotalHours*timelineHeight/span,24,timelineHeight);
+                if(card.Content is StackPanel stack&&stack.Children.Count>1&&card.Height<42)stack.Children[1].Visibility=Visibility.Collapsed;
                 Canvas.SetTop(card,(row.Start-day).TotalHours*timelineHeight/span);
                 canvas.Children.Add(card);cards.Add((card,row.Lane,minWidth));
                 EnableTimelineDrag(canvas,card,item,day);
@@ -222,7 +246,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             foreach(var column in grid.Children.OfType<DockPanel>())
             foreach(var canvas in column.Children.OfType<Canvas>())
             foreach(var button in canvas.Children.OfType<Button>())
-            if(button.Content is TextBlock title)
+            if(button.Content is StackPanel stack&&stack.Children.Count>0&&stack.Children[0] is TextBlock title)
             {
                 double innerHeight=Math.Max(0,button.Height-button.Padding.Top-button.Padding.Bottom);
                 double top=38+Canvas.GetTop(button)+button.Padding.Top;
@@ -244,10 +268,10 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         {
             if(item.RepeatWeekdays.Count>0||item.Id.Contains('~')||item.CompletedAt!=null||item.CancelledAt!=null)return;
             if(item.Local(item.StartAt).Date!=day.Date||item.Local(item.EndAt).Date!=day.Date)return;
-            bool pressed=false,dragging=false,moved=false;
-            Point pressPoint;double grabOffset=0,originalTop=0;DispatcherTimer? hold=null;
+            bool pressed=false,dragging=false,moved=false,priorityMode=false;
+            Point pressPoint;double grabOffset=0,originalTop=0;int previewPriority=item.Priority;DispatcherTimer? hold=null;
             void ResetVisual(){
-                card.Opacity=1;card.Cursor=Cursors.Arrow;
+                card.Opacity=1;card.Cursor=Cursors.Arrow;card.BorderBrush=Brush(PriorityColor(item.Priority));
                 if(card.IsMouseCaptured)card.ReleaseMouseCapture();
             }
             void Cancel(){
@@ -257,19 +281,32 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             }
             card.PreviewMouseLeftButtonDown+=(_,e)=>{
                 if(e.ClickCount!=1||pressed)return;
-                pressed=true;pressPoint=e.GetPosition(card);originalTop=Canvas.GetTop(card);grabOffset=pressPoint.Y;
+                pressed=true;pressPoint=e.GetPosition(card);originalTop=Canvas.GetTop(card);grabOffset=pressPoint.Y;previewPriority=item.Priority;priorityMode=false;
                 hold=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(480)};
                 hold.Tick+=(_,_)=>{
                     hold?.Stop();hold=null;
                     if(!pressed)return;
                     dragging=true;moved=false;card.CaptureMouse();card.Focus();card.Opacity=.8;card.Cursor=Cursors.SizeAll;
-                    Status.Text="拖动到目标时间，松开保存；Esc 取消";
+                    Status.Text="上下拖动改时间，左右拖动调优先级；Esc 取消";
                 };
                 hold.Start();
             };
             card.PreviewMouseMove+=(_,e)=>{
                 if(!pressed||!dragging){
                     if(pressed){var delta=e.GetPosition(card)-pressPoint;if(Math.Abs(delta.X)>6||Math.Abs(delta.Y)>6){hold?.Stop();hold=null;pressed=false;}}
+                    return;
+                }
+                var relative=e.GetPosition(card);
+                double dx=relative.X-pressPoint.X;
+                double dy=relative.Y-pressPoint.Y;
+                if(!priorityMode&&Math.Abs(dx)>8&&Math.Abs(dx)>Math.Abs(dy))priorityMode=true;
+                if(priorityMode){
+                    int delta=(int)Math.Round(dx/24);
+                    previewPriority=Math.Clamp(item.Priority+delta,1,20);
+                    card.BorderBrush=Brush(PriorityColor(previewPriority));
+                    if(Math.Abs(dx)>1)moved=true;
+                    Status.Text=$"优先级 {previewPriority} / 20，松开保存；Esc 取消";
+                    e.Handled=true;
                     return;
                 }
                 double height=Math.Max(24,card.Height);
@@ -285,7 +322,17 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             card.PreviewMouseLeftButtonUp+=(_,e)=>{
                 hold?.Stop();hold=null;pressed=false;
                 if(!dragging)return;
-                dragging=false;ResetVisual();
+                dragging=false;
+                if(priorityMode){
+                    ResetVisual();
+                    if(!moved){Status.Text="";return;}
+                    card.Tag=DateTime.UtcNow;
+                    int next=previewPriority;
+                    Run(()=>SetPriorityTimelineAsync(item,next));
+                    e.Handled=true;
+                    return;
+                }
+                ResetVisual();
                 if(!moved){Status.Text="";return;}
                 double top=Canvas.GetTop(card);
                 int minutes=(int)Math.Round(top/timelineHeight*24*60/5)*5;
@@ -294,12 +341,26 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 Run(()=>MoveTimelineEventAsync(item,start));
                 e.Handled=true;
             };
-            card.PreviewKeyDown+=(_,e)=>{if(dragging&&e.Key==Key.Escape){Cancel();e.Handled=true;}};
+            card.PreviewKeyDown+=(_,e)=>{
+                if(dragging&&e.Key==Key.Escape){Cancel();e.Handled=true;return;}
+                if(!dragging&&(e.Key==Key.Left||e.Key==Key.Right)){
+                    int next=Math.Clamp(item.Priority+(e.Key==Key.Right?1:-1),1,20);
+                    if(next!=item.Priority){Run(()=>SetPriorityTimelineAsync(item,next));e.Handled=true;}
+                }
+            };
             card.LostMouseCapture+=(_,_)=>{if(dragging)Cancel();};
         }
 
         Content.Children.Add(Surface(timelineScroll,new(8)));
-        Content.Children.Add(Text("长按日程可拖动调整时间；重复任务请在详情中编辑整个系列。",12,"#8492A6",new(0,8,0,0)));
+        Content.Children.Add(Text("长按后上下拖动改时间、左右拖动调优先级；重复任务请在详情中编辑整个系列。",12,"#8492A6",new(0,8,0,0)));
+    }
+
+    async Task SetPriorityTimelineAsync(EventData item,int priority)
+    {
+        await Repository.SetPriorityQueuedAsync(item,priority);
+        await Repository.FlushSyncAsync();
+        Status.Text=$"优先级 {priority}";
+        ShowCalendar();
     }
 
     async Task MoveTimelineEventAsync(EventData item,DateTime start)
@@ -311,7 +372,8 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             SkipWeekends=item.SkipWeekends,WorkdayOnly=item.WorkdayOnly,RepeatWeekdays=item.RepeatWeekdays,
             ReminderOffsetsMinutes=item.ReminderOffsetsMinutes,ReferenceLinks=item.ReferenceLinks,
             LocationText=item.LocationText,LocationUrl=item.LocationUrl,Note=item.Note,Position=item.Position,
-            Platform=item.Platform,MeetingUrl=item.MeetingUrl,RoomNumber=item.RoomNumber,Source=item.Source??"manual"};
+            Platform=item.Platform,MeetingUrl=item.MeetingUrl,RoomNumber=item.RoomNumber,Source=item.Source??"manual",
+            Priority=item.Priority};
         var entity=await Repository.SaveEventQueuedAsync(payload,item.Id);
         await Repository.FlushSyncAsync();
         var rejected=Repository.FailedSyncItem(entity);

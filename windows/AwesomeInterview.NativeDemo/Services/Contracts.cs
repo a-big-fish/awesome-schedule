@@ -22,6 +22,17 @@ public record PlazaItem(string Id, string Title, string? Company, string? Positi
 public record PlazaBatch(List<PlazaItem> Items, int Total, int? NextPage);
 public record PublicExperience(ExperienceData Experience, string Author);
 public record ReferenceLink(string Title, string Url);
+internal sealed class PriorityConverter : JsonConverter<int>
+{
+    public override int Read(ref Utf8JsonReader reader,Type type,JsonSerializerOptions options) => reader.TokenType switch
+    {
+        JsonTokenType.Number => reader.GetInt32(),
+        JsonTokenType.String => reader.GetString() switch { "high" => 18, "low" => 1, _ => 10 },
+        _ => 10
+    };
+    public override void Write(Utf8JsonWriter writer,int value,JsonSerializerOptions options) => writer.WriteNumberValue(value);
+}
+
 public record EventData
 {
     public required string Id { get; init; }
@@ -38,6 +49,9 @@ public record EventData
     public Dictionary<string, DateTimeOffset> RepeatCompletions { get; init; } = new();
     public int RepeatStreak { get; init; }
     public int RepeatMissed { get; init; }
+    [JsonConverter(typeof(PriorityConverter))] public int Priority { get; init; } = 10;
+    public int PriorityScale { get; init; } = 20;
+    public string? PriorityOrder { get; init; }
     public string? LocationText { get; init; }
     public string? LocationUrl { get; init; }
     public List<ReferenceLink> ReferenceLinks { get; init; } = new();

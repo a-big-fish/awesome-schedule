@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -12,6 +12,7 @@ namespace AwesomeInterview.NativeDemo;
 internal sealed partial class SchedulePages
 {
     static string CalendarColor(EventData item) => item.CancelledAt!=null?"#F9E9E9":item.CompletedAt!=null?"#EFF2F5":"#EBF2FF";
+    static string PriorityColor(int priority) => priority>=16?"#D4553F":priority>=11?"#E0A73C":priority>=6?"#5B8DEF":"#9AA7B8";
 
     static string CompactTitle(string title)
     {
@@ -21,7 +22,7 @@ internal sealed partial class SchedulePages
 
     static string EventTooltip(EventData item)
     {
-        var lines=new List<string>{item.Title,$"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}"};
+        var lines=new List<string>{item.Title,$"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}",$"类型：{TypeLabel(item.Type)} · 优先级 {item.Priority}"};
         if(!string.IsNullOrWhiteSpace(item.LocationText))lines.Add($"地点：{item.LocationText}");
         if(!string.IsNullOrWhiteSpace(item.RoomNumber))lines.Add($"会议号：{item.RoomNumber}");
         if(!string.IsNullOrWhiteSpace(item.Note)){
@@ -31,16 +32,22 @@ internal sealed partial class SchedulePages
         return string.Join("\n",lines);
     }
 
-    internal Button CalendarEntry(EventData item,string title,double size,bool compact=false,string prefix="",string suffix="")
+    internal Button CalendarEntry(EventData item,string title,double size,bool compact=false,string prefix="",string suffix="",bool showMeta=true)
     {
         Button? button=null;
         button=Button("",()=>{
             if(button!.Tag is DateTime stamp&&(DateTime.UtcNow-stamp).TotalSeconds<2){button.Tag=null;return;}
             ShowEventDetail(item);
         });
-        button.Content=new TextBlock{Text=prefix+(compact?CompactTitle(title):title)+suffix,FontSize=size,FontWeight=FontWeights.Medium,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+        var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+        var titleBlock=new TextBlock{Text=prefix+(compact?CompactTitle(title):title)+suffix,FontSize=size,FontWeight=FontWeights.Medium,TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,MaxWidth=240};
+        stack.Children.Add(titleBlock);
+        var meta=new TextBlock{Text=$"{TypeLabel(item.Type)} · 优先级 {item.Priority}",FontSize=10,Foreground=Brush("#52647D"),TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,Margin=new(0,2,0,0),MaxWidth=140};
+        if(showMeta)stack.Children.Add(meta);
+        button.Content=stack;
         button.Background=Brush(CalendarColor(item));
-        button.BorderThickness=new(0);
+        button.BorderBrush=Brush(PriorityColor(item.Priority));
+        button.BorderThickness=new(3,0,0,0);
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         button.VerticalContentAlignment=VerticalAlignment.Stretch;
         button.Margin=new(0);
@@ -66,26 +73,45 @@ internal sealed partial class SchedulePages
     {
         var grid=new Grid{MinWidth=7*138};
         for(int i=0;i<7;i++)grid.ColumnDefinitions.Add(new());
+        var days=Enumerable.Range(0,7).Select(i=>first.AddDays(i)).ToList();
+        var dayItems=days.Select(day=>VisibleCalendarItems(day).OrderBy(item=>item.StartAt).ToList()).ToList();
+        var keys=new List<string>();
+        foreach(var item in dayItems.SelectMany(list=>list)
+            .OrderByDescending(item=>item.Priority).ThenBy(item=>item.StartAt).ThenBy(item=>item.Id,StringComparer.Ordinal))
+            if(!keys.Contains(item.Id.Split('~')[0]))keys.Add(item.Id.Split('~')[0]);
+        grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        for(int row=0;row<Math.Max(1,keys.Count);row++)grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
         for(int i=0;i<7;i++){
-            var day=first.AddDays(i);
-            var items=VisibleCalendarItems(day).OrderBy(item=>item.StartAt).ToList();
-            var body=new StackPanel{MinHeight=250,Margin=new(8,6,8,12)};
+            var day=days[i];
+            var column=new Border{BorderBrush=Brush("#E4EAF2"),BorderThickness=new(0,0,i==6?0:1,0),IsHitTestVisible=false};
+            Grid.SetColumn(column,i);Grid.SetRow(column,0);Grid.SetRowSpan(column,Math.Max(1,keys.Count+1));grid.Children.Add(column);
             var date=Button($"{Weekdays[i]}  {day:M/d}",()=>OpenCalendarDay(day));
-            date.Margin=new(0,0,0,12);date.Padding=new(8,6,8,6);date.MinHeight=36;
+            date.Margin=new(8,6,8,8);date.Padding=new(8,6,8,6);date.MinHeight=36;
             if(day==CalendarProjection.Now.Date){date.Background=Brush("#285DDD");date.Foreground=Brush("#FFFFFF");}
-            body.Children.Add(date);
-            foreach(var item in items){
-                bool continues=CalendarProjection.DisplayTime(item.StartAt)<day||CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1);
+            Grid.SetColumn(date,i);Grid.SetRow(date,0);grid.Children.Add(date);
+        }
+        for(int i=0;i<7;i++){
+            var day=days[i];
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var item in dayItems[i]){
+                var key=item.Id.Split('~')[0];
+                if(!seen.Add(key))continue;
+                int row=keys.IndexOf(key)+1;
+                if(row<=0)continue;
+                bool before=CalendarProjection.DisplayTime(item.StartAt)<day;
+                bool after=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1);
                 var card=CalendarEntry(item,item.Title,13);
                 var label=new StackPanel();
-                label.Children.Add(Text(continues?"跨天 · "+CalendarProjection.DisplayTime(item.EndAt).ToString("M/d HH:mm")+" 结束":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm} — {CalendarProjection.DisplayTime(item.EndAt):HH:mm}",11,"#52647D"));
-                label.Children.Add(new TextBlock{Text=item.Title,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,FontSize=13,FontWeight=FontWeights.SemiBold,Margin=new(0,5,0,0)});
-                card.Content=label;card.Padding=new(9,8,9,8);card.Margin=new(0,0,0,8);
-                body.Children.Add(card);
+                label.Children.Add(Text(before?"跨天 · 延续":after?"跨天 · 延续至次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm} — {CalendarProjection.DisplayTime(item.EndAt):HH:mm}",11,"#52647D"));
+                label.Children.Add(new TextBlock{Text=(before?"‹ ":"")+item.Title+(after?" ›":""),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,FontSize=13,FontWeight=FontWeights.SemiBold,Margin=new(0,5,0,0)});
+                label.Children.Add(Text($"{TypeLabel(item.Type)} · 优先级 {item.Priority}",10,"#52647D",new(0,2,0,0)));
+                card.Content=label;card.Padding=new(9,8,9,8);card.Margin=new(8,2,8,8);
+                Grid.SetColumn(card,i);Grid.SetRow(card,row);grid.Children.Add(card);
             }
-            if(items.Count==0)body.Children.Add(Text("暂无安排",12,"#64748B",new(6,4,0,0)));
-            var column=new Border{Child=body,BorderBrush=Brush("#E4EAF2"),BorderThickness=new(0,0,i==6?0:1,0)};
-            Grid.SetColumn(column,i);grid.Children.Add(column);
+            if(dayItems[i].Count==0){
+                var empty=Text("暂无安排",12,"#64748B",new(10,4,0,8));
+                Grid.SetColumn(empty,i);Grid.SetRow(empty,1);grid.Children.Add(empty);
+            }
         }
         AddCalendarScroller(grid,true);
     }
@@ -130,7 +156,7 @@ internal sealed partial class SchedulePages
                     if(lane[col] is not EventData item)continue;
                     int span=1;
                     while(col+span<lane.Length&&lane[col+span]?.Id==item.Id)span++;
-                    var card=CalendarEntry(item,item.Title,12);
+                    var card=CalendarEntry(item,item.Title,12,showMeta:false);
                     card.MinHeight=0;card.Margin=new(4,1,4,1);card.Padding=new(7,0,7,0);
                     Grid.SetRow(card,row+1);Grid.SetColumn(card,col);Grid.SetColumnSpan(card,span);band.Children.Add(card);
                     col+=span-1;

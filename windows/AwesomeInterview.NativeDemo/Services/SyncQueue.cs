@@ -68,6 +68,7 @@ public sealed class CalendarEventPayload
     public string? Note { get; init; }
     public string? Position { get; init; }
     public List<ReferenceLink> ReferenceLinks { get; init; } = new();
+    public int Priority { get; init; } = 10;
     public string Source { get; init; } = "manual";
     public string RawText { get; init; } = "";
     public string? Platform { get; init; }
@@ -78,7 +79,8 @@ public sealed class CalendarEventPayload
 }
 
 public sealed record CalendarSyncCommand(string Action, string EventId, string? OccurrenceDay = null,
-    CalendarEventPayload? Event = null, bool? Completed = null, DateTimeOffset? EndAt = null, bool ConfirmOverlap = false);
+    CalendarEventPayload? Event = null, bool? Completed = null, DateTimeOffset? EndAt = null, bool ConfirmOverlap = false,
+    int? Priority = null, int PriorityScale = 20, string? PriorityOrder = null);
 
 public static class SyncQueueRules
 {

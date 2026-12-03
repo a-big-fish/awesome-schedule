@@ -314,6 +314,23 @@ public sealed partial class WorkspaceRepository : IDisposable
         syncTail = SyncNowAsync();
         return entity;
     }
+    public async Task SetPriorityQueuedAsync(EventData item,int priority,string? order=null)
+    {
+        await syncGate.WaitAsync();
+        try {
+            RequireLoaded();
+            var (parent,_) = SyncQueueRules.SplitOccurrence(item.Id);
+            outbox.Items.RemoveAll(entry => entry.State == SyncStates.Pending &&
+                entry.Endpoint == SyncQueueRules.EventEndpoint && entry.EntityId == parent &&
+                ReadEventCommand(entry)?.Action == "priority");
+            QueueEventLocked("priority",parent,Guid.NewGuid().ToString(),null,null,null,null,false,
+                Math.Clamp(priority,1,20),string.IsNullOrWhiteSpace(order)?null:order);
+        }
+        finally { syncGate.Release(); }
+        Changed?.Invoke();
+        syncTail = SyncNowAsync();
+    }
+    internal CalendarSyncCommand? EventCommandFor(SyncQueueItem item) => ReadEventCommand(item);
     public Task CompleteEventQueuedAsync(EventData item) =>
         EnqueueEventMutationAsync("completion",item,null,item.CompletedAt==null,null);
     public Task DeferEventQueuedAsync(EventData item,DateTimeOffset end) =>
@@ -354,11 +371,12 @@ public sealed partial class WorkspaceRepository : IDisposable
         Changed?.Invoke(); await SyncNowAsync();
     }
     void QueueEventLocked(string action,string entity,string operation,CalendarEventPayload? payload,string? occurrenceDay,
-                          bool? completed,DateTimeOffset? endAt,bool confirmOverlap)
+                          bool? completed,DateTimeOffset? endAt,bool confirmOverlap,int? priority=null,string? priorityOrder=null)
     {
         if(outbox.Items.Count >= SyncQueueRules.Capacity) throw new ApiFailure(429,"待同步操作较多，请先联网同步。");
         var body = JsonSerializer.SerializeToElement(new { action, event_id = entity, occurrence_day = occurrenceDay,
-            @event = payload, completed, end_at = endAt, confirm_overlap = confirmOverlap }, Wire.Json);
+            @event = payload, completed, end_at = endAt, confirm_overlap = confirmOverlap,
+            priority, priority_scale = 20, priority_order = priorityOrder }, Wire.Json);
         outbox.Items.Add(new SyncQueueItem { Id = operation, Endpoint = SyncQueueRules.EventEndpoint, EntityId = entity,
             Title = payload?.Title ?? SyncActionLabel(action), Command = body, CreatedAt = SyncQueueRules.CreateStamp() });
         RebuildProjection();
@@ -637,7 +655,8 @@ public sealed partial class WorkspaceRepository : IDisposable
                 ReminderOffsetsMinutes = payload.ReminderOffsetsMinutes ?? new(),
                 LocationText = payload.LocationText, LocationUrl = payload.LocationUrl, Note = payload.Note,
                 Position = payload.Position, ReferenceLinks = payload.ReferenceLinks ?? new(), Source = payload.Source,
-                Platform = payload.Platform, RoomNumber=payload.RoomNumber, MeetingUrl = payload.MeetingUrl, CreatedAt = stamp, UpdatedAt = stamp };
+                Platform = payload.Platform, RoomNumber=payload.RoomNumber, MeetingUrl = payload.MeetingUrl,
+                Priority = payload.Priority, PriorityScale = 20, CreatedAt = stamp, UpdatedAt = stamp };
             return;
         }
         if(existing == null) return;
@@ -648,7 +667,11 @@ public sealed partial class WorkspaceRepository : IDisposable
                     WorkdayOnly = payload.WorkdayOnly, RepeatWeekdays = payload.RepeatWeekdays ?? new(),
                     ReminderOffsetsMinutes = payload.ReminderOffsetsMinutes ?? new(), LocationText = payload.LocationText,
                     LocationUrl = payload.LocationUrl, Note = payload.Note, Position = payload.Position,
-                    ReferenceLinks = payload.ReferenceLinks ?? new(), Platform = payload.Platform, RoomNumber=payload.RoomNumber??existing.RoomNumber, MeetingUrl = payload.MeetingUrl };
+                    ReferenceLinks = payload.ReferenceLinks ?? new(), Platform = payload.Platform, RoomNumber=payload.RoomNumber??existing.RoomNumber, MeetingUrl = payload.MeetingUrl,
+                    Priority = payload.Priority, PriorityScale = 20 };
+                break;
+            case "priority" when command.Priority is int priority:
+                existing = existing with { Priority = priority, PriorityScale = command.PriorityScale, PriorityOrder = command.PriorityOrder };
                 break;
             case "completion" when existing.RepeatWeekdays.Count > 0 && command.OccurrenceDay is string day:
                 var completions = new Dictionary<string,DateTimeOffset>(existing.RepeatCompletions);

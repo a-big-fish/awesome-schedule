@@ -70,6 +70,18 @@ internal sealed partial class SchedulePages
         var stamp=SyncQueueRules.ParseStamp(operation.CreatedAt);
         return new IdeaData(command.IdeaId,"",command.Title,command.Note,command.ReferenceLinks??new(),"pending",stamp,stamp);
     }
+    EventData DraftEvent(SyncQueueItem operation,CalendarEventPayload payload)
+    {
+        var stamp=SyncQueueRules.ParseStamp(operation.CreatedAt);
+        return new EventData{
+            Id=operation.EntityId,OwnerId=Repository.Current?.UserId??"",Type=payload.Type,Title=payload.Title,
+            StartAt=payload.StartAt,EndAt=payload.EndAt,Timezone=payload.Timezone,SkipWeekends=payload.SkipWeekends,
+            WorkdayOnly=payload.WorkdayOnly,RepeatWeekdays=payload.RepeatWeekdays??new(),
+            ReminderOffsetsMinutes=payload.ReminderOffsetsMinutes??new(),ReferenceLinks=payload.ReferenceLinks??new(),
+            LocationText=payload.LocationText,LocationUrl=payload.LocationUrl,Note=payload.Note,Position=payload.Position,
+            Source=payload.Source,Platform=payload.Platform,RoomNumber=payload.RoomNumber,MeetingUrl=payload.MeetingUrl,
+            Priority=payload.Priority,CreatedAt=stamp,UpdatedAt=stamp};
+    }
     void AddSyncStatus()
     {
         var failed=Repository.SyncItems.Where(item=>item.State==SyncStates.Failed).ToList();
@@ -83,6 +95,11 @@ internal sealed partial class SchedulePages
             if(operation.Status==409)row.Children.Add(Button("确认重叠并重试",()=>Run(()=>Repository.ConfirmOverlapAsync(operation))));
             row.Children.Add(Button("重试",()=>Run(()=>Repository.RetrySyncAsync(operation))));
             if(operation.Endpoint==SyncQueueRules.IdeaEndpoint)row.Children.Add(Button("修改草稿",()=>EditIdea(DraftIdea(operation))));
+            if(operation.Endpoint==SyncQueueRules.EventEndpoint){
+                var command=Repository.EventCommandFor(operation);
+                if(command?.Event is CalendarEventPayload payload&&(command.Action=="create"||command.Action=="edit"))
+                    row.Children.Add(Button("修改草稿",()=>ShowEditor(DraftEvent(operation,payload))));
+            }
             row.Children.Add(Button("放弃本次更改",()=>Run(()=>Repository.DiscardSyncAsync(operation))));
             body.Children.Add(row);
         }

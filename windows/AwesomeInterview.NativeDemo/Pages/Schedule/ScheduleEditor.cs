@@ -46,6 +46,10 @@ internal sealed partial class SchedulePages
         void TypeVisibility(){invitationBox.Visibility=existing==null&&source==null&&type.SelectedIndex is 1 or 2?Visibility.Visible:Visibility.Collapsed;positionBox.Visibility=type.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;meetingBox.Visibility=type.SelectedIndex is 1 or 2?Visibility.Visible:Visibility.Collapsed;}
         TypeVisibility();type.SelectionChanged+=(_,_)=>{TypeVisibility();FormDirty=true;};
         fields.Children.Add(Text("标题"));fields.Children.Add(title);fields.Children.Add(positionBox);
+        var priority=new Slider{Minimum=1,Maximum=20,Value=existing?.Priority??10,Width=320,IsSnapToTickEnabled=true,TickFrequency=1,HorizontalAlignment=HorizontalAlignment.Left};
+        var priorityLabel=Text($"优先级 {priority.Value:0} / 20",13,"#52647D",new(0,4,0,14));
+        priority.ValueChanged+=(_,_)=>{priorityLabel.Text=$"优先级 {priority.Value:0} / 20";FormDirty=true;};
+        fields.Children.Add(Text("优先级（1 低 – 20 高）"));fields.Children.Add(priority);fields.Children.Add(priorityLabel);
         fields.Children.Add(meetingBox);meetingUrl.TextChanged+=(_,_)=>FormDirty=true;room.TextChanged+=(_,_)=>FormDirty=true;
         var skip=new CheckBox{Content="任务跳过周末",IsChecked=existing?.SkipWeekends??selected.DayOfWeek is not(DayOfWeek.Saturday or DayOfWeek.Sunday),VerticalAlignment=VerticalAlignment.Center};
         var workOnly=new CheckBox{Content="仅在默认工作时段显示",IsChecked=existing?.WorkdayOnly??false,Margin=new(0,0,0,14)};
@@ -98,7 +102,7 @@ internal sealed partial class SchedulePages
                     Timezone=zone.Id,SkipWeekends=skip.IsChecked==true,WorkdayOnly=workOnly.IsChecked==true,
                     RepeatWeekdays=repeat.ToList(),
                     ReminderOffsetsMinutes=checks.Select((d,i)=>(d,i)).Where(p=>p.d.IsChecked==true).Select(p=>offsets[p.i]).ToList(),
-                    ReferenceLinks=references,LocationText=location.Text,
+                    ReferenceLinks=references,LocationText=location.Text,Priority=(int)Math.Round(priority.Value),
                     LocationUrl=string.IsNullOrWhiteSpace(map.Text)?null:map.Text.Trim(),Note=note.Text,
                     Position=type.SelectedIndex==1?position.Text:null,
                     Platform=type.SelectedIndex is 1 or 2?platform:null,MeetingUrl=type.SelectedIndex is 1 or 2&&!string.IsNullOrWhiteSpace(meetingUrl.Text)?meetingUrl.Text.Trim():null,RoomNumber=type.SelectedIndex is 1 or 2?room.Text.Trim():"",
@@ -122,25 +126,40 @@ internal sealed partial class SchedulePages
     internal void ShowEventDetail(EventData item, Window? fallbackOwner = null)
     {
         var body=new StackPanel{Margin=new(28)};body.Children.Add(Text(TypeLabel(item.Type),13,"#285DDD"));var title=Text(item.Title,26,margin:new(0,14,0,20));title.FontWeight=FontWeights.SemiBold;body.Children.Add(title);
+        if(item.CompletedAt!=null)body.Children.Add(Text("已完成",12,"#1F7A4D",new(0,0,0,4)));
+        if(item.CancelledAt!=null)body.Children.Add(Text("已废除",12,"#B42332",new(0,0,0,4)));
+        if(item.RepeatWeekdays.Count>0)body.Children.Add(Text($"重复任务 · 连续完成 {item.RepeatStreak} 天 · 累积未完成 {item.RepeatMissed} 天",12,"#52647D",new(0,0,0,8)));
+        body.Children.Add(Text($"优先级 {item.Priority} / 20",13,"#52647D",new(0,6,0,4)));
+        var detailPriority=new Slider{Minimum=1,Maximum=20,Value=item.Priority,Width=320,IsSnapToTickEnabled=true,TickFrequency=1,HorizontalAlignment=HorizontalAlignment.Left};
+        var detailPriorityLabel=Text($"优先级 {detailPriority.Value:0} / 20",12,"#8492A6",new(0,2,0,8));
+        detailPriority.ValueChanged+=(_,_)=>detailPriorityLabel.Text=$"优先级 {detailPriority.Value:0} / 20";
+        body.Children.Add(detailPriority);body.Children.Add(detailPriorityLabel);
         void Field(string label,string? value){body.Children.Add(Text(label,12,"#8492A6",new(0,14,0,5)));bool empty=string.IsNullOrWhiteSpace(value);var content=Text(empty?"未填写":value!,15,empty?"#A3ADBB":"#192C46");if(empty)content.FontStyle=FontStyles.Italic;body.Children.Add(content);}
         Field("时间",$"{item.Local(item.StartAt):yyyy-MM-dd HH:mm} — {item.Local(item.EndAt):yyyy-MM-dd HH:mm}");Field("地点",item.LocationText);
         if(item.MeetingUrl!=null)body.Children.Add(Button("点击入会",()=>OpenLink(item.MeetingUrl)));if(item.RoomNumber!=null)Field("会议号",item.RoomNumber);
         if(item.LocationUrl!=null)body.Children.Add(Button("查看地图",()=>OpenLink(item.LocationUrl)));
         if(item.ReferenceLinks.Count>0){Field("参考资料","");foreach(var link in item.ReferenceLinks)body.Children.Add(Button(string.IsNullOrWhiteSpace(link.Title)?new Uri(link.Url).Host:link.Title,()=>OpenLink(link.Url)));}
-        Field("备注",item.Note);var dialog=new Window{Title="日程详情",Owner=Owner.IsVisible?Owner:fallbackOwner,Width=620,Height=580,MaxHeight=SystemParameters.WorkArea.Height-60,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Background=Brushes.White,FontFamily=FontFamily};
+        Field("备注",item.Note);
+        var dialog=new Window{Title="日程详情",Owner=Owner.IsVisible?Owner:fallbackOwner,Width=620,Height=580,MaxHeight=SystemParameters.WorkArea.Height-60,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Background=Brushes.White,FontFamily=FontFamily};
         void EditFromDetail(EventData target)
         {
             dialog.Close();
             RestoreMain();
             Navigate(() => ShowEditor(target));
         }
+        body.Children.Add(Button("保存优先级",()=>{int value=(int)Math.Round(detailPriority.Value);Run(async()=>{await Repository.SetPriorityQueuedAsync(item,value);await Repository.FlushSyncAsync();dialog.Close();ShowCalendar();});}));
         var edit=Button("编辑日程",()=>EditFromDetail(item));edit.IsEnabled=!item.Id.Contains('~');body.Children.Add(edit);
         if(item.RepeatWeekdays.Count>0){
             var series=Repository.Current?.Events.FirstOrDefault(e=>e.Id==item.Id.Split('~')[0]);
             var editSeries=Button("编辑整个重复系列",()=>{if(series!=null&&Confirm("编辑重复系列","修改将应用到整个系列；单日完成记录保留。","继续编辑","取消",dialog))EditFromDetail(series);});body.Children.Add(editSeries);
-            var closeSeries=Button("结束重复系列",()=>{if(Confirm("结束重复系列","从明天起不再生成任务，历史记录保留。","结束系列","取消",dialog))Run(async()=>{await Repository.CloseRepeatQueuedAsync(item);dialog.Close();});});closeSeries.IsEnabled=!Repository.Busy;body.Children.Add(closeSeries);
+            if(item.RepeatClosedOn==null){var closeSeries=Button("结束重复系列",()=>{if(Confirm("结束重复系列","从明天起不再生成任务，历史记录保留。","结束系列","取消",dialog))Run(async()=>{await Repository.CloseRepeatQueuedAsync(item);dialog.Close();});});closeSeries.IsEnabled=!Repository.Busy;body.Children.Add(closeSeries);}
         }
-        if(item.RepeatWeekdays.Count==0){var remove=Button("删除日程",()=>{if(Confirm("删除日程","删除后无法恢复，是否删除这条日程？","删除日程","取消",dialog))Run(async()=>{await Repository.DeleteEventQueuedAsync(item);dialog.Close();});});remove.Foreground=Brush("#B42332");remove.IsEnabled=!Repository.Busy;body.Children.Add(remove);}
+        var seriesTarget=item.RepeatWeekdays.Count>0?(Repository.Current?.Events.FirstOrDefault(e=>e.Id==item.Id.Split('~')[0])??item):item;
+        var remove=Button(item.RepeatWeekdays.Count>0?"删除整个重复系列":"删除日程",()=>{
+            string message=item.RepeatWeekdays.Count>0?"删除后整个系列都无法恢复，是否继续？":"删除后无法恢复，是否删除这条日程？";
+            if(Confirm("删除日程",message,"删除日程","取消",dialog))Run(async()=>{await Repository.DeleteEventQueuedAsync(seriesTarget);dialog.Close();ShowCalendar();});
+        });
+        remove.Foreground=Brush("#B42332");remove.IsEnabled=!Repository.Busy;body.Children.Add(remove);
         body.Children.Add(Button("关闭",()=>dialog.Close()));dialog.ShowDialog();
     }
 }
