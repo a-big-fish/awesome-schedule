@@ -102,9 +102,11 @@ try {
         "-p:Version=$Version" "-p:WindowsUpdatePublicKey=$publicKey" "-p:WindowsUpdateFeed=$($FeedUrl.AbsoluteUri)" '-p:DebugType=none'
     $deltaArgs = if (!$PreviousReleaseDir) { @('--delta', 'None') } else { @() }
     $msiArgs = if (!$CertificateThumbprint) { @('--msi') } else { @() }
-    & $vpk pack --outputDir $release --packId $packageId --packVersion $Version --packDir $publish `
-        --packTitle 'Awesome Schedule' --mainExe AwesomeInterview.NativeDemo.exe --channel win --runtime win-x64 `
-        --instLocation PerUser --noPortable --icon $icon --releaseNotes $notesPath @deltaArgs @signArgs @msiArgs
+    $vpkArgs = @('pack', '--outputDir', $release, '--packId', $packageId, '--packVersion', $Version,
+        '--packDir', $publish, '--packTitle', 'Awesome Schedule', '--mainExe', 'AwesomeInterview.NativeDemo.exe',
+        '--channel', 'win', '--runtime', 'win-x64', '--instLocation', 'PerUser', '--noPortable',
+        '--icon', $icon, '--releaseNotes', $notesPath) + $deltaArgs + $signArgs + $msiArgs
+    & $vpk @vpkArgs
 
     $setup = Join-Path $release "$packageId-win-Setup.exe"
     $manifest = Join-Path $release $feedName
