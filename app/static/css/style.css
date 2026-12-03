@@ -91,6 +91,23 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
   background: var(--primary-soft);
 }
 
+.github-repository-link { white-space: nowrap; }
+.github-repository-link img { vertical-align: -0.18em; }
+.github-repository-link span { margin-inline-start: 4px; }
+.github-repository-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (1000px < width < 1240px) {
+  .github-repository-link { padding-inline: 8px; }
+  .github-repository-link span { display: none; }
+}
+
+@media (min-width: 1320px) {
+  .github-repository-link { margin-inline-end: clamp(48px, 5vw, 144px); }
+}
+
 .nav-logout-form { margin: 0; }
 .nav-logout-form button { border: 0; background: transparent; font: inherit; cursor: pointer; }
 

@@ -40,6 +40,11 @@
 {% block navigation %}
 <button class="mobile-nav-toggle" type="button" aria-label="展开导航" aria-controls="personal-page-nav" aria-expanded="true" data-mobile-nav-toggle><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
 <nav class="page-nav" id="personal-page-nav">
+  <a class="nav-link github-repository-link" href="https://github.com/a-big-fish/awesome-schedule"
+     target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库（在新标签页打开）">
+    <img src="{{ asset_url('img/github-mark.svg') }}" alt="" width="18" height="18">
+    <span>GitHub</span>
+  </a>
   {% set current_path = request.url.path %}
   {% if request.app.state.settings.app_mode != 'public_personal' %}<a class="nav-link" href="/">门户</a>{% endif %}
   <a class="nav-link" href="/my-schedule" {% if current_path == '/my-schedule' or current_path.startswith('/my-schedule/events/') %}aria-current="page"{% endif %}>日程表</a>
