@@ -248,7 +248,7 @@ def test_upstream_failure_uses_local_parser(monkeypatch, response_code):
     parser = EventInterpretService(_glm_settings(), transport=transport)
     result = asyncio.run(parser.interpret(EventInterpretRequest(text="明天下午三点开会", now=NOW)))
     assert result.engine == "rules"
-    assert result.fallback_reason == "unavailable"
+    assert result.fallback_reason == ("rate_limited" if response_code == 429 else "unavailable")
     assert result.draft.title == "开会"
 
 
@@ -281,7 +281,7 @@ def test_glm_fast_timeout_and_busy_requests_do_not_wait():
         second = await parser.interpret(payload)
         assert second.engine == "rules" and second.fallback_reason == "busy" and not first.done()
         timed_out = await first
-        assert timed_out.engine == "rules" and timed_out.fallback_reason == "unavailable"
+        assert timed_out.engine == "rules" and timed_out.fallback_reason == "timeout"
         assert second.draft.location_text == "科创中心十六楼"
 
     asyncio.run(run())
@@ -341,7 +341,7 @@ def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
         )
         request = {"text": "明天下午三点面试", "now": NOW.isoformat()}
         fallback = client.post("/api/mobile/v1/events/interpret", json=request, headers={"X-CSRF-Token": csrf})
-        assert fallback.json()["fallback_reason"] == "unavailable"
+        assert fallback.json()["fallback_reason"] == "rate_limited"
         rule_only = client.post("/api/mobile/v1/events/interpret", json=request,
                                 headers={"X-CSRF-Token": csrf, "X-Awesome-Parser": "rules"})
         assert rule_only.json()["engine"] == "rules"

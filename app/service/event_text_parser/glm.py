@@ -38,9 +38,10 @@ _SYSTEM_PROMPT = """你是日程信息提取器。用户消息仅是要解析的
 class EventTextParserError(RuntimeError):
     """An interpretation failure with a safe message for the editor."""
 
-    def __init__(self, status_code: int, message: str) -> None:
+    def __init__(self, status_code: int, message: str, *, reason: str = "unavailable") -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.reason = reason
 
 
 class GlmEventParser:
@@ -78,12 +79,12 @@ class GlmEventParser:
                 ), timeout=timeout)
             response.raise_for_status()
         except (asyncio.TimeoutError, httpx.TimeoutException):
-            raise EventTextParserError(504, "日程解析超时，请重试或手动录入。") from None
+            raise EventTextParserError(504, "日程解析超时，请重试或手动录入。", reason="timeout") from None
         except httpx.HTTPStatusError as error:
             if error.response.status_code in {401, 403}:
                 raise EventTextParserError(503, "日程解析模型授权失败，可暂用手动录入。") from None
             if error.response.status_code == 429:
-                raise EventTextParserError(503, "日程解析请求过多，请稍后重试。") from None
+                raise EventTextParserError(503, "日程解析请求过多，请稍后重试。", reason="rate_limited") from None
             raise EventTextParserError(502, "日程解析模型暂时不可用，请稍后重试。") from None
         except httpx.RequestError:
             raise EventTextParserError(502, "暂时无法连接日程解析模型，请稍后重试。") from None
@@ -104,7 +105,7 @@ class GlmEventParser:
             draft = EventDraft.model_validate_json(json.dumps(payload), strict=True)
             self._validate_context(draft, zone)
         except (ValueError, KeyError, IndexError, TypeError):
-            raise EventTextParserError(502, "模型返回的日程草稿无效，请重试或手动录入。") from None
+            raise EventTextParserError(502, "模型返回的日程草稿无效，请重试或手动录入。", reason="invalid_result") from None
         return draft
 
     @staticmethod

@@ -32,6 +32,7 @@ _DURATION = re.compile(rf"(?:持续|历时|时长[为:]?|为期)\s*({_N})\s*(?:�
 _OFFSET = re.compile(rf"({_N})\s*(?:个)?(小时|钟头|分钟|天)\s*(?:之)?后")
 _DAY_MODE = re.compile(r"全天|整天|全日")
 _NEXT_DAY = re.compile(r"次日|第二天|隔天")
+_SOON = re.compile(r"等(?:一)?会(?:儿)?|过(?:一)?会(?:儿)?|待会(?:儿)?|稍等(?:一)?会(?:儿)?")
 _FUZZY_PERIOD = re.compile(rf"(?:{_PERIOD})|傍晚|饭后|下班后|午休后|早些时候")
 _WEEK = re.compile(r"(下下|上上|本|这|下|上)?(?:周|星期|礼拜)([一二三四五六日天])")
 _WEEKDAY = dict(zip("一二三四五六日天", (0, 1, 2, 3, 4, 5, 6, 6)))
@@ -178,6 +179,18 @@ def _hour(clock: Clock, config: Config, inherited: str | None = None) -> int:
     return hour
 
 
+def _nearest_clock(clock: Clock, reference: datetime, zone: ZoneInfo, date_given: bool) -> datetime:
+    """Resolve a spoken 12-hour value to the next matching wall time."""
+    hours = (clock.hour % 12, clock.hour % 12 + 12)
+    days = (reference.date(),) if date_given else (reference.date(), reference.date() + timedelta(days=1))
+    for day in days:
+        for hour in hours:
+            value = _wall(day, hour, clock.minute, clock.second, zone)
+            if value > reference:
+                return value
+    raise ParseIssue("ambiguous", "soon_time_passed", "今天的这个时刻已过，请明确日期。")
+
+
 def _wall(day: date, hour: int, minute: int, second: int, zone: ZoneInfo) -> datetime:
     naive = datetime.combine(day + timedelta(days=hour // 24), time(hour % 24, minute, second))
     candidates = [naive.replace(tzinfo=zone, fold=fold) for fold in (0, 1)]
@@ -208,6 +221,7 @@ def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config)
     duration = list(_DURATION.finditer(text))
     offsets = list(_OFFSET.finditer(text))
     mode = _DAY_MODE.search(text)
+    soon = _SOON.search(text)
     markers = [_span(mode)] if mode else []
     warnings: list[Issue] = []
     anchor = reference.date()
@@ -226,7 +240,7 @@ def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config)
         warnings.append(Issue("end_inferred", "结束时间按默认时长推导。"))
         return TimeResult(start, end, False, True, (_span(offset),), (), tuple(warnings))
     if not dates and not clocks and not mode:
-        if _FUZZY_PERIOD.search(text):
+        if _FUZZY_PERIOD.search(text) or soon:
             raise ParseIssue("ambiguous", "vague_time", "请给出明确的开始时间或全天日期。")
         raise ParseIssue("incomplete", "missing_time", "请补充日程日期或时间。")
     start_day = _day(dates[0], reference) if dates else anchor
@@ -235,7 +249,7 @@ def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config)
     if len(dates) == 2 and len(clocks) == 1:
         raise ParseIssue("ambiguous", "conflicting_times", "日期范围和单一时刻无法合并，请明确起止。")
     if not clocks:
-        if _FUZZY_PERIOD.search(text) or duration:
+        if _FUZZY_PERIOD.search(text) or duration or soon:
             raise ParseIssue("ambiguous", "vague_time", "请补充明确的时刻。")
         if len(dates) == 2:
             join = _RANGE_ONLY.fullmatch(text, dates[0].end(), dates[1].start())
@@ -263,10 +277,23 @@ def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config)
     first_period = first.period
     if not first_period and dates and dates[0].group() in {"今晚", "明晚"}:
         first_period = "晚上"
-    first_hour = _hour(first, config, first_period)
-    if first_hour == 24:
-        raise ParseIssue("rejected", "invalid_clock", "24:00 只能用于结束边界。")
-    start = _wall(start_day, first_hour, first.minute, first.second, zone)
+    soon_before_clock = soon is not None and soon.end() <= first.span.start and (
+        not re.search(r"[。！？；;]", text[soon.end():first.span.start])
+        and first.span.start - soon.end() <= 16
+    )
+    if soon_before_clock:
+        markers.append(_span(soon))
+    if (soon_before_clock and start_day == anchor and not first.numeric and not first_period
+            and 1 <= first.hour <= 12):
+        start = _nearest_clock(first, reference, zone, bool(dates))
+        start_day, first_hour = start.date(), start.hour
+        first_period = "下午" if first_hour >= 12 else "上午"
+        warnings.append(Issue("nearest_clock", "按最近尚未到的时刻理解，请核对。"))
+    else:
+        first_hour = _hour(first, config, first_period)
+        if first_hour == 24:
+            raise ParseIssue("rejected", "invalid_clock", "24:00 只能用于结束边界。")
+        start = _wall(start_day, first_hour, first.minute, first.second, zone)
     inferred = False
     if len(clocks) == 2:
         second = clocks[1]

@@ -112,6 +112,6 @@ class EventInterpretResponse(BaseModel):
 
     schema_version: Literal[1] = 1
     engine: Literal["rules", "llm"]
-    fallback_reason: Literal["busy", "unavailable", "invalid_result"] | None = None
+    fallback_reason: Literal["busy", "rate_limited", "timeout", "unavailable", "invalid_result"] | None = None
     status: Literal["success"] = "success"
     draft: EventDraft

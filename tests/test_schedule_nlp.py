@@ -53,6 +53,25 @@ def test_clock_policy_default_duration_and_explicit_time_overrides():
     assert explicit.status == "rejected"
 
 
+@pytest.mark.parametrize(("text", "reference", "expected"), [
+    ("过会儿1点开会", "2026-12-03T09:00:00+08:00", "2026-12-03T13:00:00+08:00"),
+    ("过一会儿10点开会", "2026-12-03T09:00:00+08:00", "2026-12-03T10:00:00+08:00"),
+    ("等会儿一点开会", "2026-12-03T23:00:00+08:00", "2026-12-04T01:00:00+08:00"),
+    ("待会儿12点开会", "2026-12-03T09:00:00+08:00", "2026-12-03T12:00:00+08:00"),
+])
+def test_soon_with_spoken_clock_uses_next_matching_time(text, reference, expected):
+    result = parse(text, datetime.fromisoformat(reference))
+    assert result.data is not None and result.data.start_time.isoformat() == expected
+    assert result.data.title == "开会"
+    assert "nearest_clock" in {warning.code for warning in result.warnings}
+
+
+def test_soon_without_a_clock_requests_confirmation():
+    result = parse("等会儿开会", REFERENCE)
+    assert result.status == "ambiguous"
+    assert result.errors[0].code == "vague_time"
+
+
 @pytest.mark.parametrize("text, code", [
     ("2026年3月8日02:30开会", "invalid_local_clock"),
     ("2026年11月1日01:30开会", "ambiguous_local_clock"),

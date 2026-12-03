@@ -72,8 +72,10 @@ class EventInterpretService:
                                                                 "note": model.note, "position": model.position})
                             return EventInterpretResponse(engine="llm", draft=enriched)
                         fallback = "invalid_result"
-                    except (EventTextParserError, asyncio.TimeoutError):
-                        pass
+                    except EventTextParserError as error:
+                        fallback = error.reason
+                    except asyncio.TimeoutError:
+                        fallback = "timeout"
         with measure_phase("event_llm_fallback"):
             return EventInterpretResponse(engine="rules", draft=local, fallback_reason=fallback)
 
