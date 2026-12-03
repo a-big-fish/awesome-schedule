@@ -38,7 +38,14 @@ final class DemoCalendar {
                         sunday.plusDays(1).plusHours(10), false, "示例 · 从周日延续到下一周的周一"))
                 .put(event("repeat", "每日英语练习", "personal", seriesStart, seriesStart.plusMinutes(25), false,
                         "示例 · 每天重复", new JSONArray().put(0).put(1).put(2).put(3).put(4).put(5).put(6)));
-        return NativeWorkspace.object("events", events);
+        JSONArray todos = new JSONArray()
+                .put(NativeWorkspace.object("id", "demo-todo-prepare", "title", "整理面试项目经历",
+                        "due_date", today.toString()))
+                .put(NativeWorkspace.object("id", "demo-todo-review", "title", "复习常见算法题",
+                        "due_date", today.toString(), "completed_at", now.toOffsetDateTime().toString()))
+                .put(NativeWorkspace.object("id", "demo-todo-notes", "title", "补充复盘笔记",
+                        "due_date", today.plusDays(1).toString()));
+        return NativeWorkspace.object("events", events, "todos", todos);
     }
 
     private static JSONObject event(String id, String title, String type, ZonedDateTime start,
