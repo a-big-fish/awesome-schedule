@@ -1,0 +1,25 @@
+{% extends "client_download.html" %}
+{% block title %}下载 Android 版 · Awesome Schedule{% endblock %}
+{% block release_panel %}
+<section class="card client-release" aria-labelledby="android-download-title">
+  <h1 id="android-download-title">下载 Android 版</h1>
+  <p class="muted-text">适用于 ARM64 Android 设备</p>
+  {% if release %}
+  <dl class="client-release-details">
+    <dt>当前版本</dt><dd>{{ release.version_name }}</dd>
+    <dt>安装包</dt><dd>{{ size_mib }} MiB · APK</dd>
+    <dt>最低系统</dt><dd>{% if release.min_sdk == 26 %}Android 8.0{% else %}Android API {{ release.min_sdk }}{% endif %}</dd>
+  </dl>
+  <div class="client-release-actions">
+    <a class="btn" href="{{ release.url }}">下载 APK</a>
+  </div>
+  <p class="client-release-note">下载后打开 APK，按手机的系统提示完成安装。</p>
+  <details>
+    <summary>查看 SHA-256 校验值</summary>
+    <code class="client-release-digest">{{ release.sha256 }}</code>
+  </details>
+  {% else %}
+  <p>暂时无法获取 Android 安装包，请稍后刷新。</p>
+  {% endif %}
+</section>
+{% endblock %}

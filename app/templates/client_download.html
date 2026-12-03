@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block styles %}<link rel="stylesheet" href="{{ asset_url('css/client_download.css') }}">{% endblock %}
+{% block brand %}
+<a class="brand" href="/my-schedule" aria-label="Awesome Schedule · 日程表">
+  <img class="brand-logo" src="{{ asset_url('img/logo2.png') }}" alt="" width="38" height="38">
+  <span>Awesome Schedule</span>
+</a>
+{% endblock %}
+{% block navigation %}
+<nav class="page-nav" aria-label="下载页面导航">
+  <a class="nav-link" href="/my-schedule">返回日程表</a>
+</nav>
+{% endblock %}
+{% block content %}
+<div class="client-download-layout">
+  <nav class="client-download-platforms" aria-label="下载平台">
+    {% for slug, name in (('windows', 'Windows'), ('android', 'Android')) %}
+    {% set href = '/download/' ~ slug %}
+    <a href="{{ href }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% endfor %}
+  </nav>
+  {% block release_panel %}{% endblock %}
+</div>
+{% endblock %}

@@ -9,7 +9,7 @@
 {% if request.state.browser_session_key|default('') %}<meta name="calendar-session-key" content="{{ request.state.browser_session_key }}">{% endif %}
 <script src="{{ asset_url('js/personal_database_status.js') }}" defer></script>
 <script src="{{ asset_url('js/personal_note_images.js') }}" defer></script>
-<link rel="stylesheet" href="{{ asset_url('css/windows_download.css') }}">
+<link rel="stylesheet" href="{{ asset_url('css/client_download.css') }}">
 <link rel="stylesheet" href="{{ asset_url('css/auth_modal.css') }}">
 <link rel="stylesheet" href="{{ asset_url('css/personal_idea_bubble.css') }}">
 <link rel="stylesheet" href="{{ asset_url('css/personal_calendar_workspace.css') }}">
@@ -29,7 +29,7 @@
   <a class="brand" href="/my-schedule" aria-label="Awesome Schedule · 日程表">
     <img class="brand-logo" src="{{ asset_url('img/logo2.png') }}" alt="" width="38" height="38"><span>Awesome Schedule</span>
   </a>
-  <a class="nav-link windows-download-link" href="/download/windows">下载 Windows 版</a>
+  <a class="nav-link client-download-link" href="/download">下载客户端</a>
 </div>
 {% endblock %}
 {% block scripts %}<script src="{{ asset_url('js/personal_quick_calendar.js') }}" defer></script><script src="{{ asset_url('js/personal_event_dialog.js') }}" defer></script><script src="{{ asset_url('js/personal_time_validation.js') }}" defer></script><script src="{{ asset_url('js/personal_event_quick_dates.js') }}" defer></script><script src="{{ asset_url('js/personal_repeats.js') }}" defer></script><script src="{{ asset_url('js/personal_references.js') }}" defer></script><script src="{{ asset_url('js/personal_overdue.js') }}" defer></script><script src="{{ asset_url('js/personal_overlap_dialog.js') }}" defer></script><script src="{{ asset_url('js/personal_calendar_model.js') }}" defer></script><script src="{{ asset_url('js/personal_calendar_outbox.js') }}" defer></script><script src="{{ asset_url('js/personal_calendar_data.js') }}" defer></script><script src="{{ asset_url('js/personal_calendar_priority_drag.js') }}" defer></script><script src="{{ asset_url('js/personal_calendar_filter.js') }}" defer></script><script src="{{ asset_url('js/personal_navigation.js') }}" defer></script><script src="{{ asset_url('js/personal_idea_model.js') }}" defer></script><script src="{{ asset_url('js/personal_idea_data.js') }}" defer></script><script src="{{ asset_url('js/personal_private_pages.js') }}" defer></script><script src="{{ asset_url('js/personal_page_cache.js') }}" defer></script><script src="{{ asset_url('js/interview_experience.js') }}" defer></script><script src="{{ asset_url('js/experience_plaza.js') }}" defer></script><script src="{{ asset_url('js/personal_resume_cache.js') }}" defer></script>{% endblock %}

@@ -27,7 +27,7 @@ def test_downloads_are_public_and_installers_support_ranges(tmp_path):
         assert "下载安装程序" in page.text
         assert "从 GitHub 下载 ZIP" not in page.text
         assert "&lt;script&gt;untrusted&lt;/script&gt;" in page.text
-        assert 'href="/download/windows"' in client.get("/my-schedule/experiences/plaza").text
+        assert 'href="/download">下载客户端' in client.get("/my-schedule/experiences/plaza").text
 
         head = client.head("/download/windows/installer")
         assert head.status_code == 200

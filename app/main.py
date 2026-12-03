@@ -20,6 +20,7 @@ from app.controller import (
     account_profile_controller,
     ai_interview_controller,
     auth_controller,
+    client_download_controller,
     page_controller,
     personal_resume_controller,
     interview_experience_controller,
@@ -42,6 +43,7 @@ from app.core.performance import RequestTimings, node_for_path, request_timings,
 from app.core.postgres_pool import SharedScope, close_pools, shared_connection
 from app.core.logging_setup import ApplicationLogs
 from app.mapper.postgres_auth_mapper import PostgresAuthMapper
+from app.service.android_release_service import AndroidReleaseFeed
 from app.service.auth_service import AuthService
 from app.service.baidu_speech_service import BaiduSpeechService
 from app.service.sensevoice_speech_service import SenseVoiceSpeechService, SpeechRecognitionService
@@ -118,6 +120,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
     application.state.settings = settings
     application.state.performance = performance
     application.state.reference_titles = reference_titles
+    application.state.android_release_feed = AndroidReleaseFeed()
     application.state.baidu_speech = baidu_speech
     application.state.speech = speech
     @application.exception_handler(OperationalError)
@@ -141,6 +144,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         return JSONResponse({"detail": f"{detail}，请稍后重试"}, status_code=503, headers=headers)
 
     application.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    application.include_router(client_download_controller.router)
     application.include_router(windows_download_controller.router)
 
     @application.get("/robots.txt", include_in_schema=False)

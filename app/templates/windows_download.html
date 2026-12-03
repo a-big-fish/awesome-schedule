@@ -1,24 +1,12 @@
-{% extends "base.html" %}
+{% extends "client_download.html" %}
 {% block title %}下载 Windows 版 · Awesome Schedule{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ asset_url('css/windows_download.css') }}">{% endblock %}
-{% block brand %}
-<a class="brand" href="/my-schedule" aria-label="Awesome Schedule · 日程表">
-  <img class="brand-logo" src="{{ asset_url('img/logo2.png') }}" alt="" width="38" height="38">
-  <span>Awesome Schedule</span>
-</a>
-{% endblock %}
-{% block navigation %}
-<nav class="page-nav" aria-label="下载页面导航">
-  <a class="nav-link" href="/my-schedule">返回日程表</a>
-</nav>
-{% endblock %}
-{% block content %}
-<section class="card windows-release" aria-labelledby="windows-download-title">
+{% block release_panel %}
+<section class="card client-release" aria-labelledby="windows-download-title">
   <h1 id="windows-download-title">下载 Windows 版</h1>
   <p class="muted-text">适用于 Windows 10／11 x64</p>
   {% if release %}
   {% set mirror = release.github_mirror %}
-  <dl class="windows-release-details">
+  <dl class="client-release-details">
     <dt>当前版本</dt><dd>{{ release.version }}</dd>
     <dt>安装包</dt><dd>{{ size_mib }} MiB · {{ "ZIP 压缩包" if release.filename.endswith(".zip") else "EXE 安装程序" }}</dd>
   </dl>
@@ -29,7 +17,7 @@
     <p>源码与构建脚本：<a href="https://github.com/a-big-fish/awesome-schedule" rel="noopener">GitHub</a>{% if release.signing.planned %} · 计划完成：{{ release.signing.planned }}{% endif %}</p>
   </div>
   {% endif %}
-  <div class="windows-release-actions">
+  <div class="client-release-actions">
     {% if release.url %}
     <a class="btn" href="{{ release.url }}" rel="noopener">下载安装程序（CDN）</a>
     {% else %}
@@ -43,13 +31,13 @@
     {% endif %}
   </div>
   {% if release.url %}
-  <p class="windows-release-note">CDN 下载由 Cloudflare R2 提供，不经过本站服务器。</p>
+  <p class="client-release-note">CDN 下载由 Cloudflare R2 提供，不经过本站服务器。</p>
   {% endif %}
   {% if release.url and local_available %}
-  <p class="windows-release-note">本站直连速度取决于服务器上行带宽，只作备用。</p>
+  <p class="client-release-note">本站直连速度取决于服务器上行带宽，只作备用。</p>
   {% endif %}
   {% if mirror %}
-  <p class="windows-release-note">GitHub 备用下载<span class="windows-release-badge">需代理</span>部分网络（尤其国内）需要科学上网才能稳定连接；{{ "下载后直接运行安装程序。" if mirror.is_executable else "下载 ZIP 后解压并运行包内安装程序。" }}</p>
+  <p class="client-release-note">GitHub 备用下载<span class="windows-release-badge">需代理</span>部分网络（尤其国内）需要科学上网才能稳定连接；{{ "下载后直接运行安装程序。" if mirror.is_executable else "下载 ZIP 后解压并运行包内安装程序。" }}</p>
   {% endif %}
   {% if release.filename.endswith(".zip") %}
   <p>下载后解压，运行包内的 <code>Install.cmd</code>。</p>
@@ -63,10 +51,10 @@
   <details>
     <summary>查看 SHA-256 校验值</summary>
     {% if mirror %}<p>安装包（CDN / 本站）</p>{% endif %}
-    <code class="windows-release-digest">{{ release.sha256 | lower }}</code>
+    <code class="client-release-digest">{{ release.sha256 | lower }}</code>
     {% if mirror %}
     <p>GitHub {{ mirror.label }}</p>
-    <code class="windows-release-digest">{{ mirror.sha256 | lower }}</code>
+    <code class="client-release-digest">{{ mirror.sha256 | lower }}</code>
     {% endif %}
   </details>
   {% else %}
