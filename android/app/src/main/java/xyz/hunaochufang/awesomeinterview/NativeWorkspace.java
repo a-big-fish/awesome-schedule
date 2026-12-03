@@ -88,25 +88,8 @@ final class NativeWorkspace {
         });
     }
 
-    void plaza(String company, String order, int page) {
-        String path = new Uri.Builder().path(API + "/plaza").appendQueryParameter("company", company)
-                .appendQueryParameter("order", order).appendQueryParameter("page", Integer.toString(page))
-                .build().toString();
-        get(path, data -> {
-            Panel panel = new Panel();
-            EditText filter = panel.field("公司", company, false);
-            CheckBox oldest = panel.check("最早发布优先", order.equals("oldest"));
-            panel.button("筛选", () -> plaza(input(filter), oldest.isChecked() ? "oldest" : "newest", 1));
-            panel.text("共 " + data.optInt("total") + " 篇面经 · 第 " + page + " 页");
-            for (JSONObject row : rows(data, "items")) {
-                panel.button(value(row, "title"), () -> get(API + "/plaza/" + Uri.encode(row.optString("id")),
-                        detail -> renderExperience(detail, false, () -> plaza(company, order, page))));
-                panel.text(join(row, "company", "author"));
-            }
-            if (page > 1) panel.button("上一页", () -> plaza(company, order, page - 1));
-            if (!data.isNull("next_page")) panel.button("下一页", () -> plaza(company, order, page + 1));
-            show("面经广场", panel);
-        });
+    void publicExperience(String id) {
+        get(API + "/plaza/" + Uri.encode(id), detail -> renderExperience(detail, false, this::close));
     }
 
     void interviews(JSONObject snapshot, LocalDate day) {
@@ -209,6 +192,7 @@ final class NativeWorkspace {
         Panel panel = new Panel();
         panel.text(join(item, "company", "position", "interview_round"));
         panel.text(value(detail, "author"));
+        panel.text(value(item, "note_text"));
         panel.text(value(item, "feeling"));
         if (editable) {
             panel.button("编辑面经信息", () -> editExperience(item));

@@ -96,6 +96,53 @@ def test_native_company_search_matches_substrings_only_in_public_companies(tmp_p
         assert {item["company"] for item in result["items"]} == {"抖音", "音符科技"}
 
 
+def test_native_quick_note_publishes_once_and_can_be_filtered_and_read(tmp_path):
+    from datetime import datetime, timezone
+    from uuid import uuid4
+
+    app, mapper, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="quick-note@example.com", password_hash=hash_password("native-password"),
+                    email_verified=True)
+    mapper.create_user(user)
+    notes = app.dependency_overrides[get_interview_experience_mapper]()
+    older = notes.save_experience(InterviewExperience(
+        owner_id=user.id, title="后端一面", company="示例公司", created_at=datetime(2000, 1, 1, tzinfo=timezone.utc),
+    ))
+    notes.save_question(InterviewQuestion(experience_id=older.id, category="fundamentals", asked_order=1,
+                                           question_text="Redis 缓存"), user.id)
+    raw = "后端二面\n公司：示例公司\n\n1. Redis缓存如何失效？\n自由段落 <保留换行>\n"
+    body = {"draft_id": str(uuid4()), "title": "后端二面", "company": "示例公司",
+            "position": "后端开发", "note_text": raw}
+    url = "/api/mobile/v1/experiences/publish-note"
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "native-password")
+        assert client.post(url, json=body).status_code == 403
+        headers = {"X-CSRF-Token": csrf}
+        for changes in ({"company": " "}, {"note_text": "\n"}):
+            assert client.post(url, json=body | changes, headers=headers).status_code == 422
+        assert len(notes.list_experiences(user.id)) == 1
+        response = client.post(url, json=body, headers=headers)
+        assert response.status_code == 201
+        note_id = response.json()["id"]
+        retry = client.post(url, json=body | {"note_text": "不覆盖已成功提交的原文"}, headers=headers)
+        assert retry.json()["id"] == note_id and len(notes.list_experiences(user.id)) == 2
+        params = {"company": "例公", "title": "后端", "technology": "rEdIs", "page_size": 1}
+        page = client.get("/api/mobile/v1/plaza", params=params).json()
+        assert page["total"] == 2 and page["next_page"] == 2
+        assert [item["id"] for item in page["items"]] == [note_id]
+        assert page["items"][0]["technologies"] == ["Redis"] and "note_text" not in page["items"][0]
+        second = client.get("/api/mobile/v1/plaza", params=params | {"page": 2}).json()
+        assert [item["id"] for item in second["items"]] == [older.id] and second["next_page"] is None
+        first_ascending = client.get("/api/mobile/v1/plaza", params=params | {"order": "oldest"}).json()
+        assert first_ascending["items"][0]["id"] == older.id
+        assert client.get("/api/mobile/v1/plaza", params=params | {"technology": "%_"}).json()["total"] == 0
+        detail = client.get(f"/api/mobile/v1/plaza/{note_id}").json()["experience"]
+        assert detail["note_text"] == raw and detail["feeling"] is None
+        web = client.get(f"/my-schedule/experiences/plaza/{note_id}")
+        assert web.status_code == 200 and "自由段落 &lt;保留换行&gt;" in web.text
+        assert raw in client.get(f"/my-schedule/experiences/{note_id}/export.md").text
+
+
 def test_native_owned_experience_page_filters_clamps_and_is_owner_scoped(tmp_path):
     """The native list reuses the Web summary rules without exposing drafts or other owners."""
     app, mapper, *_ = _public_fixture(tmp_path)

@@ -94,6 +94,7 @@ public final class MainActivity extends Activity {
     private View glmNotice;
     private NativeExportScreen exportScreen;
     private NativeExperienceList experienceList;
+    private NativeExperienceHub experienceHub;
     private NativeWorkspace workspace;
     private NativeResume resume;
     private String nativeUploadPath;
@@ -110,7 +111,7 @@ public final class MainActivity extends Activity {
     private String sessionCookie;
     private String sessionOwner;
     private AlertDialog authDialog;
-    private int activeTab = 1;
+    private int activeTab = 0;
     private boolean initialHomePending = true;
     private Button retry;
     private String downloadUrl;
@@ -143,8 +144,11 @@ public final class MainActivity extends Activity {
                                 WindowInsets.Type.displayCutout());
                 top = bars.top;
                 bottom = Math.max(bars.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom);
-                if (eventScreen != null && navigation != null && eventScreen.getVisibility() == View.VISIBLE)
-                    navigation.setVisibility(insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
+                if (navigation != null && ((eventScreen != null && eventScreen.getVisibility() == View.VISIBLE)
+                        || (experienceHub != null && experienceHub.getVisibility() == View.VISIBLE))) {
+                    boolean editing = eventScreen.getVisibility() == View.VISIBLE || experienceHub.isEditing();
+                    navigation.setVisibility(editing && insets.isVisible(WindowInsets.Type.ime()) ? View.GONE : View.VISIBLE);
+                }
             } else {
                 // Before API 30 the decor already fits content inside system bars.
                 top = 0;
@@ -166,17 +170,13 @@ public final class MainActivity extends Activity {
         brand.setSingleLine(true);
         brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
         brand.setTypeface(null, Typeface.BOLD);
-        brand.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setTitle("前往")
-                .setItems(administrator ? new String[]{"面经广场", "我的面试", "我的", "管理员看板"} :
-                                new String[]{"面经广场", "我的面试", "我的"},
-                        (dialog, which) -> {
-                            if (which == 0) workspace.plaza("", "newest", 1);
-                            else if (which == 1) workspace.interviews(currentSnapshot,
-                                    LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")));
-                            else if (which == 2) showAccountScreen();
-                            else workspace.admin("all");
-                        }).show());
+        android.graphics.drawable.Drawable logo = getDrawable(R.mipmap.ic_app);
+        logo.setBounds(0, 0, dp(30), dp(30));
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.setCompoundDrawablesRelative(logo, null, null, null);
+        brand.setCompoundDrawablePadding(dp(8));
+        brand.setContentDescription(getString(R.string.app_name) + "，返回今天的日视图");
+        brand.setOnClickListener(v -> selectTab(1));
         top.addView(brand, new LinearLayout.LayoutParams(0, dp(54), 1));
         android.widget.ImageButton quick = new android.widget.ImageButton(this);
         quick.setImageResource(R.drawable.ic_mic);
@@ -191,13 +191,20 @@ public final class MainActivity extends Activity {
         more.setPadding(dp(12), dp(12), dp(12), dp(12));
         more.setContentDescription("更多选项");
         more.setOnClickListener(v -> {
-            boolean onCalendar = activeTab == 1 && dashboard.getVisibility() == View.VISIBLE;
-            String[] options = onCalendar ? new String[]{"日历选项", "本机与同步", "待同步修改"}
-                    : new String[]{"本机与同步", "待同步修改"};
+            boolean onCalendar = dashboard.getVisibility() == View.VISIBLE;
+            var entries = new java.util.ArrayList<String>();
+            if (onCalendar) entries.add("日历选项");
+            entries.addAll(java.util.Arrays.asList("我的面试", "本机与同步", "待同步修改"));
+            if (administrator) entries.add("管理员看板");
+            String[] options = entries.toArray(new String[0]);
             new AlertDialog.Builder(this).setTitle("更多选项").setItems(options, (dialog, which) -> {
-                if (onCalendar && which == 0) dashboard.showCalendarOptions();
-                else if (which == (onCalendar ? 1 : 0)) showDeviceStatus();
-                else showPendingChanges();
+                switch (options[which]) {
+                    case "日历选项" -> dashboard.showCalendarOptions();
+                    case "我的面试" -> workspace.interviews(currentSnapshot, LocalDate.now(CalendarProjection.DISPLAY_ZONE));
+                    case "本机与同步" -> showDeviceStatus();
+                    case "待同步修改" -> showPendingChanges();
+                    case "管理员看板" -> workspace.admin("all");
+                }
             }).show();
         });
         top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
@@ -305,14 +312,34 @@ public final class MainActivity extends Activity {
         experienceList = new NativeExperienceList(this, new NativeExperienceList.Actions() {
             @Override public void edit(String id) { workspace.experience(id); }
             @Override public void export(String id) { showNativeExport(id); }
-            @Override public void create() { workspace.editExperience(null); }
-            @Override public void plaza() { workspace.plaza("", "newest", 1); }
+            @Override public void create() { showExperienceHub(); experienceHub.newNote(); }
+            @Override public void plaza() { showExperienceHub(); }
             @Override public void load(String query, String visibility, String order, int page) {
                 loadExperiencePage(query, visibility, order, page);
             }
         });
         experienceList.setVisibility(View.GONE);
         content.addView(experienceList, new FrameLayout.LayoutParams(-1, -1));
+        experienceHub = new NativeExperienceHub(this, new NativeExperienceHub.Actions() {
+            @Override public void list(String path, java.util.function.Consumer<JSONObject> success,
+                                       java.util.function.Consumer<String> failure) {
+                loadPlazaPage(path, success, failure);
+            }
+            @Override public void detail(String id) { workspace.publicExperience(id); }
+            @Override public void publish(JSONObject note, java.util.function.Consumer<String> completion) {
+                if (workspaceBusy) { completion.accept("有请求正在处理，请稍后重试"); return; }
+                workspaceRequest("POST", NativeWorkspace.API + "/experiences/publish-note", note, result -> {
+                    completion.accept(null);
+                    syncSnapshot(true);
+                }, completion);
+            }
+            @Override public void own() {
+                showExperienceList();
+                experienceList.reload();
+            }
+        }, localWrites);
+        experienceHub.setVisibility(View.GONE);
+        content.addView(experienceHub, new FrameLayout.LayoutParams(-1, -1));
         accountScreen = new NativeAccountScreen(this, new NativeAccountScreen.Actions() {
             @Override public void saveProfile(String nickname, String start, String end,
                                               java.util.function.Consumer<JSONObject> saved) {
@@ -438,7 +465,7 @@ public final class MainActivity extends Activity {
         navigation.setPadding(dp(8), dp(5), dp(8), dp(5));
         navigation.setBackgroundColor(Color.WHITE);
         navigation.setElevation(dp(8));
-        String[] labels = {"首页", "课程表", "添加", "面经", "我的"};
+        String[] labels = {"首页", "日程表", "添加", "面经", "我的"};
         int[] icons = {R.drawable.nav_home, R.drawable.nav_calendar, R.drawable.nav_add,
                 R.drawable.nav_notes, R.drawable.nav_profile};
         for (int i : new int[]{0, 2, 1, 3, 4}) {
@@ -491,6 +518,7 @@ public final class MainActivity extends Activity {
         initialHomePending = false;
         if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) showAccountScreen();
         else {
+            if (activeTab == 0) dashboard.showWeek();
             showNative(true);
             syncSnapshot(true);
         }
@@ -566,8 +594,9 @@ public final class MainActivity extends Activity {
                         sessionCsrf = null;
                         runOnUiThread(() -> {
                             form.dismiss();
-                            activeTab = 1;
+                            activeTab = 0;
                             updateNavigation();
+                            dashboard.showWeek();
                             showNative(true);
                             resumePendingNow.set(true);
                             syncSnapshot(true);
@@ -934,7 +963,9 @@ public final class MainActivity extends Activity {
         activeTab = index;
         updateNavigation();
         if (index <= 1) {
-            showNative(index == 1);
+            if (index == 0) dashboard.showWeek();
+            else dashboard.showToday();
+            showNative(true);
             syncSnapshot(false);
             return;
         }
@@ -945,8 +976,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (index == 3) {
-            showExperienceList();
-            experienceList.reload();
+            showExperienceHub();
             return;
         }
         showAccountScreen();
@@ -954,6 +984,7 @@ public final class MainActivity extends Activity {
     private void showNative(boolean calendar) {
         hideGlmNotice();
         long started = android.os.SystemClock.elapsedRealtime();
+        hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
         offline.setVisibility(View.GONE);
@@ -971,6 +1002,7 @@ public final class MainActivity extends Activity {
 
     private void showEventScreen() {
         hideGlmNotice();
+        hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
         offline.setVisibility(View.GONE);
@@ -1673,6 +1705,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        if (experienceHub != null) experienceHub.flushDraft();
         if (appUpdate != null) appUpdate.setForeground(false);
         if (voiceCapture != null && voiceCapture.isActive()) {
             cancelVoiceInput();
@@ -1960,7 +1993,9 @@ public final class MainActivity extends Activity {
                     administrator = snapshot.optBoolean("is_admin");
                     if (!administrator) workspace.closeAdmin();
                     dashboard.setSnapshot(snapshot);
-                    if (offlineVisible) showNative(activeTab == 1);
+                    if (offlineVisible) showNative(true);
+                    if (experienceHub.getVisibility() == View.VISIBLE)
+                        experienceHub.setOwner(snapshot.optString("user_id"));
                     if (experienceList != null && experienceList.getVisibility() == View.VISIBLE)
                         experienceList.setSnapshot(snapshot);
                     if (pendingEventId != null) {
@@ -2074,6 +2109,8 @@ public final class MainActivity extends Activity {
     }
 
     private void clearAccountDisplay() {
+        if (experienceHub != null) experienceHub.setOwner("");
+        hideExperienceHub();
         workspaceGeneration++;
         workspaceBusy = false;
         workspace.close();
@@ -2115,7 +2152,8 @@ public final class MainActivity extends Activity {
             JSONObject snapshot = OfflineStore.load(this);
             currentSnapshot = snapshot;
             dashboard.setSnapshot(snapshot);
-            showNative(false);
+            if (activeTab == 0) dashboard.showWeek();
+            showNative(true);
             if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
             Toast.makeText(this, "已打开本机缓存，修改将在联网后同步", Toast.LENGTH_LONG).show();
         } catch (Exception error) {
@@ -2124,6 +2162,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showOfflineMessage(String message) {
+        hideExperienceHub();
         offlineVisible = true;
         dashboard.setVisibility(View.GONE);
         eventScreen.setVisibility(View.GONE);
@@ -2145,6 +2184,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showNativeExport(String id) {
+        hideExperienceHub();
         experienceList.setVisibility(View.GONE);
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
@@ -2194,6 +2234,7 @@ public final class MainActivity extends Activity {
 
     private void showAccountScreen() {
         hideGlmNotice();
+        hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
         offline.setVisibility(View.GONE);
@@ -2303,6 +2344,51 @@ public final class MainActivity extends Activity {
         updateNavigation();
     }
 
+    private void showExperienceHub() {
+        hideGlmNotice();
+        offlineVisible = false;
+        offline.setVisibility(View.GONE);
+        retry.setVisibility(View.GONE);
+        experienceList.setVisibility(View.GONE);
+        accountScreen.view().setVisibility(View.GONE);
+        eventScreen.setVisibility(View.GONE);
+        exportScreen.setVisibility(View.GONE);
+        dashboard.setVisibility(View.GONE);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
+        cancelVoiceInput();
+        navigation.setVisibility(View.VISIBLE);
+        experienceHub.setVisibility(View.VISIBLE);
+        experienceHub.setOwner(NativeWorkspace.value(currentSnapshot, "user_id"));
+        experienceHub.openPlaza();
+        activeTab = 3;
+        updateNavigation();
+    }
+
+    private void hideExperienceHub() {
+        if (experienceHub == null || experienceHub.getVisibility() != View.VISIBLE) return;
+        experienceHub.leave();
+        experienceHub.setVisibility(View.GONE);
+    }
+
+    private void loadPlazaPage(String path, java.util.function.Consumer<JSONObject> success,
+                               java.util.function.Consumer<String> failure) {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        if (!hasSessionCookie(cookie)) { failure.accept("登录后可浏览面经广场"); return; }
+        executor.execute(() -> {
+            try {
+                JSONObject page = readNativeJson(path, cookie);
+                runOnUiThread(() -> {
+                    if (cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) success.accept(page);
+                    else failure.accept("登录状态已变更");
+                });
+            } catch (NativeSessionExpired error) {
+                runOnUiThread(() -> failure.accept("登录已过期，请重新登录"));
+            } catch (Exception error) {
+                runOnUiThread(() -> failure.accept("暂时无法加载"));
+            }
+        });
+    }
+
     private void loadExperiencePage(String query, String visibility, String order, int page) {
         int generation = ++experienceGeneration;
         String path = new Uri.Builder().path("/api/mobile/v1/experiences")
@@ -2382,12 +2468,19 @@ public final class MainActivity extends Activity {
 
     private void workspaceRequest(String method, String path, Object body,
                                   java.util.function.Consumer<JSONObject> received) {
+        workspaceRequest(method, path, body, received, null);
+    }
+
+    private void workspaceRequest(String method, String path, Object body,
+                                  java.util.function.Consumer<JSONObject> received,
+                                  java.util.function.Consumer<String> failed) {
         if (workspaceBusy) return;
         boolean ownDetail = "GET".equals(method) && path.startsWith(NativeWorkspace.API + "/experiences/");
         JSONObject cached = ownDetail ? cachedExperience(path) : null;
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (!hasSessionCookie(cookie)) {
             if (cached != null) received.accept(cached);
+            else if (failed != null) failed.accept("请先登录，再发布面经");
             else runOnUiThread(this::showLoggedOutAccount);
             return;
         }
@@ -2465,13 +2558,15 @@ public final class MainActivity extends Activity {
                     workspaceBusy = false;
                     if (path.startsWith(BASE + "/admin/") && !administrator) return;
                     if (cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) received.accept(result);
+                    else if (failed != null) failed.accept("登录状态已变更，请重新登录");
                 });
             } catch (NativeSessionExpired error) {
                 runOnUiThread(() -> {
                     if (upload != null) upload.dismiss();
                     if (generation != workspaceGeneration) return;
                     workspaceBusy = false;
-                    expireSession();
+                    if (failed != null) failed.accept("登录已过期，请重新登录后再发布");
+                    else expireSession();
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
@@ -2485,7 +2580,8 @@ public final class MainActivity extends Activity {
                         return;
                     }
                     String message = error instanceof IllegalStateException ? error.getMessage() : "暂时无法连接，请重试";
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+                    if (failed != null) failed.accept(message);
+                    else Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                 });
             } finally {
                 if (connection != null) connection.disconnect();
@@ -2761,10 +2857,10 @@ public final class MainActivity extends Activity {
             navigation.setVisibility(View.VISIBLE);
             return;
         }
-        if (experienceList.getVisibility() == View.VISIBLE) {
-            activeTab = 1;
-            updateNavigation();
-            showNative(true);
+        if (experienceHub.getVisibility() == View.VISIBLE) {
+            if (!experienceHub.goBack()) selectTab(0);
+        } else if (experienceList.getVisibility() == View.VISIBLE) {
+            showExperienceHub();
         } else if (exportScreen.getVisibility() == View.VISIBLE) {
             leaveExport();
         } else if (eventScreen.getVisibility() == View.VISIBLE) {

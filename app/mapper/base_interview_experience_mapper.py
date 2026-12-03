@@ -11,6 +11,9 @@ class BaseInterviewExperienceMapper(ABC):
     def save_experience(self, experience: InterviewExperience) -> InterviewExperience: ...
 
     @abstractmethod
+    def insert_experience_once(self, experience: InterviewExperience) -> InterviewExperience: ...
+
+    @abstractmethod
     def find_experience(self, experience_id: str, owner_id: str) -> InterviewExperience | None: ...
 
     @abstractmethod
@@ -31,7 +34,7 @@ class BaseInterviewExperienceMapper(ABC):
             if needle and needle not in " ".join(
                     filter(None, [item.title, item.company, item.position])).casefold():
                 continue
-            rows.append({"experience": item.model_copy(update={"raw_text_draft": "", "feeling": None}),
+            rows.append({"experience": item.model_copy(update={"raw_text_draft": "", "note_text": "", "feeling": None}),
                          "question_count": counts.get(item.id, 0)})
         rows.sort(key=lambda row: (row["experience"].updated_at, row["experience"].id),
                   reverse=order != "oldest")
@@ -49,7 +52,8 @@ class BaseInterviewExperienceMapper(ABC):
 
     @abstractmethod
     def list_public_batch(self, company: str, order: str, offset: int,
-                          limit: int, q: str = "") -> tuple[list[dict], int]: ...
+                          limit: int, q: str = "", *, title: str = "", technology: str = "",
+                          use_created_date: bool = False) -> tuple[list[dict], int]: ...
 
     @abstractmethod
     def find_public_experience(self, experience_id: str) -> InterviewExperience | None: ...

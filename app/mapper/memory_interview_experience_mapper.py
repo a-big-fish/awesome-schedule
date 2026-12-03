@@ -17,6 +17,13 @@ class MemoryInterviewExperienceMapper(BaseInterviewExperienceMapper):
             self._experiences[experience.id] = experience.model_copy(deep=True)
             return experience.model_copy(deep=True)
 
+    def insert_experience_once(self, experience: InterviewExperience) -> InterviewExperience:
+        with self._lock:
+            item = self._experiences.setdefault(experience.id, experience.model_copy(deep=True))
+            if item.owner_id != experience.owner_id:
+                raise LookupError("面经不存在")
+            return item.model_copy(deep=True)
+
     def find_experience(self, experience_id: str, owner_id: str) -> InterviewExperience | None:
         with self._lock:
             item = self._experiences.get(experience_id)
@@ -44,21 +51,29 @@ class MemoryInterviewExperienceMapper(BaseInterviewExperienceMapper):
                     if item.is_public]
 
     def list_public_batch(self, company: str, order: str, offset: int,
-                          limit: int, q: str = "") -> tuple[list[dict], int]:
+                          limit: int, q: str = "", *, title: str = "", technology: str = "",
+                          use_created_date: bool = False) -> tuple[list[dict], int]:
         needle = (q or "").strip().casefold()
+        technology = technology.casefold()
         with self._lock:
             counts = self.count_public_questions()
+            matching_questions = {question.experience_id for question in self._questions.values()
+                                  if technology and technology in question.question_text.casefold()}
             entries = [{"experience": item.model_copy(deep=True),
                         "question_count": counts.get(item.id, 0)}
                        for item in self._experiences.values()
                        if item.is_public and (item.company or "").strip()
                        and (not company or company.casefold() in item.company.casefold())
+                       and (not title or title.casefold() in item.title.casefold())
+                       and (not technology or item.id in matching_questions or technology in " ".join(
+                           filter(None, [item.title, item.position, *item.technologies])).casefold())
                        and (not needle or needle in " ".join(
                            filter(None, [item.title, item.company, item.position])).casefold())
-                       and (counts.get(item.id, 0) or (item.feeling or "").strip())]
-        dated = [row for row in entries if row["experience"].interviewed_at]
-        undated = [row for row in entries if not row["experience"].interviewed_at]
-        dated.sort(key=lambda row: (row["experience"].interviewed_at, row["experience"].id),
+                       and (counts.get(item.id, 0) or (item.feeling or "").strip() or item.note_text.strip())]
+        dated = [row for row in entries if use_created_date or row["experience"].interviewed_at]
+        undated = [row for row in entries if not use_created_date and not row["experience"].interviewed_at]
+        dated.sort(key=lambda row: (row["experience"].interviewed_at or row["experience"].created_at,
+                                    row["experience"].id),
                    reverse=order != "oldest")
         undated.sort(key=lambda row: row["experience"].id, reverse=order != "oldest")
         entries = dated + undated
@@ -66,6 +81,7 @@ class MemoryInterviewExperienceMapper(BaseInterviewExperienceMapper):
         for row in result:
             item = row["experience"]
             item.raw_text_draft = ""
+            item.note_text = ""
             item.feeling = item.feeling[:111] if item.feeling else None
         return result, len(entries)
 

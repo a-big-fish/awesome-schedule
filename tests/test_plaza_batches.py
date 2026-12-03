@@ -125,3 +125,9 @@ def test_postgres_batch_reads_current_batch_and_counts_in_one_execute():
     assert "LIMIT %s OFFSET %s" in sql and "ASC NULLS LAST" in sql
     assert "payload->>'title'" in sql and "payload->>'position'" in sql
     assert params == ("%\\%\\_%", "", "%%", "%%", "%%", 20, 40)
+    assert mapper.list_public_batch("", "newest", 10, 10, title="后端", technology="Redis",
+                                    use_created_date=True) == ([], 39)
+    sql, params = calls[-1]
+    assert "payload->>'technologies'" in sql and "payload->>'question_text'" in sql
+    assert "- 'note_text'" in sql and "payload->>'created_at'" in sql
+    assert params[-5:] == ("%后端%", "%Redis%", "%Redis%", 10, 10)

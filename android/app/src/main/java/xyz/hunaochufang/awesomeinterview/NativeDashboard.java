@@ -123,6 +123,16 @@ final class NativeDashboard extends LinearLayout {
         render();
     }
 
+    void showWeek() { changeMode(CalendarMode.WEEK); }
+
+    void showToday() {
+        selected = LocalDate.now(ZONE);
+        mode = CalendarMode.DAY;
+        shownDay = null;
+        focusMinute = null;
+        render();
+    }
+
     void selectDate(LocalDate day) {
         selected = day;
         render();

@@ -35,6 +35,8 @@ class InterviewExperience(BaseModel):
     interview_round: str | None = Field(default=None, max_length=50)
     review_status: str = "not_required"
     raw_text_draft: str = Field(default="", max_length=100000)
+    note_text: str = Field(default="", max_length=100000)
+    technologies: list[str] = Field(default_factory=list)
     category_minutes: dict[str, int] = Field(default_factory=dict)
     total_minutes: int | None = Field(default=None, ge=0, le=1440)
     created_at: datetime = Field(default_factory=_now)

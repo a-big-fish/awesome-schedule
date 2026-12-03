@@ -111,7 +111,7 @@ def test_owned_list_batches_counts_without_returning_full_text(tmp_path):
     assert connection.execute.call_count == 1
     page_sql = connection.execute.call_args.args[0]
     assert "SELECT COUNT(*) AS total FROM eligible" in page_sql
-    assert "- 'raw_text_draft' - 'feeling'" in page_sql
+    assert "- 'raw_text_draft' - 'note_text' - 'feeling'" in page_sql
     assert "ORDER BY updated_at DESC" in page_sql and "LIMIT %s OFFSET %s" in page_sql
     connection.execute.return_value.fetchall.return_value = [{"payload": None, "total": 5, "question_count": 0}]
     assert postgres.list_owned_summaries(user.id, offset=100) == ([], 5)

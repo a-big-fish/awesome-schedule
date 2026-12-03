@@ -10,6 +10,7 @@
     <div class="experience-sidebar-intro">
       <span class="interview-questions-eyebrow">面试问题记录</span>
       <h1>{{ experience.title }}</h1>
+      {% if experience.note_text %}<div class="experience-feeling-preview">{{ experience.note_text }}</div>{% endif %}
       <div class="experience-feeling-preview" data-experience-feeling-preview {% if not experience.feeling %}hidden{% endif %}>{{ experience.feeling or '' }}</div>
       <p>{% if experience.interviewed_at %}{{ experience.interviewed_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}{% if experience.position %} · {{ experience.position }}{% endif %}</p>
     </div>

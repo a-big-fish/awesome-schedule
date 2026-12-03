@@ -1,7 +1,8 @@
 """Rules for personal interview notes and their follow-up questions."""
 
 from datetime import datetime
-from uuid import UUID
+import re
+from uuid import NAMESPACE_URL, UUID, uuid5
 from zoneinfo import ZoneInfo
 
 from app.mapper.base_interview_experience_mapper import BaseInterviewExperienceMapper
@@ -15,6 +16,14 @@ from app.core.performance import timed_phase
 
 def _now() -> datetime:
     return datetime.now(ZoneInfo("Asia/Shanghai"))
+
+
+_TECHNOLOGY = re.compile(
+    r"(?<![\w.])(?:JavaScript|TypeScript|Java|Spring Boot|Spring|Kotlin|Go|Golang|Python|Rust|C\+\+|C#|"
+    r"SQL|MySQL|PostgreSQL|MongoDB|Redis|Kafka|RocketMQ|RabbitMQ|Docker|Kubernetes|K8s|Linux|"
+    r"React|Vue|gRPC|HTTP|TCP|Raft|LeetCode|LLM|RAG|MCP|Agent)(?![A-Za-z0-9_])",
+    re.IGNORECASE | re.ASCII,
+)
 
 
 class InterviewExperienceService:
@@ -36,10 +45,12 @@ class InterviewExperienceService:
                                                 order=order, offset=start, limit=page_size)
 
     def list_plaza(self, company: str = "", order: str = "newest", page: int = 1,
-                   page_size: int = 20, q: str = "") -> tuple[list[dict], int]:
+                   page_size: int = 20, q: str = "", *, title: str = "", technology: str = "",
+                   use_created_date: bool = False) -> tuple[list[dict], int]:
         """Return visible, substantive experiences without exposing private fields."""
         start = (max(page, 1) - 1) * page_size
-        return self.mapper.list_public_batch(company, order, start, page_size, q=q)
+        return self.mapper.list_public_batch(company, order, start, page_size, q=q, title=title,
+                                             technology=technology, use_created_date=use_created_date)
 
     def get_public_experience(self, experience_id: str) -> tuple[InterviewExperience, list[InterviewQuestion]] | None:
         """Read a public experience only when it contains saved content."""
@@ -47,9 +58,24 @@ class InterviewExperienceService:
         if not item or not (item.company or "").strip():
             return None
         questions = self.mapper.list_public_questions(experience_id)
-        if not questions and not (item.feeling or "").strip():
+        if not questions and not (item.feeling or "").strip() and not item.note_text.strip():
             return None
         return item, questions
+
+    def publish_note(self, draft_id: UUID, *, title: str, company: str, position: str | None,
+                     note_text: str) -> InterviewExperience:
+        if not title.strip() or not company.strip() or not note_text.strip():
+            raise ValueError("发布前请填写标题、公司和正文")
+        technologies = {}
+        for match in _TECHNOLOGY.finditer(f"{title}\n{position or ''}\n{note_text}"):
+            name = match.group()
+            technologies.setdefault(name.casefold(), name)
+        return self.mapper.insert_experience_once(InterviewExperience(
+            id=str(uuid5(NAMESPACE_URL, f"awesome-schedule:experience:{self.owner_id}:{draft_id}")),
+            owner_id=self.owner_id, title=title.strip(), company=company.strip(),
+            position=(position or "").strip() or None, note_text=note_text,
+            technologies=list(technologies.values()), is_public=True,
+        ))
 
     def count_questions_by_experience(self) -> dict[str, int]:
         return self.mapper.count_questions_by_experience(self.owner_id)

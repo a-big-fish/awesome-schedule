@@ -288,21 +288,26 @@ def _author(owner_id: str, users: dict) -> str:
 
 @router.get("/plaza")
 def plaza(request: Request, response: Response, company: str = "", order: str = "newest", page: int = 1,
+          title: str = "", technology: str = "", page_size: int | None = None,
           service: InterviewExperienceService = Depends(get_interview_experience_service)) -> dict:
     """Typed native equivalent of Web's HTML batches, with the same visibility rules."""
     page = max(1, page)
+    limit = max(1, min(40, page_size)) if page_size is not None else 20
     rows, total = service.list_plaza(company=company.strip()[:200],
-                                     order=order if order in {"newest", "oldest"} else "newest", page=page)
+                                     title=title.strip()[:200], technology=technology.strip()[:100],
+                                     order=order if order in {"newest", "oldest"} else "newest",
+                                     page=page, page_size=limit, use_created_date=page_size is not None)
     users = request.app.state.auth_service.mapper.get_users(list({row["experience"].owner_id for row in rows}))
     items = []
     for row in rows:
         item = row["experience"]
         items.append({"id": item.id, "title": item.title, "company": item.company,
                       "position": item.position, "interviewed_at": item.interviewed_at,
+                      "created_at": item.created_at, "technologies": item.technologies,
                       "interview_round": item.interview_round, "author": _author(item.owner_id, users),
                       "question_count": row.get("question_count", 0)})
     response.headers["Cache-Control"] = "no-store"
-    return {"items": items, "total": total, "next_page": page + 1 if page * 20 < total else None}
+    return {"items": items, "total": total, "next_page": page + 1 if page * limit < total else None}
 
 
 @router.get("/plaza/{experience_id}")
@@ -356,6 +361,25 @@ class NativeExperienceInput(BaseModel):
     linked_event_id: str | None = None
     interviewed_at: datetime | None = None
     is_public: bool = False
+
+
+class NativeExperienceNoteInput(BaseModel):
+    draft_id: UUID
+    title: str = Field(min_length=1, max_length=200)
+    company: str = Field(min_length=1, max_length=200)
+    position: str | None = Field(default=None, max_length=200)
+    note_text: str = Field(min_length=1, max_length=100000)
+
+
+@router.post("/experiences/publish-note", status_code=201)
+def publish_experience_note(payload: NativeExperienceNoteInput, response: Response,
+                            service: InterviewExperienceService = Depends(get_interview_experience_service)) -> dict:
+    try:
+        item = service.publish_note(**payload.model_dump())
+    except ValueError as error:
+        raise _event_error(error) from error
+    response.headers["Cache-Control"] = "no-store"
+    return {"id": item.id}
 
 
 @router.get("/experiences/{experience_id}")

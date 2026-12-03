@@ -1,0 +1,20 @@
+{
+  "date_china": "2026-12-03",
+  "android": "13",
+  "device": "Xiaomi 23124RN87C (USB)",
+  "build": "9028 (隔离验收包)",
+  "data": "隔离服务和 Android 验收包使用合成示例",
+  "screens": [
+    "01-home-week.png",
+    "02-logo-day.png",
+    "03-plaza.png",
+    "04-lazy-page-two.png",
+    "05-plaza-filters.png",
+    "06-quick-editor.png",
+    "07-local-drafts.png",
+    "08-restored-draft.png",
+    "09-publish-confirmation.png",
+    "10-published-note.png",
+    "11-public-detail.png"
+  ]
+}

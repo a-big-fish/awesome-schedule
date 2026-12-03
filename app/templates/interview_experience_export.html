@@ -52,6 +52,7 @@
         </div>{% endif %}
         {% if style == 'flat' and experience.category_minutes %}<div class="export-paper-meta">模块用时：{% for key, label in category_labels.items() %}{% if key in experience.category_minutes %}{{ section_heading(label, experience) }}{% if not loop.last %}　{% endif %}{% endif %}{% endfor %}</div>{% endif %}
       </header>
+      {% if experience.note_text %}<section class="export-paper-feeling"><p>{{ experience.note_text }}</p></section>{% endif %}
       {% if sections and sections[0][1] %}
         {% for label, group in sections %}
         <section class="export-paper-section">

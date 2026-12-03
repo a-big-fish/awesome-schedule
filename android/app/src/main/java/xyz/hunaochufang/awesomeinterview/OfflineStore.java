@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -117,6 +118,34 @@ final class OfflineStore {
     static void clearResume(Context context) {
         File cached = new File(context.getFilesDir(), RESUME_FILE);
         if (cached.exists() && !cached.delete()) throw new IllegalStateException("无法清除简历缓存");
+    }
+
+    private static File experienceDraftDirectory(Context context, String owner) {
+        return new File(context.getNoBackupFilesDir(), "experience-drafts/" + java.util.UUID.fromString(owner));
+    }
+
+    static JSONArray loadExperienceDrafts(Context context, String owner) throws Exception {
+        JSONArray drafts = new JSONArray();
+        File[] files = experienceDraftDirectory(context, owner).listFiles((dir, name) -> name.endsWith(".bin"));
+        if (files != null) for (File draft : files) {
+            try {
+                drafts.put(new JSONObject(new String(loadEncrypted(draft), StandardCharsets.UTF_8)));
+            } catch (Exception error) {
+                android.util.Log.w("ExperienceDrafts", "Could not read one local draft", error);
+            }
+        }
+        return drafts;
+    }
+
+    static void saveExperienceDraft(Context context, String owner, String id, JSONObject value) throws Exception {
+        File directory = experienceDraftDirectory(context, owner);
+        File destination = new File(directory, java.util.UUID.fromString(id) + ".bin");
+        if (value == null) {
+            Files.deleteIfExists(destination.toPath());
+            return;
+        }
+        Files.createDirectories(directory.toPath());
+        saveEncrypted(destination, value.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     private static void saveEncrypted(File destination, byte[] content) throws Exception {

@@ -76,6 +76,24 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
             ).fetchone()
         return InterviewExperience.model_validate(row["payload"]) if row else None
 
+    def insert_experience_once(self, experience: InterviewExperience) -> InterviewExperience:
+        with self._connect() as connection:
+            row = connection.execute(
+                "INSERT INTO personal_interview_experiences (id, owner_id, linked_event_id, updated_at, payload) "
+                "VALUES (%s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING RETURNING payload",
+                (experience.id, experience.owner_id, experience.linked_event_id, experience.updated_at,
+                 Json(experience.model_dump(mode="json"))),
+            ).fetchone()
+            if row is None:
+                row = connection.execute(
+                    "SELECT payload FROM personal_interview_experiences WHERE id=%s AND owner_id=%s",
+                    (experience.id, experience.owner_id),
+                ).fetchone()
+            connection.commit()
+        if row is None:
+            raise LookupError("面经不存在")
+        return InterviewExperience.model_validate(row["payload"])
+
     def list_experiences(self, owner_id: str) -> list[InterviewExperience]:
         with self._connect() as connection:
             rows = connection.execute(
@@ -116,7 +134,7 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
                 f"WITH eligible AS MATERIALIZED (SELECT e.id, e.updated_at {where}), "
                 "batch AS (SELECT id, updated_at FROM eligible "
                 f"ORDER BY updated_at {direction}, id {direction} LIMIT %s OFFSET %s) "
-                "SELECT totals.total, e.payload - 'raw_text_draft' - 'feeling' AS payload, "
+                "SELECT totals.total, e.payload - 'raw_text_draft' - 'note_text' - 'feeling' AS payload, "
                 "(SELECT COUNT(*) FROM personal_interview_questions q WHERE q.experience_id=b.id) "
                 "AS question_count FROM (SELECT COUNT(*) AS total FROM eligible) totals "
                 "LEFT JOIN batch b ON TRUE LEFT JOIN personal_interview_experiences e ON e.id=b.id "
@@ -157,27 +175,46 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
         return InterviewExperience.model_validate(row["payload"]) if row else None
 
     def list_public_batch(self, company: str, order: str, offset: int,
-                          limit: int, q: str = "") -> tuple[list[dict], int]:
+                          limit: int, q: str = "", *, title: str = "", technology: str = "",
+                          use_created_date: bool = False) -> tuple[list[dict], int]:
         direction = "ASC" if order == "oldest" else "DESC"
-        pattern = "%" + company.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        def contains(value: str) -> str:
+            return "%" + value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
         query_text = (q or "").strip()
-        needle = "%" + query_text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        needle, tech = contains(query_text), contains(technology)
+        date = "NULLIF(payload->>'interviewed_at', '')::timestamptz"
+        if use_created_date:
+            date = f"COALESCE({date}, NULLIF(payload->>'created_at', '')::timestamptz, updated_at)"
+        filters = (contains(company), query_text, needle, needle, needle)
+        extra_filters = ""
+        if title:
+            extra_filters += "AND COALESCE(payload->>'title', '') ILIKE %s "
+            filters += (contains(title),)
+        if technology:
+            extra_filters += ("AND (CONCAT_WS(' ', payload->>'title', payload->>'position', "
+                              "payload->>'technologies') ILIKE %s OR EXISTS "
+                              "(SELECT 1 FROM personal_interview_questions q "
+                              "WHERE q.experience_id=e.id AND q.payload->>'question_text' ILIKE %s)) ")
+            filters += (tech, tech)
         # Select the batch first; count questions only for those IDs. The seed row
         # preserves the total even when the requested batch is empty.
         query = (
-            "WITH eligible AS (SELECT id, payload FROM personal_interview_experiences e "
+            "WITH eligible AS (SELECT id, payload, updated_at FROM personal_interview_experiences e "
             "WHERE COALESCE((payload->>'is_public')::boolean, TRUE) "
             "AND NULLIF(BTRIM(COALESCE(payload->>'company', '')), '') IS NOT NULL "
             "AND COALESCE(payload->>'company', '') ILIKE %s "
             "AND (%s = '' OR COALESCE(payload->>'title', '') ILIKE %s "
             "OR COALESCE(payload->>'company', '') ILIKE %s "
             "OR COALESCE(payload->>'position', '') ILIKE %s) "
+            f"{extra_filters}"
             "AND (NULLIF(BTRIM(COALESCE(payload->>'feeling', '')), '') IS NOT NULL "
+            "OR NULLIF(BTRIM(COALESCE(payload->>'note_text', '')), '') IS NOT NULL "
             "OR EXISTS (SELECT 1 FROM personal_interview_questions q WHERE q.experience_id=e.id))), "
-            "batch AS (SELECT id, payload, NULLIF(payload->>'interviewed_at', '')::timestamptz AS interviewed "
+            f"batch AS (SELECT id, payload, {date} AS interviewed "
             f"FROM eligible ORDER BY interviewed {direction} NULLS LAST, id {direction} LIMIT %s OFFSET %s) "
             "SELECT (SELECT COUNT(*) FROM eligible) AS total, "
-            "b.payload - 'raw_text_draft' - 'feeling' || "
+            "b.payload - 'raw_text_draft' - 'note_text' - 'feeling' || "
             "jsonb_build_object('feeling', LEFT(b.payload->>'feeling', 111)) AS payload, "
             "(SELECT COUNT(*) FROM personal_interview_questions q WHERE q.experience_id=b.id) AS question_count "
             "FROM (SELECT 1) seed LEFT JOIN batch b ON TRUE "
@@ -185,7 +222,7 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
         )
         with self._connect() as connection:
             rows = connection.execute(
-                query, (pattern, query_text, needle, needle, needle, limit, offset)).fetchall()
+                query, filters + (limit, offset)).fetchall()
         return ([{"experience": InterviewExperience.model_validate(row["payload"]),
                   "question_count": row["question_count"]} for row in rows if row["payload"]],
                 rows[0]["total"] if rows else 0)

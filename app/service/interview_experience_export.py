@@ -62,6 +62,8 @@ def export_markdown(experience: InterviewExperience, rows: list[dict],
             lines.append(f"- {label}：{value}")
     if len(lines) > 2:
         lines.append("")
+    if experience.note_text:
+        lines.extend([experience.note_text, ""])
     if style == "flat" and experience.category_minutes:
         lines.extend(["- 模块用时：" + "、".join(
             section_heading(label, experience) for key, label in CATEGORY_LABELS.items()
@@ -167,6 +169,9 @@ def export_pdf(experience: InterviewExperience, rows: list[dict],
         if value:
             paragraph(f"{label}：{value}", size=10, gap=16, color=muted)
     section_gap(16)
+    if experience.note_text:
+        paragraph(experience.note_text, size=11, gap=18)
+        section_gap(12)
     if style == "flat" and experience.category_minutes:
         paragraph("模块用时：" + "、".join(
             section_heading(label, experience) for key, label in CATEGORY_LABELS.items()
