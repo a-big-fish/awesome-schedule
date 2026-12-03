@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-03",
+  "time_zone": "Asia/Shanghai",
+  "device": "Xiaomi USB phone",
+  "android_api": 33,
+  "abi": "arm64-v8a",
+  "fixture_version_code": 9021,
+  "source_commits": ["aea7da2", "08c03b7"],
+  "release_version_code": 1312,
+  "release_public_sha256": "af6cdfcd72b7383a84a099607b45aa60ef19353554bf863542a946408a94bda9",
+  "sample_data": "synthetic",
+  "screenshots": [
+    "01-default-day-timetable.png",
+    "02-centred-event-preview.png",
+    "03-day-swipe-in-progress.png",
+    "04-week-timetable.png",
+    "05-month-agenda.png",
+    "06-full-month-event-chips.png",
+    "07-weekly-todo.png"
+  ],
+  "checks": ["day_swipe", "draggable_today", "centred_event_preview", "week_to_month_gestures", "compact_cards"],
+  "shared_glm_probe": {"http_status": 429, "provider_error_code": "1305", "elapsed_seconds": 0.35},
+  "full_suite": {"passed": 436, "skipped": 1}
+}
