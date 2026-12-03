@@ -36,7 +36,7 @@ Awesome Schedule is a self-hosted calendar and task organizer with offline-frien
 | --- | --- |
 | Web | FastAPI、Jinja2 和浏览器本地缓存。个人日程为主要入口，自建本地模式也提供企业会议日程。 |
 | Android | 原生测试版，提供日程、待办、面经、面试和简历。模拟器已验证加密离线队列和待办断线重连，系统提醒待真机验收。 [Android 构建说明](android/README.md) |
-| Windows | WPF 原生预览（Preview 37），含桌面托盘和外观可调的随身日程。下载页提供 R2（主）、本站直连（兜底）和 GitHub（EXE/ZIP 镜像）三种入口，应用内更新走 Velopack、更新源已迁到 R2。 [Windows 使用与发布说明](windows/README.md) |
+| Windows | WPF 原生预览（Preview 38），含桌面托盘和外观可调的随身日程。下载页提供 R2（主）、本站直连（兜底）和 GitHub（EXE/ZIP 镜像）三种入口，应用内更新走 Velopack、更新源已迁到 R2。 [Windows 使用与发布说明](windows/README.md) |
 
 ## Windows 发布
 
@@ -81,7 +81,7 @@ python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-
 - **本地读取与后台同步**　Web 日历和待安排从 IndexedDB 读取已有数据，修改先显示，再由队列提交。增加幂等回执、失败退回和断线恢复。数据库暂时不可用时，网页可打开并继续使用已有缓存。Web、服务端和原生客户端用共享样例检查日视图行为。
 - **面试与面经**　面试列表支持搜索、筛选和分页。面经支持多级追问、全文解析、文件导入和 Markdown／PDF 导出，公开面经可按公司浏览。
 - **简历助手**　基于上传的简历练习和改写，建议可定位到原文页。支持添加自定义模型、两个模型并排流式输出，以及回看分析历史。流式回答中途截断时保留已经验证的建议。
-- **Android 与 Windows**　Android 主要业务页面已原生化，日程、待安排和待办使用加密队列，已在模拟器验证待办断线重连。Windows 提供托盘、可调外观的随身日程、网页下载和 Velopack 更新入口；当前可下载 Preview 37，下载页提供 R2、本站与 GitHub 三种入口。
+- **Android 与 Windows**　Android 主要业务页面已原生化，日程、待安排和待办使用加密队列，已在模拟器验证待办断线重连。Windows 提供托盘、可调外观的随身日程、网页下载和 Velopack 更新入口；当前可下载 Preview 38，下载页提供 R2、本站与 GitHub 三种入口。
 - **性能排查**　增加按页面和客户端区分的请求监测，记录简历助手首条建议的耗时。面经列表在一次查询中读取摘要、题目数和总数。
 
 ### 待完成
