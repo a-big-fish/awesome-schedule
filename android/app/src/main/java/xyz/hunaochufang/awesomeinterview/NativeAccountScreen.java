@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -37,6 +38,7 @@ final class NativeAccountScreen {
     private final LinearLayout body;
     private NativeAppUpdate update;
     private View versionBadge;
+    private View checkUpdateBadge;
     private TextView updateStatus;
     private TextView updateBytes;
     private android.widget.ProgressBar updateProgress;
@@ -239,7 +241,14 @@ final class NativeAccountScreen {
         updateBytes = addCaption(versionCard, "");
         checkUpdate = NativeButtons.make(activity, "检查更新", NativeButtons.Role.OUTLINED);
         checkUpdate.setOnClickListener(view -> { if (update != null) update.check(true); });
-        versionCard.addView(checkUpdate, new LinearLayout.LayoutParams(-1, dp(48)));
+        FrameLayout checkRow = new FrameLayout(activity);
+        checkRow.addView(checkUpdate, new FrameLayout.LayoutParams(-1, -1));
+        checkUpdateBadge = updateBadge(activity);
+        FrameLayout.LayoutParams badgePosition = new FrameLayout.LayoutParams(dp(8), dp(8),
+                Gravity.END | Gravity.CENTER_VERTICAL);
+        badgePosition.setMarginEnd(dp(16));
+        checkRow.addView(checkUpdateBadge, badgePosition);
+        versionCard.addView(checkRow, new LinearLayout.LayoutParams(-1, dp(48)));
         installUpdate = NativeButtons.make(activity, "下载并安装", NativeButtons.Role.PRIMARY);
         installUpdate.setOnClickListener(view -> { if (update != null) update.install(); });
         LinearLayout.LayoutParams install = new LinearLayout.LayoutParams(-1, dp(48));
@@ -254,7 +263,10 @@ final class NativeAccountScreen {
         if (versionBadge == null) return;
         boolean available = update != null && update.available();
         String status = update == null ? "" : update.status();
-        versionBadge.setVisibility(available ? View.VISIBLE : View.GONE);
+        int badgeVisibility = available ? View.VISIBLE : View.GONE;
+        versionBadge.setVisibility(badgeVisibility);
+        checkUpdateBadge.setVisibility(badgeVisibility);
+        checkUpdate.setContentDescription(available ? "检查更新，有新版本" : "检查更新");
         if (!status.contentEquals(updateStatus.getText())) updateStatus.setText(status);
         updateStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
         NativeAppUpdate.DownloadProgress progress = update == null ? null : update.progress();

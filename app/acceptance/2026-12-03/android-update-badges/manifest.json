@@ -1,0 +1,12 @@
+{
+  "date_china": "2026-12-03",
+  "device": "Xiaomi 23124RN87C (Android 13, USB)",
+  "build": "9033 (隔离验收包)",
+  "data": "本机模拟更新清单，无真实账号资料。",
+  "screens": [
+    "01-calendar-update-badge.png",
+    "02-account-update-badges.png",
+    "03-current-version-no-badges.png",
+    "04-manual-refresh-update-badges.png"
+  ]
+}
