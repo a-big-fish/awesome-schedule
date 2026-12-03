@@ -115,4 +115,14 @@ uv run pytest -q
 node --test tests/js/*.test.cjs
 ```
 
+## 反馈问题
+
+**感谢你愿意花时间反馈！** 提交 issue 时请使用[问题反馈模板](https://github.com/a-big-fish/awesome-schedule/issues/new?template=bug_report.yml)，至少填写：
+
+- **平台**：web / win app / android app
+- **问题描述**：发生了什么、怎么复现、期望结果、版本或环境
+- **建议**（可选）：你希望我们怎么改进
+
+截图或录屏可以直接拖进描述框。缺少平台或问题描述的 issue，可能会被要求补充信息后再处理。
+
 `.env`、运行数据、日志、签名材料和真实简历留在本机。项目代码采用 [MIT License](LICENSE)，第三方资源保留各自的版权与许可证。

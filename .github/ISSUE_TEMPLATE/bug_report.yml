@@ -1,0 +1,41 @@
+name: 问题反馈
+description: 按统一格式反馈 web、Windows 客户端或 Android 客户端的问题
+title: "[问题] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **感谢你愿意花时间反馈问题！** 你的反馈会直接帮助我们改进 web、Windows 客户端和 Android 客户端。
+
+        请按下面的格式填写，带 * 的为必填项；截图或录屏可以直接拖进「问题描述」。
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台
+      description: 问题出现在哪个平台？
+      options:
+        - web（浏览器）
+        - win app（Windows 客户端）
+        - android app（Android 客户端）
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 请写清"发生了什么、怎么复现、期望是什么"；有版本号或系统版本请一并写上。
+      placeholder: |
+        发生了什么：
+        复现步骤：
+        期望结果：
+        版本 / 环境（浏览器版本、客户端版本、系统版本等）：
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议
+      description: 你希望我们怎么改进？（可选）
+      placeholder: 例如：希望同步失败时能重试；希望周视图支持拖拽。
+    validations:
+      required: false
