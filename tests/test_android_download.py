@@ -15,6 +15,7 @@ def test_public_android_download_reads_and_validates_the_channel(tmp_path, monke
         "schema_version": 1, "package_name": "xyz.hunaochufang.awesomeinterview", "abi": "arm64-v8a",
         "version_code": 1312, "version_name": "1.4.0-alpha5.1312", "filename": filename,
         "size": 81_149_011, "min_sdk": 26, "sha256": "a" * 64,
+        "signer_sha256": android_release_service._DEBUG_SIGNER_SHA256,
     }
 
     def response(request):
@@ -38,6 +39,9 @@ def test_public_android_download_reads_and_validates_the_channel(tmp_path, monke
             assert "1.4.0-alpha5.1312" in android.text
             assert "77.4 MiB" in android.text and "Android 8.0" in android.text
             assert "a" * 64 in android.text
+            assert android.text.index("关于 APK 签名") < android.text.index("下载 APK")
+            assert "当前预览版使用 Android 调试证书签名" in android.text
+            assert "签名证书 SHA-256 指纹" in android.text and release["signer_sha256"] in android.text
             assert f'href="https://cfr2.hunaochufang.xyz/android/{filename}"' in android.text
             assert client.get("/download/android").text == android.text
             assert requests == [feed]
@@ -51,3 +55,11 @@ def test_public_android_download_reads_and_validates_the_channel(tmp_path, monke
             unavailable = client.get("/download/android").text
             assert "暂时无法获取" in unavailable
             assert "wrong.apk" not in unavailable and "下载 APK" not in unavailable
+            assert "关于 APK 签名" not in unavailable
+
+            now += 16.0
+            release["filename"] = filename
+            del release["signer_sha256"]
+            legacy = client.get("/download/android").text
+            assert "关于 APK 签名" in legacy and "下载 APK" in legacy
+            assert "调试证书签名" not in legacy and "签名证书 SHA-256 指纹" not in legacy

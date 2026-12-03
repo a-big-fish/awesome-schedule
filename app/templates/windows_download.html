@@ -12,7 +12,7 @@
     <dt>安装包</dt><dd>{{ size_mib }} MiB · {{ "ZIP 压缩包" if release.filename.endswith(".zip") else "EXE 安装程序" }}</dd>
   </dl>
   {% if release.signing and release.signing.status != "signed" %}
-  <div class="windows-release-signing" role="note">
+  <div class="client-release-signing" role="note">
     <strong>关于代码签名</strong>
     <p>{{ release.signing.note or "本版本尚未完成公开可信的代码签名，Windows 可能提示“未知发布者”。这不是文件损坏：请核对下方 SHA-256，或从 GitHub 源码自行构建。签名证书正在申请中，完成后会替换本安装包。" }}</p>
     <p>源码与构建脚本：<a href="https://github.com/a-big-fish/awesome-schedule" rel="noopener">GitHub</a>{% if release.signing.planned %} · 计划完成：{{ release.signing.planned }}{% endif %}</p>

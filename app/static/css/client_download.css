@@ -65,7 +65,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.windows-release-signing {
+.client-release-signing {
   margin: 0 0 16px;
   padding: 12px 14px;
   border: 1px solid #f0d9a8;
@@ -74,9 +74,9 @@
   color: #6b4e16;
   font-size: 13px;
 }
-.windows-release-signing p { margin: 6px 0 0; }
-.windows-release-signing strong { color: #8a5a00; }
-.windows-release-signing a { color: #8a5a00; }
+.client-release-signing p { margin: 6px 0 0; }
+.client-release-signing strong { color: #8a5a00; }
+.client-release-signing a { color: #8a5a00; }
 .client-release-note {
   margin: 8px 0 0;
   font-size: 13px;

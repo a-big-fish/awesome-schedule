@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 _CDN = "https://cfr2.hunaochufang.xyz/android/"
 _FEED = _CDN + "latest-arm64-v8a.json"
 _MAX_MANIFEST_BYTES = 32 * 1024
+# Verified with apksigner for the debug certificate used by the current ARM64 channel.
+_DEBUG_SIGNER_SHA256 = "f31fe67280afeaea1c791e52b742556014a1c78e9cc6601c1a02aa0e89f250e9"
 
 
 class AndroidRelease(BaseModel):
@@ -26,6 +28,12 @@ class AndroidRelease(BaseModel):
     size: int = Field(gt=0, le=512 * 1024 * 1024)
     min_sdk: int = Field(gt=0)
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    signer_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+    @property
+    def uses_debug_certificate(self) -> bool:
+        """Identify the verified debug signing certificate for this channel."""
+        return self.signer_sha256 == _DEBUG_SIGNER_SHA256
 
     @property
     def url(self) -> str:
