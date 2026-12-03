@@ -256,6 +256,15 @@ final class NativeEventScreen extends LinearLayout {
         return input;
     }
 
+    private void multiline(EditText input) {
+        input.setSingleLine(false);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setHorizontallyScrolling(false);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setMinLines(3);
+        input.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+    }
+
     private LinearLayout optionalSection(String title) {
         LinearLayout group = new LinearLayout(getContext());
         group.setOrientation(VERTICAL);
@@ -485,12 +494,8 @@ final class NativeEventScreen extends LinearLayout {
         EditText location = field(essentials, "地点", NativeWorkspace.value(initial, "location_text"));
         EditText note = field(essentials, "备注", NativeWorkspace.value(initial, "note"));
         note.setHint("补充准备事项或其他信息（选填）");
-        note.setSingleLine(false);
-        note.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        note.setGravity(Gravity.TOP | Gravity.START);
-        note.setMinLines(3);
+        multiline(note);
         note.setMaxLines(6);
-        note.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
         LinearLayout details = optionalSection("更多设置");
         EditText position = field(details, "应聘岗位（面试可选）", NativeWorkspace.value(initial, "position"));
         View positionLabel = details.getChildAt(details.getChildCount() - 2);
@@ -560,7 +565,8 @@ final class NativeEventScreen extends LinearLayout {
         });
         details.addView(repeatDays);
         EditText references = field(details, "参考资料（每行一条，可用 名称 | 链接）", referenceText(initial));
-        references.setSingleLine(false);
+        multiline(references);
+        references.setHint("例如：面试资料 | https://example.com");
         footer.removeAllViews();
         Button back = NativeButtons.make(getContext(), "返回", NativeButtons.Role.TEXT);
         back.setOnClickListener(v -> actions.back());
