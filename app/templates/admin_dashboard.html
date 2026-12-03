@@ -97,8 +97,11 @@
     </div>
     <h3>请求分布</h3><p>包含页面预加载发出的请求；缓存页面的呈现耗时在下方单独列出。</p><div class="admin-performance-table" data-performance-requests></div>
     <h3>Android 语音与日程解析</h3>
-    <p>识别整体耗时从松手计至文字显示。本地推理、百度 ASR、混合回退和提交文字后的 LLM 草稿解析分别计时。</p>
+    <p>查看端侧录音、模型初始化、流式解码与松手到文字显示的耗时。提交文字后，个人 GLM、服务端请求、规则及共享 GLM 单独计时。</p>
     <div class="admin-performance-table" data-performance-voice></div>
+    <h3>Android 最近调用链</h3>
+    <p>同一次操作的客户端和服务端样本使用同一个随机编号。各阶段可能重叠，耗时无需相加。</p>
+    <div data-performance-traces></div>
     <h3>Android 日程草稿修正率</h3>
     <p>以保存到本机的草稿为样本，分别统计三项字段的修改比例。补填缺失时间也计入修正。</p>
     <div class="admin-performance-table" data-draft-corrections></div>

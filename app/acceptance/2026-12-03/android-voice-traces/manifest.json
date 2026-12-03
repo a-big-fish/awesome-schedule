@@ -1,0 +1,13 @@
+{
+  "date_china": "2026-12-03",
+  "device": "Xiaomi 23124RN87C (Android 13, USB)",
+  "build": "9030 (隔离验收包)",
+  "data": "合成音频、合成账号、隔离服务与模拟共享 GLM 限流",
+  "screens": [
+    "01-recording.png",
+    "02-transcription-result.png",
+    "03-parsed-draft.png",
+    "04-admin-correlated-trace.png",
+    "05-admin-fallback-detail.png"
+  ]
+}

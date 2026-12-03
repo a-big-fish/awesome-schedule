@@ -2,13 +2,14 @@
 import asyncio
 import re
 from datetime import datetime, timedelta
+from time import perf_counter
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.controller.schema.event_interpret_dto import EventDraft, EventInterpretRequest, EventInterpretResponse
 from app.core.config import Settings
-from app.core.performance import measure_phase
+from app.core.performance import measure_phase, request_timings
 from app.service.event_text_parser.glm import EventTextParserError, GlmEventParser
 from app.service.event_text_parser.glm_slot import try_glm_slot
 from app.service.schedule_nlp import Config, Result, parse
@@ -47,6 +48,7 @@ class EventInterpretService:
                 return EventInterpretResponse(engine="rules", draft=RuleEventParser().parse(request, now, zone))
         config = Config(default_duration=timedelta(minutes=self.settings.event_default_duration_minutes),
                         clock_policy=self.settings.event_clock_policy)
+        timings = request_timings.get()
         with measure_phase("event_rules"):
             result = await asyncio.to_thread(parse, request.text, now, request.timezone,
                                              request.custom_locations, config)
@@ -57,7 +59,11 @@ class EventInterpretService:
             return EventInterpretResponse(engine="rules", draft=local)
         fallback = "unavailable"
         if self.settings.glm_4_7_flash_key.get_secret_value():
+            slot_started = perf_counter()
             with try_glm_slot() as acquired:
+                if timings is not None:
+                    timings.add("event_glm_slot", (perf_counter() - slot_started) * 1000,
+                                status=200 if acquired else 429)
                 if not acquired:
                     fallback = "busy"
                 else:
@@ -72,10 +78,17 @@ class EventInterpretService:
                                                                 "note": model.note, "position": model.position})
                             return EventInterpretResponse(engine="llm", draft=enriched)
                         fallback = "invalid_result"
+                        if timings is not None:
+                            timings.set_status("event_llm", 422)
                     except EventTextParserError as error:
                         fallback = error.reason
+                        if timings is not None:
+                            upstream_status = 429 if error.reason == "rate_limited" else error.status_code
+                            timings.set_status("event_llm", upstream_status)
                     except asyncio.TimeoutError:
                         fallback = "timeout"
+                        if timings is not None:
+                            timings.set_status("event_llm", 408)
         with measure_phase("event_llm_fallback"):
             return EventInterpretResponse(engine="rules", draft=local, fallback_reason=fallback)
 

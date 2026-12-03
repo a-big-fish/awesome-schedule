@@ -1,6 +1,7 @@
 package xyz.hunaochufang.awesomeinterview;
 
 import android.content.res.AssetManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 import com.k2fsa.sherpa.onnx.OnlineModelConfig;
@@ -22,6 +23,8 @@ final class LocalSpeechRecognizer {
             task -> new Thread(task, "voice-asr"));
     private OnlineRecognizer recognizer;
     private Session current;
+
+    record PhaseTimes(long modelInitNs, long streamDecodeNs, long finalDecodeNs) {}
 
     LocalSpeechRecognizer(AssetManager assets) {
         this.assets = assets;
@@ -79,6 +82,9 @@ final class LocalSpeechRecognizer {
         private volatile Throwable failure;
         private PcmRecorder capture;
         private OnlineStream stream;
+        private long modelInitNs, streamDecodeNs, finalDecodeNs;
+
+        PhaseTimes phaseTimes() { return new PhaseTimes(modelInitNs, streamDecodeNs, finalDecodeNs); }
 
         float level() {
             return capture.level();
@@ -93,9 +99,19 @@ final class LocalSpeechRecognizer {
             worker.execute(() -> {
                 if (cancelled || failure != null) return;
                 try {
-                    if (stream == null) stream = engine().createStream("");
-                    stream.acceptWaveform(samples, PcmRecorder.RATE);
-                    decodeAvailable();
+                    if (recognizer == null) {
+                        long started = SystemClock.elapsedRealtimeNanos();
+                        try { engine(); }
+                        finally { modelInitNs += SystemClock.elapsedRealtimeNanos() - started; }
+                    }
+                    long started = SystemClock.elapsedRealtimeNanos();
+                    try {
+                        if (stream == null) stream = recognizer.createStream("");
+                        stream.acceptWaveform(samples, PcmRecorder.RATE);
+                        decodeAvailable();
+                    } finally {
+                        streamDecodeNs += SystemClock.elapsedRealtimeNanos() - started;
+                    }
                 } catch (RuntimeException | LinkageError error) {
                     failure = error;
                     Log.w(TAG, "Local speech decoding failed", error);
@@ -117,10 +133,15 @@ final class LocalSpeechRecognizer {
                         } else if (failure != null) {
                             error = "本机语音识别暂不可用，请改用键盘。";
                         } else if (stream != null && samples >= PcmRecorder.RATE / 5) {
-                            stream.acceptWaveform(new float[PcmRecorder.RATE / 2], PcmRecorder.RATE);
-                            stream.inputFinished();
-                            decodeAvailable();
-                            text = recognizer.getResult(stream).getText().trim();
+                            long started = SystemClock.elapsedRealtimeNanos();
+                            try {
+                                stream.acceptWaveform(new float[PcmRecorder.RATE / 2], PcmRecorder.RATE);
+                                stream.inputFinished();
+                                decodeAvailable();
+                                text = recognizer.getResult(stream).getText().trim();
+                            } finally {
+                                finalDecodeNs += SystemClock.elapsedRealtimeNanos() - started;
+                            }
                         }
                     } catch (RuntimeException | LinkageError decodeError) {
                         Log.w(TAG, "Local speech finalization failed", decodeError);

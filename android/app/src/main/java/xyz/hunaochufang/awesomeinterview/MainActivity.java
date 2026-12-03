@@ -74,11 +74,14 @@ public final class MainActivity extends Activity {
     private NativeVoiceCapture voiceCapture;
     private LocalSpeechRecognizer localSpeech;
     private LocalSpeechRecognizer.Session voiceSession;
+    private long voiceStarted;
+    private String voiceTrace;
     private final Runnable voiceLevelTick = new Runnable() {
         @Override public void run() {
-            if (voiceSession == null || !voiceCapture.isActive()) return;
-            voiceCapture.setLevel(voiceSession.level());
-            if (voiceSession.recording()) syncHandler.postDelayed(this, 60);
+            LocalSpeechRecognizer.Session session = voiceSession;
+            if (session == null || !voiceCapture.isActive()) return;
+            voiceCapture.setLevel(session.level());
+            if (session.recording()) syncHandler.postDelayed(this, 60);
         }
     };
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -107,9 +110,9 @@ public final class MainActivity extends Activity {
     private int exportGeneration;
     private final TextView[] tabs = new TextView[5];
     private volatile JSONObject currentSnapshot;
-    private String sessionCsrf;
-    private String sessionCookie;
-    private String sessionOwner;
+    private volatile String sessionCsrf;
+    private volatile String sessionCookie;
+    private volatile String sessionOwner;
     private AlertDialog authDialog;
     private int activeTab = 0;
     private boolean initialHomePending = true;
@@ -427,6 +430,9 @@ public final class MainActivity extends Activity {
                         return true;
                     }
                     try {
+                        cancelVoiceInput();
+                        voiceTrace = NativePerformance.traceId();
+                        voiceStarted = SystemClock.elapsedRealtime();
                         voiceSession = localSpeech.start();
                     } catch (RuntimeException error) {
                         cancelVoiceInput();
@@ -581,15 +587,16 @@ public final class MainActivity extends Activity {
             String invite = invitation.getText().toString();
             if ((register || reset) && !secret.equals(confirmation)) {confirm.setError("两次密码不一致"); return;}
             button.setEnabled(false);
+            String trace = NativePerformance.traceId();
             executor.execute(() -> {
                 try {
-                    JSONObject config = authForm("/auth/form-config", null);
+                    JSONObject config = authForm("/auth/form-config", null, trace);
                     String data = "csrf_token=" + formValue(config.getString("csrf_token")) + "&" +
                             (reset ? "token=" : register || forgot ? "email=" : "identifier=") + formValue(token);
                     if (!forgot) data += "&password=" + formValue(secret);
                     if (register || reset) data += "&password_confirm=" + formValue(confirmation);
                     if (register) data += "&invite_code=" + formValue(invite);
-                    JSONObject reply = authForm("/auth/" + mode, data);
+                    JSONObject reply = authForm("/auth/" + mode, data, trace);
                     if (reply.has("next")) {
                         sessionCsrf = null;
                         runOnUiThread(() -> {
@@ -629,6 +636,10 @@ public final class MainActivity extends Activity {
     }
 
     private JSONObject authForm(String path, String data) throws Exception {
+        return authForm(path, data, NativePerformance.traceId());
+    }
+
+    private JSONObject authForm(String path, String data, String trace) throws Exception {
         long started = android.os.SystemClock.elapsedRealtime();
         int metricStatus = 0;
         HttpURLConnection connection = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
@@ -636,6 +647,7 @@ public final class MainActivity extends Activity {
         try {
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("X-Awesome-Client", "android");
+            NativePerformance.attachTrace(connection, trace);
             String cookie = cookies.getCookie(ORIGIN);
             if (cookie != null) connection.setRequestProperty("Cookie", cookie);
             connection.setConnectTimeout(8000);
@@ -659,10 +671,9 @@ public final class MainActivity extends Activity {
             return result;
         } finally {
             connection.disconnect();
-            if (data != null) {
-                String node = path.endsWith("/login") ? "login" : path.endsWith("/register") ? "register" : "account";
-                performance.record(node, "request", started, metricStatus);
-            }
+            String node = path.endsWith("/login") ? "login" : path.endsWith("/register") ? "register"
+                    : path.endsWith("/logout") ? "logout" : "account";
+            performance.record(node, "request", started, metricStatus, trace);
         }
     }
 
@@ -1110,9 +1121,9 @@ public final class MainActivity extends Activity {
         return quickRecord;
     }
 
-    private void recordCaptureResult(String node, String metric, long started, int status, String cookie) {
+    private void recordCaptureResult(String node, String metric, long started, int status, String cookie, String trace) {
         if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
-        performance.record(node, metric, started, status);
+        performance.record(node, metric, started, status, trace);
         performance.flush(cookie, sessionCsrf);
     }
 
@@ -1120,22 +1131,34 @@ public final class MainActivity extends Activity {
         LocalSpeechRecognizer.Session session = voiceSession;
         if (session == null) return;
         long releasedAt = SystemClock.elapsedRealtime();
+        long recordedAt = voiceStarted;
+        String trace = voiceTrace;
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         NativeQuickRecord target = openQuickRecord("", null);
         if (target == null) {
             cancelVoiceInput();
             return;
         }
-        target.beginTranscription();
+        target.beginTranscription(trace, () -> {
+            if (voiceSession == session) cancelVoiceInput();
+        });
         session.finish((text, error) -> runOnUiThread(() -> {
-            if (voiceSession != session || quickRecord != target || isDestroyed()) return;
+            if (voiceSession != session || !captureIsCurrent(target, cookie)) return;
             voiceSession = null;
+            performance.recordDuration("speech", "asr_audio_capture", releasedAt - recordedAt, 200, trace);
+            LocalSpeechRecognizer.PhaseTimes phases = session.phaseTimes();
+            int status = error == null ? 200 : 0;
+            if (phases.modelInitNs() > 0) performance.recordDuration(
+                    "speech", "asr_model_init", phases.modelInitNs() / 1_000_000d, status, trace);
+            if (phases.streamDecodeNs() > 0) performance.recordDuration(
+                    "speech", "asr_stream_decode", phases.streamDecodeNs() / 1_000_000d, status, trace);
+            if (phases.finalDecodeNs() > 0) performance.recordDuration(
+                    "speech", "asr_final_decode", phases.finalDecodeNs() / 1_000_000d, status, trace);
             if (error != null || text.isEmpty()) {
                 target.showError(error != null ? error : "没有听清，请重试或直接输入。");
-                performance.record("speech", "speech_result", releasedAt, 0);
+                recordCaptureResult("speech", "speech_result", releasedAt, error == null ? 422 : 0, cookie, trace);
             } else if (target.setTranscript(text)) {
-                if (BuildConfig.DEBUG) android.util.Log.d("LocalSpeechRecognizer",
-                        "release_to_transcript_ms=" + (SystemClock.elapsedRealtime() - releasedAt));
-                performance.record("speech", "speech_result", releasedAt, 200);
+                recordCaptureResult("speech", "speech_result", releasedAt, 200, cookie, trace);
             }
         }));
     }
@@ -1152,6 +1175,7 @@ public final class MainActivity extends Activity {
         NativeQuickRecord capture = quickRecord;
         String transcript = capture == null ? "" : capture.voiceTranscript();
         boolean fromVoice = !transcript.isEmpty();
+        String trace = fromVoice && capture.voiceTrace() != null ? capture.voiceTrace() : NativePerformance.traceId();
         String node = fromVoice ? "voice_interpret" : "event_interpret";
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (cookie == null || cookie.isEmpty()) {
@@ -1161,26 +1185,32 @@ public final class MainActivity extends Activity {
         executor.execute(() -> {
             HttpURLConnection connection = null;
             int status = 0;
+            long serverStarted = 0;
             try {
-                String csrf = currentCsrf(cookie);
+                String csrf = currentCsrf(cookie, 8000, trace);
                 if (csrf == null) throw new IllegalStateException("登录已过期");
                 String owner = sessionOwner;
                 boolean configured = OfflineStore.hasPersonalGlmKey(this, owner);
                 JSONObject personal = null;
                 if (configured && cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) {
+                    long personalStarted = SystemClock.elapsedRealtime();
                     try {
                         String key = OfflineStore.loadPersonalGlmKey(this, owner);
                         if (NativePersonalGlm.validKey(key)) personal = NativePersonalGlm.parse(key, text);
                     } catch (Exception ignored) {
                         // Keep the shared parser available when the personal provider fails.
+                    } finally {
+                        performance.record(node, "event_personal_glm", personalStarted, personal == null ? 0 : 200, trace);
                     }
                 }
                 if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
+                serverStarted = SystemClock.elapsedRealtime();
                 connection = (HttpURLConnection) new URL(ORIGIN + "/api/mobile/v1/events/interpret").openConnection();
                 connection.setRequestMethod("POST");
                 connection.setRequestProperty("Cookie", cookie);
                 connection.setRequestProperty("X-CSRF-Token", csrf);
                 connection.setRequestProperty("X-Awesome-Client", "android");
+                NativePerformance.attachTrace(connection, trace);
                 if (personal != null) connection.setRequestProperty("X-Awesome-Parser", "rules");
                 if (fromVoice) connection.setRequestProperty("X-Awesome-Capture", "voice");
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
@@ -1213,11 +1243,15 @@ public final class MainActivity extends Activity {
                             : detail);
                 }
                 JSONObject response = new JSONObject(readResponse(connection.getInputStream()));
+                performance.record(node, "event_server_http", serverStarted, 200, trace);
+                serverStarted = 0;
                 JSONObject draft = response.optJSONObject("draft");
                 if (draft == null) throw new IllegalStateException("解析结果为空，请改用表单");
                 String engine = response.optString("engine");
                 if (personal != null) {
+                    long mergeStarted = SystemClock.elapsedRealtime();
                     draft = NativePersonalGlm.merge(personal, text, draft);
+                    performance.record(node, "event_personal_merge", mergeStarted, 200, trace);
                     engine = "personal_glm";
                 }
                 boolean enhanced = "personal_glm".equals(engine);
@@ -1242,7 +1276,7 @@ public final class MainActivity extends Activity {
                     showEventScreen();
                     if (enhanced) Toast.makeText(this, "已使用本机配置的个人 GLM", Toast.LENGTH_SHORT).show();
                     else if (!fallback.isEmpty()) showGlmFallback(owner, configured, fallback);
-                    recordCaptureResult(node, "draft_result", started, 200, cookie);
+                    recordCaptureResult(node, "draft_result", started, 200, cookie, trace);
                 });
             } catch (Exception error) {
                 String message = error.getMessage();
@@ -1253,9 +1287,11 @@ public final class MainActivity extends Activity {
                             ? "暂时无法解析，请改用表单" : message);
                     else Toast.makeText(this, message == null ? "解析失败，请重试" : message,
                             Toast.LENGTH_LONG).show();
-                    recordCaptureResult(node, "draft_result", started, failure, cookie);
+                    recordCaptureResult(node, "draft_result", started, failure, cookie, trace);
                 });
             } finally {
+                if (serverStarted != 0) performance.record(node, "event_server_http", serverStarted,
+                        status >= 400 ? status : 0, trace);
                 if (connection != null) connection.disconnect();
             }
         });
@@ -1438,12 +1474,12 @@ public final class MainActivity extends Activity {
         catch (Exception error) {android.util.Log.w("NativeReminder", "Cannot reconcile reminders", error);}
     }
 
-    private boolean flushNative(String cookie) throws Exception {
+    private boolean flushNative(String cookie, String trace) throws Exception {
         JSONObject base = currentSnapshot;
         if (base == null || base.optJSONArray("outbox") == null || base.getJSONArray("outbox").length() == 0) return true;
         JSONObject session = sessionCsrf != null && cookie.equals(sessionCookie)
                 ? NativeWorkspace.object("user_id", sessionOwner, "csrf_token", sessionCsrf)
-                : readNativeJson("/api/mobile/v1/session", cookie);
+                : readNativeJson("/api/mobile/v1/session", cookie, trace);
         String owner = base.getString("user_id");
         if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return false;
         if (!owner.equals(session.optString("user_id"))) {
@@ -1478,14 +1514,16 @@ public final class MainActivity extends Activity {
             HttpURLConnection connection = null;
             int status = 0;
             String result = "";
+            long started = SystemClock.elapsedRealtime();
+            String prefix = resource.equals("todos") ? "/api/mobile/v1/todo-sync/" :
+                    BASE + (resource.equals("events") ? "/calendar-sync/" : "/idea-sync/");
             try {
-                String prefix = resource.equals("todos") ? "/api/mobile/v1/todo-sync/" :
-                        BASE + (resource.equals("events") ? "/calendar-sync/" : "/idea-sync/");
                 connection = (HttpURLConnection) new URL(ORIGIN + prefix + operation).openConnection();
                 connection.setRequestMethod("POST");
                 connection.setRequestProperty("Cookie", cookie);
                 connection.setRequestProperty("X-CSRF-Token", csrf);
                 connection.setRequestProperty("X-Awesome-Client", "android");
+                NativePerformance.attachTrace(connection, trace);
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(10000);
@@ -1500,6 +1538,8 @@ public final class MainActivity extends Activity {
                 status = 0;
             } finally {
                 if (connection != null) connection.disconnect();
+                performance.record(NativePerformance.workspaceNode(prefix, "POST"), "request", started, status, trace);
+                performance.flush(cookie, csrf);
             }
             synchronized (nativeStateLock) {
                 if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN)) || currentSnapshot == null ||
@@ -1555,7 +1595,7 @@ public final class MainActivity extends Activity {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (!hasSessionCookie(cookie)) return;
         executor.execute(() -> {
-            try {flushNative(cookie);}
+            try {flushNative(cookie, NativePerformance.traceId());}
             catch (NativeSessionExpired error) {runOnUiThread(this::expireSession);}
             catch (Exception error) {scheduleNativeRetry(30_000);}
         });
@@ -1869,27 +1909,39 @@ public final class MainActivity extends Activity {
     }
 
     private String currentCsrf(String cookie) throws Exception {
+        return currentCsrf(cookie, 8000, null);
+    }
+
+    private String currentCsrf(String cookie, int timeout, String trace) throws Exception {
         if (sessionCsrf != null && cookie.equals(sessionCookie)) return sessionCsrf;
+        long started = SystemClock.elapsedRealtime();
+        int status = 0;
         HttpURLConnection connection = (HttpURLConnection) new URL(ORIGIN + "/api/mobile/v1/session").openConnection();
         try {
             connection.setRequestProperty("Cookie", cookie);
             connection.setRequestProperty("X-Awesome-Client", "android");
-                connection.setConnectTimeout(8000);
-            connection.setReadTimeout(10000);
+            if (trace != null) NativePerformance.attachTrace(connection, trace);
+            connection.setConnectTimeout(timeout);
+            connection.setReadTimeout(timeout);
             connection.setInstanceFollowRedirects(false);
-            if (connection.getResponseCode() != 200) return null;
+            status = connection.getResponseCode();
+            if (status != 200) return null;
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             try (InputStream input = connection.getInputStream()) { copy(input, buffer); }
             JSONObject session = new JSONObject(buffer.toString(StandardCharsets.UTF_8.name()));
-            if (currentSnapshot != null && !session.getString("user_id").equals(currentSnapshot.optString("user_id")))
+            if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN)) ||
+                    currentSnapshot != null && !session.getString("user_id").equals(currentSnapshot.optString("user_id")))
                 return null;
-            sessionCsrf = session.getString("csrf_token");
+            String token = session.getString("csrf_token");
+            sessionCsrf = null;
             sessionCookie = cookie;
             sessionOwner = session.getString("user_id");
-            performance.flush(cookie, sessionCsrf);
-            return sessionCsrf;
+            sessionCsrf = token;
+            return token;
         } finally {
             connection.disconnect();
+            if (trace != null) performance.record("mobile", "request", started, status, trace);
+            if (cookie.equals(sessionCookie)) performance.flush(cookie, sessionCsrf);
         }
     }
 
@@ -1909,9 +1961,11 @@ public final class MainActivity extends Activity {
             HttpURLConnection connection = null;
             long started = android.os.SystemClock.elapsedRealtime();
             int metricStatus = 0;
+            String trace = NativePerformance.traceId();
+            String node = "mobile";
             try {
                 if (currentSnapshot == null && OfflineStore.prefs(this).contains("user_id")) {
-                    JSONObject session = readNativeJson("/api/mobile/v1/session", cookie);
+                    JSONObject session = readNativeJson("/api/mobile/v1/session", cookie, trace);
                     if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
                     try {
                         JSONObject cached = OfflineStore.load(this);
@@ -1931,14 +1985,17 @@ public final class MainActivity extends Activity {
                         }
                     } catch (Exception ignored) { /* A damaged cache can be replaced by a verified snapshot. */ }
                 }
-                if (!flushNative(cookie)) return;
+                if (!flushNative(cookie, trace)) return;
                 JSONObject base = currentSnapshot;
                 boolean full = base == null || fullNativeRefresh.getAndSet(false);
                 String resource = full ? "snapshot" : "calendar";
+                node = full ? "mobile" : "calendar";
+                started = SystemClock.elapsedRealtime();
                 connection = (HttpURLConnection) new URL(ORIGIN + "/api/mobile/v1/" + resource).openConnection();
                 connection.setRequestProperty("Cookie", cookie);
                 connection.setRequestProperty("Accept", "application/json");
                 connection.setRequestProperty("X-Awesome-Client", "android");
+                NativePerformance.attachTrace(connection, trace);
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(10000);
                 connection.setInstanceFollowRedirects(false);
@@ -2046,7 +2103,7 @@ public final class MainActivity extends Activity {
                 });
             } finally {
                 if (connection != null) connection.disconnect();
-                if (connection != null) performance.record("mobile", "request", started, metricStatus);
+                if (connection != null) performance.record(node, "request", started, metricStatus, trace);
                 if (cookie.equals(sessionCookie)) performance.flush(cookie, sessionCsrf);
                 snapshotSyncQueued.set(false);
                 if (snapshotRefreshPending.getAndSet(false)) syncSnapshot(true);
@@ -2500,17 +2557,19 @@ public final class MainActivity extends Activity {
             HttpURLConnection connection = null;
             long started = android.os.SystemClock.elapsedRealtime();
             int metricStatus = 0;
+            String trace = NativePerformance.traceId();
             try {
                 connection = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
                 connection.setRequestMethod(method);
                 connection.setRequestProperty("Cookie", cookie);
                 connection.setRequestProperty("Accept", "application/json");
                 connection.setRequestProperty("X-Awesome-Client", "android");
+                NativePerformance.attachTrace(connection, trace);
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(body instanceof Uri ? 65000 : 12000);
                 connection.setInstanceFollowRedirects(false);
                 if (body != null) {
-                    String csrf = currentCsrf(cookie);
+                    String csrf = currentCsrf(cookie, 8000, trace);
                     if (csrf == null) throw new IllegalStateException("请重新登录");
                     connection.setRequestProperty("X-CSRF-Token", csrf);
                     connection.setDoOutput(true);
@@ -2585,8 +2644,7 @@ public final class MainActivity extends Activity {
                 });
             } finally {
                 if (connection != null) connection.disconnect();
-                if (body instanceof Uri) performance.record(path.endsWith("/resume") ? "resume_upload" : "parse",
-                        "request", started, metricStatus);
+                performance.record(NativePerformance.workspaceNode(path, method), "request", started, metricStatus, trace);
                 if (cookie.equals(sessionCookie)) performance.flush(cookie, sessionCsrf);
             }
         });
@@ -2644,20 +2702,29 @@ public final class MainActivity extends Activity {
     }
 
     private JSONObject readNativeJson(String path, String cookie) throws Exception {
+        return readNativeJson(path, cookie, NativePerformance.traceId());
+    }
+
+    private JSONObject readNativeJson(String path, String cookie, String trace) throws Exception {
+        long started = SystemClock.elapsedRealtime();
+        int status = 0;
         HttpURLConnection connection = (HttpURLConnection) new URL(ORIGIN + path).openConnection();
         try {
             connection.setRequestProperty("Cookie", cookie);
             connection.setRequestProperty("Accept", "application/json");
             connection.setRequestProperty("X-Awesome-Client", "android");
+            NativePerformance.attachTrace(connection, trace);
             connection.setConnectTimeout(8000);
             connection.setReadTimeout(10000);
             connection.setInstanceFollowRedirects(false);
-            int status = connection.getResponseCode();
+            status = connection.getResponseCode();
             if (status == 401 || status == 303) throw new NativeSessionExpired();
             if (status != 200) throw new java.io.IOException("无法读取数据");
             return new JSONObject(readResponse(connection.getInputStream()));
         } finally {
             connection.disconnect();
+            performance.record(NativePerformance.workspaceNode(path, "GET"), "request", started, status, trace);
+            if (cookie.equals(sessionCookie)) performance.flush(cookie, sessionCsrf);
         }
     }
 

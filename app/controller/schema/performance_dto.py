@@ -1,8 +1,8 @@
-"""Strict numeric-only client performance reports."""
+"""Bounded numeric performance reports with optional anonymous chain IDs."""
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.core.performance import CLIENT_METRICS, DRAFT_CORRECTION, NODE_LABELS
+from app.core.performance import CLIENT_METRICS, DRAFT_CORRECTION, NODE_LABELS, TRACE_ID_PATTERN
 
 
 class PerformanceSample(BaseModel):
@@ -12,6 +12,7 @@ class PerformanceSample(BaseModel):
     duration: float = Field(ge=0, le=120000)
     status: int = Field(default=200, ge=0, le=599)
     correction_mask: int | None = Field(default=None, ge=0, le=7)
+    trace_id: str | None = Field(default=None, pattern=TRACE_ID_PATTERN)
 
     @model_validator(mode="after")
     def validate_correction(self):

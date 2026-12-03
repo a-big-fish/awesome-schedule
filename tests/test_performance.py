@@ -41,7 +41,7 @@ def test_async_storage_persists_distributions_and_prunes_old_samples(tmp_path):
     assert len(snapshot["trend"]) == 24
     with sqlite3.connect(path) as connection:
         assert [row[1] for row in connection.execute("PRAGMA table_info(samples)")] == [
-            "id", "received", "node", "source", "metric", "duration", "status", "channel"]
+            "id", "received", "node", "source", "metric", "duration", "status", "channel", "trace_id"]
         connection.execute("INSERT INTO samples(received,node,source,metric,duration,status) VALUES(?,?,?,?,?,?)",
                            (time.time() - 8 * 86400, "calendar", "server", "request", 10, 200))
     restarted = PerformanceService(path)
@@ -233,6 +233,8 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
             return "明天下午三点和字节面试", "sensevoice"
 
     def complete(request):
+        if request.headers.get("authorization") == "Bearer rate-limited-key":
+            return httpx.Response(429, json={"error": {"code": "1305"}})
         tomorrow = (datetime.now(ZoneInfo("Asia/Shanghai")) + timedelta(days=1)).replace(hour=15, minute=0, second=0, microsecond=0)
         draft = {"title": "和字节面试", "event_type": "interview", "start_at": tomorrow.isoformat(),
                  "end_at": (tomorrow + timedelta(hours=1)).isoformat()}
@@ -246,24 +248,39 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
     with TestClient(app, base_url="https://testserver") as client:
         csrf = _login(client, user.email, "test-pass")
         headers = {"X-CSRF-Token": csrf, "X-Awesome-Client": "android"}
+        voice_trace = "ab" * 16
+        fallback_trace = "de" * 16
         speech = client.post("/api/mobile/v1/speech/transcribe", content=b"\x01\x02", headers=headers)
         assert speech.status_code == 200
         assert "speech_audio_read;dur=" in speech.headers["server-timing"]
         body = {"text": speech.json()["text"]}
         for capture in ("voice", "typed"):
             result = client.post("/api/mobile/v1/events/interpret", json=body,
-                                 headers={**headers, "X-Awesome-Capture": capture})
+                                 headers={**headers, "X-Awesome-Capture": capture,
+                                          "X-Awesome-Trace-ID": voice_trace if capture == "voice" else "not-a-trace"})
             assert result.json()["engine"] == "llm"
             assert "event_llm;dur=" in result.headers["server-timing"]
+        app.dependency_overrides[get_event_interpret_service] = lambda: EventInterpretService(
+            Settings(_env_file=None, glm_4_7_flash_key="rate-limited-key"), transport=httpx.MockTransport(complete),
+        )
+        fallback = client.post("/api/mobile/v1/events/interpret", json=body, headers={
+            **headers, "X-Awesome-Capture": "voice", "X-Awesome-Trace-ID": fallback_trace,
+        })
+        assert fallback.json()["fallback_reason"] == "rate_limited"
 
         samples = [
-            {"node": "speech", "metric": "speech_result", "duration": 800, "status": 200},
-            {"node": "voice_interpret", "metric": "draft_result", "duration": 1250, "status": 200},
+            {"node": "speech", "metric": "speech_result", "duration": 800, "status": 200, "trace_id": voice_trace},
+            {"node": "speech", "metric": "asr_stream_decode", "duration": 52.8, "trace_id": voice_trace},
+            {"node": "voice_interpret", "metric": "draft_result", "duration": 1250, "status": 200,
+             "trace_id": voice_trace},
             {"node": "voice_interpret", "metric": "draft_result", "duration": 100, "status": 0},
         ]
         response = client.post("/my-schedule/telemetry", headers=headers,
                                data={"csrf_token": csrf, "payload": json.dumps({"samples": samples})})
         assert response.status_code == 204
+        too_much = {"samples": [samples[0] | {"trace_id": "forbidden@example.test"}]}
+        assert client.post("/my-schedule/telemetry", headers=headers,
+                           data={"payload": json.dumps(too_much)}).status_code == 422
 
     snapshot = app.state.performance.dashboard(channel="android")
     groups = {(row["node"], row["metric"]): row for row in snapshot["groups"]}
@@ -273,6 +290,14 @@ def test_android_voice_and_typed_interpretation_are_tracked_separately(tmp_path)
     assert groups[("手机语音识别", "speech_result")]["p99"] == 800
     draft = groups[("语音转写生成日程", "draft_result")]
     assert (draft["count"], draft["p95"], draft["errors"]) == (2, 1250, 1)
+    traces = {trace["id"]: trace["steps"] for trace in snapshot["recent_traces"]}
+    assert {voice_trace, fallback_trace} == traces.keys()
+    assert any(step["metric"] == "端侧流式解码累计耗时" and step["source"] == "browser"
+               and step["duration"] == 52.8 for step in traces[voice_trace])
+    assert any(step["metric"] == "LLM 文本转日程草稿" and step["status"] == 429
+               for step in traces[fallback_trace])
+    assert any(step["metric"] == "LLM 失败后回退到规则" and step["status"] == 200
+               for step in traces[fallback_trace])
     assert user.email not in json.dumps(snapshot)
     assert node_for_path("/my-schedule/experiences/plaza", search=True) == "plaza_search"
 

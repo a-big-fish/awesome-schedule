@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
+import re
 from threading import Lock
 from time import perf_counter
 from typing import Any
@@ -52,7 +53,15 @@ METRIC_LABELS = {
     "speech_local_total": "SenseVoice 本地调用总耗时", "speech_local_prepare": "SenseVoice 音频准备",
     "speech_local_decode": "SenseVoice 模型推理", "speech_cloud_total": "百度云端调用总耗时",
     "speech_fallback_total": "本地失败后回退百度（两段合计）",
+    "asr_audio_capture": "手机录音",
+    "asr_model_init": "端侧 Zipformer 模型初始化",
+    "asr_stream_decode": "端侧流式解码累计耗时",
+    "asr_final_decode": "端侧尾帧解码与取结果",
+    "event_personal_glm": "手机直连个人 GLM",
+    "event_server_http": "手机请求日程解析",
+    "event_personal_merge": "合并个人 GLM 结果",
     "event_rules": "日程规则解析", "event_llm": "LLM 文本转日程草稿",
+    "event_glm_slot": "共享 GLM 并发槽检查",
     "event_llm_fallback": "LLM 失败后回退到规则", "draft_result": "提交文字到草稿显示",
     "note_image_validate": "备注图片校验", "note_image_storage": "备注图片存储读写",
     "resume_context": "简历助手准备 PDF 上下文", "resume_review_first": "简历优化首条建议",
@@ -62,9 +71,19 @@ METRIC_LABELS = {
 DRAFT_CORRECTION = "draft_correction"
 DRAFT_CORRECTION_FIELDS = {"start_at": 1, "end_at": 2, "event_type": 4}
 CLIENT_METRICS = {"request", "ttfb", "load", "lcp", "longtask", "cache_render",
-                  "speech_result", "draft_result", DRAFT_CORRECTION}
+                  "speech_result", "draft_result", DRAFT_CORRECTION,
+                  "asr_audio_capture", "asr_model_init", "asr_stream_decode",
+                  "asr_final_decode", "event_personal_glm",
+                  "event_server_http", "event_personal_merge"}
 
 CHANNEL_LABELS = {"web": "Web 网页", "windows": "Windows 应用", "android": "Android App", "unknown": "历史未分类"}
+TRACE_ID_PATTERN = r"^[0-9a-f]{32}$"
+_TRACE_ID = re.compile(TRACE_ID_PATTERN)
+
+
+def request_trace_id(request, channel: str) -> str | None:
+    trace = request.headers.get("x-awesome-trace-id", "")
+    return trace if channel == "android" and _TRACE_ID.fullmatch(trace) else None
 
 
 def channel_for_request(request) -> str:
@@ -91,7 +110,7 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
         return "register"
     if path == "/auth/logout":
         return "logout"
-    if path in {"/auth/forgot-password", "/auth/reset-password", "/auth/verify",
+    if path in {"/auth/form-config", "/auth/forgot-password", "/auth/reset-password", "/auth/verify",
                 "/auth/resend-verification"}:
         return "account"
     if path.startswith("/download/windows/updates/"):
@@ -115,7 +134,9 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
         if tail.startswith("/ideas"):
             return "ideas"
         if tail == "/experiences":
-            return "experiences"
+            return "experiences" if method == "GET" else "experience_write"
+        if tail.startswith("/experiences/"):
+            return "editor" if method == "GET" else "experience_write"
         if tail == "/resume":
             return "resume_upload"
         if tail.startswith("/resumes"):
@@ -201,6 +222,10 @@ class RequestTimings:
             self.values[name] = self.values.get(name, 0) + duration
             if status is not None:
                 self.statuses[name] = status
+
+    def set_status(self, name: str, status: int) -> None:
+        with self.lock:
+            self.statuses[name] = status
 
 
 request_timings: ContextVar[RequestTimings | None] = ContextVar("performance_timings", default=None)

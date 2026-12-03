@@ -28,8 +28,49 @@ final class NativePerformance {
     NativePerformance(String origin) {this.origin = origin;}
 
     synchronized void record(String node, String metric, long started, int status) {
-        add(NativeWorkspace.object("node", node, "metric", metric, "status", status,
-                "duration", Math.min(120_000, SystemClock.elapsedRealtime() - started)));
+        record(node, metric, started, status, null);
+    }
+
+    synchronized void record(String node, String metric, long started, int status, String trace) {
+        recordDuration(node, metric, SystemClock.elapsedRealtime() - started, status, trace);
+    }
+
+    synchronized void recordDuration(String node, String metric, double duration, int status, String trace) {
+        JSONObject sample = NativeWorkspace.object("node", node, "metric", metric, "status", status,
+                "duration", Math.max(0, Math.min(120_000, duration)));
+        if (trace != null) try { sample.put("trace_id", trace); }
+        catch (org.json.JSONException failure) { return; }
+        add(sample);
+    }
+
+    static String traceId() {
+        return java.util.UUID.randomUUID().toString().replace("-", "");
+    }
+
+    static void attachTrace(HttpURLConnection connection, String trace) {
+        connection.setRequestProperty("X-Awesome-Trace-ID", trace);
+    }
+
+    static String workspaceNode(String path, String method) {
+        String base = path.split("\\?", 2)[0];
+        if (base.endsWith("/plaza")) {
+            android.net.Uri uri = android.net.Uri.parse(path);
+            for (String key : new String[]{"q", "title", "company", "technology"}) {
+                String value = uri.getQueryParameter(key);
+                if (value != null && !value.trim().isEmpty()) return "plaza_search";
+            }
+            return "plaza";
+        }
+        if (base.contains("/plaza/")) return "plaza_detail";
+        if (base.endsWith("/calendar") || base.contains("/todo-sync/")) return "calendar";
+        if (base.contains("/calendar-sync/")) return "event_write";
+        if (base.contains("/idea-sync/")) return "ideas";
+        if (base.endsWith("/profile")) return "profile";
+        if (base.endsWith("/resume") || base.endsWith("/parse-file"))
+            return base.endsWith("/parse-file") ? "parse" : method.equals("GET") ? "resume_state" : "resume_upload";
+        if (base.endsWith("/experiences")) return "experiences";
+        if (base.contains("/experiences/")) return method.equals("GET") ? "editor" : "experience_write";
+        return "mobile";
     }
 
     synchronized void recordDraftCorrection(String node, int mask) {

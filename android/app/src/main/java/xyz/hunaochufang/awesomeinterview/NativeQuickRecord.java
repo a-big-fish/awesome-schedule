@@ -66,6 +66,8 @@ final class NativeQuickRecord {
     private boolean listening;
     private boolean busy;
     private String voiceTranscript = "";
+    private String voiceTrace;
+    private Runnable dismissAction;
     private boolean destroyed;
     private long pressedAt;
     private String initialText;
@@ -244,7 +246,10 @@ final class NativeQuickRecord {
                     | WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
             window.setNavigationBarColor(Color.TRANSPARENT);
         }
-        dialog.setOnDismissListener(d -> cleanup());
+        dialog.setOnDismissListener(d -> {
+            cleanup();
+            if (dismissAction != null) dismissAction.run();
+        });
         dialog.show();
     }
 
@@ -264,7 +269,9 @@ final class NativeQuickRecord {
         if (value) status("正在解析，请稍候…", MUTED);
     }
 
-    void beginTranscription() {
+    void beginTranscription(String trace, Runnable dismissed) {
+        voiceTrace = trace;
+        dismissAction = dismissed;
         setBusy(true);
         if (input != null) input.setEnabled(false);
         status("正在本机转写…", MUTED);
@@ -281,12 +288,13 @@ final class NativeQuickRecord {
             input.setText(text);
             input.setSelection(input.getText().length());
         }
-        status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" : "已在本机转写，请核对后解析。",
+        status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" : "本机转写完成，请核对后解析。",
                 text == null || text.isEmpty() ? DANGER : MUTED);
         return true;
     }
 
     String voiceTranscript() { return voiceTranscript; }
+    String voiceTrace() { return voiceTrace; }
 
     void showError(String message) {
         setBusy(false);

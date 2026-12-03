@@ -39,7 +39,7 @@ from app.core.dependencies import (
     get_personal_event_mapper,
     get_personal_idea_mapper,
 )
-from app.core.performance import RequestTimings, node_for_path, request_timings, channel_for_request
+from app.core.performance import RequestTimings, node_for_path, request_timings, channel_for_request, request_trace_id
 from app.core.postgres_pool import SharedScope, close_pools, shared_connection
 from app.core.logging_setup import ApplicationLogs
 from app.mapper.postgres_auth_mapper import PostgresAuthMapper
@@ -161,7 +161,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
     async def measure_personal_requests(request: Request, call_next):
         path = request.url.path
         search = path.rstrip("/") in {"/my-schedule/experiences/plaza", "/api/mobile/v1/plaza"} and any(
-            request.query_params.get(key, "").strip() for key in ("q", "company")
+            request.query_params.get(key, "").strip() for key in ("q", "title", "company", "technology")
         )
         channel = channel_for_request(request)
         voice = channel == "android" and request.headers.get("x-awesome-capture") == "voice"
@@ -169,6 +169,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         if node is None:
             return await call_next(request)
         started = perf_counter()
+        trace_id = request_trace_id(request, channel)
         timings = RequestTimings()
         token = request_timings.set(timings)
         status = 500
@@ -183,10 +184,10 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             return response
         finally:
             elapsed_ms = (perf_counter() - started) * 1000
-            performance.record(node, "server", "request", elapsed_ms, status, channel=channel)
+            performance.record(node, "server", "request", elapsed_ms, status, channel=channel, trace_id=trace_id)
             for name, duration in timings.values.items():
                 performance.record(node, "server", name, duration, timings.statuses.get(name, status),
-                                   channel=channel)
+                                   channel=channel, trace_id=trace_id)
             request_timings.reset(token)
             if elapsed_ms >= 500:
                 logger.warning("Slow request node=%s method=%s status=%s duration_ms=%.1f",

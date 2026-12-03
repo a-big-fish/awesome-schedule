@@ -34,5 +34,6 @@ async def collect(request: Request):
         if sample.correction_mask is not None and channel != "android":
             continue
         value = sample.duration if sample.correction_mask is None else sample.correction_mask
-        service.record(sample.node, "browser", sample.metric, value, sample.status, channel=channel)
+        service.record(sample.node, "browser", sample.metric, value, sample.status, channel=channel,
+                       trace_id=sample.trace_id if channel == "android" else None)
     return Response(status_code=204)

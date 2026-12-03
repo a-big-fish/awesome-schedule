@@ -59,12 +59,13 @@ class PerformanceService:
             self.worker.join(timeout=3)
 
     def record(self, node: str, source: str, metric: str, duration: float, status: int = 200,
-               channel: str = "unknown") -> None:
+               channel: str = "unknown", trace_id: str | None = None) -> None:
         if not self.enabled:
             return
         try:
             self.queue.put_nowait((time.time(), node, source, metric, round(duration, 2), status,
-                                   channel if channel in CHANNEL_LABELS else "unknown"))
+                                   channel if channel in CHANNEL_LABELS else "unknown",
+                                   trace_id if channel == "android" else None))
         except Full:
             self._drop(1)
 
@@ -101,9 +102,14 @@ class PerformanceService:
                         columns = {row[1] for row in connection.execute("PRAGMA table_info(samples)")}
                         if "channel" not in columns:
                             connection.execute("ALTER TABLE samples ADD COLUMN channel TEXT NOT NULL DEFAULT 'unknown'")
+                        if "trace_id" not in columns:
+                            connection.execute("ALTER TABLE samples ADD COLUMN trace_id TEXT")
+                        connection.execute("CREATE INDEX IF NOT EXISTS sample_trace ON samples(trace_id) "
+                                           "WHERE trace_id IS NOT NULL")
                     if batch:
-                        connection.executemany("INSERT INTO samples(received,node,source,metric,duration,status,channel) "
-                                               "VALUES (?,?,?,?,?,?,?)", batch)
+                        connection.executemany(
+                            "INSERT INTO samples(received,node,source,metric,duration,status,channel,trace_id) "
+                            "VALUES (?,?,?,?,?,?,?,?)", batch)
                         self.written += len(batch)
                         connection.execute("DELETE FROM samples WHERE id <= (SELECT MAX(id) FROM samples) - 100000")
                     now = time.time()
@@ -172,7 +178,7 @@ class PerformanceService:
                   "written": self.written, "persisted": None,
                   "hours": hours, "channel": channel, "channels": [], "groups": [], "trend": [], "slow": [],
                   "server_count": 0, "browser_count": 0, "errors": 0, "longtasks": 0,
-                  "draft_corrections": []}
+                  "draft_corrections": [], "recent_traces": []}
         if not self.enabled:
             return result
         try:
@@ -184,6 +190,11 @@ class PerformanceService:
                                                 "FROM writer_health WHERE id = 1").fetchone()
                 except sqlite3.Error:
                     health = None
+                if channel in {"all", "android"}:
+                    try:
+                        result["recent_traces"] = self._recent_traces(connection, now - hours * 3600)
+                    except sqlite3.OperationalError:
+                        pass  # An older performance store might not have run the writer migration yet.
         except (OSError, sqlite3.Error):
             result["ready"] = False
             return result
@@ -243,3 +254,20 @@ class PerformanceService:
                            for index, bucket in enumerate(buckets)]
         result["slow"] = sorted(slow, key=lambda row: row["duration"], reverse=True)[:30]
         return result
+
+    @staticmethod
+    def _recent_traces(connection: sqlite3.Connection, since: float) -> list[dict]:
+        rows = connection.execute(
+            "WITH recent AS (SELECT trace_id, MAX(received) AS latest FROM samples "
+            "WHERE received >= ? AND trace_id IS NOT NULL GROUP BY trace_id ORDER BY latest DESC LIMIT 12) "
+            "SELECT s.trace_id, r.latest, s.node, s.source, s.metric, s.duration, s.status "
+            "FROM recent r JOIN samples s ON s.trace_id=r.trace_id ORDER BY r.latest DESC, s.id LIMIT 300",
+            (since,),
+        )
+        traces = {}
+        for trace_id, received, node, source, metric, duration, status in rows:
+            trace = traces.setdefault(trace_id, {"id": trace_id, "received": received, "steps": []})
+            trace["steps"].append({"node": NODE_LABELS.get(node, node), "source": source,
+                                   "metric": METRIC_LABELS.get(metric, metric),
+                                   "duration": round(duration, 1), "status": status})
+        return list(traces.values())

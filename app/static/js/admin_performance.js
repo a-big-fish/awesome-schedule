@@ -92,11 +92,25 @@
     const values = row => [row.channel_label, row.node, sourceName(row), ...counts(row)];
     const voiceMetrics = new Set(['speech_result', 'speech_audio_read', 'speech_token', 'speech_asr',
       'speech_local_total', 'speech_local_prepare', 'speech_local_decode', 'speech_cloud_total',
-      'speech_fallback_total', 'draft_result', 'event_rules', 'event_llm', 'event_llm_fallback']);
+      'speech_fallback_total', 'draft_result', 'event_rules', 'event_glm_slot', 'event_llm', 'event_llm_fallback']);
     table(panel.querySelector('[data-performance-voice]'),
       ['节点', '指标', '采集端', '样本', 'P50', 'P95', 'P99', '最大', '错误'],
-      data.groups.filter(row => row.channel === 'android' && voiceMetrics.has(row.metric))
+      data.groups.filter(row => row.channel === 'android' && (
+        voiceMetrics.has(row.metric) || row.metric.startsWith('asr_') ||
+        ['event_personal_glm', 'event_server_http', 'event_personal_merge'].includes(row.metric)))
         .map(row => [row.node, row.metric_label, sourceName(row), ...counts(row)]));
+    const traces = panel.querySelector('[data-performance-traces]');
+    traces.replaceChildren();
+    for (const trace of data.recent_traces || []) {
+      const details = element('details');
+      details.append(element('summary', `${date(trace.received)} · ${trace.steps[0]?.node || 'Android'} · ${trace.id.slice(0, 8)} · ${trace.steps.length} 个阶段`));
+      const steps = element('div', undefined, 'admin-performance-table');
+      table(steps, ['节点', '采集端', '阶段', '耗时', '状态'], trace.steps.map(step =>
+        [step.node, sourceName(step), step.metric, ms(step.duration), step.status || '连接失败或取消']));
+      details.append(steps);
+      traces.append(details);
+    }
+    if (!traces.children.length) traces.append(element('p', '暂无调用链样本', 'admin-performance-empty'));
     table(panel.querySelector('[data-draft-corrections]'),
       ['输入方式', '已保存草稿', '开始时间', '结束时间', '类型'],
       (data.draft_corrections ?? []).map(row => {
