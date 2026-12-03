@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Input;
+using System.Windows.Threading;
 using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
@@ -134,22 +136,25 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             var laneEnds=new List<DateTime>();var placed=new List<(EventData Item,int Lane,DateTime Start,DateTime End)>();
             foreach(var item in items){var segment=CalendarProjection.Segment(item,day,WorkTime(false),WorkTime(true));if(segment==null)continue;var (from,to)=segment.Value;int lane=laneEnds.FindIndex(e=>e<=from);if(lane<0){lane=laneEnds.Count;laneEnds.Add(to);}else laneEnds[lane]=to;placed.Add((item,lane,from,to));}
             var laneWidths=new double[laneEnds.Count];
-            var cards=new List<(Button Card,int Lane)>();
+            var cards=new List<(Button Card,int Lane,double MinWidth)>();
             foreach(var row in placed){
                 var item=row.Item;
-                string caption=(CalendarProjection.DisplayTime(item.StartAt).Date<day?"‹ ":"")+item.Title+(CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1)?" ›":"");
-                var card=CalendarEntry(item,caption,15);
+                string prefix=CalendarProjection.DisplayTime(item.StartAt).Date<day?"‹ ":"";
+                string suffix=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1)?" ›":"";
+                var card=CalendarEntry(item,item.Title,15,compact:true,prefix:prefix,suffix:suffix);
                 if(card.Content is TextBlock titleBlock)titleBlock.TextAlignment=TextAlignment.Center;
                 card.FontFamily=FontFamily;card.Padding=new(12,3,12,3);card.MinHeight=0;
                 card.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
-                laneWidths[row.Lane]=Math.Max(laneWidths[row.Lane],Math.Clamp(card.DesiredSize.Width,96,260));
+                double minWidth=item.Title.Trim().Length<=6?72:96;
+                laneWidths[row.Lane]=Math.Max(laneWidths[row.Lane],Math.Clamp(card.DesiredSize.Width,minWidth,260));
                 card.Height=Math.Clamp((row.End-row.Start).TotalHours*timelineHeight/span,24,timelineHeight);
                 Canvas.SetTop(card,(row.Start-day).TotalHours*timelineHeight/span);
-                canvas.Children.Add(card);cards.Add((card,row.Lane));
+                canvas.Children.Add(card);cards.Add((card,row.Lane,minWidth));
+                EnableTimelineDrag(canvas,card,item,day);
             }
             double[] offsets=new double[laneWidths.Length];
             for(int i=1;i<offsets.Length;i++)offsets[i]=offsets[i-1]+laneWidths[i-1]+10;
-            foreach(var (card,lane) in cards){card.Width=Math.Clamp(card.DesiredSize.Width,96,laneWidths[lane]);Canvas.SetLeft(card,8+offsets[lane]);}
+            foreach(var (card,lane,minWidth) in cards){card.Width=Math.Clamp(card.DesiredSize.Width,minWidth,laneWidths[lane]);Canvas.SetLeft(card,8+offsets[lane]);}
             if(laneWidths.Length>0)grid.MinWidth=Math.Max(grid.MinWidth,52+laneWidths.Sum()+laneWidths.Length*10+8);
 
         }
@@ -235,6 +240,89 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             timelineScroll.Height = Math.Max(260, Viewport.ActualHeight - 220);
             CenterNow();
         });
+        void EnableTimelineDrag(Canvas canvas,Button card,EventData item,DateTime day)
+        {
+            if(item.RepeatWeekdays.Count>0||item.Id.Contains('~')||item.CompletedAt!=null||item.CancelledAt!=null)return;
+            if(item.Local(item.StartAt).Date!=day.Date||item.Local(item.EndAt).Date!=day.Date)return;
+            bool pressed=false,dragging=false,moved=false;
+            Point pressPoint;double grabOffset=0,originalTop=0;DispatcherTimer? hold=null;
+            void ResetVisual(){
+                card.Opacity=1;card.Cursor=Cursors.Arrow;
+                if(card.IsMouseCaptured)card.ReleaseMouseCapture();
+            }
+            void Cancel(){
+                hold?.Stop();hold=null;
+                if(dragging){dragging=false;Canvas.SetTop(card,originalTop);ResetVisual();Status.Text="";}
+                pressed=false;
+            }
+            card.PreviewMouseLeftButtonDown+=(_,e)=>{
+                if(e.ClickCount!=1||pressed)return;
+                pressed=true;pressPoint=e.GetPosition(card);originalTop=Canvas.GetTop(card);grabOffset=pressPoint.Y;
+                hold=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(480)};
+                hold.Tick+=(_,_)=>{
+                    hold?.Stop();hold=null;
+                    if(!pressed)return;
+                    dragging=true;moved=false;card.CaptureMouse();card.Focus();card.Opacity=.8;card.Cursor=Cursors.SizeAll;
+                    Status.Text="拖动到目标时间，松开保存；Esc 取消";
+                };
+                hold.Start();
+            };
+            card.PreviewMouseMove+=(_,e)=>{
+                if(!pressed||!dragging){
+                    if(pressed){var delta=e.GetPosition(card)-pressPoint;if(Math.Abs(delta.X)>6||Math.Abs(delta.Y)>6){hold?.Stop();hold=null;pressed=false;}}
+                    return;
+                }
+                double height=Math.Max(24,card.Height);
+                double top=Math.Clamp(e.GetPosition(canvas).Y-grabOffset,0,Math.Max(0,timelineHeight-height));
+                if(Math.Abs(top-originalTop)>1)moved=true;
+                Canvas.SetTop(card,top);
+                int minutes=(int)Math.Round(top/timelineHeight*24*60/5)*5;
+                var start=day.AddMinutes(Math.Clamp(minutes,0,24*60-5));
+                var end=start+(item.EndAt-item.StartAt);
+                Status.Text=$"移动到 {start:HH:mm} — {end:HH:mm}，松开保存";
+                e.Handled=true;
+            };
+            card.PreviewMouseLeftButtonUp+=(_,e)=>{
+                hold?.Stop();hold=null;pressed=false;
+                if(!dragging)return;
+                dragging=false;ResetVisual();
+                if(!moved){Status.Text="";return;}
+                double top=Canvas.GetTop(card);
+                int minutes=(int)Math.Round(top/timelineHeight*24*60/5)*5;
+                var start=day.AddMinutes(Math.Clamp(minutes,0,24*60-5));
+                card.Tag=DateTime.UtcNow;
+                Run(()=>MoveTimelineEventAsync(item,start));
+                e.Handled=true;
+            };
+            card.PreviewKeyDown+=(_,e)=>{if(dragging&&e.Key==Key.Escape){Cancel();e.Handled=true;}};
+            card.LostMouseCapture+=(_,_)=>{if(dragging)Cancel();};
+        }
+
         Content.Children.Add(Surface(timelineScroll,new(8)));
+        Content.Children.Add(Text("长按日程可拖动调整时间；重复任务请在详情中编辑整个系列。",12,"#8492A6",new(0,8,0,0)));
+    }
+
+    async Task MoveTimelineEventAsync(EventData item,DateTime start)
+    {
+        var duration=item.EndAt-item.StartAt;
+        var newStart=item.At(start);
+        var payload=new CalendarEventPayload{
+            Title=item.Title,Type=item.Type,StartAt=newStart,EndAt=newStart+duration,Timezone=item.Timezone,
+            SkipWeekends=item.SkipWeekends,WorkdayOnly=item.WorkdayOnly,RepeatWeekdays=item.RepeatWeekdays,
+            ReminderOffsetsMinutes=item.ReminderOffsetsMinutes,ReferenceLinks=item.ReferenceLinks,
+            LocationText=item.LocationText,LocationUrl=item.LocationUrl,Note=item.Note,Position=item.Position,
+            Platform=item.Platform,MeetingUrl=item.MeetingUrl,RoomNumber=item.RoomNumber,Source=item.Source??"manual"};
+        var entity=await Repository.SaveEventQueuedAsync(payload,item.Id);
+        await Repository.FlushSyncAsync();
+        var rejected=Repository.FailedSyncItem(entity);
+        if(rejected?.Status==409){
+            if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然移动","取消")){ShowCalendar();return;}
+            await Repository.ConfirmOverlapAsync(rejected);
+            await Repository.FlushSyncAsync();
+        }else if(rejected!=null){
+            Status.Text=rejected.Error??"移动未同步，请稍后重试。";return;
+        }
+        Status.Text="已移动日程";
+        ShowCalendar();
     }
 }

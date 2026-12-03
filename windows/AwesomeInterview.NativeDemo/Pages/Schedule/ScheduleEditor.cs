@@ -122,7 +122,7 @@ internal sealed partial class SchedulePages
     internal void ShowEventDetail(EventData item, Window? fallbackOwner = null)
     {
         var body=new StackPanel{Margin=new(28)};body.Children.Add(Text(TypeLabel(item.Type),13,"#285DDD"));var title=Text(item.Title,26,margin:new(0,14,0,20));title.FontWeight=FontWeights.SemiBold;body.Children.Add(title);
-        void Field(string label,string? value){body.Children.Add(Text(label,12,"#8492A6",new(0,14,0,5)));body.Children.Add(Text(string.IsNullOrWhiteSpace(value)?"未填写":value,15));}
+        void Field(string label,string? value){body.Children.Add(Text(label,12,"#8492A6",new(0,14,0,5)));bool empty=string.IsNullOrWhiteSpace(value);var content=Text(empty?"未填写":value!,15,empty?"#A3ADBB":"#192C46");if(empty)content.FontStyle=FontStyles.Italic;body.Children.Add(content);}
         Field("时间",$"{item.Local(item.StartAt):yyyy-MM-dd HH:mm} — {item.Local(item.EndAt):yyyy-MM-dd HH:mm}");Field("地点",item.LocationText);
         if(item.MeetingUrl!=null)body.Children.Add(Button("点击入会",()=>OpenLink(item.MeetingUrl)));if(item.RoomNumber!=null)Field("会议号",item.RoomNumber);
         if(item.LocationUrl!=null)body.Children.Add(Button("查看地图",()=>OpenLink(item.LocationUrl)));

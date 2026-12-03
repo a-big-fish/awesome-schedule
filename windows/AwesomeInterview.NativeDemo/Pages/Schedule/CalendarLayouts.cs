@@ -13,16 +13,38 @@ internal sealed partial class SchedulePages
 {
     static string CalendarColor(EventData item) => item.CancelledAt!=null?"#F9E9E9":item.CompletedAt!=null?"#EFF2F5":"#EBF2FF";
 
-    internal Button CalendarEntry(EventData item,string title,double size)
+    static string CompactTitle(string title)
     {
-        var button=Button("",()=>ShowEventDetail(item));
-        button.Content=new TextBlock{Text=title,FontSize=size,FontWeight=FontWeights.Medium,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+        var text=title.Trim();
+        return text.Length<=6?text:text[..6]+"…";
+    }
+
+    static string EventTooltip(EventData item)
+    {
+        var lines=new List<string>{item.Title,$"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}"};
+        if(!string.IsNullOrWhiteSpace(item.LocationText))lines.Add($"地点：{item.LocationText}");
+        if(!string.IsNullOrWhiteSpace(item.RoomNumber))lines.Add($"会议号：{item.RoomNumber}");
+        if(!string.IsNullOrWhiteSpace(item.Note)){
+            var note=item.Note.Trim();
+            lines.Add($"备注：{(note.Length>90?note[..90]+"…":note)}");
+        }
+        return string.Join("\n",lines);
+    }
+
+    internal Button CalendarEntry(EventData item,string title,double size,bool compact=false,string prefix="",string suffix="")
+    {
+        Button? button=null;
+        button=Button("",()=>{
+            if(button!.Tag is DateTime stamp&&(DateTime.UtcNow-stamp).TotalSeconds<2){button.Tag=null;return;}
+            ShowEventDetail(item);
+        });
+        button.Content=new TextBlock{Text=prefix+(compact?CompactTitle(title):title)+suffix,FontSize=size,FontWeight=FontWeights.Medium,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
         button.Background=Brush(CalendarColor(item));
         button.BorderThickness=new(0);
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         button.VerticalContentAlignment=VerticalAlignment.Stretch;
         button.Margin=new(0);
-        button.ToolTip=$"{item.Title}\n{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}";
+        button.ToolTip=EventTooltip(item);
         System.Windows.Automation.AutomationProperties.SetName(button,item.Title);
         return button;
     }
