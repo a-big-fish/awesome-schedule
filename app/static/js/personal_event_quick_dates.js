@@ -4,13 +4,15 @@
   const format = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
     + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
-  function quickRange(kind, now, workdayStart, workdayEnd) {
+  function quickRange(kind, now, workdayStart, workdayEnd, keepTime = false) {
     const [startHour, startMinute] = (workdayStart || '08:00').split(':').map(Number);
     const [endHour, endMinute] = (workdayEnd || '18:00').split(':').map(Number);
     const year = now.getFullYear();
     const month = now.getMonth();
     const day = now.getDate();
-    const start = new Date(year, month, day, startHour || 0, startMinute || 0, 0, 0);
+    const start = new Date(year, month, day,
+      keepTime ? now.getHours() : (startHour || 0),
+      keepTime ? now.getMinutes() : (startMinute || 0), 0, 0);
     let end;
     switch (kind) {
       case 'three_days':
@@ -28,6 +30,7 @@
       default:
         end = new Date(year, month, day, endHour, endMinute, 0, 0);
     }
+    if (end <= start) end = new Date(start.getTime() + 60 * 60000);
     return {start: format(start), end: format(end)};
   }
 
@@ -35,8 +38,11 @@
     const form = button.closest('form');
     if (!form) return;
     const group = button.closest('[data-quick-dates]');
-    const range = quickRange(button.dataset.quickDate, new Date(),
-      group?.dataset.workdayStart, group?.dataset.workdayEnd);
+    const startInput = form.querySelector('[name="start_at"]');
+    const current = startInput?.value ? new Date(startInput.value) : null;
+    const manual = current && !Number.isNaN(current.getTime());
+    const range = quickRange(button.dataset.quickDate, manual ? current : new Date(),
+      group?.dataset.workdayStart, group?.dataset.workdayEnd, Boolean(manual));
     for (const [name, value] of [['start_at', range.start], ['end_at', range.end]]) {
       const input = form.querySelector(`[name="${name}"]`);
       if (!input) continue;

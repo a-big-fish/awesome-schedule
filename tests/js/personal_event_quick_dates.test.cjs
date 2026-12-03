@@ -58,6 +58,28 @@ test('month range ends on the last day of the current month', () => {
   assert.equal(february.end, '2026-02-28T18:00');
 });
 
+test('a manually chosen start date and time are the base for ranges', () => {
+  const range = api.quickRange('three_days', new FixedDate(2026, 11, 10, 15, 30, 0, 0), '09:00', '18:00', true);
+  assert.equal(range.start, '2026-12-10T15:30');
+  assert.equal(range.end, '2026-12-12T18:00');
+  const late = api.quickRange('today', local(2026, 12, 10, 19, 0), '09:00', '18:00', true);
+  assert.equal(late.start, '2026-12-10T19:00');
+  assert.equal(late.end, '2026-12-10T20:00');
+});
+
+test('applying a range keeps the manually set start time', () => {
+  const inputs = {
+    start_at: {value: '2026-12-10T15:30', dispatchEvent() {}},
+    end_at: {value: '', dispatchEvent() {}},
+  };
+  const form = {querySelector(selector) {const found = selector.match(/"(\w+)"/); return found ? inputs[found[1]] : null;}};
+  const group = {dataset: {workdayStart: '08:30', workdayEnd: '18:30'}};
+  const button = {dataset: {quickDate: 'today'}, closest: selector => selector === 'form' ? form : group};
+  api.apply(button);
+  assert.equal(inputs.start_at.value, '2026-12-10T15:30');
+  assert.equal(inputs.end_at.value, '2026-12-10T18:30');
+});
+
 test('applying a range writes both inputs and notifies the picker', () => {
   const events = [];
   const inputs = {
