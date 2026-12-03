@@ -180,6 +180,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             EvaluatePortableHover(new WindowInteropHelper(window).Handle, point, Environment.TickCount64);
         };
         portable.Content = portableSurface;
+        portableSurface.SizeChanged += (_, _) => PositionPortableUnlock();
         AttachPortableFocusReset(portable);
         AttachPortableContrast(portable);
         AttachPortableIdleLock(portable);
@@ -202,6 +203,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             portableHoverActive = false;
             portableHoverCue = null;
             portableHoverCueLayer = null;
+            portableUnlock?.Close();
             portableUnlock = null;
             portableAppearancePanel = null;
             portableHeader = null;

@@ -175,8 +175,26 @@ internal sealed partial class DesktopIntegration
     void PositionPortableUnlock()
     {
         if (portableUnlock is not { } unlock || portable is not { } window || portableHeader is not { } header) return;
-        unlock.Left = window.Left + (window.ActualWidth - unlock.Width) / 2;
-        unlock.Top = window.Top + (header.ActualHeight - unlock.Height) / 2 + (portableSurface?.BorderThickness.Top ?? 0);
+        // Anchor to the header in physical screen coordinates. This keeps the button over
+        // the visible header instead of the whole (possibly filled) window, and avoids
+        // stale DIP coordinates when the portable is on a mixed-DPI monitor.
+        var handle = new WindowInteropHelper(unlock).Handle;
+        double width = unlock.ActualWidth > 0 ? unlock.ActualWidth : unlock.Width;
+        double height = unlock.ActualHeight > 0 ? unlock.ActualHeight : unlock.Height;
+        if (handle != 0 && header.ActualWidth > 0 && header.ActualHeight > 0)
+        {
+            var center = header.PointToScreen(new Point(header.ActualWidth / 2, header.ActualHeight / 2));
+            var dpi = VisualTreeHelper.GetDpi(unlock);
+            int pixelWidth = (int)Math.Round(width * dpi.DpiScaleX);
+            int pixelHeight = (int)Math.Round(height * dpi.DpiScaleY);
+            SetWindowPos(handle, 0, (int)Math.Round(center.X - pixelWidth / 2.0),
+                (int)Math.Round(center.Y - pixelHeight / 2.0), 0, 0,
+                0x0001 | 0x0004 | 0x0010);
+            return;
+        }
+        var origin = header.TranslatePoint(new Point(0, 0), window);
+        unlock.Left = window.Left + origin.X + (header.ActualWidth - width) / 2;
+        unlock.Top = window.Top + origin.Y + (header.ActualHeight - height) / 2;
     }
 
     void ShowPortableUnlock()
@@ -190,6 +208,7 @@ internal sealed partial class DesktopIntegration
                 Owner = portable, Title = "恢复随身日程交互", Width = 100, Height = 33,
                 WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true,
                 Background = Brush("#01FFFFFF"), ShowInTaskbar = false, ShowActivated = false,
+                WindowStartupLocation = WindowStartupLocation.Manual, Opacity = 0,
                 Topmost = portable.Topmost, FontFamily = shell.FontFamily
             };
             portableUnlock.SourceInitialized += (sender, _) =>
@@ -197,6 +216,8 @@ internal sealed partial class DesktopIntegration
                 if (sender is Window window && PresentationSource.FromVisual(window) is HwndSource source)
                     source.AddHook(PortableUnlockMessage);
             };
+            portableUnlock.DpiChanged += (_, _) => PositionPortableUnlock();
+            portableUnlock.Loaded += (_, _) => PositionPortableUnlock();
             var unlock = CompactPortableButton("解锁交互", () => SetPortableLocked(false));
             unlock.ClickMode = ClickMode.Press;
             unlock.ToolTip = "关闭鼠标穿透，恢复完整交互";
@@ -207,7 +228,17 @@ internal sealed partial class DesktopIntegration
         }
         ApplyPortableUnlockAppearance();
         PositionPortableUnlock();
-        if (!portableUnlock.IsVisible) portableUnlock.Show();
+        if (!portableUnlock.IsVisible)
+        {
+            portableUnlock.Opacity = 0;
+            portableUnlock.Show();
+        }
+        portableUnlock.Dispatcher.InvokeAsync(() =>
+        {
+            if (portableUnlock is not { } unlock) return;
+            PositionPortableUnlock();
+            unlock.Opacity = 1;
+        }, DispatcherPriority.Loaded);
         SchedulePortableContrast();
     }
 
