@@ -482,7 +482,7 @@ public final class MainActivity extends Activity {
         root.addView(retry);
         navigation = new LinearLayout(this);
         navigation.setGravity(Gravity.CENTER);
-        navigation.setPadding(dp(8), dp(5), dp(8), dp(5));
+        navigation.setPadding(dp(8), dp(4), dp(8), dp(4));
         navigation.setBackgroundColor(Color.WHITE);
         navigation.setElevation(dp(8));
         String[] labels = {"日程表", "添加", "面经", "我的"};
@@ -493,15 +493,17 @@ public final class MainActivity extends Activity {
             TextView tab = new TextView(this);
             tab.setText(labels[i]);
             tab.setTextSize(11);
-            tab.setGravity(Gravity.CENTER);
+            tab.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            tab.setPadding(0, dp(6), 0, 0);
             tab.setCompoundDrawablesWithIntrinsicBounds(0, icons[i], 0, 0);
-            tab.setCompoundDrawablePadding(dp(4));
-            tab.setMinHeight(dp(58));
+            tab.setCompoundDrawablePadding(dp(1));
+            tab.setIncludeFontPadding(false);
+            tab.setMinHeight(dp(52));
             tab.setClickable(true);
             tab.setFocusable(true);
             tab.setOnClickListener(v -> selectTab(index));
             tabs[i] = tab;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(58), 1);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(52), 1);
             params.setMargins(dp(2), 0, dp(2), 0);
             if (i == ACCOUNT_TAB) {
                 FrameLayout item = new FrameLayout(this);
@@ -509,7 +511,7 @@ public final class MainActivity extends Activity {
                 myUpdateBadge = NativeAccountScreen.updateBadge(this);
                 FrameLayout.LayoutParams badge = new FrameLayout.LayoutParams(dp(8), dp(8),
                         Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-                badge.topMargin = dp(5);
+                badge.topMargin = dp(7);
                 myUpdateBadge.setTranslationX(dp(15));
                 item.addView(myUpdateBadge, badge);
                 navigation.addView(item, params);
