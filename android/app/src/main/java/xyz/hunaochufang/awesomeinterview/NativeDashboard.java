@@ -1,5 +1,6 @@
 package xyz.hunaochufang.awesomeinterview;
 
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -69,6 +70,7 @@ final class NativeDashboard extends LinearLayout {
     private CalendarMode shownMode;
     private Integer focusMinute;
     private Integer pendingScroll;
+    private ValueAnimator scrollAnimator;
     private float touchX, touchY;
     private boolean swiping, verticalDrag, resizing, resizeFromHeader, paging, draggingToday;
     private View currentLine;
@@ -169,6 +171,7 @@ final class NativeDashboard extends LinearLayout {
     private void render() {
         boolean sameCalendarPage = calendar && mode == shownMode && selected.equals(shownDay);
         int previousOffset = sameCalendarPage ? (pendingScroll == null ? scroll.getScrollY() : pendingScroll) : -1;
+        stopTimelineScroll();
         currentLine = null;
         currentTimeLabel = null;
         todayButton.setVisibility(calendar ? VISIBLE : GONE);
@@ -732,48 +735,80 @@ final class NativeDashboard extends LinearLayout {
         View stroke = new View(getContext());
         stroke.setBackgroundColor(NOW_RED);
         marker.addView(stroke, new FrameLayout.LayoutParams(-1, dp(2), Gravity.CENTER_VERTICAL));
-        currentTimeLabel = text(formatTime(minuteOfDay()), 11, NOW_RED, true);
+        currentTimeLabel = text(currentTimeText(minuteOfDay()), 12, NOW_RED, true);
+        currentTimeLabel.setMaxLines(1);
         currentTimeLabel.setGravity(Gravity.CENTER);
+        currentTimeLabel.setPadding(dp(9), dp(2), dp(9), dp(2));
         currentTimeLabel.setBackground(background(Color.WHITE, 9, 0xfff2c3ca));
-        marker.addView(currentTimeLabel, new FrameLayout.LayoutParams(dp(51), dp(20), Gravity.CENTER));
-        marker.setContentDescription("当前时间 " + currentTimeLabel.getText());
-        FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(-1, dp(20));
+        marker.addView(currentTimeLabel, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        marker.setContentDescription(currentTimeLabel.getText());
+        currentTimeLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(-1, -2);
         position.leftMargin = dp(45);
-        position.topMargin = Math.max(0, timelinePosition(minuteOfDay()) - dp(10));
+        position.topMargin = timelinePosition(minuteOfDay()) - dp(10);
         axes.addView(marker, position);
+        marker.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (bottom - top != oldBottom - oldTop) positionCurrentTime(view, minuteOfDay());
+        });
         currentLine = marker;
     }
 
-    private void focusTimeline(int previousOffset, int initialMinute) {
-        boolean animateToFocus = previousOffset < 0 || focusMinute != null;
-        int offset = previousOffset >= 0 && focusMinute == null ? previousOffset
-                : Math.max(0, timelinePosition(focusMinute == null ? initialMinute : focusMinute) - dp(42));
-        focusMinute = null;
-        restoreScroll(offset, animateToFocus);
+    private String currentTimeText(int minute) { return "当前时间 " + formatTime(minute); }
+
+    private void positionCurrentTime(View marker, int minute) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) marker.getLayoutParams();
+        int top = timelinePosition(minute) - marker.getHeight() / 2;
+        if (params.topMargin != top) {
+            params.topMargin = top;
+            marker.setLayoutParams(params);
+        }
     }
 
-    private void restoreScroll(int offset, boolean animate) {
+    private void focusTimeline(int previousOffset, int initialMinute) {
+        boolean focus = previousOffset < 0 || focusMinute != null;
+        int offsetOrAnchor = focus ? timelinePosition(focusMinute == null ? initialMinute : focusMinute) : previousOffset;
+        focusMinute = null;
+        restoreScroll(offsetOrAnchor, focus);
+    }
+
+    private void restoreScroll(int offsetOrAnchor, boolean center) {
         View firstChild = body.getChildAt(0);
-        pendingScroll = offset;
         scroll.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
             @Override public void onGlobalLayout() {
                 if (body.getChildAt(0) == firstChild && !scroll.isShown()) return;
                 scroll.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                if (body.getChildAt(0) != firstChild) return;
-                if (animate && !isMonth()) {
-                    // Let the new day layout settle, then glide to the current time.
-                    scroll.postDelayed(() -> {
-                        if (body.getChildAt(0) == firstChild) {
-                            scroll.smoothScrollTo(0, offset);
-                            pendingScroll = null;
-                        }
-                    }, 260);
-                } else {
-                    scroll.scrollTo(0, offset);
+                if (body.getChildAt(0) != firstChild || firstChild == null) return;
+                if (!center) { scroll.scrollTo(0, offsetOrAnchor); return; }
+                int visible = Math.max(0, scroll.getHeight() - body.getPaddingBottom());
+                int max = Math.max(0, body.getHeight() - scroll.getHeight());
+                int target = Math.max(0, Math.min(max, offsetOrAnchor - visible / 2));
+                animateTimelineTo(target);
+            }
+        });
+    }
+
+    private void animateTimelineTo(int target) {
+        int from = scroll.getScrollY();
+        if (from == target) return;
+        pendingScroll = target;
+        scrollAnimator = ValueAnimator.ofInt(from, target);
+        scrollAnimator.setDuration(Math.min(1000, 540 + Math.abs(target - from) / 3));
+        scrollAnimator.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        scrollAnimator.addUpdateListener(animator -> scroll.scrollTo(0, (int) animator.getAnimatedValue()));
+        scrollAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (animation == scrollAnimator) {
                     pendingScroll = null;
+                    scrollAnimator = null;
                 }
             }
         });
+        scrollAnimator.start();
+    }
+
+    private void stopTimelineScroll() {
+        if (scrollAnimator != null) scrollAnimator.cancel();
+        pendingScroll = null;
     }
 
     private void addTimedCards(FrameLayout axes, List<CalendarProjection.Segment> day) {
@@ -853,12 +888,11 @@ final class NativeDashboard extends LinearLayout {
     private final Runnable tickTime = new Runnable() {
         @Override public void run() {
             if (currentLine != null) {
-                var position = (FrameLayout.LayoutParams) currentLine.getLayoutParams();
                 int minute = minuteOfDay();
-                position.topMargin = Math.max(0, timelinePosition(minute) - dp(10));
-                currentLine.setLayoutParams(position);
-                currentLine.setContentDescription("当前时间 " + formatTime(minute));
-                currentTimeLabel.setText(formatTime(minute));
+                positionCurrentTime(currentLine, minute);
+                String value = currentTimeText(minute);
+                currentLine.setContentDescription(value);
+                currentTimeLabel.setText(value);
             }
             postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000);
         }
@@ -866,7 +900,11 @@ final class NativeDashboard extends LinearLayout {
 
     @Override protected void onAttachedToWindow() {super.onAttachedToWindow(); post(tickTime);}
 
-    @Override protected void onDetachedFromWindow() {removeCallbacks(tickTime); super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(tickTime);
+        stopTimelineScroll();
+        super.onDetachedFromWindow();
+    }
 
     private String formatTime(int minute) {
         return String.format(java.util.Locale.ROOT, "%02d:%02d", minute / 60, minute % 60);
@@ -1011,6 +1049,7 @@ final class NativeDashboard extends LinearLayout {
         if (draggingToday && event.getActionMasked() != MotionEvent.ACTION_DOWN) return super.dispatchTouchEvent(event);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                stopTimelineScroll();
                 touchX = event.getX();
                 touchY = event.getY();
                 swiping = false;
