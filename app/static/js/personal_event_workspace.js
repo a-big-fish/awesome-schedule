@@ -43,20 +43,57 @@
   function init() {
     initMapFields();
     initInvitePanels();
+    focusFirstError();
+  }
+
+  function focusFirstError(root = document) {
+    const error = root.querySelector('.personal-workspace .parse-tip.error');
+    if (!error) return;
+    const form = root.querySelector('.personal-workspace-form');
+    if (!form) return;
+    const title = form.querySelector('[name="title"]');
+    if (title && !title.value.trim()) { title.focus(); return; }
+    const start = form.querySelector('[name="start_at"]');
+    if (start && !start.value) {
+      start.closest('.personal-time-field')?.querySelector('[data-time-trigger]')?.focus();
+      return;
+    }
+    error.tabIndex = -1;
+    error.focus({preventScroll: true});
+    error.scrollIntoView({block: 'center', behavior: 'smooth'});
+  }
+
+  function resetSubmitButtons(root = document) {
+    root.querySelectorAll('.personal-workspace-form button[data-original-label]').forEach(button => {
+      button.disabled = false;
+      button.textContent = button.dataset.originalLabel;
+      delete button.dataset.originalLabel;
+    });
   }
 
   document.addEventListener('DOMContentLoaded', init);
   document.addEventListener('personal:navigated', init);
   document.addEventListener('personal:event-dialog-rendered', init);
+  document.addEventListener('pageshow', () => resetSubmitButtons());
   document.addEventListener('change', event => {
     if (!event.target.matches('[data-event-type]')) return;
     const panel = document.querySelector('[data-invitation-form]');
     if (panel && !panel.hidden) setInviteOpen(panel, true);
   });
   document.addEventListener('submit', event => {
+    const form = event.target;
     const button = event.submitter;
-    if (!button || !(button.getAttribute('formaction') || '').endsWith('/parse')) return;
-    button.disabled = true;
-    button.textContent = '解析中…';
+    if (!form.matches?.('.personal-workspace-form') || !button) return;
+    const action = button.getAttribute('formaction') || '';
+    if (action.endsWith('/parse')) {
+      button.disabled = true;
+      button.textContent = '解析中…';
+      return;
+    }
+    form.querySelectorAll('button[type="submit"]').forEach(item => {
+      if (!item.dataset.originalLabel) item.dataset.originalLabel = item.textContent;
+      item.disabled = true;
+    });
+    button.textContent = action.endsWith('/delete') ? '删除中…' : '保存中…';
   }, true);
 })();
