@@ -110,7 +110,7 @@ public final class MainActivity extends Activity {
     private String sessionCookie;
     private String sessionOwner;
     private AlertDialog authDialog;
-    private int activeTab;
+    private int activeTab = 1;
     private boolean initialHomePending = true;
     private Button retry;
     private String downloadUrl;
@@ -438,10 +438,10 @@ public final class MainActivity extends Activity {
         navigation.setPadding(dp(8), dp(5), dp(8), dp(5));
         navigation.setBackgroundColor(Color.WHITE);
         navigation.setElevation(dp(8));
-        String[] labels = {"首页", "日历", "添加", "面经", "我的"};
+        String[] labels = {"首页", "课程表", "添加", "面经", "我的"};
         int[] icons = {R.drawable.nav_home, R.drawable.nav_calendar, R.drawable.nav_add,
                 R.drawable.nav_notes, R.drawable.nav_profile};
-        for (int i = 0; i < labels.length; i++) {
+        for (int i : new int[]{0, 2, 1, 3, 4}) {
             final int index = i;
             TextView tab = new TextView(this);
             tab.setText(labels[i]);
@@ -491,7 +491,7 @@ public final class MainActivity extends Activity {
         initialHomePending = false;
         if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) showAccountScreen();
         else {
-            showNative(false);
+            showNative(true);
             syncSnapshot(true);
         }
     }
@@ -566,7 +566,9 @@ public final class MainActivity extends Activity {
                         sessionCsrf = null;
                         runOnUiThread(() -> {
                             form.dismiss();
-                            showNative(false);
+                            activeTab = 1;
+                            updateNavigation();
+                            showNative(true);
                             resumePendingNow.set(true);
                             syncSnapshot(true);
                             startBackgroundSync();
@@ -794,6 +796,25 @@ public final class MainActivity extends Activity {
                 return true;
             } catch (Exception ignored) { return false; }
         }
+        if ("dashboard-navigation".equals(screen)) {
+            try {
+                var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE).withSecond(0).withNano(0);
+                var day = now.toLocalDate().atStartOfDay(now.getZone());
+                JSONArray sample = new JSONArray()
+                        .put(acceptanceEvent("课程验收", now.plusMinutes(25), 55, false))
+                        .put(acceptanceEvent("面试验收", now.plusMinutes(45), 60, false))
+                        .put(acceptanceEvent("全天验收", day, 1440, true));
+                currentSnapshot = new JSONObject().put("events", sample);
+                dashboard.setSnapshot(currentSnapshot);
+                initialHomePending = false;
+                activeTab = 1;
+                updateNavigation();
+                showNative(true);
+                return true;
+            } catch (org.json.JSONException error) {
+                return false;
+            }
+        }
         if ("dashboard-home".equals(screen) || "dashboard-calendar".equals(screen) ||
                 "dashboard-next-day".equals(screen)) {
             initialHomePending = false;
@@ -874,6 +895,14 @@ public final class MainActivity extends Activity {
         return new RippleDrawable(ColorStateList.valueOf(0x28007A7F), shape, null);
     }
 
+    private JSONObject acceptanceEvent(String title, java.time.ZonedDateTime start, int minutes, boolean allDay)
+            throws org.json.JSONException {
+        return new JSONObject().put("id", "fixture-" + minutes).put("title", title).put("type", "course")
+                .put("start_at", start.toOffsetDateTime().toString())
+                .put("end_at", start.plusMinutes(minutes).toOffsetDateTime().toString())
+                .put("all_day", allDay);
+    }
+
     private void updateNavigation() {
         for (int i = 0; i < tabs.length; i++) {
             TextView tab = tabs[i];
@@ -937,7 +966,7 @@ public final class MainActivity extends Activity {
         if (currentSnapshot != null) dashboard.post(() ->
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
         navigation.setVisibility(View.VISIBLE);
-        if (voiceEntry != null) voiceEntry.setVisibility(calendar ? View.GONE : View.VISIBLE);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.VISIBLE);
     }
 
     private void showEventScreen() {
@@ -1160,7 +1189,8 @@ public final class MainActivity extends Activity {
                     engine = "personal_glm";
                 }
                 boolean enhanced = "personal_glm".equals(engine);
-                boolean fallback = "rules".equals(engine) && !response.isNull("fallback_reason");
+                String fallback = "rules".equals(engine) && !response.isNull("fallback_reason")
+                        ? response.optString("fallback_reason", "") : "";
                 JSONObject meta = new JSONObject(draft.toString()).put("engine", engine)
                         .put("capture_node", node);
                 JSONObject form = new JSONObject(draft.toString());
@@ -1179,7 +1209,7 @@ public final class MainActivity extends Activity {
                     eventScreen.showInterpreted(form, "快速记录", meta);
                     showEventScreen();
                     if (enhanced) Toast.makeText(this, "已使用本机配置的个人 GLM", Toast.LENGTH_SHORT).show();
-                    else if (fallback) showGlmFallback(owner, configured);
+                    else if (!fallback.isEmpty()) showGlmFallback(owner, configured, fallback);
                     recordCaptureResult(node, "draft_result", started, 200, cookie);
                 });
             } catch (Exception error) {
@@ -1204,7 +1234,7 @@ public final class MainActivity extends Activity {
                 && capture == quickRecord && (capture == null || capture.isShowing());
     }
 
-    private void showGlmFallback(String owner, boolean configured) {
+    private void showGlmFallback(String owner, boolean configured, String reason) {
         FrameLayout parent = (FrameLayout) eventScreen.getParent();
         LinearLayout notice = new LinearLayout(this);
         notice.setGravity(Gravity.CENTER_VERTICAL);
@@ -1216,8 +1246,15 @@ public final class MainActivity extends Activity {
         notice.setElevation(dp(8));
 
         TextView message = new TextView(this);
-        message.setText(configured ? "个人 GLM 暂不可用，已用规则解析。可在「我的 → 日程解析」检查 Key。"
-                : "共享 GLM 已回退，已用规则解析。可在「我的 → 日程解析」配置个人 Key。");
+        String state = switch (reason) {
+            case "rate_limited" -> "共享 GLM 被上游限流";
+            case "busy" -> "共享 GLM 正在处理其他请求";
+            case "timeout" -> "共享 GLM 响应超时";
+            case "invalid_result" -> "共享 GLM 结果未通过校验";
+            default -> "共享 GLM 暂不可用";
+        };
+        message.setText((configured ? "个人 GLM 暂不可用。" : state + "。")
+                + "已用规则解析，可在「我的 → 日程解析」" + (configured ? "检查 Key。" : "配置个人 Key。"));
         message.setTextColor(Color.WHITE);
         message.setTextSize(13);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -2725,9 +2762,9 @@ public final class MainActivity extends Activity {
             return;
         }
         if (experienceList.getVisibility() == View.VISIBLE) {
-            activeTab = 0;
+            activeTab = 1;
             updateNavigation();
-            showNative(false);
+            showNative(true);
         } else if (exportScreen.getVisibility() == View.VISIBLE) {
             leaveExport();
         } else if (eventScreen.getVisibility() == View.VISIBLE) {
@@ -2736,12 +2773,10 @@ public final class MainActivity extends Activity {
             showNative(true);
         } else if (offlineVisible) {
             retryConnection();
-        } else if (activeTab == 1) {
-            activeTab = 0;
-            updateNavigation();
-            showNative(false);
         } else if (activeTab == 0 && dashboard.getVisibility() == View.VISIBLE) {
-            finish();
+            activeTab = 1;
+            updateNavigation();
+            showNative(true);
         } else {
             finish();
         }
