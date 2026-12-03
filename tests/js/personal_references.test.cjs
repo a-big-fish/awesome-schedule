@@ -32,7 +32,16 @@ test('title updates use text and stop after six pending responses', async () => 
 function formBrowser() {
  const events={}, replies=[];
  const hint={textContent:''}, name={value:'',dispatchEvent(){}}, input={value:'https://example.com/article'};
- const row={isConnected:true,querySelector:s=>s.includes('reference_url')?input:s.includes('reference_title')?name:hint};
+ const summaryName={textContent:''}, summaryDomain={textContent:''};
+ const classList={add(){this.editing=true;},remove(){this.editing=false;},contains(){return !!this.editing;}};
+ const row={isConnected:true,dataset:{},classList,querySelector:s=>{
+   if(s.includes('reference_url'))return input;
+   if(s.includes('reference_title'))return name;
+   if(s.includes('data-reference-name'))return summaryName;
+   if(s.includes('data-reference-domain'))return summaryDomain;
+   if(s.includes('reference-title-status'))return hint;
+   return null;
+ }};
  input.matches=()=>true;input.closest=()=>row;
  const document={addEventListener:(n,cb)=>events[n]=cb,querySelector:()=>null};
  vm.runInNewContext(source,{document,window:{addEventListener(){}},URL,AbortSignal,AbortController,encodeURIComponent,Event:class{},setTimeout,clearTimeout,

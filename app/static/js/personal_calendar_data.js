@@ -371,7 +371,7 @@
       normalizeQuickDates(section);
       const type = section.querySelector('.personal-type-selection');
       type.querySelector('select').removeAttribute('form');
-      form.prepend(type);
+      if (!form.contains(type)) form.prepend(type);
       section.querySelectorAll('[data-invitation-form], [data-invitation-divider], .section-description').forEach(node => node.remove());
       section.querySelectorAll('[data-time-mode]').forEach(node => {node.dataset.timeMode = 'time';});
       section.querySelector('h1').textContent='编辑日程';form.action='/my-schedule/events/'+parent+'/edit';
@@ -388,7 +388,7 @@
       if(rows&&template){rows.replaceChildren();for(const link of e.reference_links?.length?e.reference_links:[{title:'',url:''}]){const row=template.cloneNode(true);row.querySelector('[name=reference_title]').setAttribute('value',link.title||'');row.querySelector('[name=reference_url]').setAttribute('value',link.url||'');rows.append(row)}}
       let csrfInput=form.querySelector('[name=csrf_token]');if(!csrfInput){csrfInput=document.createElement('input');csrfInput.type='hidden';csrfInput.name='csrf_token';form.append(csrfInput)}csrfInput.setAttribute('value',csrf());
       form.querySelector('[type=submit]').textContent='保存修改';
-      section.querySelectorAll('a[href]').forEach(link=>{if(!link.target)link.href='/my-schedule/events/'+parent});
+      section.querySelectorAll('a[href]').forEach(link=>{if(!link.target && !link.closest('.personal-reference-actions'))link.href='/my-schedule/events/'+parent});
       let heading=section.querySelector('.personal-edit-heading');
       if(!heading){heading=document.createElement('div');heading.className='personal-toolbar personal-edit-heading';const title=section.querySelector('h1');title.before(heading);heading.append(title)}
       const back=document.createElement('a');back.className='btn secondary';back.dataset.localEditReturn='';back.href='/my-schedule/events/'+parent;back.textContent='返回详情';heading.append(back);

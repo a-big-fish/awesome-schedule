@@ -5,6 +5,34 @@
     const hint = row?.querySelector('[data-reference-title-status]');
     if (hint) hint.textContent = text;
   };
+  function updateSummary(row) {
+    if (!row || !row.classList) return;
+    const nameInput = row.querySelector('[name="reference_title"]');
+    const urlInput = row.querySelector('[name="reference_url"]');
+    const name = row.querySelector('[data-reference-name]');
+    const domain = row.querySelector('[data-reference-domain]');
+    const open = row.querySelector('.personal-reference-actions a');
+    const title = nameInput?.value.trim() || '';
+    const url = urlInput?.value.trim() || '';
+    if (name) name.textContent = title || (url ? '未命名资料' : '新资料');
+    if (domain) {
+      let host = url;
+      try { host = new URL(url).host; } catch { /* keep raw text */ }
+      domain.textContent = host || '未填写链接';
+    }
+    if (open) open.href = url || '#';
+    if (!url && !title) row.classList.add('is-editing');
+    if (row.dataset) row.dataset.editing = row.classList.contains('is-editing') ? 'true' : 'false';
+  }
+  function updateCount(root) {
+    const counter = root?.querySelector?.('[data-reference-count]');
+    if (counter) counter.textContent = `${root.querySelectorAll('[data-reference-row]').length} / 20`;
+  }
+  function initRows(root = document) {
+    if (!root?.querySelectorAll) return;
+    root.querySelectorAll('[data-reference-row]').forEach(updateSummary);
+    updateCount(root);
+  }
   async function fillTitle(row) {
     const input = row.querySelector('[name="reference_url"]');
     const name = row.querySelector('[name="reference_title"]');
@@ -41,6 +69,7 @@
     if (!event.target.matches('[name="reference_url"], [name="reference_title"]')) return;
     const row = event.target.closest('[data-reference-row]');
     titleJobs.delete(row);
+    updateSummary(row);
     titleStatus(row, row.querySelector('[name="reference_title"]').value.trim()
       ? '已填写名称，将使用此名称。' : defaultTitleHint);
   });
@@ -63,16 +92,26 @@
       const row = rows.firstElementChild.cloneNode(true);
       row.querySelectorAll('input').forEach(input => { input.value = ''; });
       titleStatus(row, defaultTitleHint);
+      row.classList.add('is-editing');
+      updateSummary(row);
       rows.append(row);
+      updateCount(root);
       return row;
     };
     if (event.target.closest('[data-reference-add]')) add()?.querySelector('input').focus();
+    if (event.target.closest('[data-reference-edit]')) {
+      const row = event.target.closest('[data-reference-row]');
+      row.classList.add('is-editing');
+      row.querySelector('[name="reference_title"]')?.focus();
+    }
     if (event.target.closest('[data-reference-remove]')) {
       const row = event.target.closest('[data-reference-row]');
-      if (rows.children.length > 1) row.remove();
+      if (rows.children.length > 1) { row.remove(); updateCount(root); }
       else {
         titleJobs.delete(row);
         row.querySelectorAll('input').forEach(input => { input.value = ''; });
+        row.classList.add('is-editing');
+        updateSummary(row);
         titleStatus(row, defaultTitleHint);
       }
     }
@@ -90,6 +129,7 @@
       for (const line of lines) {
         const row = [...rows.children].find(row => [...row.querySelectorAll('input')].every(input => !input.value.trim())) || add();
         row.querySelector('[name="reference_url"]').value = line;
+        updateSummary(row);
         fillTitle(row);
       }
       input.value = '';
@@ -97,6 +137,9 @@
     }
     root.dispatchEvent(new Event('input', {bubbles: true}));
   });
+  document.addEventListener('DOMContentLoaded', () => initRows());
+  document.addEventListener('personal:navigated', () => initRows());
+  document.addEventListener('personal:event-dialog-rendered', () => initRows());
   let controller, timer;
   function initTitles() {
     controller?.abort();

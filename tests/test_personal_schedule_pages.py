@@ -71,8 +71,10 @@ def test_new_event_form_quick_dates_type_order_and_workday_default():
                 assert label in page
             assert page.index("本周内完成") < page.index("一周内完成")
             assert "data-quick-dates" in page and "data-workday-start" in page
-            date_options = re.search(r'<div class="personal-date-options">.*?</div>', page, re.S).group(0)
-            assert "data-quick-dates" not in date_options  # 快捷按钮独立成行，不挤压提示文字
+            hint = page.index("personal-date-hint")
+            quick = page.index("data-quick-dates")
+            assert hint < quick  # 快捷按钮在提示之后独立成行
+            assert "personal-workspace-grid" in page and "personal-invite-panel" in page
             assert re.search(r'name="workday_only"[^>]*checked', page)
             select = re.search(r'<select[^>]*name="event_type".*?</select>', page, re.S).group(0)
             assert re.findall(r'<option value="([^"]+)"', select) == ["personal", "interview", "meeting"]
@@ -93,8 +95,7 @@ def test_edit_form_keeps_a_legacy_type_and_still_offers_quick_dates():
             edit = client.get(f"/my-schedule/events/{event.id}/edit").text
             assert '<option value="exam"' in edit
             assert "data-quick-dates" in edit and "当日任务" in edit
-            date_options = re.search(r'<div class="personal-date-options">.*?</div>', edit, re.S).group(0)
-            assert "data-quick-dates" not in date_options
+            assert "personal-workspace-grid" in edit and "personal-edit-workspace" in edit
             select = re.search(r'<select[^>]*name="event_type".*?</select>', edit, re.S).group(0)
             assert re.findall(r'<option value="([^"]+)"', select) == ["personal", "interview", "meeting", "exam"]
     finally:
@@ -195,8 +196,18 @@ def test_non_interview_event_form_hides_invitation_parser_on_validation_error():
         })
     assert page.status_code == 422
     assert 'data-invitation-form hidden' in page.text
-    assert 'name="event_type" form="personal-event-form"' in page.text
+    assert 'name="event_type"' in page.text
+    assert 'personal-workspace' in page.text
 
+
+def test_new_event_workspace_uses_split_pane_controls():
+    with TestClient(app) as client:
+        page = client.get("/my-schedule/new").text
+    for marker in ("personal-workspace-head", "personal-workspace-grid",
+                   'formaction="/my-schedule/parse"', "data-invitation-form",
+                   "data-reference-summary", "data-map-toggle",
+                   "data-repeat-enabled", "personal-workspace-savebar"):
+        assert marker in page
 
 def test_add_schedule_defaults_to_personal_and_keeps_shared_picker():
     with TestClient(app) as client:
@@ -569,7 +580,7 @@ def test_ordinary_meeting_invitation_has_no_resume():
         with TestClient(app) as client:
             preview = client.post("/my-schedule/parse", data={"raw_text": raw})
             assert preview.status_code == 200
-            assert re.search(r'data-invitation-form\s*>', preview.text)
+            assert 'data-invitation-form' in preview.text
             detail = client.get(f"/my-schedule/events/{event.id}")
             assert detail.status_code == 200
             assert 'data-resume-cache' not in detail.text

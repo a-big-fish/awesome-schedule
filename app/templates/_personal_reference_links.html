@@ -1,14 +1,25 @@
 <fieldset class="personal-references-editor" data-reference-editor>
-  <legend>参考资料（可选）</legend>
+  <legend>参考资料（可选） <span class="personal-reference-count" data-reference-count>{{ (links or [])|length }} / 20</span></legend>
   <p class="muted-text">视频、文章或文档链接，最多 20 条。名称留空时，粘贴链接或移出输入框会自动获取标题；{% if request.url.path.startswith('/my-schedule/ideas') and not request.url.path.endswith('/arrange') %}也可以手动填写名称。{% else %}保存后仍会在后台尝试补全，不影响保存。{% endif %}</p>
   {% set links = values.reference_links if values is defined and values and values.reference_links is defined else (event.reference_links if event is defined else []) %}
   <div data-reference-rows>
     {% for link in links or [{'title': '', 'url': ''}] %}
-    <div class="personal-reference-row" data-reference-row>
-      <label>名称（可选）<input class="input" name="reference_title" maxlength="200" value="{{ link.title }}" placeholder="例如：简历制作教程"></label>
-      <label>链接<input class="input" type="url" name="reference_url" maxlength="2048" value="{{ link.url }}" placeholder="https://..."></label>
-      <button class="btn secondary" type="button" data-reference-remove aria-label="移除此条参考资料">移除</button>
-      <p class="personal-reference-title-status" role="status" data-reference-title-status>名称留空时会尝试解析网页标题，请稍作等候；也可手动填写。</p>
+    <div class="personal-reference-row{% if not link.url %} is-editing{% endif %}" data-reference-row>
+      <div class="personal-reference-summary" data-reference-summary>
+        <span class="personal-reference-icon" aria-hidden="true">🔗</span>
+        <span class="personal-reference-text"><span class="personal-reference-name" data-reference-name>{{ link.title or '未命名资料' }}</span><span class="personal-reference-domain" data-reference-domain>{{ link.url or '未填写链接' }}</span></span>
+        <span class="personal-reference-actions">
+          <button class="btn secondary small" type="button" data-reference-edit>编辑</button>
+          {% if link.url %}<a class="btn secondary small" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">打开</a>{% endif %}
+          <button class="btn secondary small" type="button" data-reference-remove aria-label="移除此条参考资料">移除</button>
+        </span>
+      </div>
+      <div class="personal-reference-fields">
+        <label>名称（可选）<input class="input" name="reference_title" maxlength="200" value="{{ link.title }}" placeholder="例如：简历制作教程"></label>
+        <label>链接<input class="input" type="url" name="reference_url" maxlength="2048" value="{{ link.url }}" placeholder="https://..."></label>
+        <button class="btn secondary" type="button" data-reference-remove aria-label="移除此条参考资料">移除</button>
+        <p class="personal-reference-title-status" role="status" data-reference-title-status>名称留空时会尝试解析网页标题，请稍作等候；也可手动填写。</p>
+      </div>
     </div>
     {% endfor %}
   </div>
