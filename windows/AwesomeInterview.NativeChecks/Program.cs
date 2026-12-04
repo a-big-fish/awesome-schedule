@@ -6,6 +6,12 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 
+if (args is ["--single-instance-check", var instanceName, var instanceRole])
+{
+    Environment.ExitCode = DesktopSingleInstanceChecks.RunWorker(instanceName, instanceRole);
+    return;
+}
+
 int passed = 0;
 void Check(bool condition, string name) { if (!condition) throw new Exception(name); Console.WriteLine("PASS " + name); passed++; }
 using (var projectionFixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "calendar_projection_v1.json"))))
@@ -447,6 +453,7 @@ Check(CalendarPriorityPalette.For(0) == calendarPriority[0] && CalendarPriorityP
 await WindowsUpdateChecks.RunAsync(Check);
 await ScheduleNoteImageChecks.RunAsync(Check);
 NoteImageViewportChecks.Run(Check);
+await DesktopSingleInstanceChecks.RunAsync(Check);
 Console.WriteLine($"{passed} checks passed.");
 
 sealed class Reply(string body,string type,HttpStatusCode code) : HttpMessageHandler {

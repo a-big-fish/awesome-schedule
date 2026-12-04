@@ -74,7 +74,7 @@ public sealed partial class MainWindow
 
     nint SingleInstanceHook(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message != App.ActivateMessage) return 0;
+        if (DesktopSingleInstance.LegacyActivateMessage == 0 || message != DesktopSingleInstance.LegacyActivateMessage) return 0;
         handled = true;
         Dispatcher.InvokeAsync(RestoreMain);
         return 0;

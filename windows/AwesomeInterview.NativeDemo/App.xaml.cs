@@ -1,48 +1,47 @@
-﻿using System;
-using System.Runtime.InteropServices;
+using System;
 using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 using Velopack;
 
 namespace AwesomeInterview.NativeDemo;
 
 public partial class App : System.Windows.Application
 {
-    const int HwndBroadcast = 0xFFFF;
-    static Mutex? instanceMutex;
-    internal static readonly int ActivateMessage = RegisterWindowMessage("AwesomeSchedule.NativeDemo.Activate");
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    static extern int RegisterWindowMessage(string message);
-
-    [DllImport("user32.dll")]
-    static extern bool PostMessage(nint hWnd, int message, nint wParam, nint lParam);
-
     [STAThread]
     public static void Main()
     {
         VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+
+        // The lease must outlive the window, including the time it spends hidden in the tray.
+        using var instance = DesktopSingleInstance.StartOrActivate();
+        if (instance == null)
+            return;
+
         var app = new App();
         app.InitializeComponent();
-        app.Run();
+        using var stopping = new CancellationTokenSource();
+        var listener = instance.ListenAsync(() =>
+        {
+            app.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (app.MainWindow is MainWindow window && !app.Dispatcher.HasShutdownStarted)
+                    window.RestoreMain();
+            }));
+        }, stopping.Token);
+        try { app.Run(); }
+        finally
+        {
+            stopping.Cancel();
+            listener.GetAwaiter().GetResult();
+        }
     }
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        bool created;
-        using var mutex = new Mutex(true, @"Local\AwesomeSchedule.NativeDemo", out created);
-        if (!created)
-        {
-            // The first instance may still be creating its window; retry briefly.
-            for (int attempt = 0; attempt < 8; attempt++)
-            {
-                PostMessage(HwndBroadcast, ActivateMessage, 0, 0);
-                Thread.Sleep(150);
-            }
-            Shutdown();
-            return;
-        }
         base.OnStartup(e);
-        new MainWindow().Show();
+        var window = new MainWindow();
+        MainWindow = window;
+        window.Show();
     }
 }

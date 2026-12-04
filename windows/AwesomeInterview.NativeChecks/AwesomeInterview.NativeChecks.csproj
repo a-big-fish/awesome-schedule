@@ -12,6 +12,7 @@
     <Compile Include="../AwesomeInterview.NativeDemo/Controls/WorkspaceControls.cs" Link="UI/WorkspaceControls.cs" />
   </ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableHoverGesture.cs" Link="UI/PortableHoverGesture.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Desktop/DesktopSingleInstance.cs" Link="UI/DesktopSingleInstance.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableTextContrast.cs" Link="UI/PortableTextContrast.cs" />
     <Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableOklch.cs" Link="UI/PortableOklch.cs" />
