@@ -28,6 +28,26 @@ final class NativeGlmSettings {
                 && context.getSharedPreferences("glm-options", Context.MODE_PRIVATE).getBoolean(owner, false);
     }
 
+    /** After one direct-ASR failure, keep using the on-device model for 30 minutes. */
+    static boolean personalAsrCooling(Context context, String owner) {
+        if (owner == null || owner.isEmpty()) return false;
+        long until = context.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
+                .getLong("asr-cooldown-" + owner, 0L);
+        return until > System.currentTimeMillis();
+    }
+
+    static void markPersonalAsrFailure(Context context, String owner) {
+        if (owner == null || owner.isEmpty()) return;
+        context.getSharedPreferences("glm-options", Context.MODE_PRIVATE).edit()
+                .putLong("asr-cooldown-" + owner, System.currentTimeMillis() + 30 * 60_000L).apply();
+    }
+
+    static void clearPersonalAsrCooldown(Context context, String owner) {
+        if (owner == null || owner.isEmpty()) return;
+        context.getSharedPreferences("glm-options", Context.MODE_PRIVATE).edit()
+                .remove("asr-cooldown-" + owner).apply();
+    }
+
     static void show(Activity activity, String owner, Runnable changed) {
         if (owner == null || owner.isEmpty()) {
             notify(activity, "请先同步当前账号，再配置个人 Key");
@@ -76,7 +96,7 @@ final class NativeGlmSettings {
         directAsr.setChecked(usesPersonalAsr(activity, owner));
         body.addView(directAsr);
         TextView disclosure = new TextView(activity);
-        disclosure.setText("开启后录音直接发给智谱，ASR 可能产生费用。失败时用本机转写。");
+        disclosure.setText("开启后录音直接发给智谱，ASR 可能产生费用。失败一次后 30 分钟内改用本机 Zipformer；更新 Key 可立即重试。");
         disclosure.setTextSize(12);
         disclosure.setPadding(0, 0, 0, dp(activity, 6));
         body.addView(disclosure);
@@ -92,6 +112,7 @@ final class NativeGlmSettings {
                         .setNegativeButton("取消", null).setPositiveButton("移除", (confirm, button) -> {
                             try {
                                 OfflineStore.removePersonalGlmKey(activity, owner);
+                                clearPersonalAsrCooldown(activity, owner);
                                 activity.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
                                         .edit().remove(owner).apply();
                                 changed.run();
@@ -110,7 +131,10 @@ final class NativeGlmSettings {
                 return;
             }
             try {
-                if (!value.isEmpty()) OfflineStore.savePersonalGlmKey(activity, owner, value);
+                if (!value.isEmpty()) {
+                    OfflineStore.savePersonalGlmKey(activity, owner, value);
+                    clearPersonalAsrCooldown(activity, owner);
+                }
                 activity.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
                         .edit().putBoolean(owner, directAsr.isChecked()).apply();
                 changed.run();

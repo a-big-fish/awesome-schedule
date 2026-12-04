@@ -80,6 +80,7 @@ public final class MainActivity extends Activity {
     private long voiceStarted;
     private String voiceTrace;
     private String voiceGlmOwner;
+    private boolean voiceForceLocal;
     private final Runnable voiceLevelTick = new Runnable() {
         @Override public void run() {
             PcmRecorder session = voiceSession;
@@ -1158,8 +1159,12 @@ public final class MainActivity extends Activity {
         navigation.setVisibility(View.GONE);
         boolean signedIn = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
         String owner = signedIn ? sessionOwner : null;
-        voiceGlmOwner = NativeGlmSettings.usesPersonalAsr(this, owner) ? owner : null;
-        voiceCapture.begin(y, voiceGlmOwner != null ? "松手后在手机上直连智谱，失败时使用本机转写" :
+        boolean personal = NativeGlmSettings.usesPersonalAsr(this, owner);
+        boolean cooling = personal && NativeGlmSettings.personalAsrCooling(this, owner);
+        voiceForceLocal = cooling;
+        voiceGlmOwner = personal && !cooling ? owner : null;
+        voiceCapture.begin(y, cooling ? "个人直连刚失败，先用本机 Zipformer 转写" :
+                voiceGlmOwner != null ? "松手后在手机上直连智谱，失败时使用本机转写" :
                 signedIn ? "松手后经应用服务器发送至百度云转写，失败时使用本机转写" : "本机转写");
         syncHandler.post(voiceLevelTick);
         return true;
@@ -1177,6 +1182,7 @@ public final class MainActivity extends Activity {
         long recordedAt = voiceStarted;
         String trace = voiceTrace;
         String glmOwner = voiceGlmOwner;
+        boolean forceLocal = voiceForceLocal;
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         NativeQuickRecord target = openQuickRecord("", null);
         target.beginTranscription(trace, () -> {
@@ -1196,7 +1202,7 @@ public final class MainActivity extends Activity {
             }
             java.util.function.BooleanSupplier cancelled = () -> voiceSession != session ||
                     !java.util.Objects.equals(cookie, CookieManager.getInstance().getCookie(ORIGIN));
-            if (!signedIn || getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
+            if (forceLocal || !signedIn || getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
                 transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
                 return;
             }
@@ -1209,7 +1215,9 @@ public final class MainActivity extends Activity {
                     try {
                         result = NativeGlmVoice.transcribe(pcm, OfflineStore.loadPersonalGlmKey(this, glmOwner),
                                 trace, performance, cancelled);
-                    } catch (Exception ignored) { /* Leave the recording available for local transcription. */ }
+                    } catch (Exception ignored) {
+                        NativeGlmSettings.markPersonalAsrFailure(this, glmOwner);
+                    }
                 }
                 String text = result;
                 runOnUiThread(() -> {
@@ -1254,6 +1262,7 @@ public final class MainActivity extends Activity {
         PcmRecorder session = voiceSession;
         voiceSession = null;
         voiceGlmOwner = null;
+        voiceForceLocal = false;
         if (session != null) session.stop();
         if (voiceCapture != null) voiceCapture.reset();
     }

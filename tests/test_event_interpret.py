@@ -207,7 +207,7 @@ def test_glm_is_default_and_requests_structured_output(monkeypatch, base, wraps_
         assert request.url == httpx.URL("https://model.test/v4/chat/completions")
         assert request.headers["authorization"] == "Bearer test-key"
         body = json.loads(request.content)
-        assert body["model"] == "GLM-4.7-Flash"
+        assert body["model"] == "glm-4.5-flash"
         assert body["response_format"] == {"type": "json_object"}
         assert body["thinking"] == {"type": "disabled"}
         assert body["stream"] is False and body["do_sample"] is False

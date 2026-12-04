@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     glm_base_url: str = "https://open.bigmodel.cn/api/paas/v4"
     glm_4_7_flash_key: SecretStr = SecretStr("")
     glm_timeout_seconds: float = Field(default=12, gt=0, le=18)
-    glm_fast_timeout_seconds: float = Field(default=1.5, gt=0, le=3)
+    glm_fast_timeout_seconds: float = Field(default=8, gt=0, le=18)
     event_default_duration_minutes: int = Field(default=60, ge=1, le=1440)
     event_clock_policy: Literal["strict", "am", "pm"] = "strict"
     ai_interview_default_system_prompt: str = (

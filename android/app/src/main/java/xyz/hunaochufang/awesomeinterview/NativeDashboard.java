@@ -1038,12 +1038,20 @@ final class NativeDashboard extends LinearLayout {
         LocalDate target = isMonth() ? selected.plusMonths(direction)
                 : mode == CalendarMode.WEEK ? selected.plusWeeks(direction) : selected.plusDays(direction);
         paging = true;
-        float travel = Math.max(dp(54), getWidth() * .22f);
-        scroll.animate().translationX(-direction * travel).alpha(.5f).setDuration(85).withEndAction(() -> {
-            selectDate(target);
-            scroll.setTranslationX(direction * travel);
-            scroll.animate().translationX(0).alpha(1).setDuration(180).withEndAction(() -> paging = false).start();
-        }).start();
+        float travel = Math.max(dp(110), getWidth() * .42f);
+        animate().translationX(-direction * travel).alpha(.72f)
+                .setDuration(180)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withLayer()
+                .withEndAction(() -> {
+                    selectDate(target);
+                    scroll.setTranslationX(0);
+                    setTranslationX(direction * travel);
+                    animate().translationX(0).alpha(1f)
+                            .setDuration(240)
+                            .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                            .withEndAction(() -> paging = false).start();
+                }).start();
     }
 
     private void changeMode(CalendarMode next) {

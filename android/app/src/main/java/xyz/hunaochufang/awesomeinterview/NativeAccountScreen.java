@@ -190,6 +190,9 @@ final class NativeAccountScreen {
         boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
         addCaption(area, configured ? "状态：已配置 · 优先使用个人 GLM"
                 : "状态：未配置 · 当前使用共享 GLM");
+        if (configured && NativeGlmSettings.personalAsrCooling(activity, owner)) {
+            addCaption(area, "个人语音直连刚失败，30 分钟内改用本机 Zipformer；更新 Key 可立即重试。");
+        }
         Button settings = NativeButtons.make(activity, configured ? "管理个人 GLM Key" : "新增 / 粘贴个人 GLM Key",
                 NativeButtons.Role.OUTLINED);
         settings.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, () -> renderGlmArea(area, owner)));

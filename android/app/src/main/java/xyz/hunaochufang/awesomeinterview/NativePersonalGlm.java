@@ -37,7 +37,7 @@ final class NativePersonalGlm {
         JSONArray messages = new JSONArray()
                 .put(new JSONObject().put("role", "system").put("content", instructions))
                 .put(new JSONObject().put("role", "user").put("content", text));
-        JSONObject payload = new JSONObject().put("model", "GLM-4.7-Flash").put("messages", messages)
+        JSONObject payload = new JSONObject().put("model", "glm-4.5-flash").put("messages", messages)
                 .put("thinking", new JSONObject().put("type", "disabled"))
                 .put("response_format", new JSONObject().put("type", "json_object"))
                 .put("stream", false).put("do_sample", false).put("max_tokens", 384);
