@@ -27,6 +27,7 @@ final class NativeAccountScreen {
         void saveProfile(String nickname, String start, String end, Consumer<JSONObject> saved);
         void syncNow();
         void pendingChanges();
+        void clearCache();
         void openModels();
         void login();
         void logout();
@@ -151,6 +152,11 @@ final class NativeAccountScreen {
         pendingParams.leftMargin = dp(10);
         syncButtons.addView(pendingButton, pendingParams);
         syncCard.addView(syncButtons);
+        Button clearCache = NativeButtons.make(activity, "清空本机缓存", NativeButtons.Role.OUTLINED);
+        clearCache.setOnClickListener(view -> actions.clearCache());
+        LinearLayout.LayoutParams clearParams = new LinearLayout.LayoutParams(-1, dp(46));
+        clearParams.topMargin = dp(10);
+        syncCard.addView(clearCache, clearParams);
         body.addView(syncCard);
 
         addVersionCard();

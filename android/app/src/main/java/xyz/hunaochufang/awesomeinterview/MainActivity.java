@@ -389,6 +389,7 @@ public final class MainActivity extends Activity {
                 Toast.makeText(MainActivity.this, "正在同步…", Toast.LENGTH_SHORT).show();
             }
             @Override public void pendingChanges() { showPendingChanges(); }
+            @Override public void clearCache() { confirmClearCache(); }
             @Override public void openModels() { showModelSettings(); }
             @Override public void login() { showNativeAuth("login"); }
             @Override public void logout() { confirmLogout(); }
@@ -2483,6 +2484,48 @@ public final class MainActivity extends Activity {
         field.setTextSize(15);
         parent.addView(field, new LinearLayout.LayoutParams(-1, -2));
         return field;
+    }
+
+    private void confirmClearCache() {
+        int pending = currentSnapshot == null || currentSnapshot.optJSONArray("outbox") == null
+                ? 0 : currentSnapshot.optJSONArray("outbox").length();
+        String message = "会清除本地日历、面经、简历和导出临时文件，不会退出登录，也不会删除个人 GLM Key。"
+                + (pending > 0 ? "\n\n还有 " + pending + " 条待同步修改，清空会一并丢弃。" : "");
+        new AlertDialog.Builder(this).setTitle("清空本机缓存？")
+                .setMessage(message)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("清空", (dialog, which) -> clearLocalCache()).show();
+    }
+
+    private void clearLocalCache() {
+        executor.execute(() -> {
+            try {
+                ReminderScheduler.cancelAll(this);
+                OfflineStore.clear(this);
+                deleteTree(getCacheDir());
+                performance.clear();
+                runOnUiThread(() -> {
+                    synchronized (nativeStateLock) {
+                        currentSnapshot = null;
+                    }
+                    dashboard.setSnapshot(null);
+                    experienceList.setSnapshot(null);
+                    showNative(false);
+                    syncSnapshot(true);
+                    Toast.makeText(this, "本机缓存已清空", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this, "清空缓存失败：" + error.getMessage(),
+                        Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
+    private static void deleteTree(java.io.File target) {
+        if (target == null || !target.exists()) return;
+        java.io.File[] children = target.listFiles();
+        if (children != null) for (java.io.File child : children) deleteTree(child);
+        target.delete();
     }
 
     private void showExperienceList() {

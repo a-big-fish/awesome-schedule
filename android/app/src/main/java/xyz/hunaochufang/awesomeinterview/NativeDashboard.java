@@ -1040,7 +1040,7 @@ final class NativeDashboard extends LinearLayout {
         paging = true;
         float travel = Math.max(dp(110), getWidth() * .42f);
         animate().translationX(-direction * travel).alpha(.72f)
-                .setDuration(180)
+                .setDuration(90)
                 .setInterpolator(new android.view.animation.AccelerateInterpolator())
                 .withLayer()
                 .withEndAction(() -> {
@@ -1048,7 +1048,7 @@ final class NativeDashboard extends LinearLayout {
                     scroll.setTranslationX(0);
                     setTranslationX(direction * travel);
                     animate().translationX(0).alpha(1f)
-                            .setDuration(240)
+                            .setDuration(120)
                             .setInterpolator(new android.view.animation.DecelerateInterpolator())
                             .withEndAction(() -> paging = false).start();
                 }).start();
