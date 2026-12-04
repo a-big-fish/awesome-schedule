@@ -38,7 +38,7 @@ internal sealed partial class SchedulePages
             body.Children.Add(slot);
             dialog.Loaded += async (_, _) =>
             {
-                if (api == null || api.Session?.UserId == null || api.Session.UserId != owner)
+                if (api == null || owner == null || api.Session?.UserId != owner)
                 {
                     status.Text = "连接账号后可查看备注图片。";
                     return;
@@ -61,7 +61,7 @@ internal sealed partial class SchedulePages
                     AutomationProperties.SetName(image, "备注图片");
                     slot.Child = image;
                 }
-                catch (Exception error) when (error is ApiFailure or HttpRequestException or IOException or
+                catch (Exception error) when (error is ApiFailure or HttpRequestException or IOException or InvalidDataException or
                     OperationCanceledException or ObjectDisposedException)
                 {
                     if (cancellation.IsCancellationRequested || api != Repository.Api)
