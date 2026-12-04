@@ -111,7 +111,7 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .nav-logout-form { margin: 0; }
 .nav-logout-form button { border: 0; background: transparent; font: inherit; cursor: pointer; }
 
-.account-profile-page {
+:is(.account-profile-page, .personal-ideas-page) {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr);
   grid-template-areas: ". heading" "navigation content";
@@ -121,17 +121,17 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
   margin: 36px auto;
   padding: 0 20px 48px;
 }
-.account-profile-heading { grid-area: heading; }
-.account-profile-heading h1 { margin: 0 0 6px; font-size: 30px; }
-.account-profile-heading p { margin: 0; color: var(--muted); }
-.account-profile-nav {
+:is(.account-profile-heading, .personal-ideas-heading) { grid-area: heading; }
+:is(.account-profile-heading, .personal-ideas-heading) h1 { margin: 0 0 6px; font-size: 30px; }
+:is(.account-profile-heading, .personal-ideas-heading) p { margin: 0; color: var(--muted); }
+:is(.account-profile-nav, .personal-ideas-nav) {
   grid-area: navigation;
   position: sticky;
   top: 20px;
   display: grid;
   gap: 6px;
 }
-.account-profile-nav a {
+:is(.account-profile-nav, .personal-ideas-nav) a {
   display: block;
   min-height: 44px;
   padding: 10px 14px;
@@ -140,29 +140,29 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
   color: var(--text);
   text-decoration: none;
 }
-.account-profile-nav a:hover { background: var(--surface); }
-.account-profile-nav a[aria-current="location"] {
+:is(.account-profile-nav, .personal-ideas-nav) a:hover { background: var(--surface); }
+:is(.account-profile-nav, .personal-ideas-nav) a[aria-current="location"] {
   border-color: var(--border);
   color: var(--primary-dark);
   background: var(--primary-soft);
   font-weight: 600;
 }
-.account-profile-nav a:focus-visible {
+:is(.account-profile-nav, .personal-ideas-nav) a:focus-visible {
   outline: 2px solid var(--primary-dark);
   outline-offset: 2px;
 }
-.account-profile-content {
+:is(.account-profile-content, .personal-ideas-content) {
   grid-area: content;
   display: grid;
   gap: 18px;
   min-width: 0;
 }
-.account-profile-card > h2 {
+:is(.account-profile-card, .personal-ideas-section) > h2 {
   margin: 0 0 18px;
   font-size: 20px;
   scroll-margin-top: 20px;
 }
-.account-profile-card > h2:focus-visible {
+:is(.account-profile-card, .personal-ideas-section) > h2:focus-visible {
   outline: 2px solid var(--primary-dark);
   outline-offset: 3px;
 }
@@ -170,27 +170,44 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .account-profile-card fieldset { min-inline-size: 0; }
 
 @media (max-width: 1000px) {
-  .account-profile-nav { top: 76px; }
-  .account-profile-card > h2 { scroll-margin-top: 76px; }
+  :is(.account-profile-nav, .personal-ideas-nav) { top: 76px; }
+  :is(.account-profile-card, .personal-ideas-section) > h2 { scroll-margin-top: 76px; }
 }
 
 @media (max-width: 640px) {
-  .account-profile-page {
+  :is(.account-profile-page, .personal-ideas-page) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "heading" "navigation" "content";
     gap: 14px;
     margin-top: 20px;
     padding-inline: 14px;
   }
-  .account-profile-nav {
+  :is(.account-profile-nav, .personal-ideas-nav) {
     top: 62px;
     z-index: 2;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--section-index-columns, 2), minmax(0, 1fr));
     padding: 6px 0;
     background: var(--bg);
   }
-  .account-profile-card > h2 { scroll-margin-top: 126px; }
-  .account-profile-nav a { text-align: center; }
+  :is(.account-profile-card, .personal-ideas-section) > h2 { scroll-margin-top: 126px; }
+  :is(.account-profile-nav, .personal-ideas-nav) a { text-align: center; }
+}
+
+.personal-ideas-page { --section-index-columns: 3; }
+.personal-ideas-section.personal-form-page { max-width: none; margin: 0; padding: clamp(16px, 4vw, 28px); }
+.personal-ideas-section > h2 span { font-weight: 500; color: var(--muted); }
+.personal-ideas-section .personal-event-form { margin-top: 0; }
+.personal-ideas-section textarea[name="note"] { min-height: 120px; }
+.idea-list { display: grid; gap: 10px; }
+.idea-list-item { padding: 14px 16px; box-shadow: none; overflow-wrap: anywhere; }
+.idea-list-item h3 { margin: 0; font-size: 16px; }
+.idea-list-note { white-space: pre-wrap; }
+.idea-list-actions { justify-content: flex-start; flex-wrap: wrap; }
+.idea-list-actions .btn { padding: 6px 10px; font-size: 13px; }
+[data-ideas-sync-status]:not(:empty) { margin-bottom: 10px; }
+
+@media (max-width: 640px) {
+  .personal-ideas-nav a { padding-inline: 5px; font-size: 13px; }
 }
 .account-profile-card form { display: grid; gap: 10px; }
 .account-profile-card label { font-weight: 600; }

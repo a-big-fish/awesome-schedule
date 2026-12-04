@@ -1,0 +1,15 @@
+{% for idea in items %}
+  <article class="card idea-list-item">
+    <h3>{{ idea.title }}</h3>
+    {% if idea.note %}<p class="idea-list-note">{{ idea.note }}</p>{% endif %}
+    {% if idea.reference_links %}<ul>{% for link in idea.reference_links %}<li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.title or link.url }}</a></li>{% endfor %}</ul>{% endif %}
+    {% if status == "pending" %}
+    <div class="settings-actions idea-list-actions">
+      {% if idea.id in scheduled %}<a class="btn secondary" href="/my-schedule/events/{{ scheduled[idea.id] }}">已创建日程 · 查看</a>
+      {% else %}<a class="btn" href="/my-schedule/ideas/{{ idea.id }}/arrange">正式安排时间</a>{% endif %}
+      <a class="btn secondary" href="/my-schedule/ideas?edit={{ idea.id }}">修改点子</a>
+      <form method="post" action="/my-schedule/ideas/{{ idea.id }}/abandon">{% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}<button class="btn secondary" type="submit" aria-label="搁置：{{ idea.title }}">搁置</button></form>
+    </div>
+    {% endif %}
+  </article>
+  {% else %}<p class="muted-text">{{ '还没有搁置的点子。' if status == 'abandoned' else '还没有点子。先记下一个想法吧。' }}</p>{% endfor %}

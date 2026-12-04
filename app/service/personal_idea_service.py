@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from app.model.personal_idea import PersonalIdea
@@ -46,6 +48,13 @@ class PersonalIdeaService:
     def list(self, abandoned=False):
         return [item for item in reversed(self.mapper.list_all(self.owner_id))
                 if item.status == ("abandoned" if abandoned else "pending")]
+
+    def list_by_status(self) -> tuple[list[PersonalIdea], list[PersonalIdea]]:
+        """Read active and shelved ideas in one query, most recent first."""
+        pending, shelved = [], []
+        for item in reversed(self.mapper.list_all(self.owner_id)):
+            (pending if item.status == "pending" else shelved).append(item)
+        return pending, shelved
 
     def save(self, title, note, reference_links, idea_id=None):
         idea = self.get(idea_id) if idea_id else PersonalIdea(owner_id=self.owner_id, title=title)

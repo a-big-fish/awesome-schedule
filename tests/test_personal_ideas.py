@@ -38,7 +38,10 @@ def test_idea_independent_lifecycle_prefill_validation_and_duplicate_save(tmp_pa
         assert client.post('/my-schedule/ideas', data={**fields, 'idea_id': idea.id, 'title': '修改后的想法'}, follow_redirects=False).status_code == 303
         assert events.list_all(user.id)[0].title == '先研究缓存'
         assert client.post(f'/my-schedule/ideas/{idea.id}/abandon', data={'csrf_token': csrf}, follow_redirects=False).status_code == 303
-        assert '修改后的想法' not in client.get('/my-schedule/ideas').text
+        workspace = client.get('/my-schedule/ideas').text.split('<template', 1)[0]
+        active, shelved = workspace.split('data-ideas-list="abandoned"', 1)
+        assert '修改后的想法' not in active.split('data-ideas-list="pending"', 1)[1]
+        assert '修改后的想法' in shelved
         assert '修改后的想法' in client.get('/my-schedule/ideas?abandoned=true').text
         assert client.get(f'/my-schedule/ideas/{idea.id}/arrange').status_code == 409
         assert len(events.list_all(user.id)) == 1
@@ -119,6 +122,10 @@ def test_ideas_page_matches_arranged_ideas_without_listing_every_event(tmp_path)
         page = client.get('/my-schedule/ideas')
         assert page.status_code == 200 and '待安排的想法' in page.text and '已创建日程' in page.text
         assert '新点子 - Awesome Schedule' in page.text and '记录新点子' in page.text
+        assert 'href="#ideas-mine"' in page.text
+        assert 'href="#ideas-compose"' in page.text
+        assert 'href="#ideas-shelved"' in page.text
+        assert 'data-ideas-list="pending"' in page.text and 'data-ideas-list="abandoned"' in page.text
         assert client.get('/my-schedule/ideas?abandoned=true').status_code == 200
 
 

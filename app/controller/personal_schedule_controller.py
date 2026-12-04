@@ -576,7 +576,7 @@ def personal_ideas_data(request: Request,
                "scheduled": scheduled}
     if format == "json":
         return JSONResponse(payload, headers={"Cache-Control": "no-store"})
-    context = {"request": request, "ideas": [], "abandoned": False, "selected": None,
+    context = {"request": request, "ideas": [], "shelved_ideas": [], "selected": None,
                "values": None, "error": None, "scheduled": {}}
     release_shared_connection()
     return JSONResponse({**payload,
@@ -605,7 +605,7 @@ def personal_ideas_summary(ideas: PersonalIdeaService = Depends(get_personal_ide
 
 
 @router.get("/ideas", response_class=HTMLResponse)
-def personal_ideas(request: Request, abandoned: bool = False, edit: str | None = None,
+def personal_ideas(request: Request, edit: str | None = None,
                    ideas: PersonalIdeaService = Depends(get_personal_idea_service),
                    schedule: PersonalScheduleService = Depends(get_personal_schedule_service)):
     try:
@@ -614,11 +614,11 @@ def personal_ideas(request: Request, abandoned: bool = False, edit: str | None =
         raise HTTPException(404, str(exc)) from exc
     if selected and selected.status != "pending":
         raise HTTPException(409, "已放弃事项不能修改")
-    items = ideas.list(abandoned)
+    items, shelved = ideas.list_by_status()
     # Only the deterministic event ids are needed, so the ideas page no longer loads every event.
-    scheduled = {} if abandoned else ideas.arranged_event_ids(schedule, items)
+    scheduled = ideas.arranged_event_ids(schedule, items)
     return templates.TemplateResponse(request, "personal_ideas.html", {
-        "ideas": items, "abandoned": abandoned, "selected": selected,
+        "ideas": items, "shelved_ideas": shelved, "selected": selected,
         "values": selected, "error": None, "scheduled": scheduled})
 
 
@@ -633,8 +633,9 @@ async def save_personal_idea(request: Request, ideas: PersonalIdeaService = Depe
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
     except ValueError as exc:
+        items, shelved = ideas.list_by_status()
         return templates.TemplateResponse(request, "personal_ideas.html", {
-            "ideas": ideas.list(), "abandoned": False, "selected": {"id": idea_id} if idea_id else None,
+            "ideas": items, "shelved_ideas": shelved, "selected": {"id": idea_id} if idea_id else None,
             "values": values, "error": str(exc), "scheduled": {}}, status_code=422)
     return RedirectResponse("/my-schedule/ideas", status_code=303)
 

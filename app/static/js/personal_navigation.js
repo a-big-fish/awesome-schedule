@@ -14,8 +14,8 @@
 
   // Collapsing the menu changes page height and can move scrollY back across
   // the threshold. Arm each expansion once instead of reopening on scroll.
-  const isSettingsPage = () => document.querySelector('.account-profile-main') !== null;
-  const initiallyOpen = window.scrollY < 96 && !isSettingsPage();
+  const hasSectionIndex = () => document.querySelector('.account-profile-main, .personal-ideas-page') !== null;
+  const initiallyOpen = window.scrollY < 96 && !hasSectionIndex();
   let collapseAt = initiallyOpen ? 96 : null;
   const setOpen = (open) => {
     header.dataset.mobileNavOpen = String(open);
@@ -29,8 +29,36 @@
       else link.removeAttribute('aria-current');
     }
   }
+  function focusIdeaSection(id) {
+    const nav = document.querySelector('[data-ideas-nav]');
+    const target = document.getElementById(id);
+    if (!nav || !target) return;
+    for (const link of nav.querySelectorAll('a')) {
+      if (link.hash === '#' + id) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+    target.scrollIntoView({block: 'start'});
+    target.focus({preventScroll: true});
+  }
+  function restoreIdeaSection() {
+    if (!document.querySelector('[data-ideas-nav]')) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('edit') || document.querySelector('.personal-ideas-section .parse-tip.error')) {
+      focusIdeaSection('ideas-compose');
+    } else if (params.get('abandoned') === 'true') {
+      focusIdeaSection('ideas-shelved');
+    }
+  }
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('[data-ideas-nav] a');
+    if (!link) return;
+    event.preventDefault();
+    focusIdeaSection(link.hash.slice(1));
+  });
   setOpen(initiallyOpen);
   updateSettingsNavigation();
+  restoreIdeaSection();
   window.addEventListener('hashchange', updateSettingsNavigation);
   button.addEventListener('click', () => {
     const open = header.dataset.mobileNavOpen !== 'true';
@@ -48,9 +76,10 @@
     link.addEventListener('click', () => { collapseAt = null; setOpen(false); });
   });
   document.addEventListener('personal:navigated', () => {
-    const open = !isSettingsPage();
+    const open = !hasSectionIndex();
     collapseAt = open ? 96 : null;
     setOpen(open);
     updateSettingsNavigation();
+    restoreIdeaSection();
   });
 })();

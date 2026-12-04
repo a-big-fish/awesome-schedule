@@ -13,7 +13,7 @@
   </main>
 </template>
 {% endwith %}
-{% with local_template=true, ideas=[], abandoned=false, selected=none, values={}, error=none, scheduled={} %}
+{% with local_template=true, ideas=[], shelved_ideas=[], selected=none, values={}, error=none, scheduled={} %}
 <template id="local-ideas-template"><main>{% include '_personal_ideas_content.html' %}</main></template>
 {% endwith %}
 {% with local_template=true, editing=false, event=none, values={'workday_only':false,'skip_weekends':false,'repeat_weekdays':[], 'reference_links':[]}, error=none, warnings=[], preview=false, date_only=true,

@@ -108,19 +108,26 @@
   });
   const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const safeUrl = value => {try {const url = new URL(value); return ['http:','https:'].includes(url.protocol) ? esc(url.href) : '';} catch {return '';}};
-  function lists(doc, target) {
-    const abandoned = target.searchParams.get('abandoned') === 'true';
-    const items = [...state.ideas].reverse().filter(item => item.status === (abandoned ? 'abandoned' : 'pending'));
-    const host = doc.querySelector('[data-ideas-list]'); if (!host) return;
-    doc.querySelector('[data-ideas-count]').textContent = `${abandoned ? '已放弃' : '我的点子'} · ${items.length}`;
-    host.innerHTML = items.map(item => `<article class="card" style="margin-block:16px;padding:20px"><h3 style="overflow-wrap:anywhere">${esc(item.title)}</h3>` +
-      (item.note ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(item.note)}</p>` : '') +
-      '<ul>' + item.reference_links.filter(link => safeUrl(link.url)).map(link => `<li><a href="${safeUrl(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.title || link.url)}</a></li>`).join('') + '</ul>' +
-      (abandoned ? '' : `<div class="settings-actions" style="flex-wrap:wrap">${state.scheduled?.[item.id]
-        ? `<a class="btn secondary" href="/my-schedule/events/${esc(state.scheduled[item.id])}">已创建日程 · 查看</a>`
-        : `<a class="btn" href="/my-schedule/ideas/${esc(item.id)}/arrange">正式安排时间</a>`}` +
-        `<a class="btn secondary" href="/my-schedule/ideas?edit=${esc(item.id)}">修改点子</a>` +
-        `<form method="post" action="/my-schedule/ideas/${esc(item.id)}/abandon"><input type="hidden" name="csrf_token" value="${esc(csrf())}"><button class="btn secondary" type="submit">放弃</button></form></div>`) + '</article>').join('') || '<p class="muted-text">还没有此类事项。</p>';
+  function lists(doc) {
+    const items = [...state.ideas].reverse();
+    for (const host of doc.querySelectorAll('[data-ideas-list]')) {
+      const status = host.dataset.ideasList;
+      const shelved = status === 'abandoned';
+      const visible = items.filter(item => item.status === status);
+      doc.querySelector(`[data-ideas-count="${status}"]`).textContent = `· ${visible.length}`;
+      host.innerHTML = visible.map(item => {
+        const links = item.reference_links.filter(link => safeUrl(link.url)).map(link =>
+          `<li><a href="${safeUrl(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.title || link.url)}</a></li>`).join('');
+        return `<article class="card idea-list-item"><h3>${esc(item.title)}</h3>` +
+          (item.note ? `<p class="idea-list-note">${esc(item.note)}</p>` : '') +
+          (links ? `<ul>${links}</ul>` : '') +
+          (shelved ? '' : `<div class="settings-actions idea-list-actions">${state.scheduled?.[item.id]
+            ? `<a class="btn secondary" href="/my-schedule/events/${esc(state.scheduled[item.id])}">已创建日程 · 查看</a>`
+            : `<a class="btn" href="/my-schedule/ideas/${esc(item.id)}/arrange">正式安排时间</a>`}` +
+            `<a class="btn secondary" href="/my-schedule/ideas?edit=${esc(item.id)}">修改点子</a>` +
+            `<form method="post" action="/my-schedule/ideas/${esc(item.id)}/abandon"><input type="hidden" name="csrf_token" value="${esc(csrf())}"><button class="btn secondary" type="submit" aria-label="搁置：${esc(item.title)}">搁置</button></form></div>`) + '</article>';
+      }).join('') || `<p class="muted-text">${shelved ? '还没有搁置的点子。' : '还没有点子。先记下一个想法吧。'}</p>`;
+    }
   }
   function statusUI() {
     if (location.pathname !== '/my-schedule/ideas') return;
@@ -147,7 +154,7 @@
   }
   function changed(broadcast = true) {
     if (stopped) return;
-    if (location.pathname === '/my-schedule/ideas' && state) lists(document, new URL(location.href));
+    if (location.pathname === '/my-schedule/ideas' && state) lists(document);
     statusUI(); document.dispatchEvent(new Event('personal:ideas-changed'));
     if (broadcast) channel?.postMessage({type:'changed',scope});
     void projectArranged();
@@ -162,7 +169,7 @@
     }
     if(stopped||state!==current||JSON.stringify(scheduled)===JSON.stringify(current.scheduled||{}))return;
     state.scheduled=scheduled;
-    if(location.pathname==='/my-schedule/ideas')lists(document,new URL(location.href));
+    if(location.pathname==='/my-schedule/ideas')lists(document);
     document.dispatchEvent(new Event('personal:ideas-changed'));
   }
   async function page(url) {
@@ -192,30 +199,23 @@
     }
     const doc = workspace.localPage('local-ideas-template', '新点子 - Awesome Schedule', '/my-schedule');
     if (!doc) return null;
-    lists(doc,target);
-    const form = doc.querySelector('[data-idea-form]'), abandoned = target.searchParams.get('abandoned') === 'true';
-    if (abandoned) {doc.querySelector('[data-idea-form-heading]')?.remove(); form?.remove();}
-    else {
-      const id = target.searchParams.get('edit'), draft = state.outbox.find(op => op.state === 'failed' && op.command.idea_id === id);
-      const item = draft ? {...draft.command, id, status:'pending'} : state.ideas.find(item => item.id === id);
-      if (id && (!item || item.status !== 'pending')) throw Error('事项不存在或已放弃');
-      if (item) {
-        doc.querySelector('[data-idea-form-heading]').textContent='修改点子';
-        const hidden=doc.createElement('input'); hidden.name='idea_id'; hidden.type='hidden'; hidden.value=item.id; hidden.setAttribute('value',item.id); form.append(hidden);
-        const title=form.querySelector('[name=title]'); title.value=item.title; title.setAttribute('value',item.title);
-        form.querySelector('[name=note]').textContent=item.note;
-        const rows=form.querySelector('[data-reference-rows]'), template=rows.firstElementChild.cloneNode(true); rows.replaceChildren();
-        for (const link of item.reference_links.length ? item.reference_links : [{title:'',url:''}]) {
-          const row=template.cloneNode(true); for (const name of ['title','url']) row.querySelector(`[name=reference_${name}]`).setAttribute('value',link[name]); rows.append(row);
-        }
-        form.querySelector('button[type=submit]').textContent='保存修改';
+    lists(doc);
+    const form = doc.querySelector('[data-idea-form]');
+    const id = target.searchParams.get('edit'), draft = state.outbox.find(op => op.state === 'failed' && op.command.idea_id === id);
+    const item = draft ? {...draft.command, id, status:'pending'} : state.ideas.find(item => item.id === id);
+    if (id && (!item || item.status !== 'pending')) throw Error('事项不存在或已放弃');
+    if (item) {
+      doc.querySelector('[data-idea-form-heading]').textContent='修改点子';
+      const hidden=doc.createElement('input'); hidden.name='idea_id'; hidden.type='hidden'; hidden.value=item.id; hidden.setAttribute('value',item.id); form.append(hidden);
+      const title=form.querySelector('[name=title]'); title.value=item.title; title.setAttribute('value',item.title);
+      form.querySelector('[name=note]').textContent=item.note;
+      const rows=form.querySelector('[data-reference-rows]'), template=rows.firstElementChild.cloneNode(true); rows.replaceChildren();
+      for (const link of item.reference_links.length ? item.reference_links : [{title:'',url:''}]) {
+        const row=template.cloneNode(true); for (const name of ['title','url']) row.querySelector(`[name=reference_${name}]`).setAttribute('value',link[name]); rows.append(row);
       }
+      form.querySelector('button[type=submit]').textContent='保存修改';
     }
     doc.querySelectorAll('[name=csrf_token]').forEach(input => input.setAttribute('value',csrf()));
-    for (const link of doc.querySelectorAll('nav[aria-label="点子分类"] a')) {
-      const selected = link.getAttribute('href').includes('abandoned') === abandoned;
-      link.classList.toggle('secondary',!selected); if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
-    }
     void refresh(); return doc;
   }
   async function enqueue(command, id = crypto.randomUUID()) {
@@ -275,7 +275,9 @@
     form.dataset.ideaSaving = '1';
     try {
       await saveForm(form);
-      window.awesomeInterviewNavigate('/my-schedule/ideas');
+      if (!path.endsWith('/abandon') || location.pathname !== '/my-schedule/ideas') {
+        window.awesomeInterviewNavigate('/my-schedule/ideas');
+      }
     } catch (error) {
       localError = error.message;
       statusUI();
