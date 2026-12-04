@@ -58,6 +58,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {
+            WindowsDiagnostics.Record("windows_portable", "local_read", 0, 0, error: error);
             shell.Status.Text = "窗口设置读取失败，使用默认值。";
         }
         var menu = new Forms.ContextMenuStrip();
@@ -125,7 +126,11 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             Directory.CreateDirectory(Path.GetDirectoryName(PreferencesPath)!);
             File.WriteAllText(PreferencesPath + ".tmp", JsonSerializer.Serialize(preferences));
             File.Move(PreferencesPath + ".tmp", PreferencesPath, true); return true;
-        } catch { shell.Status.Text = "设置保存失败，请检查目录权限或磁盘空间。"; return false; }
+        } catch (Exception error) {
+            WindowsDiagnostics.Record("windows_portable", "local_write", 0, 0, shell.Repository.Api, error);
+            shell.Status.Text = "设置保存失败，请检查目录权限或磁盘空间。";
+            return false;
+        }
     }
 
     void ToggleTask(PortableTask task)
@@ -159,6 +164,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
     void TogglePortable()
     {
         if (portable != null) { portable.Close(); return; }
+        var presentation = WindowsDiagnostics.Measure("windows_portable", "portable_open", shell.Repository.Api);
         portableContent = new DockPanel { Margin = new Thickness(8, 4, 8, 8) };
         portable = new Window
         {
@@ -242,7 +248,14 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         };
         portableMenu!.Text = "关闭随身日程";
         RefreshPortable();
+        portable.ContentRendered += OnRendered;
         portable.Show();
+
+        void OnRendered(object? sender, EventArgs args)
+        {
+            if (sender is Window window) window.ContentRendered -= OnRendered;
+            presentation.Complete();
+        }
     }
 
     Border BuildPortableHeader()

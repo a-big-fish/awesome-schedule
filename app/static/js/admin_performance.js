@@ -103,7 +103,7 @@
     traces.replaceChildren();
     for (const trace of data.recent_traces || []) {
       const details = element('details');
-      details.append(element('summary', `${date(trace.received)} · ${trace.steps[0]?.node || 'Android'} · ${trace.id.slice(0, 8)} · ${trace.steps.length} 个阶段`));
+      details.append(element('summary', `${date(trace.received)} · ${trace.channel_label || '客户端'} · ${trace.steps[0]?.node || ''} · ${trace.id.slice(0, 8)} · ${trace.steps.length} 个阶段`));
       const steps = element('div', undefined, 'admin-performance-table');
       table(steps, ['节点', '采集端', '阶段', '耗时', '状态'], trace.steps.map(step =>
         [step.node, sourceName(step), step.metric, ms(step.duration), step.status || '连接失败或取消']));

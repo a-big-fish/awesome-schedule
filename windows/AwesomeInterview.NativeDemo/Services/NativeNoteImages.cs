@@ -23,17 +23,34 @@ public sealed partial class NativeApi
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var cancellation = timeout.Token;
-            using var response = await http.GetAsync(path, HttpCompletionOption.ResponseHeadersRead, cancellation)
-                .ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-                throw Failure((int)response.StatusCode);
-            if (response.Content.Headers.ContentType?.MediaType != "image/" + format)
-                throw new InvalidDataException("服务没有返回预期的备注图片。");
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            var traceId = BeginTrace(request);
+            var download = WindowsDiagnostics.Measure("note_image", "request", this, traceId);
+            byte[] bytes;
+            try
+            {
+                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation)
+                    .ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                    throw Failure((int)response.StatusCode);
+                if (response.Content.Headers.ContentType?.MediaType != "image/" + format)
+                    throw new InvalidDataException("服务没有返回预期的备注图片。");
 
-            // The Web upload endpoint accepts at most 8 MiB, including responses with no Content-Length.
-            await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024, cancellation).ConfigureAwait(false);
-            var bytes = await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
-            return await Task.Run(() => ScheduleNoteImages.Decode(bytes, format), cancellation).ConfigureAwait(false);
+                // Include streaming the response, not just its headers, in request latency.
+                await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024, cancellation).ConfigureAwait(false);
+                bytes = await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
+                download.Complete((int)response.StatusCode);
+            }
+            catch (Exception error) { download.Fail(error); throw; }
+
+            var decode = WindowsDiagnostics.Measure("note_image", "image_decode", this, traceId);
+            try
+            {
+                var result = await Task.Run(() => ScheduleNoteImages.Decode(bytes, format), cancellation).ConfigureAwait(false);
+                decode.Complete();
+                return result;
+            }
+            catch (Exception error) { decode.Fail(error); throw; }
         });
     }
 

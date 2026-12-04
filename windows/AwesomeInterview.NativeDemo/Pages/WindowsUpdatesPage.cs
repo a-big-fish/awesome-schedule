@@ -1,4 +1,7 @@
 using System;
+using System.Diagnostics;
+using System.IO;
+using AwesomeInterview.NativeDemo.Data;
 using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
@@ -26,11 +29,25 @@ internal sealed partial class SettingsPage
         actions.Children.Add(download);
         actions.Children.Add(restart);
         actions.Children.Add(Button("打开下载页", () => OpenLink(updates.DownloadPage)));
+        var diagnostics = new Button { Content = "打开诊断日志目录" };
+        actions.Children.Add(diagnostics);
         body.Children.Add(actions);
 
         var feedback = Text("", 14, "#52647D", new(0, 12, 0, 8));
         AutomationProperties.SetLiveSetting(feedback, AutomationLiveSetting.Polite);
         body.Children.Add(feedback);
+        diagnostics.Click += (_, _) =>
+        {
+            try
+            {
+                var directory = Directory.CreateDirectory(WindowsDiagnostics.DirectoryPath);
+                using var explorer = Process.Start(new ProcessStartInfo(directory.FullName) { UseShellExecute = true });
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                feedback.Text = "无法打开诊断日志目录。";
+            }
+        };
         var progressBar = new ProgressBar
         {
             Minimum = 0, Maximum = 100, Height = 7, Margin = new(0, 4, 0, 10),

@@ -160,11 +160,15 @@ internal sealed partial class DesktopIntegration
         displayedPortableText.Clear();
     }
 
+    int portableContrastSampleCount;
+
     async void SamplePortableContrast(object? sender, EventArgs args)
     {
         if (sender is not DispatcherTimer timer || timer != portableContrastTimer ||
             portable is not { IsVisible: true } || portableMoving || portableSessionLocked) return;
         if (portableSampling) return;
+        var contrastBegin = System.Diagnostics.Stopwatch.GetTimestamp();
+        var api = shell.Repository.Api;
         bool urgent = portableContrastUrgent;
         long revision = portableContrastRevision;
 
@@ -271,6 +275,15 @@ internal sealed partial class DesktopIntegration
             }
             portableContrastUrgent = false;
             timer.Interval = portableContrastCadence.AfterSample(backgroundChanged || urgent);
+            var elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(contrastBegin).TotalMilliseconds;
+            if (portableContrastSampleCount++ % 8 == 0 || elapsed >= 1000)
+                Data.WindowsDiagnostics.Record("windows_portable", "contrast_sample", elapsed, api: api);
+        }
+        catch (Exception error)
+        {
+            Data.WindowsDiagnostics.Record("windows_portable", "contrast_sample",
+                System.Diagnostics.Stopwatch.GetElapsedTime(contrastBegin).TotalMilliseconds, 0, api, error);
+            throw;
         }
         finally { portableSampling = false; }
     }

@@ -65,7 +65,7 @@ class PerformanceService:
         try:
             self.queue.put_nowait((time.time(), node, source, metric, round(duration, 2), status,
                                    channel if channel in CHANNEL_LABELS else "unknown",
-                                   trace_id if channel == "android" else None))
+                                   trace_id if channel in {"android", "windows"} else None))
         except Full:
             self._drop(1)
 
@@ -190,9 +190,12 @@ class PerformanceService:
                                                 "FROM writer_health WHERE id = 1").fetchone()
                 except sqlite3.Error:
                     health = None
-                if channel in {"all", "android"}:
+                if channel in {"all", "android", "windows"}:
                     try:
-                        result["recent_traces"] = self._recent_traces(connection, now - hours * 3600)
+                        channels = ("android", "windows") if channel == "all" else (channel,)
+                        traces = [trace for client in channels
+                                  for trace in self._recent_traces(connection, now - hours * 3600, client)]
+                        result["recent_traces"] = sorted(traces, key=lambda trace: trace["received"], reverse=True)
                     except sqlite3.OperationalError:
                         pass  # An older performance store might not have run the writer migration yet.
         except (OSError, sqlite3.Error):
@@ -256,18 +259,20 @@ class PerformanceService:
         return result
 
     @staticmethod
-    def _recent_traces(connection: sqlite3.Connection, since: float) -> list[dict]:
+    def _recent_traces(connection: sqlite3.Connection, since: float, channel: str) -> list[dict]:
         rows = connection.execute(
             "WITH recent AS (SELECT trace_id, MAX(received) AS latest FROM samples "
-            "WHERE received >= ? AND trace_id IS NOT NULL GROUP BY trace_id ORDER BY latest DESC LIMIT 12) "
+            "WHERE received >= ? AND channel = ? AND trace_id IS NOT NULL GROUP BY trace_id ORDER BY latest DESC LIMIT 12) "
             "SELECT s.trace_id, r.latest, s.node, s.source, s.metric, s.duration, s.status "
-            "FROM recent r JOIN samples s ON s.trace_id=r.trace_id ORDER BY r.latest DESC, s.id LIMIT 300",
-            (since,),
+            "FROM recent r JOIN samples s ON s.trace_id=r.trace_id WHERE s.channel = ? "
+            "ORDER BY r.latest DESC, s.id LIMIT 300",
+            (since, channel, channel),
         )
         traces = {}
         for trace_id, received, node, source, metric, duration, status in rows:
-            trace = traces.setdefault(trace_id, {"id": trace_id, "received": received, "steps": []})
+            trace = traces.setdefault(trace_id, {"id": trace_id, "received": received, "channel": channel,
+                                                  "channel_label": CHANNEL_LABELS[channel], "steps": []})
             trace["steps"].append({"node": NODE_LABELS.get(node, node), "source": source,
-                                   "metric": METRIC_LABELS.get(metric, metric),
+                                   "metric": METRIC_LABELS.get(metric, metric), "metric_key": metric,
                                    "duration": round(duration, 1), "status": status})
         return list(traces.values())

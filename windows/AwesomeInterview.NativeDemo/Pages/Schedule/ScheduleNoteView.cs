@@ -46,6 +46,7 @@ internal sealed partial class SchedulePages
                 }
 
                 var cancellation = viewLifetime.Token;
+                var load = WindowsDiagnostics.Measure("note_image", "image_render", api);
                 try
                 {
                     var noteImage = await api.LoadNoteImageAsync(part.Value).WaitAsync(cancellation);
@@ -72,12 +73,14 @@ internal sealed partial class SchedulePages
                     open.ToolTip = "点击放大查看";
                     AutomationProperties.SetName(open, "放大查看备注图片");
                     slot.Child = open;
+                    load.Complete();
                 }
                 catch (Exception error) when (error is ApiFailure or HttpRequestException or IOException or InvalidDataException or
                     OperationCanceledException or ObjectDisposedException)
                 {
                     if (cancellation.IsCancellationRequested || api != Repository.Api)
                         return;
+                    load.Fail(error);
                     status.Text = error switch
                     {
                         ApiFailure { Status: 301 or 302 or 303 or 307 or 308 or 401 or 403 } => "重新登录后可查看备注图片。",

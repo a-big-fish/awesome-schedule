@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Velopack;
+using AwesomeInterview.NativeDemo.Data;
 
 namespace AwesomeInterview.NativeDemo;
 
@@ -15,6 +16,7 @@ internal sealed class UpdateCoordinator : IDisposable
     static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(2);
 
     readonly WindowsUpdater updater;
+    readonly Func<NativeApi?>? sessionApi;
     readonly Action<Action> dispatch;
     readonly ITimer? timer;
     readonly object timerGate = new();
@@ -33,9 +35,10 @@ internal sealed class UpdateCoordinator : IDisposable
     internal string DownloadPage => updater.DownloadPage;
     internal event Action? Changed;
 
-    internal UpdateCoordinator(Action<Action> dispatch, WindowsUpdater? updater = null, TimeProvider? time = null)
+    internal UpdateCoordinator(Action<Action> dispatch, WindowsUpdater? updater = null, TimeProvider? time = null, Func<NativeApi?>? sessionApi = null)
     {
         this.dispatch = dispatch;
+        this.sessionApi = sessionApi;
         this.updater = updater ?? new();
         if (this.updater.UnavailableReason is { } reason)
         {
@@ -61,6 +64,7 @@ internal sealed class UpdateCoordinator : IDisposable
         if (updater.UnavailableReason != null || Volatile.Read(ref disposed) ||
             Interlocked.CompareExchange(ref operation, 1, 0) != 0)
             return;
+        var measure = WindowsDiagnostics.Measure("windows_update", "update_check", sessionApi?.Invoke());
         TimeSpan nextCheck = RegularInterval;
         Checking = true;
         Message = "正在检查更新…";
@@ -74,12 +78,14 @@ internal sealed class UpdateCoordinator : IDisposable
             }
             catch (Exception error) when (WindowsUpdater.IsExpected(error))
             {
+                measure.Fail(error);
                 nextCheck = RetryInterval;
                 Message = manual ? WindowsUpdater.ErrorMessage(error) : "暂时无法检查更新，稍后会自动重试。";
                 return;
             }
-            catch (Exception)
+            catch (Exception error)
             {
+                measure.Fail(error);
                 nextCheck = RetryInterval;
                 Message = "更新检查失败，请稍后重试。";
                 return;
@@ -89,6 +95,7 @@ internal sealed class UpdateCoordinator : IDisposable
                 Downloaded = false;
                 Progress = 0;
             }
+            measure.Complete();
             Available = update;
             Message = update == null ? "已是当前渠道的最新版本。"
                 : Downloaded ? "更新已下载，重启后安装。" : $"新版本 {update.TargetFullRelease.Version} 可用。";
@@ -114,6 +121,7 @@ internal sealed class UpdateCoordinator : IDisposable
             Interlocked.Exchange(ref operation, 0);
             return;
         }
+        var measure = WindowsDiagnostics.Measure("windows_update", "update_download", sessionApi?.Invoke());
         Downloading = true;
         Progress = 0;
         Message = "正在后台下载更新…";
@@ -128,16 +136,19 @@ internal sealed class UpdateCoordinator : IDisposable
             using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(10));
             await Task.Run(() => updater.DownloadAsync(update, ReportProgress, deadline.Token))
                 .ConfigureAwait(false);
+            measure.Complete();
             Downloaded = true;
             Progress = 100;
             Message = "更新已下载，重启后安装。";
         }
         catch (Exception error) when (WindowsUpdater.IsExpected(error))
         {
+            measure.Fail(error);
             Message = WindowsUpdater.ErrorMessage(error);
         }
-        catch (Exception)
+        catch (Exception error)
         {
+            measure.Fail(error);
             Message = "更新下载失败，请稍后重试。";
         }
         finally
@@ -150,8 +161,10 @@ internal sealed class UpdateCoordinator : IDisposable
 
     internal void Apply()
     {
-        if (Available is { } update && Downloaded)
-            updater.Apply(update);
+        if (Available is not { } update || !Downloaded) return;
+        var measure = WindowsDiagnostics.Measure("windows_update", "update_apply", sessionApi?.Invoke());
+        try { updater.Apply(update); measure.Complete(); }
+        catch (Exception error) { measure.Fail(error); throw; }
     }
 
     void Notify()

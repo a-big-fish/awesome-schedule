@@ -31,6 +31,14 @@ NODE_LABELS = {
     "resume_assistant": "简历助手", "resume_models": "简历模型配置",
     "resume_reviews": "简历分析记录",
     "windows_download": "Windows 下载", "windows_update": "Windows 更新",
+    "mobile_session": "客户端会话校验", "mobile_snapshot": "客户端工作区快照",
+    "windows_startup": "Windows 启动", "windows_sync": "Windows 工作区同步",
+    "windows_outbox": "Windows 离线队列", "windows_cache": "Windows 本地缓存",
+    "windows_portable": "Windows 随身日程", "windows_telemetry": "Windows 监控上报",
+}
+NATIVE_ONLY_NODES = {
+    "windows_startup", "windows_sync", "windows_outbox", "windows_cache",
+    "windows_portable", "windows_telemetry",
 }
 METRIC_LABELS = {
     "request": "请求", "auth": "会话鉴权",
@@ -73,6 +81,16 @@ METRIC_LABELS = {
     "note_image_validate": "备注图片校验", "note_image_storage": "备注图片存储读写",
     "resume_context": "简历助手准备 PDF 上下文", "resume_review_first": "简历优化首条建议",
     "resume_review_total": "简历优化单模型整体耗时", "resume_practice_total": "简历练习完整回复",
+    "startup_render": "首次窗口呈现", "login_flow": "登录完成并建立会话",
+    "response_decode": "读取并解析 API 响应", "image_decode": "备注图片解码",
+    "image_render": "备注图片读取到呈现", "dialog_render": "日程窗口呈现",
+    "portable_open": "随身日程首次呈现", "portable_render": "随身日程内容渲染",
+    "contrast_sample": "随身日程背景采样",
+    "local_read": "读取本机数据", "local_write": "本机数据写盘",
+    "sync_background": "后台同步与本地投影", "sync_manual": "手动同步与本地投影",
+    "sync_calendar": "日历同步与本地投影", "sync_outbox": "提交离线队列与应用回执",
+    "update_check": "检查更新", "update_download": "下载与校验更新",
+    "update_prepare": "更新前保存本机数据", "update_apply": "交接更新安装",
     "pdf_extract": "PDF 文本提取", "pdf_render": "PDF 排版生成", "markdown_render": "Markdown 导出生成",
 }
 DRAFT_CORRECTION = "draft_correction"
@@ -85,6 +103,15 @@ CLIENT_METRICS = {"request", "ttfb", "load", "lcp", "longtask", "cache_render",
                   "asr_final_decode", "event_personal_glm",
                   "event_server_http", "event_personal_merge"}
 
+WINDOWS_CLIENT_METRICS = {
+    "startup_render", "dialog_render", "response_decode", "login_flow",
+    "sync_manual", "sync_background", "sync_calendar", "sync_outbox",
+    "local_read", "local_write", "image_decode", "image_render",
+    "portable_open", "portable_render", "contrast_sample",
+    "update_check", "update_download", "update_prepare", "update_apply",
+}
+CLIENT_METRICS |= WINDOWS_CLIENT_METRICS
+
 CHANNEL_LABELS = {"web": "Web 网页", "windows": "Windows 应用", "android": "Android App", "unknown": "历史未分类"}
 TRACE_ID_PATTERN = r"^[0-9a-f]{32}$"
 _TRACE_ID = re.compile(TRACE_ID_PATTERN)
@@ -92,7 +119,7 @@ _TRACE_ID = re.compile(TRACE_ID_PATTERN)
 
 def request_trace_id(request, channel: str) -> str | None:
     trace = request.headers.get("x-awesome-trace-id", "")
-    return trace if channel == "android" and _TRACE_ID.fullmatch(trace) else None
+    return trace if channel in {"android", "windows"} and _TRACE_ID.fullmatch(trace) else None
 
 
 def channel_for_request(request) -> str:
@@ -128,6 +155,10 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
         return "windows_download"
     if path.startswith("/api/mobile/v1/"):
         tail = path[len("/api/mobile/v1"):]
+        if tail == "/session":
+            return "mobile_session"
+        if tail == "/snapshot":
+            return "mobile_snapshot"
         if tail == "/workspace/interviews":
             return "interviews"
         if tail == "/workspace/resume":

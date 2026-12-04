@@ -115,6 +115,7 @@ internal sealed partial class DesktopIntegration
     internal void RefreshPortable(bool centerCurrentTime = false)
     {
         if (portableContent == null) return;
+        long renderStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         var today = CalendarProjection.Now.Date;
         bool signedIn = shell.Repository.Current != null;
         var workStart = schedule.WorkTime(false);
@@ -192,6 +193,8 @@ internal sealed partial class DesktopIntegration
             portableContent.Children.Add(page);
         }
         SchedulePortableContrast();
+        WindowsDiagnostics.Record("windows_portable", "portable_render",
+            System.Diagnostics.Stopwatch.GetElapsedTime(renderStarted).TotalMilliseconds, api: shell.Repository.Api);
     }
 
     void ClearPortableTimelineGuides()

@@ -46,6 +46,21 @@ public sealed partial class MainWindow : Window
     readonly SettingsPage settings;
     readonly DesktopIntegration desktop;
     readonly NativeWindowPlacement windowPlacement;
+    WindowsSample? pendingStartup;
+    internal void RecordStartup(double duration)
+    {
+        WindowsDiagnostics.Record("windows_startup", "startup_render", duration);
+        pendingStartup = new("windows_startup", "startup_render", Math.Clamp(duration, 0, 120000), 200);
+        SendStartupTiming();
+    }
+
+    void SendStartupTiming()
+    {
+        if (pendingStartup is not { } sample || Repository.Api is not { Session: not null } api)
+            return;
+        api.EnqueueTelemetry(sample);
+        pendingStartup = null;
+    }
     internal UpdateCoordinator Updates { get; }
 
     public MainWindow()
@@ -77,7 +92,7 @@ public sealed partial class MainWindow : Window
         experiences = new ExperienceWorkspace(this, timePicker);
         interviews = new InterviewWorkspace(this, schedule, experiences);
         desktop = new DesktopIntegration(this, schedule);
-        Updates = new UpdateCoordinator(action => { Dispatcher.InvokeAsync(action); });
+        Updates = new UpdateCoordinator(action => { Dispatcher.InvokeAsync(action); }, sessionApi: () => Repository.Api);
         settings = new SettingsPage(this, profile, desktop, Updates);
 
         var shell = new Grid();
@@ -286,7 +301,8 @@ public sealed partial class MainWindow : Window
         var api = Repository.Api;
         string node = route switch
         {
-            PageRoute.Calendar or PageRoute.Today => "calendar",
+            PageRoute.Calendar or PageRoute.CalendarDay or PageRoute.Today => "calendar",
+            PageRoute.Account => "login",
             PageRoute.ScheduleEditor => "schedule_new",
             PageRoute.Plaza => "plaza",
             PageRoute.Experiences => "experiences",
@@ -300,7 +316,8 @@ public sealed partial class MainWindow : Window
         };
         Dispatcher.InvokeAsync(() =>
         {
-            if (api == Repository.Api) api?.RecordPage(node, timer.Elapsed.TotalMilliseconds);
+            if (api == Repository.Api && ReferenceEquals(Viewport.Content, content))
+                WindowsDiagnostics.Record(node, "cache_render", timer.Elapsed.TotalMilliseconds, api: api);
         }, DispatcherPriority.Loaded);
     }
 
@@ -313,21 +330,32 @@ public sealed partial class MainWindow : Window
         if (PreparingUpdate || FormDirty || Route != PageRoute.Settings)
             throw new UpdatePreparationException("请保存正在编辑的内容，再回到设置与版本重启。");
 
+        var preparation = WindowsDiagnostics.Measure("windows_update", "update_prepare", Repository.Api);
         PreparingUpdate = true;
         IsEnabled = false;
         try
         {
-            using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
-            await experiences.FlushDraftsForUpdateAsync(deadline.Token);
-            await Repository.FlushForUpdateAsync(deadline.Token);
-            if (!desktop.SavePreferences())
-                throw new UpdatePreparationException("桌面设置尚未保存，请检查磁盘后重试。");
+            try
+            {
+                using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+                await experiences.FlushDraftsForUpdateAsync(deadline.Token);
+                await Repository.FlushForUpdateAsync(deadline.Token);
+                if (!desktop.SavePreferences())
+                    throw new UpdatePreparationException("桌面设置尚未保存，请检查磁盘后重试。");
+                preparation.Complete();
+            }
+            catch (OperationCanceledException error)
+            {
+                preparation.Fail(error);
+                throw new UpdatePreparationException("本机数据仍在保存，请稍后重试。");
+            }
+            catch (Exception error)
+            {
+                preparation.Fail(error);
+                throw;
+            }
             apply();
             desktop.ExitForUpdate();
-        }
-        catch (OperationCanceledException)
-        {
-            throw new UpdatePreparationException("本机数据仍在保存，请稍后重试。");
         }
         finally
         {
@@ -346,6 +374,7 @@ public sealed partial class MainWindow : Window
         try { await work(); }
         catch (Exception error) when (WorkspaceRepository.Expected(error))
         {
+            WindowsDiagnostics.Record("windows_startup", "app_error", 0, WindowsDiagnostics.FailureStatus(error), error: error);
             Status.Text = WorkspaceRepository.Explain(error);
         }
     }
@@ -358,6 +387,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        SendStartupTiming();
         bool isAdmin = Repository.Online && Repository.Api?.Session?.IsAdmin == true;
         adminNav.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
         if (Route == PageRoute.Admin && !isAdmin)

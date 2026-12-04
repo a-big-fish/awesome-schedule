@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -20,20 +21,77 @@ public sealed class ApiFailure : Exception
 public sealed partial class NativeApi : IDisposable
 {
     readonly CookieContainer cookies = new();
-    readonly System.Collections.Concurrent.ConcurrentQueue<object> timings=new();
-    readonly Timer flushTimer;
-    int flushing;
-    internal static string Node(string path,string method="GET")
+    internal static string? Node(string path, string method = "GET")
     {
-        path=path.Split('?')[0].TrimEnd('/');
-        if(path.Contains("/workspace/resume"))return path.EndsWith("/document")?"resume_file":method=="GET"?"resume_state":"resume_upload";
-        if(path.Contains("/workspace/interviews"))return "interviews";
-        if(path.Contains("/plaza/"))return "plaza_detail";if(path.EndsWith("/plaza"))return "plaza";
-        if(path.Contains("/experiences/")){if(path.EndsWith("/draft"))return "draft";if(path.EndsWith("/parse")||path.EndsWith("/parse-file"))return "parse";if(path.EndsWith("/document")||path.EndsWith("/export.pdf"))return "pdf";if(path.EndsWith("/export.md"))return "markdown";return "editor";}
-        return path.Contains("idea-sync")?"ideas":path.Contains("calendar-sync")?"event_write":path.Contains("/experiences")?"experiences":path.Contains("/plaza/")?"plaza_detail":path.Contains("/plaza")?"plaza":path.Contains("/ideas")?"ideas":path.Contains("/calendar")||path.Contains("/todos")?"calendar":path.Contains("/profile")?"profile":path.Contains("/parse")?"event_parse":path.Contains("/events")?"event_write":"mobile";
+        // HttpClient resolves relative requests in place before the decode phase.
+        if (Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http")
+            path = uri.PathAndQuery;
+        var parts = path.Split('?', 2);
+        path = parts[0].Trim('/');
+        if (path.StartsWith("my-schedule/admin", StringComparison.Ordinal)) return null;
+        if (path.StartsWith("my-schedule/note-images/", StringComparison.Ordinal)) return "note_image";
+        if (path.StartsWith("api/mobile/v1/", StringComparison.Ordinal))
+        {
+            var resource = path["api/mobile/v1/".Length..];
+            if (resource == "session") return "mobile_session";
+            if (resource == "snapshot") return "mobile_snapshot";
+            if (resource == "workspace/interviews") return "interviews";
+            if (resource == "workspace/resume/document") return "resume_file";
+            if (resource == "workspace/resume") return method == "GET" ? "resume_state" : "resume_upload";
+            if (resource == "profile") return "profile";
+            if (resource == "calendar" || resource.StartsWith("todos", StringComparison.Ordinal)) return "calendar";
+            if (resource == "plaza")
+            {
+                bool search = parts.Length == 2 && parts[1].Split('&').Any(field =>
+                    field.StartsWith("company=", StringComparison.Ordinal) && field.Length > "company=".Length);
+                return search ? "plaza_search" : "plaza";
+            }
+            if (resource.StartsWith("plaza/", StringComparison.Ordinal)) return "plaza_detail";
+            if (resource == "events/parse") return "event_parse";
+            if (resource == "events/interpret") return "event_interpret";
+            if (resource.StartsWith("events", StringComparison.Ordinal)) return method == "GET" ? "calendar" : "event_write";
+        }
+        if (path.Contains("/workspace/experiences/", StringComparison.Ordinal) || path.Contains("/experiences/", StringComparison.Ordinal))
+            return path[(path.LastIndexOf('/') + 1)..] switch
+            {
+                "draft" => "draft", "parse" or "parse-file" => "parse",
+                "document" or "export.pdf" => "pdf", "export.md" => "markdown",
+                _ => method == "GET" ? "editor" : "experience_write"
+            };
+        if (path.Contains("idea-sync", StringComparison.Ordinal) || path.Contains("/ideas", StringComparison.Ordinal)) return "ideas";
+        if (path.Contains("calendar-sync", StringComparison.Ordinal)) return "event_write";
+        if (path.EndsWith("/experiences", StringComparison.Ordinal)) return method == "GET" ? "experiences" : "experience_write";
+        return path switch { "auth/login" => "login", "auth/logout" => "logout", _ => "mobile" };
     }
-    public void RecordPage(string node,double duration){if(Session!=null&&timings.Count<100)timings.Enqueue(new{node,metric="cache_render",duration=Math.Clamp(duration,0,120000),status=200});}
-    async Task FlushAsync(){if(Session==null||Interlocked.Exchange(ref flushing,1)!=0)return;try{var batch=new List<object>();while(batch.Count<20&&timings.TryDequeue(out var sample))batch.Add(sample);if(batch.Count==0)return;using var req=new HttpRequestMessage(HttpMethod.Post,"my-schedule/telemetry"){Content=new FormUrlEncodedContent(new Dictionary<string,string>{{"payload",JsonSerializer.Serialize(new{samples=batch},Wire.Json)}})};req.Headers.Add("X-CSRF-Token",Session.CsrfToken);using var response=await http.SendAsync(req);}catch(Exception e)when(e is HttpRequestException or OperationCanceledException or ObjectDisposedException){}finally{Interlocked.Exchange(ref flushing,0);}}
+
+    public void RecordPage(string node, double duration) =>
+        WindowsDiagnostics.Record(node, "cache_render", duration, api: this);
+
+    const string TraceHeader = "X-Awesome-Trace-ID";
+
+    static string BeginTrace(HttpRequestMessage request)
+    {
+        string traceId = Guid.NewGuid().ToString("N");
+        request.Headers.Add(TraceHeader, traceId);
+        return traceId;
+    }
+
+    static string? TraceId(HttpRequestMessage request) =>
+        request.Headers.TryGetValues(TraceHeader, out var values) ? values.FirstOrDefault() : null;
+
+    async Task<HttpResponseMessage> SendMeasuredAsync(HttpRequestMessage request, CancellationToken cancellation = default)
+    {
+        string? node = Node(request.RequestUri?.ToString() ?? "", request.Method.Method);
+        if (node == null) return await http.SendAsync(request, cancellation).ConfigureAwait(false);
+        var measure = WindowsDiagnostics.Measure(node, "request", this, BeginTrace(request));
+        try
+        {
+            var response = await http.SendAsync(request, cancellation).ConfigureAwait(false);
+            measure.Complete((int)response.StatusCode);
+            return response;
+        }
+        catch (Exception error) { measure.Fail(error); throw; }
+    }
 
     readonly HttpClient http;
     public Uri Server { get; }
@@ -46,27 +104,43 @@ public sealed partial class NativeApi : IDisposable
         Server = uri;
         http = new HttpClient(transport ?? new HttpClientHandler { CookieContainer = cookies, AllowAutoRedirect = false }) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(180) };
         http.DefaultRequestHeaders.Add("X-Awesome-Client","windows");
-        flushTimer=new Timer(_=>{_ = FlushAsync();},null,TimeSpan.FromMinutes(1),TimeSpan.FromMinutes(1));
+        flushTimer=new Timer(_=>{_ = FlushTelemetryAsync();},null,TimeSpan.FromMinutes(1),TimeSpan.FromMinutes(1));
     }
     public string? SessionCookie => cookies.GetCookies(Server)["schedule_session"]?.Value;
     public void RestoreCookie(string value) => cookies.Add(Server, new Cookie("schedule_session", value, "/") { Secure = Server.Scheme == "https", HttpOnly = true });
     public async Task LoginAsync(string identifier, string password, CancellationToken cancellation = default)
     {
-        using var page = await http.GetAsync("auth/login", cancellation);
-        if (page.StatusCode != HttpStatusCode.OK && page.StatusCode != HttpStatusCode.SeeOther) throw Failure((int)page.StatusCode);
-        var csrf = cookies.GetCookies(Server)["schedule_guest_csrf"]?.Value;
-        if (csrf == null) throw new ApiFailure(403, "无法建立登录会话，请重试。");
-        using var response = await http.PostAsync("auth/login", new FormUrlEncodedContent(new Dictionary<string,string> {
-            ["identifier"] = identifier, ["password"] = password, ["csrf_token"] = csrf, ["next"] = "/my-schedule"
-        }), cancellation);
-        if (response.StatusCode != HttpStatusCode.SeeOther) throw Failure((int)response.StatusCode);
-        await ConnectAsync(cancellation);
+        var measure = WindowsDiagnostics.Measure("login", "login_flow", this);
+        try
+        {
+            using var loginPage = new HttpRequestMessage(HttpMethod.Get, "auth/login");
+            using var page = await SendMeasuredAsync(loginPage, cancellation);
+            if (page.StatusCode != HttpStatusCode.OK && page.StatusCode != HttpStatusCode.SeeOther) throw Failure((int)page.StatusCode);
+            var csrf = cookies.GetCookies(Server)["schedule_guest_csrf"]?.Value;
+            if (csrf == null) throw new ApiFailure(403, "无法建立登录会话，请重试。");
+            using var request = new HttpRequestMessage(HttpMethod.Post, "auth/login")
+            {
+                Content = new FormUrlEncodedContent(new Dictionary<string, string>
+                {
+                    ["identifier"] = identifier, ["password"] = password, ["csrf_token"] = csrf, ["next"] = "/my-schedule"
+                })
+            };
+            using var response = await SendMeasuredAsync(request, cancellation);
+            if (response.StatusCode != HttpStatusCode.SeeOther) throw Failure((int)response.StatusCode);
+            await ConnectAsync(cancellation);
+            measure.Complete();
+        }
+        catch (Exception error) { measure.Fail(error); throw; }
     }
     public async Task ConnectAsync(CancellationToken cancellation = default)
     {
         var session = await GetAsync<SessionInfo>("api/mobile/v1/session", cancellation);
         if (string.IsNullOrWhiteSpace(session.UserId) || string.IsNullOrWhiteSpace(session.CsrfToken)) throw new InvalidDataException("服务端会话格式无效。");
-        if (Session?.UserId != session.UserId) ClearNoteImages();
+        if (Session?.UserId != session.UserId)
+        {
+            ClearNoteImages();
+            ClearTelemetry();
+        }
         Session = session;
     }
     public async Task<Snapshot> SnapshotAsync(CancellationToken cancellation = default)
@@ -89,11 +163,7 @@ public sealed partial class NativeApi : IDisposable
     async Task<T> SendAsync<T>(HttpRequestMessage request, CancellationToken cancellation, int timeoutSeconds = 15)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);timeout.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));cancellation=timeout.Token;
-        var started=System.Diagnostics.Stopwatch.StartNew();
-        HttpResponseMessage received;
-        try{received=await http.SendAsync(request,cancellation);}catch{if(timings.Count<100)timings.Enqueue(new{node=Node(request.RequestUri?.ToString()??"",request.Method.Method),metric="request",duration=Math.Min(120000,started.Elapsed.TotalMilliseconds),status=0});throw;}
-        using var response=received;
-        if(!(request.RequestUri?.ToString()??"").Contains("/admin")&&timings.Count<100)timings.Enqueue(new{node=Node(request.RequestUri?.ToString()??"",request.Method.Method),metric="request",duration=Math.Min(120000,started.Elapsed.TotalMilliseconds),status=(int)response.StatusCode});
+        using var response = await SendMeasuredAsync(request, cancellation);
         if (!response.IsSuccessStatusCode)
         {
             if (response.StatusCode==HttpStatusCode.Conflict && response.Content.Headers.ContentType?.MediaType=="application/json")
@@ -111,21 +181,45 @@ public sealed partial class NativeApi : IDisposable
             }
             throw Failure((int)response.StatusCode);
         }
-        if (response.Content.Headers.ContentType?.MediaType != "application/json") throw new ApiFailure(401, "会话失效或服务未返回 JSON，请重新登录。");
-        var text = await response.Content.ReadAsStringAsync(cancellation);
-        return await Task.Run(()=>Wire.Read<T>(text),cancellation);
+        var node = Node(request.RequestUri?.ToString() ?? "", request.Method.Method);
+        var decode = node == null ? null : WindowsDiagnostics.Measure(node, "response_decode", this, TraceId(request));
+        try
+        {
+            if (response.Content.Headers.ContentType?.MediaType != "application/json")
+                throw new ApiFailure(401, "会话失效或服务未返回 JSON，请重新登录。");
+            var text = await response.Content.ReadAsStringAsync(cancellation);
+            var result = await Task.Run(() => Wire.Read<T>(text), cancellation);
+            decode?.Complete();
+            return result;
+        }
+        catch (Exception error) { decode?.Fail(error); throw; }
     }
+
     public async Task LogoutAsync()
     {
-        if (Session != null) { using var response = await http.PostAsync("auth/logout", new FormUrlEncodedContent(new Dictionary<string,string> { ["csrf_token"] = Session.CsrfToken })); }
+        if (Session != null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "auth/logout")
+            {
+                Content = new FormUrlEncodedContent(new Dictionary<string,string> { ["csrf_token"] = Session.CsrfToken })
+            };
+            using var response = await SendMeasuredAsync(request);
+        }
         Session = null;
+        ClearTelemetry();
         ClearNoteImages();
     }
+
     public async Task<byte[]> DownloadAsync(string path, string expectedType)
     {
-        using var response = await http.GetAsync(path);
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        using var response = await SendMeasuredAsync(request);
         if (!response.IsSuccessStatusCode) throw Failure((int)response.StatusCode);
-        if (response.Content.Headers.ContentType?.MediaType != expectedType) throw new ApiFailure(401,"下载内容无效或登录已过期。");
+        if (response.Content.Headers.ContentType?.MediaType != expectedType)
+        {
+            WindowsDiagnostics.Record(Node(path) ?? "mobile", "response_decode", 0, 401, this, traceId: TraceId(request));
+            throw new ApiFailure(401, "下载内容无效或登录已过期。");
+        }
         return await response.Content.ReadAsByteArrayAsync();
     }
     public async Task DeleteEventAsync(string id) => await DeleteAsync("api/mobile/v1/events/"+Uri.EscapeDataString(id));
@@ -133,7 +227,7 @@ public sealed partial class NativeApi : IDisposable
     {
         using var request=new HttpRequestMessage(HttpMethod.Delete,path);
         request.Headers.Add("X-CSRF-Token",Session?.CsrfToken??throw new ApiFailure(401,"请先登录。"));
-        using var response=await http.SendAsync(request);
+        using var response=await SendMeasuredAsync(request);
         if(response.StatusCode!=HttpStatusCode.NoContent)throw Failure((int)response.StatusCode);
     }
     static ApiFailure Failure(int status) => new(status, status switch {
@@ -145,6 +239,7 @@ public sealed partial class NativeApi : IDisposable
     {
         disposed = true;
         ClearNoteImages();
+        ClearTelemetry();
         flushTimer.Dispose();
         http.Dispose();
     }

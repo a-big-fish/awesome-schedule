@@ -33,6 +33,7 @@ internal sealed partial class SchedulePages
 
     internal void ShowEventDetail(EventData item, Window? fallbackOwner = null)
     {
+        var opening = WindowsDiagnostics.Measure("event", "dialog_render", Repository.Api);
         var owner = fallbackOwner ?? (Owner.IsVisible ? Owner : null);
         var dialog = ScheduleDialog("日程详情", owner, 1060, 700, 640, 420);
         var summary = new StackPanel();
@@ -133,8 +134,10 @@ internal sealed partial class SchedulePages
         void Edit(EventData target)
         {
             if (Repository.Current == null) return;
+            var openingEditor = WindowsDiagnostics.Measure("schedule_new", "dialog_render", Repository.Api);
             var editor = ScheduleDialog("编辑日程", dialog, 1140, 760, 640, 450);
             ShowEditorForm(target, null, target.Type, editor);
+            RecordDialogRender(editor, openingEditor);
             if (editor.ShowDialog() == true) dialog.Close();
         }
 
@@ -198,7 +201,18 @@ internal sealed partial class SchedulePages
             dialog.Close();
         };
         dialog.Content = new ScheduleDialogLayout(DetailCard(summary), DetailCard(edits));
+        RecordDialogRender(dialog, opening);
         dialog.ShowDialog();
+    }
+
+    static void RecordDialogRender(Window dialog, WindowsMeasurement measure)
+    {
+        dialog.ContentRendered += FirstFrame;
+        void FirstFrame(object? sender, EventArgs args)
+        {
+            dialog.ContentRendered -= FirstFrame;
+            measure.Complete();
+        }
     }
 
     void ShowFullNote(Window owner, string text)

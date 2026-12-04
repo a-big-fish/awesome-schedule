@@ -52,12 +52,21 @@ public sealed partial class WorkspaceRepository : IDisposable
         try {
             identity = await cache.ReadConnectionAsync(); if(identity == null) return;
             Api = apiFactory(identity.Server); Api.RestoreCookie(identity.Cookie);
-            try { Current = await cache.ReadSnapshotAsync(Api.Server.AbsoluteUri, identity.UserId); }
-            catch(Exception error) when(Expected(error)) { Current = null; Message = "本机快照不可用，正在重新读取；仍可退出并清理账号。"; }
+            var read = WindowsDiagnostics.Measure("windows_cache", "local_read", Api);
+            try
+            {
+                Current = await cache.ReadSnapshotAsync(Api.Server.AbsoluteUri, identity.UserId);
+                read.Complete();
+            }
+            catch(Exception error) when(Expected(error)) { read.Fail(error); Current = null; Message = "本机快照不可用，正在重新读取；仍可退出并清理账号。"; }
             await LoadOutboxAsync(identity);
             if(Current != null) Message = $"已显示本机缓存，更新于 {Current.ServerTime:MM-dd HH:mm}。";
         }
-        catch(Exception error) when(Expected(error)) { Message = Explain(error); }
+        catch(Exception error) when(Expected(error))
+        {
+            WindowsDiagnostics.Record("windows_cache", "local_read", 0, WindowsDiagnostics.FailureStatus(error), error: error);
+            Message = Explain(error);
+        }
         finally { Busy=false; syncGate.Release(); Changed?.Invoke(); }
         if(Current!=null && DateTimeOffset.UtcNow-Current.ServerTime<TimeSpan.FromHours(18))
             await ValidateSessionAsync();
@@ -67,8 +76,13 @@ public sealed partial class WorkspaceRepository : IDisposable
     async Task LoadOutboxAsync(SavedConnection saved)
     {
         outboxUnavailable=false;
-        try { outbox = await cache.ReadOutboxAsync(saved.Server, saved.UserId) ?? new SyncOutbox { UserId = saved.UserId }; }
-        catch(Exception error) when(Expected(error)) { outboxUnavailable=true;outbox = new SyncOutbox { UserId = saved.UserId };Message="本机同步队列无法读取，已保留原文件；暂停新增离线更改。"; }
+        var read = WindowsDiagnostics.Measure("windows_outbox", "local_read", Api);
+        try
+        {
+            outbox = await cache.ReadOutboxAsync(saved.Server, saved.UserId) ?? new SyncOutbox { UserId = saved.UserId };
+            read.Complete();
+        }
+        catch(Exception error) when(Expected(error)) { read.Fail(error); outboxUnavailable=true;outbox = new SyncOutbox { UserId = saved.UserId };Message="本机同步队列无法读取，已保留原文件；暂停新增离线更改。"; }
         foreach(var item in outbox.Items.Where(item=>item.State==SyncStates.Sending))item.State=SyncStates.Pending;
         confirmedIdeas = outbox.ConfirmedIdeas?.ToList() ?? Current?.Ideas.ToList() ?? new();
         confirmedEvents = outbox.ConfirmedEvents?.ToList() ?? Current?.Events.ToList() ?? new();
@@ -214,14 +228,17 @@ public sealed partial class WorkspaceRepository : IDisposable
     async Task PersistAfterAsync(Task previous, Snapshot value, SavedConnection? saved, string server, int version)
     {
         await previous;
+        var write = WindowsDiagnostics.Measure("windows_cache", "local_write", version == epoch ? Api : null);
         try
         {
             await cache.SaveSnapshotAsync(server, value);
             if (saved != null) await cache.SaveConnectionAsync(saved);
             if (version == epoch) cachePersistenceFailed = false;
+            write.Complete();
         }
         catch (Exception error) when (Expected(error))
         {
+            write.Fail(error);
             if (version == epoch)
             {
                 cachePersistenceFailed = true;
@@ -233,8 +250,9 @@ public sealed partial class WorkspaceRepository : IDisposable
     async Task PersistOutboxAfterAsync(Task previous, SyncOutbox value, SavedConnection saved, string server, int version)
     {
         await previous;
-        try { await cache.SaveOutboxAsync(server,value.UserId,value);if(version==epoch)queuePersistenceError=null; }
-        catch(Exception error) when(Expected(error)) { if(version == epoch) { queuePersistenceError=error;Message="待同步修改尚未写入磁盘，仅保留在内存；请勿退出。"; Changed?.Invoke(); } }
+        var write = WindowsDiagnostics.Measure("windows_outbox", "local_write", version == epoch ? Api : null);
+        try { await cache.SaveOutboxAsync(server,value.UserId,value);if(version==epoch)queuePersistenceError=null; write.Complete(); }
+        catch(Exception error) when(Expected(error)) { write.Fail(error); if(version == epoch) { queuePersistenceError=error;Message="待同步修改尚未写入磁盘，仅保留在内存；请勿退出。"; Changed?.Invoke(); } }
     }
     public Task FlushCacheAsync() => persistTail;
 
@@ -263,6 +281,8 @@ public sealed partial class WorkspaceRepository : IDisposable
     async Task RefreshAsync(bool full, bool background = false)
     {
         if(Api == null || !await syncGate.WaitAsync(0)) return;
+        var sync = WindowsDiagnostics.Measure("windows_sync",
+            background ? "sync_background" : full ? "sync_manual" : "sync_calendar", Api);
         Busy=true; BackgroundRefresh=background;
         try {
             Changed?.Invoke();
@@ -281,8 +301,9 @@ public sealed partial class WorkspaceRepository : IDisposable
             confirmedIdeas = Current.Ideas.ToList(); confirmedEvents = Current.Events.ToList(); RebuildProjection();
             Online=true; RequiresSignIn=false; Message=$"已同步 · {CalendarProjection.Now:HH:mm} · {Current.Events.Count} 条日程 / {Current.Experiences.Count} 份面经"+
                 (outbox.Items.Count > 0 ? $" · {outbox.Items.Count} 项待同步" : ""); QueuePersist();
+            sync.Complete();
         }
-        catch(Exception error) when(Expected(error)) { OnConnectionFailure(error); }
+        catch(Exception error) when(Expected(error)) { sync.Fail(error); OnConnectionFailure(error); }
         finally
         {
             Busy=false; syncGate.Release();
@@ -464,24 +485,30 @@ public sealed partial class WorkspaceRepository : IDisposable
     {
         if(!await syncGate.WaitAsync(0)) return;
         var anySuccess = false;
+        WindowsMeasurement? flush = null;
+        Exception? flushError = null;
         try {
             if(Api == null || Current == null || outbox.Items.Count == 0 || RequiresSignIn) return;
-            await FlushCacheAsync();if(queuePersistenceError!=null){Message="本机队列尚未安全写盘，本次不发送，请检查磁盘后重试。";return;}
+            if (outbox.Items.Any(entry => entry.State == SyncStates.Pending &&
+                entry.NextAttempt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
+                flush = WindowsDiagnostics.Measure("windows_outbox", "sync_outbox", Api);
+            await FlushCacheAsync();if(queuePersistenceError!=null){flushError=queuePersistenceError;Message="本机队列尚未安全写盘，本次不发送，请检查磁盘后重试。";return;}
             if(Api.Session==null){await Api.ConnectAsync();if(Api.Session!.UserId!=Current.UserId)throw new ApiFailure(401,"会话账号已变化，请重新登录。");foreach(var pending in outbox.Items.Where(entry=>entry.State==SyncStates.Auth)){pending.State=SyncStates.Pending;pending.NextAttempt=0;}}
             SyncBusy = true; Changed?.Invoke();
             while(true) {
                 var item = outbox.Items.FirstOrDefault(entry => entry.State == SyncStates.Pending);
                 if(item == null || item.NextAttempt > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) break;
                 var source=ReadEventCommand(item)?.Event?.SourceIdeaId;
-                if(source!=null&&outbox.Items.Any(entry=>entry.Endpoint==SyncQueueRules.IdeaEndpoint&&entry.EntityId==source&&entry.State==SyncStates.Failed)){MarkSyncFailed(item,new ApiFailure(422,"请先修正来源事项，再重试排期。"));continue;}
+                if(source!=null&&outbox.Items.Any(entry=>entry.Endpoint==SyncQueueRules.IdeaEndpoint&&entry.EntityId==source&&entry.State==SyncStates.Failed)){var rejection=new ApiFailure(422,"请先修正来源事项，再重试排期。");flushError=rejection;MarkSyncFailed(item,rejection);continue;}
                 item.State = SyncStates.Sending; Changed?.Invoke();
                 JsonElement reply;
                 try {
                     reply = await Api.WriteAsync<JsonElement>(HttpMethod.Post, item.Endpoint + "/" + item.Id, item.Command);
                     anySuccess = true;
                 }
-                catch(ApiFailure failure) when(SyncQueueRules.IsPermanentRejection(failure.Status)) { MarkSyncFailed(item,failure); continue; }
+                catch(ApiFailure failure) when(SyncQueueRules.IsPermanentRejection(failure.Status)) { flushError=failure; MarkSyncFailed(item,failure); continue; }
                 catch(ApiFailure failure) {
+                    flushError = failure;
                     item.Attempts++;
                     if(failure.Status is 401 or 403) {
                         item.State = SyncStates.Auth; item.Error = failure.Message; Online = false; RequiresSignIn = true;
@@ -493,23 +520,33 @@ public sealed partial class WorkspaceRepository : IDisposable
                     break;
                 }
                 catch(Exception error) when(error is HttpRequestException or OperationCanceledException) {
+                    flushError = error;
                     RetrySyncLater(item,Explain(error)); Online = false;
                     Message = "网络不可用，本机修改仍在队列中，恢复后自动重试。";
                     break;
                 }
-                catch(Exception error) when(Expected(error)) { RetrySyncLater(item,Explain(error)); break; }
-                AcknowledgeSync(item,reply);
+                catch(Exception error) when(Expected(error)) { flushError=error; RetrySyncLater(item,Explain(error)); break; }
+                if (!AcknowledgeSync(item, reply))
+                    flushError ??= new InvalidDataException("Invalid sync receipt.");
             }
             if(anySuccess && !RequiresSignIn) { Online = true; Message = outbox.Items.Count == 0 ? "本机修改已全部同步。" : $"已同步 · 仍有 {outbox.Items.Count} 项待处理"; }
         }
         catch (Exception error) when (Expected(error))
         {
+            flushError = error;
             if (error is ApiFailure { Status: 401 or 403 }) OnConnectionFailure(error);
             else Message = Explain(error);
         }
         // SyncNowAsync is also fire-and-forget from a save, so it must never surface an exception.
-        catch(Exception) { Message = "同步时出现异常，本机修改已保留；请稍后重试。"; }
-        finally { SyncBusy = false; syncGate.Release(); Changed?.Invoke(); }
+        catch(Exception error) { flushError=error; Message = "同步时出现异常，本机修改已保留；请稍后重试。"; }
+        finally
+        {
+            if (flushError == null) flush?.Complete();
+            else if (flush != null) flush.Fail(flushError);
+            else WindowsDiagnostics.Record("windows_outbox", "sync_outbox", 0,
+                WindowsDiagnostics.FailureStatus(flushError), error: flushError);
+            SyncBusy = false; syncGate.Release(); Changed?.Invoke();
+        }
     }
     void RetrySyncLater(SyncQueueItem item,string reason)
     {
@@ -533,7 +570,7 @@ public sealed partial class WorkspaceRepository : IDisposable
         Message = $"有 {FailedSyncCount} 项修改被服务器拒绝，可在日历或新点子页重试、确认重叠或放弃。";
         RebuildProjection(); QueuePersist();
     }
-    void AcknowledgeSync(SyncQueueItem item,JsonElement reply)
+    bool AcknowledgeSync(SyncQueueItem item,JsonElement reply)
     {
         string? operation = null, owner = null;
         JsonElement payload = default;
@@ -544,10 +581,11 @@ public sealed partial class WorkspaceRepository : IDisposable
             if(reply.TryGetProperty(isEvent ? "event" : "idea",out var body) && body.ValueKind == JsonValueKind.Object) payload = body;
         }
         // Anything short of a matching receipt is inconclusive: keep the id and retry.
-        if(operation != item.Id || owner != Current?.UserId || !HasValidReceiptBody(item,reply,payload)) { RetrySyncLater(item,"服务端回执不完整，稍后重试。"); return; }
+        if(operation != item.Id || owner != Current?.UserId || !HasValidReceiptBody(item,reply,payload)) { RetrySyncLater(item,"服务端回执不完整，稍后重试。"); return false; }
         outbox.Items.Remove(item);
         if(isEvent) ApplyEventAck(item,reply,payload); else ApplyIdeaAck(payload);
         RebuildProjection(); QueuePersist();
+        return true;
     }
     void ApplyIdeaAck(JsonElement payload)
     {

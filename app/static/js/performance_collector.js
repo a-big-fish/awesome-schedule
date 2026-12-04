@@ -7,7 +7,7 @@
   const nodes = new Set(['calendar', 'schedule_new', 'event', 'event_write', 'event_parse', 'plaza',
     'plaza_detail', 'experiences', 'ideas', 'home', 'account',
     'editor', 'draft', 'experience_write', 'parse', 'pdf', 'markdown', 'export', 'interviews',
-    'interview_detail', 'profile', 'login', 'register', 'logout', 'mobile', 'resume_state', 'resume_file',
+    'interview_detail', 'profile', 'login', 'register', 'logout', 'mobile', 'mobile_session', 'mobile_snapshot', 'resume_state', 'resume_file',
     'resume_upload', 'reference_titles', 'note_image', 'plaza_search',
     'resume_assistant', 'resume_models', 'resume_reviews', 'speech', 'event_interpret', 'voice_interpret', 'windows_download', 'windows_update']);
   const nodeFor = (value, method = 'GET') => {
@@ -26,6 +26,8 @@
       if (path === '/api/mobile/v1/speech/transcribe') return 'speech';
       if (path === '/api/mobile/v1/plaza') return ['q', 'company'].some(key => url.searchParams.get(key)?.trim()) ? 'plaza_search' : 'plaza';
       if (path === '/api/mobile/v1/events/interpret') return 'event_interpret';
+      if (path === '/api/mobile/v1/session') return 'mobile_session';
+      if (path === '/api/mobile/v1/snapshot') return 'mobile_snapshot';
       if (path.startsWith('/api/mobile/v1/')) return 'mobile';
       if (path.startsWith('/resumes/') && (/\/images\//.test(path) || /\/(pdf|download)$/.test(path))) return 'resume_file';
       if (!path.startsWith('/my-schedule')) return null;

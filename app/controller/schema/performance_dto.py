@@ -9,13 +9,15 @@ class PerformanceSample(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     node: str
     metric: str
-    duration: float = Field(ge=0, le=120000)
+    duration: float = Field(ge=0, le=600000)
     status: int = Field(default=200, ge=0, le=599)
     correction_mask: int | None = Field(default=None, ge=0, le=7)
     trace_id: str | None = Field(default=None, pattern=TRACE_ID_PATTERN)
 
     @model_validator(mode="after")
     def validate_correction(self):
+        if self.duration > 120000 and (self.node, self.metric) != ("windows_update", "update_download"):
+            raise ValueError("性能样本超过允许的时长")
         if self.metric == DRAFT_CORRECTION:
             if (self.correction_mask is None or self.duration != 0 or self.status != 200
                     or self.node not in {"voice_interpret", "event_interpret"}):

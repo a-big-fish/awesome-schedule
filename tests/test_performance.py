@@ -142,13 +142,13 @@ def test_nodes_never_retain_resource_ids_or_query_parameters(path, method, node)
     assert node_for_path(path, method) == node
 
 
-def test_client_collector_reports_exactly_the_server_node_catalog():
+def test_web_collector_matches_the_web_node_catalog():
     import re
     from pathlib import Path
-    from app.core.performance import NODE_LABELS
+    from app.core.performance import NATIVE_ONLY_NODES, NODE_LABELS
     source = Path(__file__).resolve().parents[1] / "app/static/js/performance_collector.js"
     block = source.read_text(encoding="utf-8").split("const nodes = new Set([", 1)[1].split("]);", 1)[0]
-    assert set(re.findall(r"'([a-z_]+)'", block)) == set(NODE_LABELS)
+    assert set(re.findall(r"'([a-z_]+)'", block)) == set(NODE_LABELS) - NATIVE_ONLY_NODES
 
 
 def test_database_phases_include_failed_queries_without_retaining_sql(monkeypatch):
@@ -405,3 +405,40 @@ def test_parse_and_export_phases_keep_only_numeric_timings():
         request_timings.reset(token)
     assert set(timings.values) == {"parse_text", "markdown_render"}
     assert "private" not in repr(timings.values)
+
+
+def test_windows_percentiles_and_request_trace_join(tmp_path):
+    app, users, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="win-trace@example.test", password_hash=hash_password("test-pass"),
+                    email_verified=True)
+    users.create_user(user)
+    trace_id = "ec" * 16
+    headers = {"X-Awesome-Client": "windows", "X-Awesome-Trace-ID": trace_id}
+    durations = [*range(1, 20), 75]
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "test-pass")
+        assert client.get("/api/mobile/v1/calendar", headers=headers).status_code == 200
+
+        # A trace reused by another channel must not mix stages into the Windows chain.
+        assert client.get("/api/mobile/v1/calendar", headers=headers | {"X-Awesome-Client": "android"}).status_code == 200
+        samples = [{"node": "calendar", "metric": "response_decode", "duration": duration,
+                    "status": 0 if duration == 75 else 200, "trace_id": trace_id}
+                   for duration in durations]
+        for channel in ("windows", "web"):
+            response = client.post("/my-schedule/telemetry", headers={"X-Awesome-Client": channel},
+                                   data={"csrf_token": csrf, "payload": json.dumps({"samples": samples})})
+            assert response.status_code == 204
+
+    dashboard = app.state.performance.dashboard(channel="windows")
+    group = next(row for row in dashboard["groups"] if row["metric"] == "response_decode")
+    assert (group["count"], group["p95"], group["p99"], group["errors"]) == (20, 19, 75, 1)
+    trace, = dashboard["recent_traces"]
+    assert trace["id"] == trace_id and trace["channel"] == "windows"
+    assert sum(step["source"] == "server" and step["metric_key"] == "request"
+               for step in trace["steps"]) == 1
+    assert sum(step["source"] == "browser" and step["metric_key"] == "response_decode"
+               for step in trace["steps"]) == 20
+    assert not app.state.performance.dashboard(channel="web")["recent_traces"]
+    android_trace, = app.state.performance.dashboard(channel="android")["recent_traces"]
+    assert android_trace["channel"] == "android"
+    assert all(step["source"] == "server" for step in android_trace["steps"])
