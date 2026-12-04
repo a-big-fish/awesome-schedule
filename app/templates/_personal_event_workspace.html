@@ -15,7 +15,7 @@
   <form id="personal-event-form" action="{{ '/my-schedule/events/' ~ event.id ~ '/edit' if editing else '/my-schedule/events' }}" method="post" class="personal-event-form personal-workspace-form">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
     {% if not editing %}<input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">{% endif %}
-    {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip">内容来自待安排事项，保存日程不会修改原 idea。<a href="/my-schedule/ideas">返回待安排</a></p>{% endif %}
+    {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip">保存日程后，原点子仍会保留。<a href="/my-schedule/ideas">返回新点子</a></p>{% endif %}
     {% if warnings %}<input type="hidden" name="confirm_overlap" value="true">{% endif %}
 
     <header class="personal-workspace-head">

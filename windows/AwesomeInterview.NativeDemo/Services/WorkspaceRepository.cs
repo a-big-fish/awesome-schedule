@@ -530,7 +530,7 @@ public sealed partial class WorkspaceRepository : IDisposable
         if(item.Endpoint==SyncQueueRules.IdeaEndpoint)foreach(var entry in outbox.Items.Where(entry=>entry.Endpoint==SyncQueueRules.EventEndpoint&&ReadEventCommand(entry)?.Event?.SourceIdeaId==item.EntityId)){
             entry.State=SyncStates.Failed;entry.Error="来源事项尚未被服务器接受，请先修正来源事项后重试排期。";entry.Status=422;
         }
-        Message = $"有 {FailedSyncCount} 项修改被服务器拒绝，可在日历或待安排页重试、确认重叠或放弃。";
+        Message = $"有 {FailedSyncCount} 项修改被服务器拒绝，可在日历或新点子页重试、确认重叠或放弃。";
         RebuildProjection(); QueuePersist();
     }
     void AcknowledgeSync(SyncQueueItem item,JsonElement reply)

@@ -18,7 +18,7 @@ internal sealed partial class SchedulePages
     internal void ShowAdd()=>Run(async()=>{if(Repository.Online){try{await accountProfile.LoadAsync();}catch(Exception e)when(WorkspaceRepository.Expected(e)){Status.Text=WorkspaceRepository.Explain(e);}}ShowEditor(null);});
     internal void ShowEditor(EventData? existing, IdeaData? source = null, string defaultType = "personal")
     {
-        Begin(PageRoute.ScheduleEditor,"添加日程",existing==null?"添加日程":"编辑日程",source==null?"时间、地点与参考资料，一次整理清楚":"由待安排事项创建；取消不会修改原事项");if(NeedAccount())return;
+        Begin(PageRoute.ScheduleEditor,"添加日程",existing==null?"添加日程":"编辑日程",source==null?"时间、地点与参考资料，一次整理清楚":"由点子创建，取消会保留原点子");if(NeedAccount())return;
         var fields=new StackPanel{MaxWidth=900,HorizontalAlignment=HorizontalAlignment.Stretch};
         var types=new[]{"personal","interview","meeting","exam","course","recruiting"};
         var type=new ComboBox{ItemsSource=types.Select(TypeLabel),SelectedIndex=Math.Max(0,Array.IndexOf(types,existing?.Type??defaultType)),Padding=new(10),Margin=new(0,8,0,18)};

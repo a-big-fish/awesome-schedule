@@ -83,8 +83,6 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right
         };
-        int pendingIdeas = Repository.Current?.Ideas.Count(item => item.Status == "pending" && item.ArrangedEventId == null) ?? 0;
-        commands.Children.Add(Button($"待安排 · {pendingIdeas}", () => Navigate(() => ShowIdeas())));
         commands.Children.Add(Button("刷新日历", () => Run(Repository.RefreshCalendarAsync)));
         if (calendarView == "day")
         {

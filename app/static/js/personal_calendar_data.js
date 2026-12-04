@@ -417,7 +417,7 @@
   document.addEventListener('submit',async event=>{
     const form=event.target;
     if(form.matches('form[action="/auth/logout"]')){
-      if((snapshot?.outbox?.length||window.awesomeInterviewIdeaData?.hasPending())&&!window.confirm('仍有未同步的日程、待安排修改或失败草稿。退出会清除本机数据，确认退出吗？')){event.preventDefault();event.stopImmediatePropagation();return}
+      if((snapshot?.outbox?.length||window.awesomeInterviewIdeaData?.hasPending())&&!window.confirm('仍有未同步的日程、点子修改或失败草稿。退出会清除本机数据，确认退出吗？')){event.preventDefault();event.stopImmediatePropagation();return}
       forget();return;
     }
     if(event.defaultPrevented||!handlesMutation(form)||form.closest('[data-event-dialog]'))return;

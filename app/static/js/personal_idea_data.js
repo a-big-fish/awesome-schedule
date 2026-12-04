@@ -112,14 +112,14 @@
     const abandoned = target.searchParams.get('abandoned') === 'true';
     const items = [...state.ideas].reverse().filter(item => item.status === (abandoned ? 'abandoned' : 'pending'));
     const host = doc.querySelector('[data-ideas-list]'); if (!host) return;
-    doc.querySelector('[data-ideas-count]').textContent = `${abandoned ? '已放弃' : '待安排事项'} · ${items.length}`;
+    doc.querySelector('[data-ideas-count]').textContent = `${abandoned ? '已放弃' : '我的点子'} · ${items.length}`;
     host.innerHTML = items.map(item => `<article class="card" style="margin-block:16px;padding:20px"><h3 style="overflow-wrap:anywhere">${esc(item.title)}</h3>` +
       (item.note ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(item.note)}</p>` : '') +
       '<ul>' + item.reference_links.filter(link => safeUrl(link.url)).map(link => `<li><a href="${safeUrl(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.title || link.url)}</a></li>`).join('') + '</ul>' +
       (abandoned ? '' : `<div class="settings-actions" style="flex-wrap:wrap">${state.scheduled?.[item.id]
         ? `<a class="btn secondary" href="/my-schedule/events/${esc(state.scheduled[item.id])}">已创建日程 · 查看</a>`
         : `<a class="btn" href="/my-schedule/ideas/${esc(item.id)}/arrange">正式安排时间</a>`}` +
-        `<a class="btn secondary" href="/my-schedule/ideas?edit=${esc(item.id)}">修改 idea</a>` +
+        `<a class="btn secondary" href="/my-schedule/ideas?edit=${esc(item.id)}">修改点子</a>` +
         `<form method="post" action="/my-schedule/ideas/${esc(item.id)}/abandon"><input type="hidden" name="csrf_token" value="${esc(csrf())}"><button class="btn secondary" type="submit">放弃</button></form></div>`) + '</article>').join('') || '<p class="muted-text">还没有此类事项。</p>';
   }
   function statusUI() {
@@ -190,7 +190,7 @@
       doc.querySelectorAll('[name=csrf_token]').forEach(input=>input.setAttribute('value',csrf()));
       return doc;
     }
-    const doc = workspace.localPage('local-ideas-template', '待安排 - Awesome Schedule', '/my-schedule');
+    const doc = workspace.localPage('local-ideas-template', '新点子 - Awesome Schedule', '/my-schedule');
     if (!doc) return null;
     lists(doc,target);
     const form = doc.querySelector('[data-idea-form]'), abandoned = target.searchParams.get('abandoned') === 'true';
@@ -200,7 +200,7 @@
       const item = draft ? {...draft.command, id, status:'pending'} : state.ideas.find(item => item.id === id);
       if (id && (!item || item.status !== 'pending')) throw Error('事项不存在或已放弃');
       if (item) {
-        doc.querySelector('[data-idea-form-heading]').textContent='修改 idea';
+        doc.querySelector('[data-idea-form-heading]').textContent='修改点子';
         const hidden=doc.createElement('input'); hidden.name='idea_id'; hidden.type='hidden'; hidden.value=item.id; hidden.setAttribute('value',item.id); form.append(hidden);
         const title=form.querySelector('[name=title]'); title.value=item.title; title.setAttribute('value',item.title);
         form.querySelector('[name=note]').textContent=item.note;
@@ -212,14 +212,14 @@
       }
     }
     doc.querySelectorAll('[name=csrf_token]').forEach(input => input.setAttribute('value',csrf()));
-    for (const link of doc.querySelectorAll('nav[aria-label="事项分类"] a')) {
+    for (const link of doc.querySelectorAll('nav[aria-label="点子分类"] a')) {
       const selected = link.getAttribute('href').includes('abandoned') === abandoned;
       link.classList.toggle('secondary',!selected); if (selected) link.setAttribute('aria-current','page'); else link.removeAttribute('aria-current');
     }
     void refresh(); return doc;
   }
   async function enqueue(command, id = crypto.randomUUID()) {
-    await ensure(); if (!state) throw Error('请联网加载一次待安排后再保存。');
+    await ensure(); if (!state) throw Error('请联网加载一次新点子后再保存。');
     if (command.action === 'create') command.idea_id = await queue.eventId(`idea-create:${scope}:${id}`);
     const failed = state.outbox.find(op => op.state === 'failed' && op.command.idea_id === command.idea_id && op.command.action === 'create');
     if (failed && command.action === 'edit') {id=failed.id; command.action='create';}
@@ -236,7 +236,7 @@
     const operations = latest?.outbox?.filter(op => op.command.idea_id === id) || [];
     const failed = operations.find(op => op.state === 'failed');
     if (failed) {
-      return {status: 422, body: {detail: `关联事项未能保存，请先处理待安排草稿。 ${failed.error || ''}`.trim()}};
+      return {status: 422, body: {detail: `关联点子未能保存，请先处理点子草稿。 ${failed.error || ''}`.trim()}};
     }
     if (operations.some(op => op.state === 'auth')) return {status: 401};
     if (operations.length) return {status: 0, waiting: '等待关联事项同步，日程已保存在本机。'};

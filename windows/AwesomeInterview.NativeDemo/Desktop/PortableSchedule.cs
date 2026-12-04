@@ -479,7 +479,7 @@ internal sealed partial class DesktopIntegration
 
     Border PortableDayEmptyState(int completeCount) => PortableEmptyState(
         completeCount > 0 ? "今日任务已全部完成，真棒！" : "今天没有安排，留点时间给自己。",
-        "来点 Idea？", () => shell.Navigate(() =>
+        IdeaBubble.Label, () => shell.Navigate(() =>
         {
             shell.RestoreMain();
             schedule.ShowIdeas();

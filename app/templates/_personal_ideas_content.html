@@ -1,12 +1,12 @@
 <section class="card personal-form-page">
-  <h1 class="section-title">待安排</h1>
-  <p class="section-description">先记下想做的事，时间以后再安排。</p>
-  <nav class="settings-actions" aria-label="事项分类">
-    <a class="btn {{ 'secondary' if abandoned else '' }}" href="/my-schedule/ideas" {% if not abandoned %}aria-current="page"{% endif %}>待安排</a>
+  <h1 class="section-title">新点子</h1>
+  <p class="section-description">随手记下还没定时间、地点或下一步的想法，有空再安排。</p>
+  <nav class="settings-actions" aria-label="点子分类">
+    <a class="btn {{ 'secondary' if abandoned else '' }}" href="/my-schedule/ideas" {% if not abandoned %}aria-current="page"{% endif %}>我的点子</a>
     <a class="btn {{ '' if abandoned else 'secondary' }}" href="/my-schedule/ideas?abandoned=true" {% if abandoned %}aria-current="page"{% endif %}>已放弃</a>
   </nav>
   {% if not abandoned %}
-  <h2 data-idea-form-heading>{{ '修改 idea' if selected else '记录新 idea' }}</h2>
+  <h2 data-idea-form-heading>{{ '修改点子' if selected else '记录新点子' }}</h2>
   {% if error %}<p class="parse-tip error" role="alert">{{ error }}</p>{% endif %}
   <form class="personal-event-form" data-idea-form action="/my-schedule/ideas" method="post">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
@@ -14,10 +14,10 @@
     <label>想做什么<input class="input" name="title" required maxlength="200" placeholder="先记下来，时间以后再安排……" value="{{ values.title if values else '' }}"></label>
     <label>备注<textarea class="textarea" name="note" maxlength="20000" rows="3">{{ values.note if values else '' }}</textarea></label>
     {% include '_personal_reference_links.html' %}
-    <div class="settings-actions"><button class="btn" type="submit">{{ '保存修改' if selected else '记录 idea' }}</button>{% if selected %}<a class="btn secondary" href="/my-schedule/ideas">取消修改</a>{% endif %}</div>
+    <div class="settings-actions"><button class="btn" type="submit">{{ '保存修改' if selected else '保存点子' }}</button>{% if selected %}<a class="btn secondary" href="/my-schedule/ideas">取消修改</a>{% endif %}</div>
   </form>
   {% endif %}
-  <h2 data-ideas-count>{{ '已放弃' if abandoned else '待安排事项' }} · {{ ideas|length }}</h2>
+  <h2 data-ideas-count>{{ '已放弃' if abandoned else '我的点子' }} · {{ ideas|length }}</h2>
   <div data-ideas-list>
   {% for idea in ideas %}
   <article class="card" style="margin-block: 16px; padding: 20px">
@@ -28,11 +28,11 @@
     <div class="settings-actions" style="flex-wrap:wrap">
       {% if idea.id in scheduled %}<a class="btn secondary" href="/my-schedule/events/{{ scheduled[idea.id] }}">已创建日程 · 查看</a>
       {% else %}<a class="btn" href="/my-schedule/ideas/{{ idea.id }}/arrange">正式安排时间</a>{% endif %}
-      <a class="btn secondary" href="/my-schedule/ideas?edit={{ idea.id }}">修改 idea</a>
+      <a class="btn secondary" href="/my-schedule/ideas?edit={{ idea.id }}">修改点子</a>
       <form method="post" action="/my-schedule/ideas/{{ idea.id }}/abandon">{% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}<button class="btn secondary" type="submit" aria-label="放弃：{{ idea.title }}">放弃</button></form>
     </div>
     {% endif %}
   </article>
-  {% else %}<p class="muted-text">{{ '还没有已放弃的事项。' if abandoned else '还没有待安排的事项，先记下一个想法吧。' }}</p>{% endfor %}
+  {% else %}<p class="muted-text">{{ '还没有已放弃的点子。' if abandoned else '还没有点子。先记下一个想法吧。' }}</p>{% endfor %}
   </div>
 </section>

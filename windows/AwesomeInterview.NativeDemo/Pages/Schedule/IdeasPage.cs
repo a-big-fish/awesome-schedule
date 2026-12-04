@@ -15,16 +15,16 @@ internal sealed partial class SchedulePages
     bool showAbandoned;
     internal void ShowIdeas(bool abandoned=false)
     {
-        showAbandoned=abandoned;Begin(PageRoute.Ideas,"日历与日程","待安排事项","先记录想法，确定时间后再加入日历");if(NeedAccount())return;
-        var toolbar=new WrapPanel();toolbar.Children.Add(Button("＋ 添加想法",()=>EditIdea(null)));
-        toolbar.Children.Add(Button(abandoned?"查看待安排":"查看已放弃",()=>ShowIdeas(!abandoned)));
+        showAbandoned=abandoned;Begin(PageRoute.Ideas,"日历与日程",IdeaBubble.Label,IdeaBubble.Purpose);if(NeedAccount())return;
+        var toolbar=new WrapPanel();toolbar.Children.Add(Button("＋ 记录新点子",()=>EditIdea(null)));
+        toolbar.Children.Add(Button(abandoned?"查看我的点子":"查看已放弃",()=>ShowIdeas(!abandoned)));
         toolbar.Children.Add(Button("立即同步",()=>Run(Repository.SyncNowAsync)));
         toolbar.Children.Add(Button("返回日历",()=>Navigate(ShowCalendar)));toolbar.Children.Add(Button("刷新日历数据",()=>Run(Repository.RefreshCalendarAsync)));Content.Children.Add(toolbar);
         if(Repository.HasPendingSync)Paragraph(Repository.Online
             ?"修改已保存在本机，正在按顺序同步；切换页面或关闭窗口都不会丢失。"
             :"当前离线：可以先记录和排期，联网后按来源事项、日程的顺序同步。");
         var items=Repository.Current!.Ideas.Where(i=>i.Status==(abandoned?"abandoned":"pending")).ToList();
-        if(items.Count==0)Content.Children.Add(Surface(Text(abandoned?"没有已放弃事项。":"还没有待安排事项，点击“添加想法”记录一件想做的事。",15,"#64748B")));
+        if(items.Count==0)Content.Children.Add(Surface(Text(abandoned?"还没有已放弃的点子。":"还没有点子。先记下一个想法吧。",15,"#64748B")));
         var cards=new System.Windows.Controls.Primitives.UniformGrid{Margin=new(0,12,0,0)};
         void ResizeCards()=>cards.Columns=Math.Clamp((int)(Viewport.ActualWidth/320),1,4);
         TrackViewportSize(cards, ResizeCards);
@@ -50,8 +50,8 @@ internal sealed partial class SchedulePages
                 var actions=new WrapPanel{Margin=new(0,12,0,0)};
                 if(item.ArrangedEventId!=null){var scheduled=Repository.Current.Events.FirstOrDefault(e=>e.Id==item.ArrangedEventId);actions.Children.Add(Button("已创建日程 · 查看",()=>{if(scheduled!=null)ShowEventDetail(scheduled);}));}
                 else {var arrange=Button("安排时间",()=>Navigate(()=>{selected=CalendarProjection.Now.Date;ShowEditor(null,item);}));actions.Children.Add(arrange);}
-                actions.Children.Add(Button("修改想法",()=>EditIdea(item)));
-                actions.Children.Add(Button("放弃",()=>{if(Confirm("放弃想法","移入已放弃列表，不会删除已创建的日程。","放弃","取消"))Run(async()=>{await Repository.AbandonIdeaQueuedAsync(item);ShowIdeas();});}));
+                actions.Children.Add(Button("修改点子",()=>EditIdea(item)));
+                actions.Children.Add(Button("放弃",()=>{if(Confirm("放弃点子","移入已放弃列表，不会删除已创建的日程。","放弃","取消"))Run(async()=>{await Repository.AbandonIdeaQueuedAsync(item);ShowIdeas();});}));
                 foreach(var action in actions.Children.OfType<Button>()){
                     action.Padding=new(9,5,9,5);action.MinHeight=32;action.Margin=new(0,0,6,5);
                 }
@@ -107,14 +107,15 @@ internal sealed partial class SchedulePages
     }
     internal void EditIdea(IdeaData? item, Window? owner = null)
     {
-        if(Repository.Current==null){Status.Text="登录并载入账号后即可记录想法。";return;}
-        var body=new StackPanel{Margin=new(24)};body.Children.Add(Text(item==null?"添加想法":"修改想法",22));
+        if(Repository.Current==null){Status.Text="登录并载入账号后即可记录新点子。";return;}
+        var caption=item==null?"记录新点子":"修改点子";
+        var body=new StackPanel{Margin=new(24)};body.Children.Add(Text(caption,22));
         var title=new TextBox{Text=item?.Title??"",MaxLength=200};body.Children.Add(Text("标题",14,margin:new(0,16,0,0)));body.Children.Add(title);
         var note=new TextBox{Text=item?.Note??"",Height=100,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap};body.Children.Add(Text("备注"));body.Children.Add(note);
         var links=new ReferenceEditor(item?.ReferenceLinks??new(),()=>{});body.Children.Add(new Expander{Header="参考资料",Content=links,IsExpanded=links.HasLinks});
         var feedback=Text("",13,"#B42332",new(0,12,0,8));body.Children.Add(feedback);
-        var dialog=new Window{Title="待安排事项",Owner=owner??Owner,Width=660,Height=620,MaxHeight=SystemParameters.WorkArea.Height-50,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Brushes.White,FontFamily=FontFamily,Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
-        Button? save=null;save=Button("保存想法",()=>Run(async()=>{
+        var dialog=new Window{Title=caption,Owner=owner??Owner,Width=660,Height=620,MaxHeight=SystemParameters.WorkArea.Height-50,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Brushes.White,FontFamily=FontFamily,Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto}};
+        Button? save=null;save=Button(item==null?"保存点子":"保存修改",()=>Run(async()=>{
             if(string.IsNullOrWhiteSpace(title.Text)){feedback.Text="请输入标题。";return;}save!.IsEnabled=false;
             try{await Repository.SaveIdeaQueuedAsync(title.Text.Trim(),note.Text,links.Read(),item?.Id);dialog.Close();ShowIdeas(showAbandoned);}
             catch(Exception error)when(WorkspaceRepository.Expected(error)){feedback.Text=WorkspaceRepository.Explain(error);}finally{save.IsEnabled=true;}

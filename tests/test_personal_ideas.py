@@ -83,6 +83,8 @@ def test_pending_bubble_summary_is_private_bounded_and_excludes_arranged_ideas(t
     with TestClient(app, base_url='https://testserver') as client:
         assert client.get('/my-schedule/ideas/summary', follow_redirects=False).status_code == 303
         _login(client, user.email, 'test-password')
+        calendar = client.get('/my-schedule')
+        assert calendar.status_code == 200 and 'class="idea-bubble-label">新点子</span>' in calendar.text
         response = client.get('/my-schedule/ideas/summary')
         assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
         data = response.json()
@@ -113,6 +115,7 @@ def test_ideas_page_matches_arranged_ideas_without_listing_every_event(tmp_path)
         _login(client, user.email, 'test-password')
         page = client.get('/my-schedule/ideas')
         assert page.status_code == 200 and '待安排的想法' in page.text and '已创建日程' in page.text
+        assert '新点子 - Awesome Schedule' in page.text and '记录新点子' in page.text
         assert client.get('/my-schedule/ideas?abandoned=true').status_code == 200
 
 

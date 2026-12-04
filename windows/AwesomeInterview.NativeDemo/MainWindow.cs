@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -36,6 +37,7 @@ public sealed partial class MainWindow : Window
     Button syncButton = null!;
     readonly WorkspaceProfile profile;
     readonly AccountPage account;
+    readonly IdeaBubble ideaBubble;
     readonly AdminPage admin;
     readonly SchedulePages schedule;
     readonly ExperienceWorkspace experiences;
@@ -69,6 +71,7 @@ public sealed partial class MainWindow : Window
         profile = new WorkspaceProfile(Repository);
         var timePicker = new ScheduleTimePicker(this, profile);
         schedule = new SchedulePages(this, profile, timePicker);
+        ideaBubble = new IdeaBubble(() => Navigate(() => schedule.ShowIdeas()));
         account = new AccountPage(this, () => schedule.ShowTasks(false));
         admin = new AdminPage(this);
         experiences = new ExperienceWorkspace(this, timePicker);
@@ -173,7 +176,13 @@ public sealed partial class MainWindow : Window
                 ? Visibility.Visible : Visibility.Collapsed;
             experiences.OnViewportScroll(args);
         };
-        panel.Children.Add(Viewport);
+        var calendarArea = new Grid();
+        calendarArea.RowDefinitions.Add(new());
+        calendarArea.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        calendarArea.Children.Add(Viewport);
+        Grid.SetRow(ideaBubble, 1);
+        calendarArea.Children.Add(ideaBubble);
+        panel.Children.Add(calendarArea);
         return panel;
     }
 
@@ -247,6 +256,10 @@ public sealed partial class MainWindow : Window
     internal void BeginPage(PageRoute route, string? navigation, string title, string description, StackPanel? content = null)
     {
         Route = route;
+        if (route == PageRoute.Calendar && Repository.Current is { } calendar)
+            ideaBubble.ShowCount(calendar.Ideas.Count(item => item.Status == "pending" && item.ArrangedEventId == null));
+        else
+            ideaBubble.Visibility = Visibility.Collapsed;
         if (navigation != null)
         {
             foreach (var button in nav)
