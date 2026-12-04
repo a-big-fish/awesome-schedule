@@ -1013,18 +1013,61 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .personal-event-summary dt { color: var(--muted); }
 .personal-event-summary dd { margin: 0; overflow-wrap: anywhere; }
 .personal-summary-note { white-space: pre-wrap; }
-.personal-references-editor { border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
-.personal-references-editor legend { font-weight: 600; }
-.personal-reference-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(150px, 2fr) auto; align-items: end; gap: 10px; margin-bottom: 12px; }
-.personal-reference-row label { min-width: 0; display: grid; gap: 6px; }
-.personal-reference-title-status { grid-column: 2; margin: 0; font-size: 12px; line-height: 1.5; color: #63718a; overflow-wrap: anywhere; }
-@media (max-width: 650px) { .personal-reference-title-status { grid-column: 1 / -1; } }
-.personal-references-editor details { margin-top: 12px; }
-.personal-references-editor summary { cursor: pointer; color: var(--primary); }
+.personal-references-editor {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.personal-references-editor legend { padding-inline: 4px; font-size: 14px; font-weight: 600; }
+.personal-reference-count { margin-inline-start: 6px; color: var(--muted); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.personal-reference-hint { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.personal-reference-hint .muted-text { margin: 0; font-size: 12px; }
+.personal-references-editor [data-reference-rows] { container: reference-list / inline-size; display: grid; gap: 8px; }
+.personal-reference-row { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.personal-reference-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+}
+.personal-reference-icon { font-size: 13px; }
+.personal-reference-text { display: grid; min-width: 0; gap: 2px; }
+.personal-reference-name, .personal-reference-domain { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.personal-reference-name { font-size: 13px; font-weight: 600; }
+.personal-reference-domain { font-size: 12px; color: var(--muted); }
+.personal-reference-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 6px; justify-content: flex-end; }
+.personal-reference-fields { display: none; grid-template-columns: minmax(0, 1fr); align-items: end; gap: 8px; }
+.personal-reference-row.is-editing .personal-reference-summary { display: none; }
+.personal-reference-row.is-editing .personal-reference-fields { display: grid; }
+.personal-references-editor .personal-reference-fields label { min-width: 0; gap: 4px; font-size: 12px; }
+.personal-reference-fields .input { min-width: 0; padding: 7px 9px; font-size: 14px; }
+.personal-references-editor .personal-reference-fields > button { justify-self: end; }
+.personal-reference-title-status { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.personal-reference-tools { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 12px; margin-top: 8px; }
+.personal-reference-tools details { align-self: center; }
+.personal-reference-tools details[open] { flex-basis: 100%; }
+.personal-reference-tools summary { color: var(--primary); cursor: pointer; font-size: 13px; }
+.personal-reference-tools label { margin-block: 8px; }
+.personal-reference-tools textarea { min-height: 84px; }
+.personal-references-editor [data-reference-status] { margin: 0; font-size: 12px; }
+.personal-references-editor [data-reference-status]:not(:empty) { margin-top: 8px; }
+
+@container reference-list (260px <= width < 400px) {
+  .personal-reference-fields { grid-template-columns: minmax(0, 1fr) auto; }
+  .personal-reference-fields > label:first-child { grid-column: 1 / -1; }
+}
+
+@container reference-list (min-width: 400px) {
+  .personal-reference-summary { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .personal-reference-actions { grid-column: auto; }
+  .personal-reference-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) auto; }
+}
+
 .personal-reference-list { margin: 0; padding-left: 22px; }
 .personal-reference-list li { padding: 4px 0 10px; overflow-wrap: anywhere; }
 .personal-reference-list li span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
-@media (max-width: 650px) { .personal-reference-row { grid-template-columns: minmax(0, 1fr) auto; } .personal-reference-row label { grid-column: 1 / -1; } .personal-reference-row button { grid-column: 2; } }
 .personal-overlap-dialog { width: min(520px, calc(100vw - 28px)); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 24px 70px rgb(16 30 60 / 22%); }
 .personal-overlap-dialog::backdrop { background: rgb(16 30 60 / 45%); }
 .personal-overlap-dialog h2 { margin-top: 0; }

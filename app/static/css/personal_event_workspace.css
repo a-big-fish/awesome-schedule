@@ -180,32 +180,7 @@
 .personal-workspace-notes .input { resize: vertical; }
 
 .personal-workspace-refs { margin-top: 2px; }
-.personal-workspace .personal-references-editor { margin: 0; padding: 0; border: 0; }
-.personal-workspace .personal-references-editor legend { padding: 0; margin-bottom: 8px; font-size: 13px; }
-.personal-workspace .personal-references-editor > .muted-text { margin: 0 0 8px; font-size: 12px; }
-.personal-workspace .personal-references-editor [data-reference-rows] { display: grid; gap: 8px; }
-.personal-workspace .personal-references-editor .personal-reference-row {
-  display: block;
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.personal-workspace .personal-references-editor .personal-reference-row label { display: grid; gap: 3px; color: var(--muted); font-size: 11px; }
-.personal-workspace .personal-references-editor .personal-reference-row .input { height: 32px; font-size: 12px; }
-.personal-workspace .personal-references-editor .personal-reference-row .personal-reference-title-status { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 11px; }
-.personal-workspace .personal-references-editor details { margin-top: 8px; font-size: 12px; }
-
-.personal-workspace .personal-reference-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
-.personal-workspace .personal-reference-icon { color: var(--primary); font-size: 13px; }
-.personal-workspace .personal-reference-text { display: grid; min-width: 0; gap: 2px; }
-.personal-workspace .personal-reference-name { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.personal-workspace .personal-reference-domain { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.personal-workspace .personal-reference-actions { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; justify-content: flex-end; }
-.personal-workspace .personal-reference-fields { display: none; grid-template-columns: minmax(0, 1fr); align-items: end; gap: 8px; }
-.personal-workspace .personal-reference-row.is-editing .personal-reference-summary { display: none; }
-.personal-workspace .personal-reference-row.is-editing .personal-reference-fields { display: grid; }
-.personal-workspace .personal-reference-fields .personal-reference-title-status { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 11px; }
+.personal-workspace .personal-references-editor { padding: 0; border: 0; }
 .personal-workspace .input, .personal-workspace textarea { min-width: 0; }
 .personal-workspace .personal-delete-form { margin-top: 20px; }
 
@@ -222,9 +197,6 @@
 @container event-workspace (min-width: 540px) {
   .personal-workspace-core { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
   .personal-workspace .personal-form-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .personal-workspace .personal-reference-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; }
-  .personal-workspace .personal-reference-summary { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .personal-workspace .personal-reference-actions { grid-column: auto; }
 }
 
 @container event-workspace (min-width: 900px) {
@@ -240,5 +212,3 @@
   .personal-workspace-notes .personal-note-editor { min-height: 240px; max-height: max(240px, 48dvh); overflow: auto; }
   .personal-workspace .personal-references-editor [data-reference-rows] { max-height: 220px; overflow: auto; }
 }
-
-.personal-reference-count { margin-left: 6px; color: var(--muted); font-size: 12px; font-weight: 400; }
