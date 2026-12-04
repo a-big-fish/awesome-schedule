@@ -5,6 +5,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
@@ -47,19 +48,30 @@ internal sealed partial class SchedulePages
                 var cancellation = viewLifetime.Token;
                 try
                 {
-                    var bitmap = await api.LoadNoteImageAsync(part.Value).WaitAsync(cancellation);
+                    var noteImage = await api.LoadNoteImageAsync(part.Value).WaitAsync(cancellation);
                     if (cancellation.IsCancellationRequested || api != Repository.Api || api.Session?.UserId != owner)
                         return;
                     var image = new Image
                     {
-                        Source = bitmap,
+                        Source = noteImage.Preview,
                         MaxHeight = 360,
                         HorizontalAlignment = HorizontalAlignment.Left,
                         Stretch = Stretch.Uniform,
                         StretchDirection = StretchDirection.DownOnly
                     };
-                    AutomationProperties.SetName(image, "备注图片");
-                    slot.Child = image;
+                    var open = Button("", () =>
+                    {
+                        if (api == Repository.Api && api.Session?.UserId == owner)
+                            ScheduleNoteImageViewer.Show(dialog, noteImage);
+                    });
+                    open.Content = image;
+                    open.HorizontalAlignment = HorizontalAlignment.Left;
+                    open.Margin = new Thickness(0);
+                    open.Padding = new Thickness(4);
+                    open.Cursor = Cursors.Hand;
+                    open.ToolTip = "点击放大查看";
+                    AutomationProperties.SetName(open, "放大查看备注图片");
+                    slot.Child = open;
                 }
                 catch (Exception error) when (error is ApiFailure or HttpRequestException or IOException or InvalidDataException or
                     OperationCanceledException or ObjectDisposedException)

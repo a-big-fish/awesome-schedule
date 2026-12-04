@@ -64,18 +64,28 @@ internal static class ScheduleNoteImageChecks
         var second = api.LoadNoteImageAsync(webpPath);
         check(ReferenceEquals(first, second) && requests == 1, "concurrent views share a single image request");
         firstFetch.SetResult();
-        var decoded = await first;
+        var loaded = await first;
+        var decoded = loaded.Preview;
         check(decoded.IsFrozen && decoded.PixelWidth == 5 && decoded.PixelHeight == 3 &&
-            ReferenceEquals(decoded, await api.LoadNoteImageAsync(webpPath)) && requests == 1,
+            ReferenceEquals(loaded, await api.LoadNoteImageAsync(webpPath)) && requests == 1,
             "WebP renders without a system codec and its decoded image is reused");
         foreach (var extension in new[] { "png", "jpeg", "gif" })
         {
-            var image = await api.LoadNoteImageAsync(paths[extension]);
+            var image = (await api.LoadNoteImageAsync(paths[extension])).Preview;
             var pixel = new byte[4];
             image.CopyPixels(new System.Windows.Int32Rect(0, 0, 1, 1), pixel, 4, 0);
             check(image.IsFrozen && image.PixelWidth == (extension == "gif" ? 1 : 5) && pixel[3] > 0,
                 $"downloaded {extension} displays in a frozen WPF image");
         }
+
+        using var large = new SKBitmap(2000, 1000);
+        large.Erase(SKColors.DarkBlue);
+        using var largePng = large.Encode(SKEncodedImageFormat.Png, 100);
+        var largeNote = ScheduleNoteImages.Decode(largePng.ToArray(), "png");
+        var original = await largeNote.LoadOriginalAsync(CancellationToken.None);
+        check(largeNote.Preview.PixelWidth == 1440 && original.PixelWidth == 2000 &&
+            original.PixelHeight == 1000 && original.IsFrozen,
+            "opening a large note image restores the source resolution from the downloaded bytes");
 
         user = "second";
         await api.ConnectAsync();
@@ -119,7 +129,7 @@ internal static class ScheduleNoteImageChecks
             }
             catch (Exception error) when (error is InvalidDataException or HttpRequestException)
             {
-                check((await retryApi.LoadNoteImageAsync(webpPath)).PixelWidth == 5 && attempts == 2,
+                check((await retryApi.LoadNoteImageAsync(webpPath)).Preview.PixelWidth == 5 && attempts == 2,
                     $"reject {invalid} image response and retry when the note is reopened");
             }
         }

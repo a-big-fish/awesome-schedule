@@ -3,7 +3,6 @@ using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Media.Imaging;
 
 namespace AwesomeInterview.NativeDemo.Data;
 
@@ -12,7 +11,7 @@ public sealed partial class NativeApi
     ScheduleNoteImageCache noteImages = new();
     volatile bool disposed;
 
-    internal Task<BitmapSource> LoadNoteImageAsync(string path)
+    internal Task<ScheduleNoteImage> LoadNoteImageAsync(string path)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         var format = ScheduleNoteImages.Format(path);

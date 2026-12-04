@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SkiaSharp;
@@ -42,7 +43,7 @@ internal static class ScheduleNoteImages
         return path[(path.LastIndexOf('.') + 1)..];
     }
 
-    internal static BitmapSource Decode(byte[] bytes, string format)
+    internal static ScheduleNoteImage Decode(byte[] bytes, string format, int maxSide = 1440)
     {
         using var data = SKData.CreateCopy(bytes);
         using var codec = SKCodec.Create(data);
@@ -58,7 +59,6 @@ internal static class ScheduleNoteImages
             (long)codec.Info.Width * codec.Info.Height is <= 0 or > 24_000_000)
             throw new InvalidDataException("备注图片格式或尺寸无效。");
 
-        const int maxSide = 1440;
         var original = codec.Info;
         var scale = Math.Min(1f, (float)maxSide / Math.Max(original.Width, original.Height));
         var size = scale == 1 ? new SKSizeI(original.Width, original.Height) : codec.GetScaledDimensions(scale);
@@ -78,7 +78,31 @@ internal static class ScheduleNoteImages
         BitmapSource image = BitmapSource.Create(pixels.Width, pixels.Height, 96, 96, PixelFormats.Pbgra32,
             null, pixels.GetPixels(), pixels.ByteCount, pixels.RowBytes);
         image.Freeze();
-        return image;
+        return new ScheduleNoteImage(image, new Size(original.Width, original.Height), scale < 1 ? bytes : null, format);
+    }
+}
+
+internal sealed class ScheduleNoteImage(BitmapSource preview, Size pixelSize, byte[]? original, string format)
+{
+    static readonly SemaphoreSlim OriginalDecodeSlot = new(1);
+
+    internal BitmapSource Preview { get; } = preview;
+    internal Size PixelSize { get; } = pixelSize;
+    internal bool HasLargerOriginal => original != null;
+    internal int CachedBytes => Preview.PixelWidth * Preview.PixelHeight * 4 + (original?.Length ?? 0);
+
+    internal async Task<BitmapSource> LoadOriginalAsync(CancellationToken cancellation)
+    {
+        if (original == null)
+            return Preview;
+
+        await OriginalDecodeSlot.WaitAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => ScheduleNoteImages.Decode(original, format, int.MaxValue).Preview, cancellation)
+                .ConfigureAwait(false);
+        }
+        finally { OriginalDecodeSlot.Release(); }
     }
 }
 
@@ -87,15 +111,15 @@ internal sealed class ScheduleNoteImageCache
     const int MaxBytes = 32 * 1024 * 1024;
     const int MaxEntries = 12;
     readonly object gate = new();
-    readonly Dictionary<string, BitmapSource> images = new(StringComparer.Ordinal);
-    readonly Dictionary<string, Task<BitmapSource>> pending = new(StringComparer.Ordinal);
+    readonly Dictionary<string, ScheduleNoteImage> images = new(StringComparer.Ordinal);
+    readonly Dictionary<string, Task<ScheduleNoteImage>> pending = new(StringComparer.Ordinal);
     readonly Queue<string> loaded = new();
     readonly SemaphoreSlim slots = new(2);
     int cachedBytes;
 
-    internal Task<BitmapSource> GetAsync(string path, Func<Task<BitmapSource>> load)
+    internal Task<ScheduleNoteImage> GetAsync(string path, Func<Task<ScheduleNoteImage>> load)
     {
-        TaskCompletionSource<BitmapSource> completion;
+        TaskCompletionSource<ScheduleNoteImage> completion;
         lock (gate)
         {
             if (images.TryGetValue(path, out var image))
@@ -109,7 +133,7 @@ internal sealed class ScheduleNoteImageCache
         return completion.Task;
     }
 
-    async Task LoadAsync(string path, Func<Task<BitmapSource>> load, TaskCompletionSource<BitmapSource> completion)
+    async Task LoadAsync(string path, Func<Task<ScheduleNoteImage>> load, TaskCompletionSource<ScheduleNoteImage> completion)
     {
         await slots.WaitAsync().ConfigureAwait(false);
         try
@@ -117,11 +141,11 @@ internal sealed class ScheduleNoteImageCache
             var image = await load().ConfigureAwait(false);
             lock (gate)
             {
-                var bytes = Bytes(image);
+                var bytes = image.CachedBytes;
                 while (images.Count >= MaxEntries || cachedBytes + bytes > MaxBytes)
                 {
                     var expired = loaded.Dequeue();
-                    cachedBytes -= Bytes(images[expired]);
+                    cachedBytes -= images[expired].CachedBytes;
                     images.Remove(expired);
                 }
                 loaded.Enqueue(path);
@@ -141,6 +165,4 @@ internal sealed class ScheduleNoteImageCache
         }
         finally { slots.Release(); }
     }
-
-    static int Bytes(BitmapSource image) => image.PixelWidth * image.PixelHeight * 4;
 }

@@ -7,6 +7,10 @@
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Services/*.cs" Link="Data/%(Filename)%(Extension)" /></ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Controls/QuietScrollViewer.cs" Link="UI/QuietScrollViewer.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Controls/CalendarPriorityPalette.cs" Link="UI/CalendarPriorityPalette.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../AwesomeInterview.NativeDemo/Controls/NoteImageViewport.cs" Link="UI/NoteImageViewport.cs" />
+    <Compile Include="../AwesomeInterview.NativeDemo/Controls/WorkspaceControls.cs" Link="UI/WorkspaceControls.cs" />
+  </ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableHoverGesture.cs" Link="UI/PortableHoverGesture.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableTextContrast.cs" Link="UI/PortableTextContrast.cs" />

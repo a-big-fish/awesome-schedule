@@ -446,6 +446,7 @@ Check(CalendarPriorityPalette.For(0) == calendarPriority[0] && CalendarPriorityP
     "priority colors are safe for values outside the supported scale");
 await WindowsUpdateChecks.RunAsync(Check);
 await ScheduleNoteImageChecks.RunAsync(Check);
+NoteImageViewportChecks.Run(Check);
 Console.WriteLine($"{passed} checks passed.");
 
 sealed class Reply(string body,string type,HttpStatusCode code) : HttpMessageHandler {
