@@ -50,6 +50,7 @@ internal abstract class WorkspacePage(MainWindow shell)
     protected void RestoreMain() => shell.RestoreMain();
     protected void Run(Func<Task> work) => shell.Run(work);
     protected void OpenLink(string value) => shell.OpenLink(value);
+    protected void SetPageActions(UIElement actions) => shell.SetPageActions(actions);
     protected bool Confirm(string title, string message, string accept = "确认", string cancel = "取消",
         Window? owner = null) => shell.Confirm(title, message, accept, cancel, owner);
 

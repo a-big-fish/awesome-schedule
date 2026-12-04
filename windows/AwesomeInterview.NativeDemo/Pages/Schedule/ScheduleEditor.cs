@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using AwesomeInterview.NativeDemo.Data;
@@ -19,10 +20,14 @@ internal sealed partial class SchedulePages
     internal void ShowEditor(EventData? existing, IdeaData? source = null, string defaultType = "personal")
     {
         Begin(PageRoute.ScheduleEditor,"添加日程",existing==null?"添加日程":"编辑日程",source==null?"时间、地点与参考资料，一次整理清楚":"由点子创建，取消会保留原点子");if(NeedAccount())return;
-        var fields=new StackPanel{MaxWidth=900,HorizontalAlignment=HorizontalAlignment.Stretch};
+        var fields=new StackPanel();
+        var scheduleFields = new StackPanel();
+        var scheduleHeading = Text("日程安排", 16, margin: new(0, 0, 0, 14));
+        scheduleHeading.FontWeight = FontWeights.SemiBold;
+        scheduleFields.Children.Add(scheduleHeading);
         var types=new[]{"personal","interview","meeting","exam","course","recruiting"};
         var type=new ComboBox{ItemsSource=types.Select(TypeLabel),SelectedIndex=Math.Max(0,Array.IndexOf(types,existing?.Type??defaultType)),Padding=new(10),Margin=new(0,8,0,18)};
-        fields.Children.Add(Text("类型"));fields.Children.Add(type);
+        AutomationProperties.SetName(type, "日程类型");
         string? raw=null;
         var title=new TextBox{Text=existing?.Title??source?.Title??"",MaxLength=200};
         var start=new TextBox{Text=(existing?.Local(existing.StartAt)??selected.Date.Add(WorkTime(false))).ToString("yyyy-MM-dd HH:mm")};
@@ -30,7 +35,16 @@ internal sealed partial class SchedulePages
         var location=new TextBox{Text=existing?.LocationText??""};var map=new TextBox{Text=existing?.LocationUrl??""};
         var meetingUrl=new TextBox{Text=existing?.MeetingUrl??"",MaxLength=2048};var room=new TextBox{Text=existing?.RoomNumber??"",MaxLength=100};string? platform=existing?.Platform;
         var position=new TextBox{Text=existing?.Position??""};
-        var note=new TextBox{Text=existing?.Note??source?.Note??"",Height=100,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap};
+        var note=new TextBox{Text=existing?.Note??source?.Note??"",MinHeight=150,MaxHeight=300,AcceptsReturn=true,
+            TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(0,8,0,0)};
+        StackPanel Labeled(string caption, UIElement input)
+        {
+            var field = new StackPanel();
+            field.Children.Add(Text(caption));
+            field.Children.Add(input);
+            return field;
+        }
+        fields.Children.Add(new ScheduleEditorColumns(Labeled("事件标题", title), Labeled("类型", type), 470, 3, 1));
         var invitation=new TextBox{AcceptsReturn=true,Height=94,TextWrapping=TextWrapping.Wrap};
         var invitationBox=new StackPanel();invitationBox.Children.Add(Text("粘贴会议邀请"));invitationBox.Children.Add(invitation);
         var parseInvitation=Button("解析并填入",()=>Run(async()=>{
@@ -40,17 +54,16 @@ internal sealed partial class SchedulePages
         parseInvitation.IsEnabled=Repository.Online;
         invitationBox.Children.Add(parseInvitation);
         if(!Repository.Online)invitationBox.Children.Add(Text("离线时不能解析邀请，联网后重试；已填内容仍可保存。",12,"#64748B",new(0,6,0,0)));
-        fields.Children.Add(invitationBox);
+        var invitationPanel = Surface(invitationBox, new(16));
+        fields.Children.Add(invitationPanel);
         var positionBox=new StackPanel();positionBox.Children.Add(Text("应聘岗位"));positionBox.Children.Add(position);
         var meetingBox=new StackPanel();meetingBox.Children.Add(Text("入会链接（可选）"));meetingBox.Children.Add(meetingUrl);meetingBox.Children.Add(Text("会议号（可选）"));meetingBox.Children.Add(room);
-        void TypeVisibility(){invitationBox.Visibility=existing==null&&source==null&&type.SelectedIndex is 1 or 2?Visibility.Visible:Visibility.Collapsed;positionBox.Visibility=type.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;meetingBox.Visibility=type.SelectedIndex is 1 or 2?Visibility.Visible:Visibility.Collapsed;}
+        void TypeVisibility(){invitationPanel.Visibility=existing==null&&source==null&&type.SelectedIndex is 1 or 2?Visibility.Visible:Visibility.Collapsed;positionBox.Visibility=type.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;meetingBox.Visibility=type.SelectedIndex is 1 or 2?Visibility.Visible:Visibility.Collapsed;}
         TypeVisibility();type.SelectionChanged+=(_,_)=>{TypeVisibility();FormDirty=true;};
-        fields.Children.Add(Text("标题"));fields.Children.Add(title);fields.Children.Add(positionBox);
-        var priority=new Slider{Minimum=1,Maximum=20,Value=existing?.Priority??10,Width=320,IsSnapToTickEnabled=true,TickFrequency=1,HorizontalAlignment=HorizontalAlignment.Left};
+        var priority=new Slider{Minimum=1,Maximum=20,Value=existing?.Priority??10,IsSnapToTickEnabled=true,TickFrequency=1};
+        AutomationProperties.SetName(priority, "优先级");
         var priorityLabel=Text($"优先级 {priority.Value:0} / 20",13,"#52647D",new(0,4,0,14));
         priority.ValueChanged+=(_,_)=>{priorityLabel.Text=$"优先级 {priority.Value:0} / 20";FormDirty=true;};
-        fields.Children.Add(Text("优先级（1 低 – 20 高）"));fields.Children.Add(priority);fields.Children.Add(priorityLabel);
-        fields.Children.Add(meetingBox);meetingUrl.TextChanged+=(_,_)=>FormDirty=true;room.TextChanged+=(_,_)=>FormDirty=true;
         var skip=new CheckBox{Content="任务跳过周末",IsChecked=existing?.SkipWeekends??selected.DayOfWeek is not(DayOfWeek.Saturday or DayOfWeek.Sunday),VerticalAlignment=VerticalAlignment.Center};
         var workOnly=new CheckBox{Content="仅在默认工作时段显示",IsChecked=existing?.WorkdayOnly??false,Margin=new(0,0,0,14)};
         bool ValidTime(string text,out DateTime value)=>DateTime.TryParseExact(text,"yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out value);
@@ -68,32 +81,59 @@ internal sealed partial class SchedulePages
                 FormDirty=true;
             });choose.Padding=new(10,8,10,8);choose.Margin=new(8,8,0,20);System.Windows.Automation.AutomationProperties.SetName(choose,isEnd?"选择结束日期和时间":"选择开始日期和时间");DockPanel.SetDock(choose,Dock.Right);row.Children.Add(choose);row.Children.Add(input);return row;
         }
-        var times=new Grid();times.ColumnDefinitions.Add(new());times.ColumnDefinitions.Add(new(){Width=new(18)});times.ColumnDefinitions.Add(new());
-        var a=new StackPanel();a.Children.Add(Text("开始时间"));a.Children.Add(TimeInput(start,false));times.Children.Add(a);var b=new StackPanel();b.Children.Add(Text("结束时间"));b.Children.Add(TimeInput(end,true));Grid.SetColumn(b,2);times.Children.Add(b);fields.Children.Add(times);
-        var dateHint=new DockPanel{Margin=new(0,0,0,18)};DockPanel.SetDock(skip,Dock.Right);dateHint.Children.Add(skip);
-        dateHint.Children.Add(Text($"只选日期使用 {WorkTime(false):hh\\:mm}–{WorkTime(true):hh\\:mm}；可在个人设置中修改。",12,"#64748B"));fields.Children.Add(dateHint);
+        scheduleFields.Children.Add(new ScheduleEditorColumns(Labeled("开始时间", TimeInput(start, false)),
+            Labeled("结束时间", TimeInput(end, true)), 430, gap: 12));
+        scheduleFields.Children.Add(Text($"只选日期使用 {WorkTime(false):hh\\:mm}–{WorkTime(true):hh\\:mm}，可在设置中修改。",12,"#64748B"));
         start.LostFocus+=(_,_)=>{if(ValidTime(start.Text,out var from)){if(existing==null&&start.Text!=previousStart)end.Text=from.AddHours(1).ToString("yyyy-MM-dd HH:mm");SyncWeekend();previousStart=start.Text;}};
-        fields.Children.Add(workOnly);
+        var options = new WrapPanel { Margin = new(0, 8, 0, 14) };
+        skip.Margin = new(0, 0, 12, 0); workOnly.Margin = new(0);
+        options.Children.Add(skip); options.Children.Add(workOnly);
+        scheduleFields.Children.Add(options);
+        scheduleFields.Children.Add(priorityLabel); scheduleFields.Children.Add(priority);
         var recurring=new WrapPanel();foreach(var weekday in weekdays){recurring.Children.Add(weekday);weekday.Click+=(_,_)=>{SyncWeekend();FormDirty=true;};}
-        fields.Children.Add(new Expander{Header=existing?.RepeatWeekdays.Count>0?"重复任务 · 编辑整个系列":"重复任务（可选）",Content=recurring,IsExpanded=existing?.RepeatWeekdays.Count>0,Margin=new(0,0,0,18)});
+        scheduleFields.Children.Add(new Expander{Header=existing?.RepeatWeekdays.Count>0?"重复任务 · 编辑整个系列":"重复任务（可选）",Content=recurring,IsExpanded=existing?.RepeatWeekdays.Count>0,Margin=new(0,14,0,12)});
         var reminders=new WrapPanel();var offsets=new[]{10,60,1440};var checks=offsets.Select(x=>new CheckBox{Content=x==10?"提前10分钟":x==60?"提前1小时":"提前1天",IsChecked=existing?.ReminderOffsetsMinutes.Contains(x)??false,Margin=new(0,8,18,8)}).ToArray();foreach(var check in checks){reminders.Children.Add(check);check.Click+=(_,_)=>FormDirty=true;}
-        fields.Children.Add(new Expander{Header="系统提醒（默认关闭）",Content=reminders,IsExpanded=existing?.ReminderOffsetsMinutes.Count>0,Margin=new(0,0,0,18)});
-        fields.Children.Add(Text("应用运行或留在托盘时提醒；彻底退出后不提醒。系统勿扰设置可能影响显示。",12,"#64748B",new(0,0,0,18)));
-        fields.Children.Add(Text("地点"));fields.Children.Add(location);fields.Children.Add(Text("地图链接（可选）"));fields.Children.Add(map);
+        scheduleFields.Children.Add(new Expander{Header="系统提醒（默认关闭）",Content=reminders,IsExpanded=existing?.ReminderOffsetsMinutes.Count>0,Margin=new(0,0,0,8)});
+        scheduleFields.Children.Add(Text("应用运行或留在托盘时会提醒。系统勿扰设置可能影响提醒。",12,"#64748B",new(0,0,0,14)));
+        scheduleFields.Children.Add(positionBox);
+        scheduleFields.Children.Add(Labeled("地点", location));
+        map.Margin = new(0, 8, 0, 0);
+        scheduleFields.Children.Add(new Expander { Header = "地图链接（可选）", Content = map,
+            IsExpanded = !string.IsNullOrWhiteSpace(map.Text), Margin = new(0, 0, 0, 12) });
+        scheduleFields.Children.Add(meetingBox);
         var links=new ReferenceEditor(existing?.ReferenceLinks??source?.ReferenceLinks??new(),()=>FormDirty=true);
-        fields.Children.Add(new Expander{Header="参考资料（可选，最多20条）",Content=links,IsExpanded=links.HasLinks,Margin=new(0,0,0,18)});
-        fields.Children.Add(Text("备注"));fields.Children.Add(note);
-        foreach(var pair in new[]{(title,"事件标题"),(start,"开始时间"),(end,"结束时间"),(location,"地点"),(map,"地图链接"),(position,"应聘岗位"),(note,"备注"),(invitation,"会议邀请原文")}){System.Windows.Automation.AutomationProperties.SetName(pair.Item1,pair.Item2);pair.Item1.TextChanged+=(_,_)=>FormDirty=true;}
+        var supplementary = new StackPanel();
+        supplementary.Children.Add(Surface(Labeled("备注", note), new(16)));
+        supplementary.Children.Add(Surface(Labeled("参考资料（最多 20 条）", links), new(16)));
+        foreach(var pair in new[]{(title,"事件标题"),(start,"开始时间"),(end,"结束时间"),(location,"地点"),(map,"地图链接"),(position,"应聘岗位"),(note,"备注"),(invitation,"会议邀请原文"),(meetingUrl,"入会链接"),(room,"会议号")}){AutomationProperties.SetName(pair.Item1,pair.Item2);pair.Item1.TextChanged+=(_,_)=>FormDirty=true;}
         skip.Click+=(_,_)=>FormDirty=true;workOnly.Click+=(_,_)=>FormDirty=true;SyncWeekend();
-        var error=Text("",14,"#B42332");fields.Children.Add(error);Button? save=null;
-        save=Button("保存日程",()=>Run(async()=>{
-            if(string.IsNullOrWhiteSpace(title.Text)||!ValidTime(start.Text,out var from)||!ValidTime(end.Text,out var to)||to<=from){error.Text="请填写标题和有效的起止时间，格式为 yyyy-MM-dd HH:mm。";return;}
-            if(type.SelectedIndex<0){error.Text="请选择事件类型。";return;}save!.IsEnabled=false;
+        var error=Text("",14,"#B42332",new(0,0,0,12));error.Visibility=Visibility.Collapsed;
+        fields.Children.Insert(0,error);
+        var schedulePanel = Surface(scheduleFields, new(16));
+        schedulePanel.VerticalAlignment = VerticalAlignment.Top;
+        supplementary.VerticalAlignment = VerticalAlignment.Top;
+        fields.Children.Add(new ScheduleEditorColumns(schedulePanel, supplementary, 860, 3, 2, 20));
+
+        void ShowError(string message, Control? target = null)
+        {
+            error.Text = message;
+            error.Visibility = Visibility.Visible;
+            if (target == null) error.BringIntoView();
+            else { target.Focus(); target.BringIntoView(); }
+        }
+        string saveCaption = existing == null ? "保存日程" : "保存修改";
+        Button? save=null;
+        save=Button(saveCaption,()=>Run(async()=>{
+            if(string.IsNullOrWhiteSpace(title.Text)){ShowError("请填写事件标题。",title);return;}
+            if(!ValidTime(start.Text,out var from)){ShowError("开始时间格式为 yyyy-MM-dd HH:mm。",start);return;}
+            if(!ValidTime(end.Text,out var to)||to<=from){ShowError("请填写有效的结束时间，且晚于开始时间。",end);return;}
+            if(type.SelectedIndex<0){ShowError("请选择事件类型。",type);return;}
+            error.Visibility=Visibility.Collapsed;save!.IsEnabled=false;save.Content="保存中…";
             try{
                 var references=links.Read();if(!string.IsNullOrWhiteSpace(map.Text))ReferenceEditor.ValidateUrl(map.Text.Trim());
                 if(type.SelectedIndex is 1 or 2&&!string.IsNullOrWhiteSpace(meetingUrl.Text))ReferenceEditor.ValidateUrl(meetingUrl.Text.Trim());
                 var repeat=weekdays.Select((d,i)=>(d,i)).Where(p=>p.d.IsChecked==true).Select(p=>p.i).ToArray();
-                if(repeat.Length>0&&from.Date!=to.Date){error.Text="重复任务起止时刻必须在同一天。";return;}
+                if(repeat.Length>0&&from.Date!=to.Date){ShowError("重复任务起止时刻必须在同一天。",end);return;}
                 var zone=TimeZoneInfo.FindSystemTimeZoneById(existing?.Timezone??"Asia/Shanghai");
                 var payload=new CalendarEventPayload{
                     Title=title.Text.Trim(),Type=types[type.SelectedIndex],
@@ -111,15 +151,22 @@ internal sealed partial class SchedulePages
                 await Repository.FlushSyncAsync();
                 var rejected=Repository.FailedSyncItem(entity);
                 if(rejected?.Status==409){
-                    if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然保存","返回修改")){save.IsEnabled=true;return;}
+                    if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然保存","返回修改"))return;
                     await Repository.ConfirmOverlapAsync(rejected);
                     rejected=Repository.FailedSyncItem(entity);
                 }
-                if(rejected!=null){error.Text=rejected.Error??"服务器拒绝了本次保存，可在本机状态条重试或放弃。";save.IsEnabled=true;return;}
+                if(rejected!=null){ShowError(rejected.Error??"服务器拒绝了本次保存，可在本机状态条重试或放弃。");return;}
                 FormDirty=false;selected=from.Date;calendarView="day";ShowCalendar();
-            }catch(Exception failure)when(WorkspaceRepository.Expected(failure)){error.Text=WorkspaceRepository.Explain(failure);}finally{save.IsEnabled=true;}
-        }));fields.Children.Add(save);fields.Children.Add(Button("取消",()=>Navigate(source==null?ShowCalendar:()=>ShowIdeas())));
-        Content.Children.Add(Surface(fields,new(26)));FormDirty=false;
+            }catch(Exception failure)when(WorkspaceRepository.Expected(failure)){ShowError(WorkspaceRepository.Explain(failure));}finally{save.IsEnabled=true;save.Content=saveCaption;}
+        }));
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(Button("取消", () => Navigate(source == null ? ShowCalendar : () => ShowIdeas())));
+        save.Margin = new(0, 4, 0, 4);
+        actions.Children.Add(save);
+        SetPageActions(actions);
+        var editor = Surface(fields,new(20));
+        editor.MaxWidth = 1400;
+        Content.Children.Add(editor);FormDirty=false;
     }
 
 

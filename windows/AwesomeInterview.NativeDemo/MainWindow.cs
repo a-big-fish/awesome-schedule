@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
 
     readonly TextBlock heading = new() { FontSize = 28, FontWeight = FontWeights.SemiBold, Margin = new(0, 0, 0, 6) };
     readonly TextBlock subtitle = new() { Foreground = Brush("#64748B"), Margin = new(0, 0, 0, 24) };
+    readonly ContentControl pageActions = new() { VerticalAlignment = VerticalAlignment.Top };
     readonly TextBlock connectionLabel = new()
     {
         Text = "尚未登录", Foreground = Brush("#64748B"), FontSize = 12, TextWrapping = TextWrapping.Wrap
@@ -46,7 +47,6 @@ public sealed partial class MainWindow : Window
     readonly DesktopIntegration desktop;
     readonly NativeWindowPlacement windowPlacement;
     internal UpdateCoordinator Updates { get; }
-    readonly List<Ellipse> updateDots = new();
 
     public MainWindow()
     {
@@ -103,17 +103,15 @@ public sealed partial class MainWindow : Window
 
         desktop.Initialize(settings.ShowSettings);
         Repository.Changed += OnRepositoryChanged;
-        Updates.Changed += OnUpdatesChanged;
         Closed += (_, _) =>
         {
             Repository.Changed -= OnRepositoryChanged;
-            Updates.Changed -= OnUpdatesChanged;
             Updates.Dispose();
             Repository.Dispose();
         };
         Loaded += (_, _) =>
         {
-            _ = Updates.CheckAsync(manual: false);
+            Updates.Start();
             Run(Repository.RestoreAsync);
         };
         schedule.ShowTasks(false);
@@ -148,9 +146,15 @@ public sealed partial class MainWindow : Window
     DockPanel BuildWorkspace()
     {
         var panel = new DockPanel { Margin = new(32, 28, 32, 18) };
-        var top = new StackPanel();
-        top.Children.Add(heading);
-        top.Children.Add(subtitle);
+        var top = new Grid();
+        top.ColumnDefinitions.Add(new());
+        top.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        var titles = new StackPanel();
+        titles.Children.Add(heading);
+        titles.Children.Add(subtitle);
+        top.Children.Add(titles);
+        Grid.SetColumn(pageActions, 1);
+        top.Children.Add(pageActions);
         DockPanel.SetDock(top, Dock.Top);
         panel.Children.Add(top);
 
@@ -190,48 +194,43 @@ public sealed partial class MainWindow : Window
         return panel;
     }
 
-    internal Ellipse CreateUpdateDot()
-    {
-        var dot = new Ellipse
-        {
-            Width = 8, Height = 8, Fill = Brush("#E5484D"),
-            Margin = new Thickness(8, 0, 6, 0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            Visibility = Updates.UpdateAvailable ? Visibility.Visible : Visibility.Collapsed,
-            ToolTip = "有可用更新"
-        };
-        System.Windows.Automation.AutomationProperties.SetName(dot, "有可用更新");
-        updateDots.Add(dot);
-        dot.Unloaded += (_, _) => updateDots.Remove(dot);
-        return dot;
-    }
+    internal void SetPageActions(UIElement actions) => pageActions.Content = actions;
 
     internal void AttachUpdateDot(Button button)
     {
-        var grid = new Grid();
-        switch (button.Content)
+        var label = button.Content switch
         {
-            case UIElement element:
-                button.Content = null;
-                grid.Children.Add(element);
-                break;
-            case string text:
-                button.Content = null;
-                grid.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
-                break;
-            default:
-                return;
-        }
-        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        grid.Children.Add(CreateUpdateDot());
-        button.Content = grid;
-    }
+            UIElement element => element,
+            string text => new TextBlock { Text = text, HorizontalAlignment = button.HorizontalContentAlignment,
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+            _ => null
+        };
+        if (label == null) return;
+        if (button.Content is string title) System.Windows.Automation.AutomationProperties.SetName(button, title);
+        button.Content = null;
 
-    void OnUpdatesChanged()
-    {
-        for (int index = updateDots.Count - 1; index >= 0; index--)
-            updateDots[index].Visibility = Updates.UpdateAvailable ? Visibility.Visible : Visibility.Collapsed;
+        var dot = new Ellipse
+        {
+            Width = 8, Height = 8, Fill = Brush("#E5484D"),
+            Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false
+        };
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new());
+        grid.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        grid.Children.Add(label);
+        Grid.SetColumn(dot, 1);
+        grid.Children.Add(dot);
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        button.Content = grid;
+        void Refresh()
+        {
+            dot.Visibility = Updates.UpdateAvailable ? Visibility.Visible : Visibility.Hidden;
+            System.Windows.Automation.AutomationProperties.SetHelpText(button, Updates.UpdateAvailable ? "有可用更新" : "");
+        }
+        button.Loaded += (_, _) => { Updates.Changed += Refresh; Refresh(); };
+        button.Unloaded += (_, _) => Updates.Changed -= Refresh;
+        Refresh();
     }
 
     Button AddNav(Panel parent, string title, string icon, Action action)
@@ -260,6 +259,7 @@ public sealed partial class MainWindow : Window
     internal void BeginPage(PageRoute route, string? navigation, string title, string description, StackPanel? content = null)
     {
         Route = route;
+        pageActions.Content = null;
         if (route == PageRoute.Calendar && Repository.Current is { } calendar)
             ideaBubble.ShowCount(calendar.Ideas.Count(item => item.Status == "pending" && item.ArrangedEventId == null));
         else

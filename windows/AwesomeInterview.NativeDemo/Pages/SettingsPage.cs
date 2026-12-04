@@ -14,7 +14,7 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
     {
         Begin(PageRoute.Settings, "设置与版本", "偏好设置", "账号、日程与桌面行为");
         var layout = new Grid();
-        layout.ColumnDefinitions.Add(new() { Width = new(150) });
+        layout.ColumnDefinitions.Add(new() { Width = new(166) });
         layout.ColumnDefinitions.Add(new());
 
         var categories = new StackPanel { Margin = new(0, 0, 24, 0) };

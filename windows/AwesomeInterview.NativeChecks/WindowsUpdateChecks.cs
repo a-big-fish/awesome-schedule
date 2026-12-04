@@ -4,6 +4,8 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using AwesomeInterview.NativeDemo;
+using Velopack;
+using Velopack.Locators;
 
 internal static class WindowsUpdateChecks
 {
@@ -59,6 +61,56 @@ internal static class WindowsUpdateChecks
                 "tampered Windows package with an unchanged size is rejected");
         }
         finally { File.Delete(target); }
+
+        await CheckCoordinatorAsync(source, () => responseManifest = manifest, check);
+    }
+
+    static async Task CheckCoordinatorAsync(SignedWindowsUpdateSource source, Action restoreManifest, Action<bool, string> check)
+    {
+        var folder = Directory.CreateTempSubdirectory("awesome-update-check-");
+        try
+        {
+            var clock = new UpdateClock();
+            var locator = new TestVelopackLocator(SignedWindowsUpdateSource.PackageId, "1.6.0-preview.31", folder.FullName);
+            var manager = new UpdateManager(source, new UpdateOptions { ExplicitChannel = "win" }, locator);
+            using var coordinator = new UpdateCoordinator(action => action(), new WindowsUpdater(manager), clock);
+            var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            coordinator.Changed += () => { if (!coordinator.Checking) finished.TrySetResult(); };
+
+            coordinator.Start();
+            coordinator.Start();
+            check(clock.Timer.Due == TimeSpan.Zero && clock.Timer.Changes == 1,
+                "loading the main window schedules exactly one immediate update check");
+            clock.Timer.Fire();
+            await finished.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            check(!coordinator.UpdateAvailable && clock.Timer.Due == TimeSpan.FromMinutes(2),
+                "a failed startup check schedules a retry and leaves the update dot hidden");
+
+            restoreManifest();
+            finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            clock.Timer.Fire();
+            await finished.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            check(coordinator.UpdateAvailable && clock.Timer.Due == TimeSpan.FromMinutes(30),
+                "the background retry publishes update availability and schedules regular checks");
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    sealed class UpdateClock : TimeProvider
+    {
+        internal CheckTimer Timer { get; private set; } = null!;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            Timer = new(callback, state, dueTime);
+
+        internal sealed class CheckTimer(TimerCallback callback, object? state, TimeSpan initialDelay) : ITimer
+        {
+            internal TimeSpan Due { get; private set; } = initialDelay;
+            internal int Changes { get; private set; }
+            internal void Fire() => callback(state);
+            public bool Change(TimeSpan dueTime, TimeSpan period) { Due = dueTime; Changes++; return true; }
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
     }
 
     static async Task<bool> RejectsAsync(Func<Task> work)

@@ -11,11 +11,16 @@ namespace AwesomeInterview.NativeDemo;
 /// </summary>
 internal sealed class UpdateCoordinator : IDisposable
 {
-    readonly WindowsUpdater updater = new();
+    static readonly TimeSpan RegularInterval = TimeSpan.FromMinutes(30);
+    static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(2);
+
+    readonly WindowsUpdater updater;
     readonly Action<Action> dispatch;
-    readonly Timer? timer;
-    int checking;
-    int downloading;
+    readonly ITimer? timer;
+    readonly object timerGate = new();
+    bool started;
+    bool disposed;
+    int operation;
 
     internal UpdateInfo? Available { get; private set; }
     internal bool Checking { get; private set; }
@@ -28,24 +33,35 @@ internal sealed class UpdateCoordinator : IDisposable
     internal string DownloadPage => updater.DownloadPage;
     internal event Action? Changed;
 
-    internal UpdateCoordinator(Action<Action> dispatch)
+    internal UpdateCoordinator(Action<Action> dispatch, WindowsUpdater? updater = null, TimeProvider? time = null)
     {
         this.dispatch = dispatch;
-        if (updater.UnavailableReason != null)
+        this.updater = updater ?? new();
+        if (this.updater.UnavailableReason is { } reason)
         {
-            Message = updater.UnavailableReason;
+            Message = reason;
             return;
         }
-        // The window triggers the first check when it is loaded; a second check runs
-        // once the app has been open for 30 minutes.
-        timer = new Timer(_ => _ = CheckAsync(manual: false), null,
-            TimeSpan.FromMinutes(30), Timeout.InfiniteTimeSpan);
+        timer = (time ?? TimeProvider.System).CreateTimer(_ => _ = CheckAsync(manual: false), null,
+            Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+    }
+
+    internal void Start()
+    {
+        lock (timerGate)
+        {
+            if (timer == null || started || disposed) return;
+            started = true;
+            timer.Change(TimeSpan.Zero, RegularInterval);
+        }
     }
 
     internal async Task CheckAsync(bool manual)
     {
-        if (updater.UnavailableReason != null || Interlocked.Exchange(ref checking, 1) == 1)
+        if (updater.UnavailableReason != null || Volatile.Read(ref disposed) ||
+            Interlocked.CompareExchange(ref operation, 1, 0) != 0)
             return;
+        TimeSpan nextCheck = RegularInterval;
         Checking = true;
         Message = "正在检查更新…";
         Notify();
@@ -54,48 +70,63 @@ internal sealed class UpdateCoordinator : IDisposable
             UpdateInfo? update;
             try
             {
-                update = await Task.Run(async () => await updater.CheckAsync()).ConfigureAwait(false);
+                update = await Task.Run(updater.CheckAsync).ConfigureAwait(false);
             }
             catch (Exception error) when (WindowsUpdater.IsExpected(error))
             {
-                Message = manual ? WindowsUpdater.ErrorMessage(error) : "暂时无法检查更新，可手动重试。";
+                nextCheck = RetryInterval;
+                Message = manual ? WindowsUpdater.ErrorMessage(error) : "暂时无法检查更新，稍后会自动重试。";
                 return;
             }
             catch (Exception)
             {
+                nextCheck = RetryInterval;
                 Message = "更新检查失败，请稍后重试。";
                 return;
             }
+            if (!Equals(Available?.TargetFullRelease.Version, update?.TargetFullRelease.Version))
+            {
+                Downloaded = false;
+                Progress = 0;
+            }
             Available = update;
-            Downloaded = false;
-            Progress = 0;
-            Message = update == null ? "已是当前渠道的最新版本。" : $"新版本 {update.TargetFullRelease.Version} 可用。";
+            Message = update == null ? "已是当前渠道的最新版本。"
+                : Downloaded ? "更新已下载，重启后安装。" : $"新版本 {update.TargetFullRelease.Version} 可用。";
         }
         finally
         {
             Checking = false;
-            Interlocked.Exchange(ref checking, 0);
+            lock (timerGate)
+            {
+                if (started && !disposed) timer!.Change(nextCheck, RegularInterval);
+            }
+            Interlocked.Exchange(ref operation, 0);
             Notify();
         }
     }
 
     internal async Task DownloadAsync()
     {
-        if (Available is not { } update || Interlocked.Exchange(ref downloading, 1) == 1)
+        if (Volatile.Read(ref disposed) || Interlocked.CompareExchange(ref operation, 1, 0) != 0)
             return;
+        if (Available is not { } update || Downloaded)
+        {
+            Interlocked.Exchange(ref operation, 0);
+            return;
+        }
         Downloading = true;
         Progress = 0;
         Message = "正在后台下载更新…";
         Notify();
         try
         {
-            IProgress<int> progress = new Progress<int>(value =>
+            void ReportProgress(int value)
             {
                 Progress = value;
                 Notify();
-            });
+            }
             using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-            await Task.Run(async () => await updater.DownloadAsync(update, progress.Report, deadline.Token))
+            await Task.Run(() => updater.DownloadAsync(update, ReportProgress, deadline.Token))
                 .ConfigureAwait(false);
             Downloaded = true;
             Progress = 100;
@@ -112,7 +143,7 @@ internal sealed class UpdateCoordinator : IDisposable
         finally
         {
             Downloading = false;
-            Interlocked.Exchange(ref downloading, 0);
+            Interlocked.Exchange(ref operation, 0);
             Notify();
         }
     }
@@ -123,7 +154,17 @@ internal sealed class UpdateCoordinator : IDisposable
             updater.Apply(update);
     }
 
-    void Notify() => dispatch(() => Changed?.Invoke());
+    void Notify()
+    {
+        if (!Volatile.Read(ref disposed)) dispatch(() => { if (!disposed) Changed?.Invoke(); });
+    }
 
-    public void Dispose() => timer?.Dispose();
+    public void Dispose()
+    {
+        lock (timerGate)
+        {
+            disposed = true;
+            timer?.Dispose();
+        }
+    }
 }

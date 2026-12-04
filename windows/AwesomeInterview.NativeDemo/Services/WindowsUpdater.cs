@@ -36,15 +36,16 @@ internal sealed class WindowsUpdater
     internal string? UnavailableReason { get; }
     internal string DownloadPage { get; } = "https://schedule.hunaochufang.xyz/download/windows";
 
+    internal WindowsUpdater(UpdateManager manager) => this.manager = manager;
+
     internal WindowsUpdater()
     {
         var metadata = typeof(WindowsUpdater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .ToDictionary(item => item.Key, item => item.Value);
         string? publicKey = metadata.GetValueOrDefault("WindowsUpdatePublicKey");
         string? feed = metadata.GetValueOrDefault("WindowsUpdateFeed");
-        if (Uri.TryCreate(feed, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps)
-            DownloadPage = new Uri(address, "../").AbsoluteUri.TrimEnd('/');
-        if (string.IsNullOrWhiteSpace(publicKey) || address == null)
+        if (string.IsNullOrWhiteSpace(publicKey) || !Uri.TryCreate(feed, UriKind.Absolute, out var address) ||
+            address.Scheme != Uri.UriSchemeHttps)
         {
             UnavailableReason = "此版本可通过网页手动更新。";
             return;
