@@ -245,6 +245,9 @@
 .personal-note-viewer-actions output { min-width: 4ch; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .personal-note-viewer-stage { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--bg); }
 .personal-note-viewer-stage:focus-visible { outline-offset: -2px; }
+.personal-note-viewer-stage.is-pannable img { cursor: grab; }
+.personal-note-viewer-stage.is-panning,
+.personal-note-viewer-stage.is-panning img { cursor: grabbing; user-select: none; }
 .personal-note-viewer-canvas { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; }
 .personal-note-viewer-canvas img { max-width: none; height: auto; }
 .personal-note-viewer-canvas p { margin: 12px; color: var(--muted); }

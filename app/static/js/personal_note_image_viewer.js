@@ -12,6 +12,7 @@
   const maxZoom = 8;
   let zoom = 1;
   let fitScale = 1;
+  let pan = null;
 
   function render() {
     image.style.width = `${image.naturalWidth * fitScale * zoom}px`;
@@ -19,6 +20,9 @@
     zoomOut.disabled = zoom <= minZoom;
     zoomIn.disabled = zoom >= maxZoom;
     fit.disabled = zoom === 1;
+    const canPan = stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight;
+    stage.classList.toggle('is-pannable', canPan);
+    if (!canPan) stopPan();
   }
 
   function fitImage() {
@@ -55,6 +59,37 @@
     zoomAt(Math.exp(-distance * 0.002), event.clientX, event.clientY);
   }, {passive: false});
 
+  function stopPan() {
+    if (!pan) return;
+    const pointerId = pan.id;
+    pan = null;
+    stage.classList.remove('is-panning');
+    if (image.hasPointerCapture(pointerId)) image.releasePointerCapture(pointerId);
+  }
+
+  image.addEventListener('pointerdown', event => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || pan || !stage.classList.contains('is-pannable')) return;
+    event.preventDefault();
+    image.setPointerCapture(event.pointerId);
+    pan = {id: event.pointerId, x: event.clientX, y: event.clientY};
+    stage.classList.add('is-panning');
+  });
+  image.addEventListener('pointermove', event => {
+    if (pan?.id !== event.pointerId) return;
+    if (!(event.buttons & 1)) {
+      stopPan();
+      return;
+    }
+    stage.scrollBy(pan.x - event.clientX, pan.y - event.clientY);
+    pan.x = event.clientX;
+    pan.y = event.clientY;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    image.addEventListener(type, event => {
+      if (pan?.id === event.pointerId) stopPan();
+    });
+  }
+
   zoomIn.addEventListener('click', () => zoomAtCenter(1.25));
   zoomOut.addEventListener('click', () => zoomAtCenter(1 / 1.25));
   fit.addEventListener('click', fitImage);
@@ -87,6 +122,8 @@
     if (event.target === dialog) dialog.close();
   });
   dialog.addEventListener('close', () => {
+    stopPan();
+    stage.classList.remove('is-pannable');
     image.hidden = true;
     image.removeAttribute('src');
   });
