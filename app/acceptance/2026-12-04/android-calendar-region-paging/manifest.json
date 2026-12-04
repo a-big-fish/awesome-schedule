@@ -1,0 +1,11 @@
+{
+  "date_china": "2026-12-04",
+  "device": "Xiaomi 23124RN87C (Android 13, USB)",
+  "build": "9037 (隔离验收包)",
+  "data": "访客合成示例日程，翻页中的画面来自真机录屏。",
+  "screens": [
+    "01-week-before.png",
+    "02-week-during.png",
+    "03-week-after.png"
+  ]
+}

@@ -59,6 +59,10 @@ final class NativeDashboard extends LinearLayout {
     private static final ZoneId ZONE = CalendarProjection.DISPLAY_ZONE;
     private final Actions actions;
     private final LinearLayout calendarHeader;
+    private final LinearLayout periodHeader;
+    private TextView dateHeading;
+    private CalendarMode controlsMode;
+    private boolean controlsDemo;
     private final FrameLayout canvas;
     private final ScrollView scroll;
     private final TextView todayButton;
@@ -81,7 +85,7 @@ final class NativeDashboard extends LinearLayout {
     private Integer pendingScroll;
     private ValueAnimator scrollAnimator;
     private float touchX, touchY;
-    private boolean swiping, verticalDrag, resizing, resizeFromHeader, paging, draggingToday;
+    private boolean swiping, verticalDrag, resizing, resizeFromHeader, paging, draggingToday, pagingFromGrid;
     private View currentLine;
     private TextView currentTimeLabel;
     private int hiddenHour = -1;
@@ -100,6 +104,7 @@ final class NativeDashboard extends LinearLayout {
         timeGutter = Math.max(dp(56), (int) Math.ceil(clock.measureText("88:88")) + dp(12));
         calendarHeader = vertical(CALENDAR_INSET, 0, CALENDAR_INSET, 0);
         calendarHeader.setBackgroundColor(Color.WHITE);
+        periodHeader = vertical(0, 0, 0, 0);
         addView(calendarHeader, new LayoutParams(-1, -2));
         canvas = new FrameLayout(context);
         addView(canvas, new LayoutParams(-1, 0, 1));
@@ -194,17 +199,23 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void render() {
+        cancelPeriodMotion();
+        renderContents(false);
+    }
+
+    private void renderContents(boolean keepTimelineOffset) {
         boolean sameCalendarPage = calendar && mode == shownMode && shownDay != null
                 && (isMonth() ? java.time.YearMonth.from(selected).equals(java.time.YearMonth.from(shownDay))
                 : selected.equals(shownDay));
-        int previousOffset = sameCalendarPage ? (pendingScroll == null ? scroll.getScrollY() : pendingScroll) : -1;
+        int previousOffset = sameCalendarPage || keepTimelineOffset
+                ? (pendingScroll == null ? scroll.getScrollY() : pendingScroll) : -1;
         stopTimelineScroll();
         currentLine = null;
         currentTimeLabel = null;
         hiddenHour = -1;
         todayButton.setVisibility(calendar ? VISIBLE : GONE);
-        calendarHeader.removeAllViews();
         calendarHeader.setVisibility(calendar ? VISIBLE : GONE);
+        periodHeader.removeAllViews();
         body.removeAllViews();
         shownMode = mode;
         shownDay = calendar ? selected : null;
@@ -356,8 +367,11 @@ final class NativeDashboard extends LinearLayout {
         return row;
     }
 
-    private void renderCalendar(int previousOffset) {
-        if (showingDemo()) {
+    private void buildCalendarControls() {
+        calendarHeader.removeAllViews();
+        controlsMode = mode;
+        controlsDemo = showingDemo();
+        if (controlsDemo) {
             LinearLayout banner = new LinearLayout(getContext());
             banner.setGravity(Gravity.CENTER_VERTICAL);
             banner.setPadding(dp(12), 0, dp(4), 0);
@@ -370,17 +384,12 @@ final class NativeDashboard extends LinearLayout {
         }
         LinearLayout dateRow = new LinearLayout(getContext());
         dateRow.setGravity(Gravity.CENTER_VERTICAL);
-        String datePattern = isMonth() ? "yyyy年M月" : "yyyy年M月d日";
-        String heading = selected.format(DateTimeFormatter.ofPattern(datePattern));
-        if (mode == CalendarMode.WEEK) heading = heading + " · 第"
-                + selected.get(SUNDAY_WEEK.weekOfWeekBasedYear()) + "周";
-        TextView date = text(heading, 19, INK, true);
-        date.setMinimumHeight(dp(48));
-        date.setContentDescription("选择日期，当前 " + selected);
-        date.setOnClickListener(view -> new android.app.DatePickerDialog(getContext(),
+        dateHeading = text("", 19, INK, true);
+        dateHeading.setMinimumHeight(dp(48));
+        dateHeading.setOnClickListener(view -> new android.app.DatePickerDialog(getContext(),
                 (picker, year, month, day) -> selectDate(LocalDate.of(year, month + 1, day)),
                 selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth()).show());
-        dateRow.addView(date, new LayoutParams(0, -2, 1));
+        dateRow.addView(dateHeading, new LayoutParams(0, -2, 1));
         addPeriodArrow(dateRow, -1);
         addPeriodArrow(dateRow, 1);
         calendarHeader.addView(dateRow);
@@ -391,16 +400,27 @@ final class NativeDashboard extends LinearLayout {
         addViewOption(switcher, "周视图", CalendarMode.WEEK);
         addViewOption(switcher, "月视图", CalendarMode.MONTH);
         calendarHeader.addView(switcher);
+        if (mode == CalendarMode.FULL_MONTH)
+            addResizeHandle(calendarHeader, "⌃", "收起全屏月视图", () -> changeMode(CalendarMode.MONTH));
+        calendarHeader.addView(periodHeader, new LayoutParams(-1, -2));
+    }
+
+    private void renderCalendar(int previousOffset) {
+        if (controlsMode != mode || controlsDemo != showingDemo()) buildCalendarControls();
+        String datePattern = isMonth() ? "yyyy年M月" : "yyyy年M月d日";
+        String heading = selected.format(DateTimeFormatter.ofPattern(datePattern));
+        if (mode == CalendarMode.WEEK) heading += " · 第"
+                + selected.get(SUNDAY_WEEK.weekOfWeekBasedYear()) + "周";
+        dateHeading.setText(heading);
+        dateHeading.setContentDescription("选择日期，当前 " + selected);
 
         if (isMonth()) {
-            boolean full = mode == CalendarMode.FULL_MONTH;
-            if (full) addResizeHandle(calendarHeader, "⌃", "收起全屏月视图", () -> changeMode(CalendarMode.MONTH));
-            renderMonth(full);
+            renderMonth(mode == CalendarMode.FULL_MONTH);
             restoreScroll(Math.max(0, previousOffset), false);
         } else if (mode == CalendarMode.WEEK) {
             renderWeek(previousOffset);
         } else {
-            addCalendarStrip(calendarHeader);
+            addCalendarStrip(periodHeader);
             List<CalendarProjection.Segment> timed = new ArrayList<>();
             List<CalendarProjection.Segment> spanning = new ArrayList<>();
             for (CalendarProjection.Segment segment : segments(selected)) {
@@ -580,7 +600,7 @@ final class NativeDashboard extends LinearLayout {
         LayoutParams position = new LayoutParams(-1, -2);
         position.topMargin = dp(4);
         position.bottomMargin = dp(6);
-        calendarHeader.addView(summary, position);
+        periodHeader.addView(summary, position);
     }
 
     private void chooseSpanning(List<CalendarProjection.Segment> events, String heading) {
@@ -731,8 +751,8 @@ final class NativeDashboard extends LinearLayout {
             addWeekCards(column, entries);
             columns.addView(column, new LayoutParams(0, -1, 1));
         }
-        calendarHeader.addView(dates);
-        if (hasSpanning) calendarHeader.addView(allDayRow);
+        periodHeader.addView(dates);
+        if (hasSpanning) periodHeader.addView(allDayRow);
         LinearLayout weekActions = new LinearLayout(getContext());
         weekActions.setGravity(Gravity.CENTER_VERTICAL);
         List<CalendarProjection.Segment> selectedEvents = segments(selected);
@@ -757,7 +777,7 @@ final class NativeDashboard extends LinearLayout {
         expand.setContentDescription("展开月视图");
         expand.setOnClickListener(v -> changeMode(CalendarMode.MONTH));
         weekActions.addView(expand, new LayoutParams(dp(48), dp(48)));
-        calendarHeader.addView(weekActions, new LayoutParams(-1, -2));
+        periodHeader.addView(weekActions, new LayoutParams(-1, -2));
         LocalDate today = LocalDate.now(ZONE);
         boolean currentWeek = !today.isBefore(sunday) && today.isBefore(sunday.plusWeeks(1));
         if (currentWeek) addCurrentTime(axes);
@@ -1012,6 +1032,7 @@ final class NativeDashboard extends LinearLayout {
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(tickTime);
         stopTimelineScroll();
+        cancelPeriodMotion();
         super.onDetachedFromWindow();
     }
 
@@ -1038,20 +1059,28 @@ final class NativeDashboard extends LinearLayout {
         LocalDate target = isMonth() ? selected.plusMonths(direction)
                 : mode == CalendarMode.WEEK ? selected.plusWeeks(direction) : selected.plusDays(direction);
         paging = true;
-        float travel = Math.max(dp(110), getWidth() * .42f);
-        animate().translationX(-direction * travel).alpha(.72f)
+        float travel = scroll.getWidth() * .4f;
+        scroll.animate().translationX(-direction * travel)
                 .setDuration(90)
                 .setInterpolator(new android.view.animation.AccelerateInterpolator())
                 .withLayer()
                 .withEndAction(() -> {
-                    selectDate(target);
-                    scroll.setTranslationX(0);
-                    setTranslationX(direction * travel);
-                    animate().translationX(0).alpha(1f)
+                    selected = target;
+                    renderContents(!isMonth());
+                    scroll.setTranslationX(direction * travel);
+                    scroll.animate().translationX(0)
                             .setDuration(120)
                             .setInterpolator(new android.view.animation.DecelerateInterpolator())
                             .withEndAction(() -> paging = false).start();
                 }).start();
+    }
+
+    private void cancelPeriodMotion() {
+        scroll.animate().cancel();
+        scroll.setTranslationX(0);
+        paging = false;
+        swiping = false;
+        pagingFromGrid = false;
     }
 
     private void changeMode(CalendarMode next) {
@@ -1169,6 +1198,7 @@ final class NativeDashboard extends LinearLayout {
                 touchX = event.getX();
                 touchY = event.getY();
                 swiping = false;
+                pagingFromGrid = touchY >= canvas.getTop() && touchY < canvas.getBottom();
                 verticalDrag = false;
                 resizing = false;
                 resizeFromHeader = isMonth() ? scroll.getScrollY() <= dp(4)
@@ -1191,7 +1221,7 @@ final class NativeDashboard extends LinearLayout {
                     return true;
                 }
                 if (y > touchSlop && y >= x) verticalDrag = true;
-                if (!paging && !verticalDrag && x > touchSlop && x > y * 1.35f) {
+                if (pagingFromGrid && !paging && !verticalDrag && x > touchSlop && x > y * 1.35f) {
                     swiping = true;
                     scroll.animate().cancel();
                     cancelChildGesture(event);
