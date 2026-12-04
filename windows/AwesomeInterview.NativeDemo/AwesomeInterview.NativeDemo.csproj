@@ -16,6 +16,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <AssemblyMetadata Include="WindowsUpdateFeed" Value="$(WindowsUpdateFeed)" />
     <AssemblyMetadata Include="WindowsUpdatePublicKey" Value="$(WindowsUpdatePublicKey)" />
     <Resource Include="../../icon/logo2.png" Link="Assets/logo2.png" />

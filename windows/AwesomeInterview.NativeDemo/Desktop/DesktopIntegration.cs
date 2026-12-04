@@ -145,6 +145,17 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         }
     }
 
+    internal void ShowPortable()
+    {
+        if (portable is { IsVisible: true } window)
+        {
+            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
+            return;
+        }
+        TogglePortable();
+    }
+
     void TogglePortable()
     {
         if (portable != null) { portable.Close(); return; }

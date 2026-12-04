@@ -21,7 +21,8 @@ internal sealed class IdeaBubble : Grid
     internal IdeaBubble(Action open)
     {
         HorizontalAlignment = HorizontalAlignment.Right;
-        Margin = new(0, 8, 4, 0);
+        VerticalAlignment = VerticalAlignment.Bottom;
+        Margin = new(0, 0, 4, 14);
         Visibility = Visibility.Collapsed;
 
         var icon = new Path
@@ -31,7 +32,12 @@ internal sealed class IdeaBubble : Grid
             StrokeThickness = 1.8, StrokeLineJoin = PenLineJoin.Round,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
         };
-        button = Button(Label, open);
+        bool suppressClick = false;
+        button = Button(Label, () =>
+        {
+            if (suppressClick) { suppressClick = false; return; }
+            open();
+        });
         button.Width = button.Height = 48;
         button.Margin = new(0);
         button.Padding = new(0);
@@ -60,6 +66,51 @@ internal sealed class IdeaBubble : Grid
             Margin = new(0, -4, -4, 0), IsHitTestVisible = false, Child = count
         };
         Children.Add(badge);
+        Point? dragOrigin = null;
+        Thickness dragMargin = Margin;
+        bool dragging = false;
+        button.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount != 1 || Parent is not FrameworkElement parent) return;
+            dragOrigin = e.GetPosition(parent);
+            dragMargin = Margin;
+            dragging = false;
+            button.CaptureMouse();
+        };
+        button.PreviewMouseMove += (_, e) =>
+        {
+            if (dragOrigin is not { } origin || Parent is not FrameworkElement parent ||
+                e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+            var point = e.GetPosition(parent);
+            double dx = point.X - origin.X, dy = point.Y - origin.Y;
+            if (!dragging && Math.Abs(dx) < 4 && Math.Abs(dy) < 4) return;
+            dragging = true;
+            double maxRight = Math.Max(4, parent.ActualWidth - ActualWidth - 4);
+            double maxBottom = Math.Max(4, parent.ActualHeight - ActualHeight - 4);
+            Margin = new Thickness(0, 0,
+                Math.Clamp(dragMargin.Right - dx, 4, maxRight),
+                Math.Clamp(dragMargin.Bottom - dy, 4, maxBottom));
+            button.Cursor = System.Windows.Input.Cursors.SizeAll;
+            e.Handled = true;
+        };
+        button.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (button.IsMouseCaptured) button.ReleaseMouseCapture();
+            button.Cursor = System.Windows.Input.Cursors.Arrow;
+            if (dragging)
+            {
+                suppressClick = true;
+                e.Handled = true;
+            }
+            dragging = false;
+            dragOrigin = null;
+        };
+        button.LostMouseCapture += (_, _) =>
+        {
+            button.Cursor = System.Windows.Input.Cursors.Arrow;
+            dragging = false;
+            dragOrigin = null;
+        };
     }
 
     internal void ShowCount(int pending)

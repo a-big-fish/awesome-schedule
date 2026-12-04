@@ -30,13 +30,14 @@ internal sealed partial class SchedulePages
         if(!string.IsNullOrWhiteSpace(item.LocationText))lines.Add($"地点：{item.LocationText}");
         if(!string.IsNullOrWhiteSpace(item.RoomNumber))lines.Add($"会议号：{item.RoomNumber}");
         if(!string.IsNullOrWhiteSpace(item.Note)){
-            var note=item.Note.Trim();
+            var note=ScheduleNoteImages.TextPreview(item.Note).Trim();
             lines.Add($"备注：{(note.Length>90?note[..90]+"…":note)}");
         }
+        lines.Add("长按卡片：左右拖动调整优先级，上下拖动调整时间");
         return string.Join("\n",lines);
     }
 
-    internal Button CalendarEntry(EventData item,string title,double size,bool compact=false,string prefix="",string suffix="",bool showMeta=true)
+    internal Button CalendarEntry(EventData item,string title,double size,bool compact=false,string prefix="",string suffix="",bool showMeta=true,string? timeLabel=null)
     {
         Button? button=null;
         button=Button("",()=>{
@@ -46,8 +47,11 @@ internal sealed partial class SchedulePages
         var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
         var titleBlock=new TextBlock{Text=prefix+(compact?CompactTitle(title):title)+suffix,FontSize=size,FontWeight=FontWeights.Medium,TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,MaxWidth=240};
         stack.Children.Add(titleBlock);
-        var meta=new TextBlock{Text=$"{TypeLabel(item.Type)} · 优先级 {item.Priority}",FontSize=10,Foreground=Brush("#52647D"),TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,Margin=new(0,2,0,0),MaxWidth=140};
-        if(showMeta)stack.Children.Add(meta);
+        if(showMeta){
+            var timeText=new TextBlock{Text=timeLabel??$"{item.Local(item.StartAt):HH:mm}–{item.Local(item.EndAt):HH:mm}",FontSize=10,Foreground=Brush("#52647D"),TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,Margin=new(0,2,0,0),MaxWidth=180};
+            var priorityText=new TextBlock{Text=$"优先级 {item.Priority}",FontSize=10,Foreground=Brush("#52647D"),TextAlignment=TextAlignment.Center,Margin=new(0,1,0,0),MaxWidth=140};
+            stack.Children.Add(timeText);stack.Children.Add(priorityText);
+        }
         button.Content=stack;
         if (item.CancelledAt != null || item.CompletedAt != null)
         {
@@ -111,8 +115,8 @@ internal sealed partial class SchedulePages
                 bool after=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1);
                 var card=CalendarEntry(item,item.Title,13);
                 var label=new StackPanel();
-                label.Children.Add(Text(before?"跨天 · 延续":after?"跨天 · 延续至次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm} — {CalendarProjection.DisplayTime(item.EndAt):HH:mm}",11,"#52647D"));
-                label.Children.Add(new TextBlock{Text=(before?"‹ ":"")+item.Title+(after?" ›":""),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,FontSize=13,FontWeight=FontWeights.SemiBold,Margin=new(0,5,0,0)});
+                label.Children.Add(Text(before?"跨天 · 前一天延续":after?"跨天 · 延续到次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm} — {CalendarProjection.DisplayTime(item.EndAt):HH:mm}",11,"#52647D"));
+                label.Children.Add(new TextBlock{Text=item.Title,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,FontSize=13,FontWeight=FontWeights.SemiBold,Margin=new(0,5,0,0)});
                 label.Children.Add(Text($"{TypeLabel(item.Type)} · 优先级 {item.Priority}",10,"#52647D",new(0,2,0,0)));
                 card.Content=label;card.Padding=new(9,8,9,8);card.Margin=new(8,2,8,8);
                 Grid.SetColumn(card,i);Grid.SetRow(card,row);grid.Children.Add(card);

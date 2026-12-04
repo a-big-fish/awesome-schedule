@@ -161,15 +161,20 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             var cards=new List<(Button Card,int Lane,double MinWidth)>();
             foreach(var row in placed){
                 var item=row.Item;
-                string prefix=CalendarProjection.DisplayTime(item.StartAt).Date<day?"‹ ":"";
-                string suffix=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1)?" ›":"";
-                var card=CalendarEntry(item,item.Title,15,compact:true,prefix:prefix,suffix:suffix,showMeta:item.Title.Trim().Length>6);
+                bool before=CalendarProjection.DisplayTime(item.StartAt).Date<day;
+                bool after=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1);
+                string timeLabel=before?"跨天 · 前一天延续":after?"跨天 · 延续到次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm}–{CalendarProjection.DisplayTime(item.EndAt):HH:mm}";
+                bool showRows=(row.End-row.Start).TotalMinutes>=40;
+                var card=CalendarEntry(item,item.Title,15,compact:true,showMeta:showRows,timeLabel:timeLabel);
                 card.FontFamily=FontFamily;card.Padding=new(12,3,12,3);card.MinHeight=0;
                 card.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
                 double minWidth=item.Title.Trim().Length<=6?72:96;
                 laneWidths[row.Lane]=Math.Max(laneWidths[row.Lane],Math.Clamp(card.DesiredSize.Width,minWidth,260));
                 card.Height=Math.Clamp((row.End-row.Start).TotalHours*timelineHeight/span,24,timelineHeight);
-                if(card.Content is StackPanel stack&&stack.Children.Count>1&&card.Height<42)stack.Children[1].Visibility=Visibility.Collapsed;
+                if(card.Content is StackPanel stack&&stack.Children.Count>1){
+                    if(card.Height<42)for(int child=1;child<stack.Children.Count;child++)stack.Children[child].Visibility=Visibility.Collapsed;
+                    else if(card.Height<64&&stack.Children.Count>2)stack.Children[2].Visibility=Visibility.Collapsed;
+                }
                 Canvas.SetTop(card,(row.Start-day).TotalHours*timelineHeight/span);
                 canvas.Children.Add(card);cards.Add((card,row.Lane,minWidth));
                 EnableTimelineDrag(canvas,card,item,day);
@@ -280,7 +285,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             card.PreviewMouseLeftButtonDown+=(_,e)=>{
                 if(e.ClickCount!=1||pressed)return;
                 pressed=true;pressPoint=e.GetPosition(card);originalTop=Canvas.GetTop(card);grabOffset=pressPoint.Y;previewPriority=item.Priority;priorityMode=false;
-                hold=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(480)};
+                hold=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(420)};
                 hold.Tick+=(_,_)=>{
                     hold?.Stop();hold=null;
                     if(!pressed)return;
@@ -291,15 +296,15 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             };
             card.PreviewMouseMove+=(_,e)=>{
                 if(!pressed||!dragging){
-                    if(pressed){var delta=e.GetPosition(card)-pressPoint;if(Math.Abs(delta.X)>6||Math.Abs(delta.Y)>6){hold?.Stop();hold=null;pressed=false;}}
+                    if(pressed){var delta=e.GetPosition(card)-pressPoint;if(Math.Abs(delta.X)>12||Math.Abs(delta.Y)>12){hold?.Stop();hold=null;pressed=false;}}
                     return;
                 }
                 var relative=e.GetPosition(card);
                 double dx=relative.X-pressPoint.X;
                 double dy=relative.Y-pressPoint.Y;
-                if(!priorityMode&&Math.Abs(dx)>8&&Math.Abs(dx)>Math.Abs(dy))priorityMode=true;
+                if(!priorityMode&&Math.Abs(dx)>8&&Math.Abs(dx)>Math.Abs(dy)){priorityMode=true;card.Cursor=Cursors.SizeWE;}
                 if(priorityMode){
-                    int delta=(int)Math.Round(dx/24);
+                    int delta=(int)Math.Round(dx/20);
                     previewPriority=Math.Clamp(item.Priority+delta,1,20);
                     ApplyPriorityColors(card,previewPriority);
                     if(Math.Abs(dx)>1)moved=true;

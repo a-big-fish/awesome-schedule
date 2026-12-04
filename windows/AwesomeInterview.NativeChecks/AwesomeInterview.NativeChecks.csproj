@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
-  <ItemGroup><PackageReference Include="Velopack" Version="1.2.161" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+  </ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Services/*.cs" Link="Data/%(Filename)%(Extension)" /></ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Controls/QuietScrollViewer.cs" Link="UI/QuietScrollViewer.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Controls/CalendarPriorityPalette.cs" Link="UI/CalendarPriorityPalette.cs" /></ItemGroup>

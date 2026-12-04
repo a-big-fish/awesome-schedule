@@ -66,6 +66,7 @@ public sealed partial class NativeApi : IDisposable
     {
         var session = await GetAsync<SessionInfo>("api/mobile/v1/session", cancellation);
         if (string.IsNullOrWhiteSpace(session.UserId) || string.IsNullOrWhiteSpace(session.CsrfToken)) throw new InvalidDataException("服务端会话格式无效。");
+        if (Session?.UserId != session.UserId) ClearNoteImages();
         Session = session;
     }
     public async Task<Snapshot> SnapshotAsync(CancellationToken cancellation = default)
@@ -118,6 +119,7 @@ public sealed partial class NativeApi : IDisposable
     {
         if (Session != null) { using var response = await http.PostAsync("auth/logout", new FormUrlEncodedContent(new Dictionary<string,string> { ["csrf_token"] = Session.CsrfToken })); }
         Session = null;
+        ClearNoteImages();
     }
     public async Task<byte[]> DownloadAsync(string path, string expectedType)
     {
@@ -139,5 +141,11 @@ public sealed partial class NativeApi : IDisposable
         404 => "内容已删除或服务器尚未支持此接口。", 409 => "与已有日程重叠，请核对后确认保存。",
         422 => "提交的数据不符合要求，请检查时间和内容。", 429 => "请求过于频繁，请稍后再试。",
         503 => "数据库暂时不可用；保留缓存，可稍后手动同步。", _ => $"服务请求失败（{status}），请稍后重试。" });
-    public void Dispose(){flushTimer.Dispose();http.Dispose();}
+    public void Dispose()
+    {
+        disposed = true;
+        ClearNoteImages();
+        flushTimer.Dispose();
+        http.Dispose();
+    }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
 namespace AwesomeInterview.NativeDemo;
@@ -62,6 +63,21 @@ public sealed partial class MainWindow
 
         try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception) { Status.Text = "无法打开系统浏览器。"; }
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+            source.AddHook(SingleInstanceHook);
+    }
+
+    nint SingleInstanceHook(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        if (message != App.ActivateMessage) return 0;
+        handled = true;
+        Dispatcher.InvokeAsync(RestoreMain);
+        return 0;
     }
 
     internal void RestoreMain()

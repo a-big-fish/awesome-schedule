@@ -91,6 +91,7 @@ public sealed partial class MainWindow : Window
         AddNav(links, "我的面试", "\uE8D4", interviews.ShowInterviews);
         AddNav(links, "面经广场", "\uE774", experiences.ShowPlaza);
         AddNav(links, "我的面经", "\uE8A5", experiences.ShowExperience);
+        AddNav(links, "随身日程", "\uE8A7", desktop.ShowPortable);
         var settingsNav = AddNav(links, "设置与版本", "\uE713", settings.ShowSettings);
         AttachUpdateDot(settingsNav);
         adminNav = AddNav(links, "管理员监控", "\uE9D9", admin.ShowAdmin);
@@ -188,7 +189,8 @@ public sealed partial class MainWindow : Window
         calendarArea.RowDefinitions.Add(new());
         calendarArea.RowDefinitions.Add(new() { Height = GridLength.Auto });
         calendarArea.Children.Add(Viewport);
-        Grid.SetRow(ideaBubble, 1);
+        Grid.SetRow(ideaBubble, 0);
+        Panel.SetZIndex(ideaBubble, 20);
         calendarArea.Children.Add(ideaBubble);
         panel.Children.Add(calendarArea);
         return panel;

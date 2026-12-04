@@ -186,8 +186,9 @@ internal sealed partial class SchedulePages
         if(item.MeetingUrl!=null)body.Children.Add(Button("点击入会",()=>OpenLink(item.MeetingUrl)));if(item.RoomNumber!=null)Field("会议号",item.RoomNumber);
         if(item.LocationUrl!=null)body.Children.Add(Button("查看地图",()=>OpenLink(item.LocationUrl)));
         if(item.ReferenceLinks.Count>0){Field("参考资料","");foreach(var link in item.ReferenceLinks)body.Children.Add(Button(string.IsNullOrWhiteSpace(link.Title)?new Uri(link.Url).Host:link.Title,()=>OpenLink(link.Url)));}
-        Field("备注",item.Note);
         var dialog=new Window{Title="日程详情",Owner=Owner.IsVisible?Owner:fallbackOwner,Width=620,Height=580,MaxHeight=SystemParameters.WorkArea.Height-60,WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},Background=Brushes.White,FontFamily=FontFamily};
+        if (string.IsNullOrWhiteSpace(item.Note)) Field("备注", item.Note);
+        else AddNoteContent(body, item.Note, dialog);
         void EditFromDetail(EventData target)
         {
             dialog.Close();
