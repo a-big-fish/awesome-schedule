@@ -1,0 +1,19 @@
+{
+  "date_china": "2026-12-04",
+  "device": "Xiaomi 23124RN87C (Android 13, USB)",
+  "build": "9036 (隔离验收包)",
+  "data": "合成账号、面经、日程、Key 及音频。智谱 HTTP API 使用隔离模拟，Zipformer 使用真机本地模型。",
+  "screens": [
+    "01-experience-tree.png",
+    "02-experience-list.png",
+    "03-week-day-agenda.png",
+    "04-overlap-choices.png",
+    "05-schedule-preview.png",
+    "06-schedule-detail.png",
+    "07-schedule-edit.png",
+    "08-glm-direct-setting.png",
+    "09-glm-direct-transcript.png",
+    "10-asr-note-prefix.png",
+    "11-glm-unavailable-zipformer.png"
+  ]
+}

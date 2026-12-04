@@ -190,29 +190,12 @@ final class NativeAccountScreen {
         boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
         addCaption(area, configured ? "状态：已配置 · 优先使用个人 GLM"
                 : "状态：未配置 · 当前使用共享 GLM");
-        if (configured) {
-            Button remove = NativeButtons.make(activity, "删除个人 GLM Key", NativeButtons.Role.DANGER);
-            remove.setOnClickListener(view -> new android.app.AlertDialog.Builder(activity)
-                    .setTitle("删除个人 GLM Key？")
-                    .setMessage("删除后将回到服务端共享 GLM，不会影响日程数据。")
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("删除", (dialog, which) -> {
-                        try {
-                            OfflineStore.removePersonalGlmKey(activity, owner);
-                            renderGlmArea(area, owner);
-                            Toast.makeText(activity, "已删除个人 Key", Toast.LENGTH_SHORT).show();
-                        } catch (Exception error) {
-                            Toast.makeText(activity, "删除失败，请重试", Toast.LENGTH_SHORT).show();
-                        }
-                    }).show());
-            area.addView(remove, new LinearLayout.LayoutParams(-1, dp(46)));
-        } else {
-            Button add = NativeButtons.make(activity, "新增 / 粘贴个人 GLM Key", NativeButtons.Role.OUTLINED);
-            add.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, () -> renderGlmArea(area, owner)));
-            area.addView(add, new LinearLayout.LayoutParams(-1, dp(46)));
-        }
-        addCaption(area, "服务端 GLM 解析并发量优先；配置个人 Key 可提高解析质量。"
-                + "个人 GLM 关闭思考模式（thinking disabled），只补充类型/岗位/备注，Key 仅加密保存在本机、不上传服务端。");
+        Button settings = NativeButtons.make(activity, configured ? "管理个人 GLM Key" : "新增 / 粘贴个人 GLM Key",
+                NativeButtons.Role.OUTLINED);
+        settings.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, () -> renderGlmArea(area, owner)));
+        area.addView(settings, new LinearLayout.LayoutParams(-1, dp(46)));
+        if (NativeGlmSettings.usesPersonalAsr(activity, owner)) addCaption(area, "语音转写 · 直连智谱");
+        addCaption(area, "可使用个人 Key 补充日程解析，并在本机开启智谱语音直连。");
     }
 
     private void addVersionCard() {

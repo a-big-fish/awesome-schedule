@@ -57,6 +57,9 @@ METRIC_LABELS = {
     "asr_baidu_http": "手机客户端百度转写请求",
     "asr_baidu_upload": "连接应用服务器并上传录音",
     "asr_baidu_response": "等待并读取转写响应",
+    "asr_glm_direct": "手机客户端直连智谱语音转写",
+    "asr_glm_upload": "连接智谱并上传录音",
+    "asr_glm_response": "等待并读取智谱转写响应",
     "asr_zipformer_fallback": "回退至端侧 Zipformer",
     "asr_model_init": "端侧 Zipformer 模型初始化",
     "asr_stream_decode": "端侧流式解码累计耗时",
@@ -77,6 +80,7 @@ DRAFT_CORRECTION_FIELDS = {"start_at": 1, "end_at": 2, "event_type": 4}
 CLIENT_METRICS = {"request", "ttfb", "load", "lcp", "longtask", "cache_render",
                   "speech_result", "draft_result", DRAFT_CORRECTION,
                   "asr_audio_capture", "asr_baidu_http", "asr_baidu_upload", "asr_baidu_response",
+                  "asr_glm_direct", "asr_glm_upload", "asr_glm_response",
                   "asr_zipformer_fallback", "asr_model_init", "asr_stream_decode",
                   "asr_final_decode", "event_personal_glm",
                   "event_server_http", "event_personal_merge"}

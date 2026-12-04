@@ -4,12 +4,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.Context;
 import android.net.Uri;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -20,6 +22,11 @@ final class NativeGlmSettings {
     private static final Uri GUIDE = Uri.parse("https://bigmodel.cn/apikey/platform");
 
     private NativeGlmSettings() { }
+
+    static boolean usesPersonalAsr(Context context, String owner) {
+        return owner != null && !owner.isEmpty() && OfflineStore.hasPersonalGlmKey(context, owner)
+                && context.getSharedPreferences("glm-options", Context.MODE_PRIVATE).getBoolean(owner, false);
+    }
 
     static void show(Activity activity, String owner, Runnable changed) {
         if (owner == null || owner.isEmpty()) {
@@ -32,8 +39,7 @@ final class NativeGlmSettings {
         body.setPadding(dp(activity, 24), dp(activity, 8), dp(activity, 24), dp(activity, 6));
 
         TextView description = new TextView(activity);
-        description.setText("服务端 GLM 解析并发量优先。配置个人 Key 后，手机直接调用智谱 GLM，"
-                + "Key 加密保存在本机，不上传服务端。");
+        description.setText("使用个人 Key 可在手机上直接调用智谱。Key 加密保存在本机。");
         description.setTextSize(14);
         body.addView(description);
 
@@ -50,8 +56,8 @@ final class NativeGlmSettings {
         body.addView(guide, spaced);
 
         TextView steps = new TextView(activity);
-        steps.setText("登录智谱开放平台后，点击「新建 API Key」，填写名称并确认，再复制生成的 Key。"
-                + "\n仅用于日程文本解析，可随时移除。");
+        steps.setText("在智谱开放平台注册并完成实名认证，再创建并复制「模型标准 API」Key。"
+                + "\n新用户可在控制台查看免费资源包，是否发放 2,000 万 Tokens、适用模型及有效期以账号页面为准。");
         steps.setTextSize(13);
         steps.setPadding(0, dp(activity, 6), 0, dp(activity, 8));
         body.addView(steps);
@@ -65,8 +71,20 @@ final class NativeGlmSettings {
         key.setHint(configured ? "粘贴新 Key 以替换" : "粘贴 API Key");
         body.addView(key, new LinearLayout.LayoutParams(-1, -2));
 
+        CheckBox directAsr = new CheckBox(activity);
+        directAsr.setText("用个人 Key 直连智谱语音转写");
+        directAsr.setChecked(usesPersonalAsr(activity, owner));
+        body.addView(directAsr);
+        TextView disclosure = new TextView(activity);
+        disclosure.setText("开启后录音直接发给智谱，ASR 可能产生费用。失败时用本机转写。");
+        disclosure.setTextSize(12);
+        disclosure.setPadding(0, 0, 0, dp(activity, 6));
+        body.addView(disclosure);
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(activity);
+        scroll.addView(body);
         AlertDialog.Builder builder = new AlertDialog.Builder(activity)
-                .setTitle("个人 GLM Key").setView(body)
+                .setTitle("个人 GLM Key").setView(scroll)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("保存", null);
         if (configured) builder.setNeutralButton("移除 Key", (dialog, which) ->
@@ -74,6 +92,8 @@ final class NativeGlmSettings {
                         .setNegativeButton("取消", null).setPositiveButton("移除", (confirm, button) -> {
                             try {
                                 OfflineStore.removePersonalGlmKey(activity, owner);
+                                activity.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
+                                        .edit().remove(owner).apply();
                                 changed.run();
                                 notify(activity, "已移除个人 Key");
                             } catch (Exception error) {
@@ -85,12 +105,14 @@ final class NativeGlmSettings {
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String value = key.getText().toString().trim();
-            if (!NativePersonalGlm.validKey(value)) {
+            if (!(configured && value.isEmpty()) && !NativePersonalGlm.validKey(value)) {
                 key.setError("请粘贴完整的 API Key");
                 return;
             }
             try {
-                OfflineStore.savePersonalGlmKey(activity, owner, value);
+                if (!value.isEmpty()) OfflineStore.savePersonalGlmKey(activity, owner, value);
+                activity.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
+                        .edit().putBoolean(owner, directAsr.isChecked()).apply();
                 changed.run();
                 dialog.dismiss();
                 notify(activity, "个人 Key 已加密保存在本机");

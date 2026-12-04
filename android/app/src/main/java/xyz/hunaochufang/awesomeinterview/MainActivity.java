@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
     private volatile PcmRecorder voiceSession;
     private long voiceStarted;
     private String voiceTrace;
+    private String voiceGlmOwner;
     private final Runnable voiceLevelTick = new Runnable() {
         @Override public void run() {
             PcmRecorder session = voiceSession;
@@ -1155,7 +1156,11 @@ public final class MainActivity extends Activity {
             return false;
         }
         navigation.setVisibility(View.GONE);
-        voiceCapture.begin(y, hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
+        boolean signedIn = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
+        String owner = signedIn ? sessionOwner : null;
+        voiceGlmOwner = NativeGlmSettings.usesPersonalAsr(this, owner) ? owner : null;
+        voiceCapture.begin(y, voiceGlmOwner != null ? "松手后在手机上直连智谱，失败时使用本机转写" :
+                signedIn ? "松手后经应用服务器发送至百度云转写，失败时使用本机转写" : "本机转写");
         syncHandler.post(voiceLevelTick);
         return true;
     }
@@ -1171,6 +1176,7 @@ public final class MainActivity extends Activity {
         long releasedAt = SystemClock.elapsedRealtime();
         long recordedAt = voiceStarted;
         String trace = voiceTrace;
+        String glmOwner = voiceGlmOwner;
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         NativeQuickRecord target = openQuickRecord("", null);
         target.beginTranscription(trace, () -> {
@@ -1196,13 +1202,22 @@ public final class MainActivity extends Activity {
             }
             voiceNetwork.execute(() -> {
                 if (cancelled.getAsBoolean()) return;
-                String text = baiduVoice.transcribe(pcm, cookie, trace, cancelled);
+                String result = "";
+                if (glmOwner == null) {
+                    result = baiduVoice.transcribe(pcm, cookie, trace, cancelled);
+                } else if (glmOwner.equals(sessionOwner) && NativeGlmSettings.usesPersonalAsr(this, glmOwner)) {
+                    try {
+                        result = NativeGlmVoice.transcribe(pcm, OfflineStore.loadPersonalGlmKey(this, glmOwner),
+                                trace, performance, cancelled);
+                    } catch (Exception ignored) { /* Leave the recording available for local transcription. */ }
+                }
+                String text = result;
                 runOnUiThread(() -> {
                     if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
                     if (text.isEmpty()) transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
                     else {
                         voiceSession = null;
-                        if (target.setTranscript(text, true))
+                        if (target.setTranscript(text, glmOwner == null ? "百度云" : "智谱直连"))
                             recordCaptureResult("speech", "speech_result", releasedAt, 200, cookie, trace);
                     }
                 });
@@ -1228,7 +1243,7 @@ public final class MainActivity extends Activity {
                         "speech", "asr_final_decode", phases.finalDecodeNs() / 1_000_000d, status, trace);
                 performance.record("speech", "asr_zipformer_fallback", started, status, trace);
             }
-            if (status == 200) target.setTranscript(result.text(), false);
+            if (status == 200) target.setTranscript(result.text(), "本机");
             else target.showError(result.error() == null ? "没有听清，请重试或直接输入。" : result.error());
             recordCaptureResult("speech", "speech_result", releasedAt, status, cookie, trace);
         }));
@@ -1238,6 +1253,7 @@ public final class MainActivity extends Activity {
         syncHandler.removeCallbacks(voiceLevelTick);
         PcmRecorder session = voiceSession;
         voiceSession = null;
+        voiceGlmOwner = null;
         if (session != null) session.stop();
         if (voiceCapture != null) voiceCapture.reset();
     }
@@ -1333,12 +1349,7 @@ public final class MainActivity extends Activity {
                         .put("capture_node", node);
                 JSONObject form = new JSONObject(draft.toString());
                 form.put("type", draft.optString("event_type", "personal"));
-                if (fromVoice) {
-                    String note = NativeWorkspace.value(draft, "note");
-                    if (!note.equals(transcript)) {
-                        form.put("note", note.trim().isEmpty() ? transcript : note + "\n\n语音转写\n" + transcript);
-                    }
-                }
+                if (fromVoice) form.put("note", NativeQuickRecord.addVoiceNote(NativeWorkspace.value(draft, "note"), transcript));
                 runOnUiThread(() -> {
                     if (!captureIsCurrent(capture, cookie)) return;
                     if (capture != null) capture.dismissNow();

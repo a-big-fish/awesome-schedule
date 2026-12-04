@@ -104,13 +104,12 @@ final class NativeVoiceCapture {
         overlay.bringToFront();
     }
 
-    void begin(float y, boolean cloud) {
+    void begin(float y, String disclosure) {
         if (active) return;
         active = true;
         cancel = false;
         startY = y;
-        processing.setText(cloud ? "松手后经应用服务器发送至百度云转写，失败时使用本机转写"
-                : "未登录时使用本机转写");
+        processing.setText(disclosure);
         overlay.bringToFront();
         overlay.setVisibility(View.VISIBLE);
         overlay.setAlpha(0f);

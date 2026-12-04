@@ -54,6 +54,9 @@ android {
             if (providers.gradleProperty("mockPersonalGlm").orNull == "true") {
                 buildConfigField("String", "PERSONAL_GLM_URL", "\"http://$fixtureHost:8879/chat/completions\"")
             }
+            if (providers.gradleProperty("mockPersonalAsr").orNull == "true") {
+                buildConfigField("String", "PERSONAL_ASR_URL", "\"http://$fixtureHost:8879/audio/transcriptions\"")
+            }
         }
     }
 
@@ -69,6 +72,7 @@ android {
         buildConfigField("String", "ANDROID_UPDATE_FEED", "\"https://cfr2.hunaochufang.xyz/android/\"")
         buildConfigField("String", "ANDROID_UPDATE_ABI", "\"$asrAbi\"")
         buildConfigField("String", "PERSONAL_GLM_URL", "\"https://open.bigmodel.cn/api/paas/v4/chat/completions\"")
+        buildConfigField("String", "PERSONAL_ASR_URL", "\"https://open.bigmodel.cn/api/paas/v4/audio/transcriptions\"")
         val serverOrigin = providers.gradleProperty("serverOrigin")
             .getOrElse("https://example.invalid").trimEnd('/')
         val originUri = URI(serverOrigin)

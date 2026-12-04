@@ -203,7 +203,7 @@ final class NativeQuickRecord {
         manualButton = NativeButtons.make(activity, "手动填写", NativeButtons.Role.OUTLINED);
         manualButton.setVisibility(View.GONE);
         manualButton.setOnClickListener(view -> {
-            String note = voiceTranscript.isEmpty() ? input.getText().toString() : voiceTranscript;
+            String note = voiceTranscript.isEmpty() ? input.getText().toString() : addVoiceNote("", voiceTranscript);
             dismissNow();
             if (manualEntry != null) manualEntry.accept(note);
         });
@@ -279,7 +279,14 @@ final class NativeQuickRecord {
 
     void showLocalTranscription() { status("正在使用本机转写…", MUTED); }
 
-    boolean setTranscript(String text, boolean fromBaidu) {
+    static String addVoiceNote(String note, String transcript) {
+        String result = "[语音识别结果]：" + transcript;
+        if (note.trim().isEmpty() || note.equals(transcript)) return result;
+        if (note.endsWith(result)) return note;
+        return note + "\n\n" + result;
+    }
+
+    boolean setTranscript(String text, String recognizer) {
         if (dialog == null || !dialog.isShowing()) return false;
         voiceTranscript = text == null ? "" : text;
         busy = false;
@@ -291,7 +298,7 @@ final class NativeQuickRecord {
             input.setSelection(input.getText().length());
         }
         status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" :
-                        fromBaidu ? "百度云转写完成，请核对后解析。" : "本机转写完成，请核对后解析。",
+                        recognizer + "转写完成，请核对后解析。",
                 text == null || text.isEmpty() ? DANGER : MUTED);
         return true;
     }
