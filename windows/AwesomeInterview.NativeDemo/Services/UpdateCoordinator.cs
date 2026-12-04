@@ -36,10 +36,10 @@ internal sealed class UpdateCoordinator : IDisposable
             Message = updater.UnavailableReason;
             return;
         }
-        // One check at launch, then one when the app has been open for 30 minutes.
+        // The window triggers the first check when it is loaded; a second check runs
+        // once the app has been open for 30 minutes.
         timer = new Timer(_ => _ = CheckAsync(manual: false), null,
             TimeSpan.FromMinutes(30), Timeout.InfiniteTimeSpan);
-        _ = CheckAsync(manual: false);
     }
 
     internal async Task CheckAsync(bool manual)

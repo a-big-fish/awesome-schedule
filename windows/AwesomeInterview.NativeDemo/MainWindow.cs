@@ -111,7 +111,11 @@ public sealed partial class MainWindow : Window
             Updates.Dispose();
             Repository.Dispose();
         };
-        Loaded += (_, _) => Run(Repository.RestoreAsync);
+        Loaded += (_, _) =>
+        {
+            _ = Updates.CheckAsync(manual: false);
+            Run(Repository.RestoreAsync);
+        };
         schedule.ShowTasks(false);
     }
 

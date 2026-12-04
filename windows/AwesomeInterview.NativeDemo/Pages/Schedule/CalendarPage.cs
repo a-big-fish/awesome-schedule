@@ -269,7 +269,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             bool pressed=false,dragging=false,moved=false,priorityMode=false;
             Point pressPoint;double grabOffset=0,originalTop=0;int previewPriority=item.Priority;DispatcherTimer? hold=null;
             void ResetVisual(){
-                card.Opacity=1;card.Cursor=Cursors.Arrow;card.BorderBrush=Brush(PriorityColor(item.Priority));
+                card.Opacity=1;card.Cursor=Cursors.Arrow;ApplyPriorityColors(card,item.Priority);
                 if(card.IsMouseCaptured)card.ReleaseMouseCapture();
             }
             void Cancel(){
@@ -301,7 +301,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 if(priorityMode){
                     int delta=(int)Math.Round(dx/24);
                     previewPriority=Math.Clamp(item.Priority+delta,1,20);
-                    card.BorderBrush=Brush(PriorityColor(previewPriority));
+                    ApplyPriorityColors(card,previewPriority);
                     if(Math.Abs(dx)>1)moved=true;
                     Status.Text=$"优先级 {previewPriority} / 20，松开保存；Esc 取消";
                     e.Handled=true;

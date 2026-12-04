@@ -11,8 +11,12 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SchedulePages
 {
-    static string CalendarColor(EventData item) => item.CancelledAt!=null?"#F9E9E9":item.CompletedAt!=null?"#EFF2F5":"#EBF2FF";
-    static string PriorityColor(int priority) => priority>=16?"#D4553F":priority>=11?"#E0A73C":priority>=6?"#5B8DEF":"#9AA7B8";
+    static void ApplyPriorityColors(Button card, int priority)
+    {
+        var colors = CalendarPriorityPalette.For(priority);
+        card.Background = colors.Background;
+        card.BorderBrush = colors.Accent;
+    }
 
     static string CompactTitle(string title)
     {
@@ -45,14 +49,19 @@ internal sealed partial class SchedulePages
         var meta=new TextBlock{Text=$"{TypeLabel(item.Type)} · 优先级 {item.Priority}",FontSize=10,Foreground=Brush("#52647D"),TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,Margin=new(0,2,0,0),MaxWidth=140};
         if(showMeta)stack.Children.Add(meta);
         button.Content=stack;
-        button.Background=Brush(CalendarColor(item));
-        button.BorderBrush=Brush(PriorityColor(item.Priority));
+        if (item.CancelledAt != null || item.CompletedAt != null)
+        {
+            bool cancelled = item.CancelledAt != null;
+            button.Background = Brush(cancelled ? "#F9E9E9" : "#EFF2F5");
+            button.BorderBrush = Brush(cancelled ? "#BA7B80" : "#8492A6");
+        }
+        else ApplyPriorityColors(button, item.Priority);
         button.BorderThickness=new(3,0,0,0);
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         button.VerticalContentAlignment=VerticalAlignment.Stretch;
         button.Margin=new(0);
         button.ToolTip=EventTooltip(item);
-        System.Windows.Automation.AutomationProperties.SetName(button,item.Title);
+        System.Windows.Automation.AutomationProperties.SetName(button,$"{item.Title}，优先级 {item.Priority}");
         return button;
     }
 
