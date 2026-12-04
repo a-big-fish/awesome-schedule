@@ -1,0 +1,7 @@
+<dialog class="idea-capture-dialog" id="idea-capture" data-idea-dialog aria-labelledby="idea-capture-heading">
+  <h2 class="section-title" id="idea-capture-heading">新增点子</h2>
+  {% with idea_dialog=true, selected=none, values=none, event=none, error=none %}
+  {% include '_personal_idea_form.html' %}
+  {% endwith %}
+</dialog>
+<p class="visually-hidden" role="status" data-idea-dialog-status></p>

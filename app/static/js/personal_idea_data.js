@@ -242,25 +242,47 @@
     if (operations.length) return {status: 0, waiting: '等待关联事项同步，日程已保存在本机。'};
     return null;
   }
-  document.addEventListener('submit', event => {
-    const form=event.target, url=new URL(form.action,location.href);
-    if (form.method?.toUpperCase() !== 'POST' || !(url.pathname === '/my-schedule/ideas' || /^\/my-schedule\/ideas\/[^/]+\/abandon$/.test(url.pathname))) return;
-    event.preventDefault(); event.stopImmediatePropagation();
-    if (form.dataset.ideaSaving) return; form.dataset.ideaSaving='1';
-    const data=new FormData(form), id=data.get('idea_id'), abandon=url.pathname.endsWith('/abandon');
-    const titles=data.getAll('reference_title'), links=data.getAll('reference_url');
-    const command=abandon ? {action:'abandon',idea_id:url.pathname.split('/')[3]} : {
-      action:id?'edit':'create', idea_id:id, title:String(data.get('title') || '').trim(), note:String(data.get('note') || ''),
-      reference_links:links.map((url,index) => ({url:String(url).trim(),title:String(titles[index] || '').trim()})).filter(link => link.url || link.title)};
-    void (async () => {
-      try {
-        if (!abandon && (!command.title || command.title.length>200 || command.note.length>20000 || command.reference_links.length>20 || command.reference_links.some(link => !safeUrl(link.url)))) throw Error('请检查标题、备注和参考链接。');
-        await enqueue(command);
-        window.awesomeInterviewNavigate('/my-schedule/ideas');
-      } catch (error) {localError=error.message; statusUI();}
-      finally {delete form.dataset.ideaSaving;}
-    })();
-  },true);
+  async function saveForm(form) {
+    const path = new URL(form.action, location.href).pathname;
+    if (path.endsWith('/abandon')) {
+      await enqueue({action: 'abandon', idea_id: path.split('/')[3]});
+      return;
+    }
+    const data = new FormData(form);
+    const id = data.get('idea_id');
+    const title = String(data.get('title') || '').trim();
+    const note = String(data.get('note') || '');
+    const titles = data.getAll('reference_title');
+    const referenceLinks = data.getAll('reference_url').map((url, index) => ({
+      url: String(url).trim(), title: String(titles[index] || '').trim(),
+    })).filter(link => link.url || link.title);
+    if (!title || title.length > 200) throw Error('请输入 1 至 200 个字符的标题。');
+    if (note.length > 20000) throw Error('备注最多 20000 个字符。');
+    if (referenceLinks.length > 20 || referenceLinks.some(link => !safeUrl(link.url))) {
+      throw Error('请填写有效的参考链接，最多 20 条。');
+    }
+    await enqueue({action: id ? 'edit' : 'create', idea_id: id, title, note, reference_links: referenceLinks});
+  }
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    const path = new URL(form.action, location.href).pathname;
+    if (form.method?.toUpperCase() !== 'POST' ||
+        !(path === '/my-schedule/ideas' || /^\/my-schedule\/ideas\/[^/]+\/abandon$/.test(path)) ||
+        form.closest('[data-idea-dialog]')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (form.dataset.ideaSaving) return;
+    form.dataset.ideaSaving = '1';
+    try {
+      await saveForm(form);
+      window.awesomeInterviewNavigate('/my-schedule/ideas');
+    } catch (error) {
+      localError = error.message;
+      statusUI();
+    } finally {
+      delete form.dataset.ideaSaving;
+    }
+  }, true);
   function forget() {stopped=true; revision++; engine.stop(); state=null; void transaction(null,true).catch(()=>{});}
   document.addEventListener('submit', event => {if (new URL(event.target.action,location.href).pathname==='/auth/logout') {channel?.postMessage({type:'logout',scope}); forget();}});
   document.addEventListener('awesome-interview:session-expired', () => {
@@ -277,7 +299,7 @@
   document.addEventListener('personal:calendar-mutated',()=>{void projectArranged();});
   document.addEventListener('visibilitychange', () => {if (!document.hidden) {void refresh(); engine.wake(0);}});
   window.addEventListener('online', () => {lastPull=0; engine.wake(0); void refresh();});
-  window.awesomeInterviewIdeaData={ensure,refresh,page,enqueue,flushForIdea,
+  window.awesomeInterviewIdeaData={ensure,refresh,page,enqueue,flushForIdea,saveForm,
     snapshot:() => state, hasPending:() => !!state?.outbox?.length};
   void start();
 })();

@@ -30,8 +30,10 @@
   }
   function initRows(root = document) {
     if (!root?.querySelectorAll) return;
-    root.querySelectorAll('[data-reference-row]').forEach(updateSummary);
-    updateCount(root);
+    for (const editor of root.querySelectorAll('[data-reference-editor]')) {
+      editor.querySelectorAll('[data-reference-row]').forEach(updateSummary);
+      updateCount(editor);
+    }
   }
   async function fillTitle(row) {
     const input = row.querySelector('[name="reference_url"]');

@@ -85,6 +85,9 @@ def test_pending_bubble_summary_is_private_bounded_and_excludes_arranged_ideas(t
         _login(client, user.email, 'test-password')
         calendar = client.get('/my-schedule')
         assert calendar.status_code == 200 and 'class="idea-bubble-label">新点子</span>' in calendar.text
+        assert '查看全部新点子' in calendar.text
+        assert 'data-idea-dialog-open aria-haspopup="dialog" aria-controls="idea-capture">新增</button>' in calendar.text
+        assert 'id="idea-capture" data-idea-dialog' in calendar.text
         response = client.get('/my-schedule/ideas/summary')
         assert response.status_code == 200 and response.headers['cache-control'] == 'no-store'
         data = response.json()

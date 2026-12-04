@@ -2,6 +2,7 @@
   const bubble = document.querySelector('[data-idea-bubble]');
   if (!bubble) return;
   let snapshot = null, painted = null, paintRevision = 0;
+  const dialog = document.querySelector('[data-idea-dialog]');
   const onCalendar = () => location.pathname.replace(/\/$/, '') === '/my-schedule';
   const close = () => { bubble.open = false; };
   function paint() {
@@ -17,7 +18,6 @@
       : `新点子，${snapshot.total} 条未安排`);
     bubble.querySelector('[data-idea-heading]').textContent = empty ? '还没有点子' : '还没安排时间的点子';
     bubble.querySelector('[data-idea-hint]').hidden = empty;
-    bubble.querySelector('[data-idea-cta]').textContent = empty ? '记录新点子' : '查看全部点子';
     bubble.querySelector('[data-idea-preview]').textContent = empty ? '先记下一个想法' : (snapshot.items[0]?.title || '');
     const list = bubble.querySelector('[data-idea-items]');
     list.replaceChildren();
@@ -66,8 +66,58 @@
     close(); bubble.querySelector('summary').focus();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && bubble.open) { close(); bubble.querySelector('summary').focus(); }
+    if (event.key === 'Escape' && bubble.open && !dialog?.open) { close(); bubble.querySelector('summary').focus(); }
   });
-  document.addEventListener('click', event => { if (!bubble.contains(event.target)) close(); });
+  document.addEventListener('click', event => {
+    if (dialog && event.target.closest('[data-idea-dialog-open]')) {
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
+    if (!bubble.contains(event.target) && !dialog?.contains(event.target)) close();
+  });
   document.addEventListener('DOMContentLoaded', refresh);
+
+  if (!dialog) return;
+  const blankForm = dialog.querySelector('[data-idea-form]').cloneNode(true);
+  const error = dialog.querySelector('[data-idea-dialog-error]');
+  const status = document.querySelector('[data-idea-dialog-status]');
+  let saving = false;
+  dialog.addEventListener('click', event => {
+    if (!saving && event.target.closest('[data-idea-dialog-close]')) dialog.close();
+  });
+  dialog.addEventListener('cancel', event => {
+    if (saving) event.preventDefault();
+  });
+  dialog.addEventListener('input', () => {
+    error.textContent = '';
+    error.hidden = true;
+  });
+  dialog.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (saving) return;
+    const form = event.target;
+    const submit = form.querySelector('button[type="submit"]');
+    const cancel = form.querySelector('[data-idea-dialog-close]');
+    saving = true;
+    submit.disabled = cancel.disabled = true;
+    submit.textContent = '保存中…';
+    error.hidden = true;
+    status.textContent = '';
+    try {
+      const ideas = window.awesomeInterviewIdeaData;
+      if (!ideas) throw Error('点子暂时无法保存，已保留输入内容。');
+      await ideas.saveForm(form);
+      dialog.close();
+      form.replaceWith(blankForm.cloneNode(true));
+      status.textContent = '点子已保存';
+    } catch (reason) {
+      error.textContent = reason.message || '保存失败，请重试。';
+      error.hidden = false;
+      error.focus();
+    } finally {
+      saving = false;
+      submit.disabled = cancel.disabled = false;
+      submit.textContent = '保存点子';
+    }
+  });
 })();
