@@ -1,6 +1,7 @@
 (() => {
   const limit = 20 * 1024 * 1024;
   let memory = null, stop = () => {}, database, cacheEpoch = 0;
+  const stateCache = new Map(), statePending = new Map(), stateTtl = 30 * 1000;
   function openDatabase() {
     if (!database) database = new Promise((resolve, reject) => {
       if (!window.indexedDB) { reject(Error('unavailable')); return; }
@@ -46,6 +47,8 @@
   async function forget() {
     cacheEpoch++;
     memory = null;
+    stateCache.clear();
+    statePending.clear();
     try { await stored('clear'); } catch { /* Best effort; the next session uses a different scope. */ }
   }
   function remember(entry) {
@@ -131,6 +134,21 @@
       if (!response.ok || !response.headers.get('content-type')?.includes(accept)) throw Error('response');
       return response;
     }
+    async function fetchState(force = false) {
+      const cached = stateCache.get(scope);
+      if (!force && cached && Date.now() - cached.at < stateTtl) return cached.value;
+      if (statePending.has(scope)) return statePending.get(scope);
+      let task;
+      task = (async () => {
+        const value = await (await request('/my-schedule/resume/current', 'application/json')).json();
+        stateCache.set(scope, {at: Date.now(), value});
+        return value;
+      })().finally(() => {
+        if (statePending.get(scope) === task) statePending.delete(scope);
+      });
+      statePending.set(scope, task);
+      return task;
+    }
     async function sync(force = false) {
       if (!active || busy) return;
       busy = true;
@@ -142,7 +160,7 @@
       controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15000);
       try {
-        const state = await (await request('/my-schedule/resume/current', 'application/json')).json();
+        const state = await fetchState(force);
         if (!active) return;
         if (state.cache_scope !== scope) {
           hide();

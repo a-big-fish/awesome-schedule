@@ -214,6 +214,14 @@ def test_new_event_workspace_uses_split_pane_controls():
                    "data-repeat-enabled", "data-workspace-save"):
         assert marker in page
 
+def test_versioned_static_assets_are_cached_immutably():
+    with TestClient(app) as client:
+        versioned = client.get("/static/css/style.css?v=test")
+        plain = client.get("/static/css/style.css")
+    assert versioned.status_code == 200
+    assert "immutable" in versioned.headers.get("cache-control", "")
+    assert plain.headers.get("cache-control", "").startswith("public")
+
 def test_add_schedule_defaults_to_personal_and_keeps_shared_picker():
     with TestClient(app) as client:
         page = client.get("/my-schedule/new").text

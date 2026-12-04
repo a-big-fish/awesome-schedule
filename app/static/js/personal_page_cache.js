@@ -53,6 +53,16 @@
 
   async function load(url, force = false) {
     url = pageKey(new URL(url, location.href));
+    const target = new URL(url, location.href);
+    if (!force && isExperiences(target) && window.awesomeInterviewPrivatePages) {
+      try {
+        const saved = await window.awesomeInterviewPrivatePages.get(url);
+        if (saved?.html && Date.now() - saved.time < ttl) {
+          pages.set(url, {html: saved.html, time: saved.time});
+          return saved.html;
+        }
+      } catch { /* fall through to the network */ }
+    }
     if (url === '/my-schedule/new' && database?.isUnavailable()) {
       const local = await window.awesomeInterviewCalendarData?.newPage();
       if (local) return local;
@@ -153,6 +163,19 @@
       }
     } finally { prefetching = false; }
   };
+  let prefetchTimer;
+  function schedulePrefetch() {
+    if (prefetching || prefetched) return;
+    try {
+      const key = 'awesome-interview-prefetch:' +
+        (document.querySelector('meta[name="calendar-user"]')?.content || 'local');
+      const last = Number(sessionStorage.getItem(key) || 0);
+      if (Date.now() - last < ttl) { prefetched = true; return; }
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch { /* sessionStorage can be unavailable; the in-memory guard still applies. */ }
+    clearTimeout(prefetchTimer);
+    prefetchTimer = setTimeout(() => { void prefetch(); }, 300);
+  }
 
   const setNavState = (page) => {
     const active = page.querySelector('.page-nav a[aria-current="page"]')?.getAttribute('href');
@@ -241,7 +264,7 @@
         location.assign(target.href);
         return;
       }
-      if (isFresh(stored, calendar) && !isExperiences(target)) return;
+      if (isFresh(stored, calendar)) return;
       // The cached page is visible before this request completes.
       load(key, true).then((html) => {
         // Keep form values and the mounted model manager while the settings page is visible.
@@ -260,7 +283,7 @@
       if (id !== navigationId) return;
       if (addHistory) history.pushState({ personalPage: true }, '', key);
       render(html, true);
-      prefetch();
+      schedulePrefetch();
     } catch (error) {
       if (error.transient) document.dispatchEvent(new Event('personal:unavailable'));
       else location.assign(target.href);

@@ -144,6 +144,17 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         return JSONResponse({"detail": f"{detail}，请稍后重试"}, status_code=503, headers=headers)
 
     application.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
+    @application.middleware("http")
+    async def cache_versioned_static(request: Request, call_next):
+        """Asset URLs carry ?v=<mtime>; let browsers skip revalidation for them."""
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):
+            if request.query_params.get("v"):
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            else:
+                response.headers.setdefault("Cache-Control", "public, max-age=3600")
+        return response
     application.include_router(client_download_controller.router)
     application.include_router(windows_download_controller.router)
 
