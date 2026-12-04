@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
@@ -14,9 +15,8 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SchedulePages
 {
-    void AddNoteContent(StackPanel body, string note, Window dialog)
+    void AddNoteContent(StackPanel body, IEnumerable<ScheduleNoteImages.Part> parts, Window dialog, double imageHeight)
     {
-        body.Children.Add(Text("备注", 12, "#8492A6", new Thickness(0, 14, 0, 5)));
         var api = Repository.Api;
         var owner = Repository.Current?.UserId;
         var viewLifetime = new CancellationTokenSource();
@@ -26,7 +26,7 @@ internal sealed partial class SchedulePages
             viewLifetime.Dispose();
         };
 
-        foreach (var part in ScheduleNoteImages.Parts(note))
+        foreach (var part in parts)
         {
             if (!part.IsImage)
             {
@@ -54,7 +54,7 @@ internal sealed partial class SchedulePages
                     var image = new Image
                     {
                         Source = noteImage.Preview,
-                        MaxHeight = 360,
+                        MaxHeight = imageHeight,
                         HorizontalAlignment = HorizontalAlignment.Left,
                         Stretch = Stretch.Uniform,
                         StretchDirection = StretchDirection.DownOnly

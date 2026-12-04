@@ -11,12 +11,12 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed class ScheduleTimePicker(Window owner, WorkspaceProfile accountProfile)
 {
-    internal ScheduleTimeChoice? Pick(string caption,DateTime initial,bool end,string timezone,bool preciseInitially=false)
+    internal ScheduleTimeChoice? Pick(string caption,DateTime initial,bool end,string timezone,bool preciseInitially=false, Window? dialogOwner=null)
     {
         ScheduleTimeChoice? result=null;
         bool precise=preciseInitially;
         DateTime selectedDate=initial.Date,month=new(initial.Year,initial.Month,1);
-        var window=new Window{Title=caption,Owner=owner,Width=460,SizeToContent=SizeToContent.Height,MaxHeight=SystemParameters.WorkArea.Height-40,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,Background=Brush("#F6F8FC"),FontFamily=owner.FontFamily};
+        var window=new Window{Title=caption,Owner=dialogOwner??owner,Width=460,SizeToContent=SizeToContent.Height,MaxHeight=SystemParameters.WorkArea.Height-40,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,Background=Brush("#F6F8FC"),FontFamily=owner.FontFamily};
         var body=new StackPanel{Margin=new(20,18,20,20)};
         var heading=Text(caption,21);heading.FontWeight=FontWeights.SemiBold;body.Children.Add(heading);
         var step=Text("选择日期",13,"#52647D",new(0,6,0,12));body.Children.Add(step);
