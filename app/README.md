@@ -1,6 +1,8 @@
 # Web 使用与运维
 
-本页面向自建 Awesome Schedule 服务的用户。首次运行和公开部署配置见 [项目 README](../README.md)。
+Web 是 Awesome Schedule 的免安装查阅和编辑入口。在浏览器里可以看日程、调整安排、整理待安排和面经，也能在 PDF 旁校对简历。已缓存的日程和待安排可以在断线时继续使用，支持的修改会在联网后同步。
+
+需要把当天日程留在桌面一角，可以用 Windows 随身日程。要在路上说一句并记成日程，可以用 Android。首次自建和公开部署配置见 [项目 README](../README.md#自建-web) · [Windows 使用说明](../windows/README.md) · [Android 使用说明](../android/README.md)。
 
 ## 简历助手
 

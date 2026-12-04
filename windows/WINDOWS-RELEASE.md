@@ -1,6 +1,6 @@
 # Windows 发布流程
 
-线上入口是 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows)。站点从 `WINDOWS_RELEASE_DIR` 读取文件，默认为 `data/windows-release`。Windows 项目与 Web 放在同一个仓库中，Windows 版本号、`win` 更新渠道和安装产物独立管理。
+线上入口是 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows)。站点从 `WINDOWS_RELEASE_DIR` 读取文件，默认为 `data/windows-release`。Web、Windows 和 Android 共用源码仓库。Windows 的版本号、`win` 更新渠道和安装产物独立管理。日常使用和桌面随身日程见 [Windows README](README.md)。
 
 ## 三级分发
 

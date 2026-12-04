@@ -1,23 +1,20 @@
 # Awesome Schedule for Windows
 
-| 版本 | 工程与说明 |
-| --- | --- |
-| **原生 Windows 版** | WPF／.NET 10，含日历、面经、面试、简历和随身日程。见 [原生预览安装与构建](NativeDemo-README.md) 和 [版本记录](NativeDemo-HISTORY.md) |
-| **WebView2 测试版 1.0-W** | 工程为 `AwesomeInterview.Desktop`，使用下方的服务端地址配置和构建命令 |
+Windows 的重点是「零打扰」的桌面随身日程。可以把当天的时间表悬浮在桌面一角，工作时看一眼就知道下一项安排。悬浮组件支持置顶和透明度调节，空闲时可让鼠标点击穿透，操作日程前可以临时解锁。应用可在托盘运行。
 
-原生预览的完整发布验收仍在进行。[原生验收记录](acceptance/2026-11-21/README.md)
+当前原生版以 WPF／.NET 10 构建，也提供日历、面经、面试和简历工作区。可用同一账号在其他端继续查阅和编辑。 [三端愿景](../README.md#三端愿景) · [随身日程样式](AwesomeInterview.NativeDemo/PortableStyles/README.md) · [历史版本记录](NativeDemo-HISTORY.md)
 
 ## 下载与更新
 
-[下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows)提供当前版本的 EXE 安装程序，也可以从 GitHub 下载内含同一安装程序的 ZIP。Preview 34 是首个支持应用内检查更新的发布版；Preview 36 起启动时和运行 30 分钟后自动检查，有更新时显示红点。
+[下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows)提供 EXE 快速安装和 MSI 自选目录，具体入口随发布版本显示。GitHub 镜像提供 EXE 和 ZIP。下载页同时提供签名说明与 SHA-256 校验值。
 
 从 ZIP 预览版迁移前，通过系统托盘菜单退出旧应用，再使用同一 Windows 账号运行 EXE。新版沿用原有的账号缓存、面经草稿、离线同步队列和随身日程外观目录。打开新版的「设置与版本 → 关于与版本」后，可查看当前版本、检查更新和阅读更新说明。选择「下载并重启」后，程序会在后台下载，保存本机数据后安装并重开。需要继续编辑时，可以先保存内容，再回到设置完成重启。
 
 应用启动时会自动检查一次更新，运行 30 分钟后再检查一次；发现新版本时，侧栏「设置与版本」和设置分类「关于与版本」会显示红点。检查与下载都在后台线程进行，切换页面后进度和状态仍会保留，重新进入「关于与版本」即可继续查看或重启安装。
 
-Windows 与 Web 共用源码仓库，Windows 独立编号和打包。维护者见 [Windows 发布流程](WINDOWS-RELEASE.md)。
+Windows 与 Web、Android 共用源码仓库，Windows 独立编号和打包。 [Windows 发布流程](WINDOWS-RELEASE.md)
 
-## WebView2 测试版 1.0-W
+## 历史版本 · WebView2 1.0-W
 
 Windows 10/11 x64 测试版。运行 `AwesomeInterview.exe` 前，先设置自己的 HTTPS 服务地址。首次在线登录后，应用会同步个人日程与面经；服务器暂时不可用时可查看最近一次同步的只读副本。
 

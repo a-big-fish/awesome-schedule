@@ -1,5 +1,7 @@
 # Awesome Schedule Windows 1.6.0-W Preview 33
 
+本文记录 Preview 33 的安装与验收。当前 Windows 随身日程的定位、下载和迁移说明见 [Windows README](README.md)。
+
 Windows 10/11 x64、WPF / .NET 10 原生追赶预览。面试、简历、面经录入与导出流程已接通，完整追赶PRD的全部发布门禁尚未通过。
 
 ## 安装

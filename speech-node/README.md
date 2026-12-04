@@ -1,8 +1,9 @@
 # Local SenseVoice ASR sidecar
 
-This Node service is the self-hosted second ASR engine. FastAPI keeps the mobile
-contract (`/api/mobile/v1/speech/transcribe`); this process owns the model and
-native runtime so neither the Android APK nor the browser ever sees them.
+This Node service hosts SenseVoice for the server's default ASR route
+(`/api/mobile/v1/speech/transcribe`). The Android app ships its own on-device
+Zipformer model and can request Baidu explicitly through FastAPI. See the
+[Android voice workflow](../android/README.md#从语音到日程).
 
 - Runtime: `sherpa-onnx-node` 2.0.3 + native `sherpa-onnx-win-x64` (about 23 MB).
 - Model: SenseVoiceSmall int8 ONNX, about 228 MB, Chinese/English/Cantonese/Japanese/Korean.
@@ -43,6 +44,9 @@ SENSEVOICE_ENDPOINT=http://127.0.0.1:8890
 | `2` | Local SenseVoice first. If it fails or returns no text, retry the recording with Baidu ASR. Set `BAIDU_API_KEY` and `BAIDU_SECRET_KEY` in this mode. |
 
 `SPEECH_MODE` replaces the old `SPEECH_ENGINE` setting. Restart FastAPI after changing it.
+The table applies to the default server route. An explicit `?engine=baidu`
+request uses Baidu directly when server ASR is enabled. The switch applies to
+the server. The Android app's on-device recognition is controlled by the app.
 Restart the sidecar after upgrading to get its audio preparation and model decoding
 timings. FastAPI records both attempts and the combined fallback latency under
 **Android 语音与日程解析** in the admin dashboard.
