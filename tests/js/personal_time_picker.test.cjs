@@ -135,14 +135,13 @@ test('cached add schedule page initializes its type switch once after navigation
   const input = {disabled: false};
   const position = {hidden: false, querySelector: () => input};
   const invitation = {hidden: false};
-  const divider = {hidden: false};
   const eventType = {dataset: {}, value: 'personal', changes: [],
     addEventListener(name, callback) {this.changes.push(callback);}};
-  const nodes = {'[data-event-type]': eventType, '[data-position-field]': position,
-    '[data-invitation-form]': invitation, '[data-invitation-divider]': divider};
+  const nodes = {'[data-position-field]': position, '[data-invitation-form]': invitation};
+  eventType.form = {querySelector: selector => nodes[selector] || null};
   const document = {
-    querySelector: selector => nodes[selector] || null,
-    querySelectorAll: () => [],
+    querySelector: () => null,
+    querySelectorAll: selector => selector === '[data-event-type]' ? [eventType] : [],
     addEventListener(name, callback) {listeners[name] = callback;},
     createElement: () => stubElement(),
   };
@@ -154,7 +153,6 @@ test('cached add schedule page initializes its type switch once after navigation
   eventType.value = 'meeting';
   eventType.changes[0]();
   assert.equal(invitation.hidden, false);
-  assert.equal(divider.hidden, false);
   assert.equal(position.hidden, true);
   eventType.value = 'interview';
   eventType.changes[0]();

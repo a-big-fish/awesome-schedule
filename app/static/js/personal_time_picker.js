@@ -9,27 +9,24 @@ document.addEventListener('click', event => {
 });
 function initTimePicker() {
   upgrade(document);
-  const eventType = document.querySelector('[data-event-type]');
-  const positionField = document.querySelector('[data-position-field]');
-  const invitationForm = document.querySelector('[data-invitation-form]');
-  const invitationDivider = document.querySelector('[data-invitation-divider]');
-  // JS properties, not data attributes: a cached shell serialises data-* from the live DOM,
-  // and an inherited "already initialised" marker would leave the injected form dead.
-  if (eventType && !eventType.__timePickerReady) {
+  document.querySelectorAll('[data-event-type]').forEach(eventType => {
+    const form = eventType.form;
+    if (!form || eventType.__timePickerReady) return;
+    // Properties avoid serialising an "already bound" marker into cached pages.
     eventType.__timePickerReady = true;
+    const positionField = form.querySelector('[data-position-field]');
+    const invitationForm = form.querySelector('[data-invitation-form]');
     const updateEventFields = () => {
       const isInterview = eventType.value === 'interview';
       if (positionField) {
         positionField.hidden = !isInterview;
         positionField.querySelector('input').disabled = !isInterview;
       }
-      const supportsInvitation = isInterview || eventType.value === 'meeting';
-      if (invitationForm) invitationForm.hidden = !supportsInvitation;
-      if (invitationDivider) invitationDivider.hidden = !supportsInvitation;
+      if (invitationForm) invitationForm.hidden = !(isInterview || eventType.value === 'meeting');
     };
     eventType.addEventListener('change', updateEventFields);
     updateEventFields();
-  }
+  });
 
   const dialog = document.querySelector('[data-time-dialog]');
   // Cached shells are injected after load (dialog edit / local navigation) and arrive with the

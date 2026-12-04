@@ -1,20 +1,33 @@
-<section class="card personal-form-page personal-workspace">
+{% if editing and not values %}
+{% set values = {
+  'title': event.title, 'event_type': event.type, 'timezone': event.timezone,
+  'start_at': event.start_at.strftime('%Y-%m-%dT%H:%M'),
+  'end_at': event.end_at.strftime('%Y-%m-%dT%H:%M'),
+  'priority': event.priority, 'workday_only': event.workday_only, 'skip_weekends': event.skip_weekends,
+  'repeat_weekdays': event.repeat_weekdays, 'reminder_offsets_minutes': event.reminder_offsets_minutes,
+  'position': event.position, 'location_text': event.location_text, 'location_url': event.location_url,
+  'note': event.note, 'reference_links': event.reference_links
+} %}
+{% endif %}
+<section class="card personal-form-page personal-workspace{% if editing %} personal-edit-workspace{% endif %}">
   {% if error %}<div class="parse-tip error">{{ error }}</div>{% endif %}
   {% if warnings %}<dialog class="personal-overlap-dialog" data-overlap-dialog aria-labelledby="overlap-title"><h2 id="overlap-title">日程时间有重叠</h2><p>以下安排与当前日程重叠：</p><ul>{% for title in warnings %}<li>{{ title }}</li>{% endfor %}</ul><p>确认后仍可保存。</p><div class="settings-actions"><button type="button" class="btn secondary" data-overlap-close>返回调整</button><button type="button" class="btn" data-overlap-confirm>仍要保存</button></div></dialog>{% endif %}
-  <form id="personal-event-form" action="/my-schedule/events" method="post" class="personal-event-form personal-workspace-form">
+  <form id="personal-event-form" action="{{ '/my-schedule/events/' ~ event.id ~ '/edit' if editing else '/my-schedule/events' }}" method="post" class="personal-event-form personal-workspace-form">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
-    <input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">
+    {% if not editing %}<input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">{% endif %}
     {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip">内容来自待安排事项，保存日程不会修改原 idea。<a href="/my-schedule/ideas">返回待安排</a></p>{% endif %}
     {% if warnings %}<input type="hidden" name="confirm_overlap" value="true">{% endif %}
 
     <header class="personal-workspace-head">
       <div class="personal-workspace-heading">
-        <h1 class="section-title">添加日程</h1>
-        {% if not local_template %}<p class="section-description">手动填写，或粘贴邀请后核对解析结果。这里无需填写候选人姓名。</p>{% endif %}
+        <h1 class="section-title">{{ '编辑日程' if editing else '添加日程' }}</h1>
+        {% if editing and (event.room_number or event.meeting_url) %}
+        <p class="section-description">{% if event.room_number %}会议号 {{ event.room_number }}{% endif %}{% if event.meeting_url %} <a href="{{ event.meeting_url }}" target="_blank" rel="noopener noreferrer">进入会议</a>{% endif %}</p>
+        {% endif %}
       </div>
       <div class="personal-workspace-actions">
-        <a class="btn secondary" href="{{ '/my-schedule/ideas' if values.source_idea_id else '/my-schedule' }}">取消</a>
-        <button class="btn" type="submit">{{ '仍保存日程' if warnings else '保存日程' }}</button>
+        <a class="btn secondary" data-workspace-cancel href="{{ '/my-schedule/events/' ~ event.id if editing else ('/my-schedule/ideas' if values.source_idea_id else '/my-schedule') }}">取消</a>
+        <button class="btn" type="submit" data-workspace-save>{{ '仍保存日程' if warnings else ('保存修改' if editing else '保存日程') }}</button>
       </div>
     </header>
 
@@ -30,18 +43,37 @@
     </div>
 
     <div class="personal-workspace-grid">
+      {% if not editing and not local_template %}
+      <section class="personal-invite-panel" data-invitation-form {% if (values.event_type or 'personal') not in ['interview', 'meeting'] %}hidden{% endif %} aria-label="解析会议邀请">
+        <header class="personal-invite-head">
+          <span class="personal-invite-icon" aria-hidden="true">▤</span>
+          <div class="personal-invite-title"><strong>解析会议邀请</strong> <span class="personal-invite-optional">可选</span></div>
+          <button class="personal-invite-toggle" type="button" data-invite-toggle aria-expanded="{{ 'false' if preview else 'true' }}">{{ '重新展开' if preview else '收起' }}</button>
+        </header>
+        <div class="personal-invite-body" data-invite-body {% if preview %}hidden{% endif %}>
+          <label class="form-label" for="personal-raw">邀请文本</label>
+          <textarea id="personal-raw" class="textarea" name="raw_text" rows="4" placeholder="粘贴面试或普通会议邀请文本">{{ values.raw_text or '' }}</textarea>
+          <p class="muted-text">解析结果只填入下方表单，不会直接保存；也可以忽略此面板手动填写。</p>
+          <div class="personal-invite-actions">
+            <button class="btn secondary small" type="submit" formaction="/my-schedule/parse" formnovalidate>解析并预览</button>
+          </div>
+        </div>
+        {% if preview %}<div class="personal-invite-applied" data-invite-applied><span aria-hidden="true">✓</span> 解析结果已填入表单，请核对后保存。 <button class="personal-invite-toggle" type="button" data-invite-toggle>重新展开</button></div>{% endif %}
+      </section>
+      {% endif %}
+
       <section class="personal-workspace-left" aria-label="日程安排与属性">
         <div class="personal-workspace-panel">
           <h2 class="personal-workspace-panel-title">日程安排</h2>
           <div class="personal-form-pair personal-date-range">
-            <div class="personal-time-field" data-time-mode="{{ 'date' if date_only else 'time' }}">
+            <div class="personal-time-field" data-time-mode="{{ 'date' if date_only and not editing else 'time' }}">
               <span>开始时间</span>
-              <input type="hidden" name="start_at" value="{{ values.start_at or '' }}" data-time-value>
+              <input type="hidden" name="start_at" value="{{ values.start_at or '' }}" data-time-value {% if editing %}data-time-required="1"{% endif %}>
               <button class="input personal-time-trigger" type="button" data-time-trigger aria-haspopup="dialog" aria-label="选择开始时间"></button>
             </div>
-            <div class="personal-time-field" data-time-mode="{{ 'date' if date_only else 'time' }}">
+            <div class="personal-time-field" data-time-mode="{{ 'date' if date_only and not editing else 'time' }}">
               <span>结束时间</span>
-              <input type="hidden" name="end_at" value="{{ values.end_at or '' }}" data-time-value>
+              <input type="hidden" name="end_at" value="{{ values.end_at or '' }}" data-time-value {% if editing %}data-time-required="1"{% endif %}>
               <button class="input personal-time-trigger" type="button" data-time-trigger aria-haspopup="dialog" aria-label="选择结束时间"></button>
             </div>
           </div>
@@ -86,25 +118,7 @@
         </div>
       </section>
 
-      <section class="personal-invite-panel" data-invitation-form {% if (values.event_type or 'personal') not in ['interview', 'meeting'] %}hidden{% endif %} aria-label="解析会议邀请">
-        <header class="personal-invite-head">
-          <span class="personal-invite-icon" aria-hidden="true">▤</span>
-          <div class="personal-invite-title"><strong>解析会议邀请</strong> <span class="personal-invite-optional">可选</span></div>
-          <button class="personal-invite-toggle" type="button" data-invite-toggle aria-expanded="true">收起</button>
-        </header>
-        <div class="personal-invite-body" data-invite-body {% if preview %}hidden{% endif %}>
-          <label class="form-label" for="personal-raw">邀请文本</label>
-          <textarea id="personal-raw" class="textarea" name="raw_text" rows="4" placeholder="粘贴面试或普通会议邀请文本">{{ values.raw_text or '' }}</textarea>
-          <p class="muted-text">解析结果只填入下方表单，不会直接保存；也可以忽略此面板手动填写。</p>
-          <div class="personal-invite-actions">
-            <button class="btn secondary small" type="submit" formaction="/my-schedule/parse" formnovalidate>解析并预览</button>
-          </div>
-        </div>
-        {% if preview %}<div class="personal-invite-applied" data-invite-applied><span aria-hidden="true">✓</span> 解析结果已填入表单，请核对后保存。 <button class="personal-invite-toggle" type="button" data-invite-toggle>重新展开</button></div>{% endif %}
-      </section>
-
       <aside class="personal-workspace-right" aria-label="备注与参考资料">
-        <div data-invitation-divider hidden></div>
         <div class="personal-workspace-notes">
           {% with note_value=values.note %}{% include '_personal_note_field.html' %}{% endwith %}
         </div>
@@ -114,9 +128,11 @@
       </aside>
     </div>
 
-    <div class="personal-workspace-savebar">
-      <span class="muted-text">填写完成后保存，日程会出现在对应日期。</span>
-      <button class="btn" type="submit">{{ '仍保存日程' if warnings else '保存日程' }}</button>
-    </div>
   </form>
+  {% if editing or local_template %}
+  <form class="personal-delete-form" method="post" data-workspace-delete {% if editing %}action="/my-schedule/events/{{ event.id }}/delete"{% else %}hidden{% endif %}>
+    {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
+    <button class="btn danger" type="submit" onclick="return confirm('确定删除这项日程吗？')">删除日程</button>
+  </form>
+  {% endif %}
 </section>

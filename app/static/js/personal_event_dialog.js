@@ -19,7 +19,9 @@
     content.replaceChildren(document.importNode(section, true));
     // Never inject a whole document or execute scripts from a fetched page.
     content.querySelectorAll('script').forEach(script => script.remove());
-    dialog.scrollTop = 0; dirty = false;
+    dialog.scrollTop = 0;
+    content.scrollTop = 0;
+    dirty = false;
     document.dispatchEvent(new CustomEvent('personal:event-dialog-rendered'));
     content.querySelector('h1')?.setAttribute('tabindex', '-1');
     content.querySelector('h1')?.focus({preventScroll: true});

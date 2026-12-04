@@ -96,6 +96,11 @@ def test_edit_form_keeps_a_legacy_type_and_still_offers_quick_dates():
             assert '<option value="exam"' in edit
             assert "data-quick-dates" in edit and "当日任务" in edit
             assert "personal-workspace-grid" in edit and "personal-edit-workspace" in edit
+            workspace = edit.split('<template id="local-event-form-template">', 1)[0]
+            assert workspace.count("data-workspace-save") == 1
+            assert "personal-workspace-left" in workspace and "personal-workspace-right" in workspace
+            assert "data-invitation-form" not in workspace
+            assert re.search(r'<form[^>]+data-workspace-delete[^>]+action="[^"]+/delete"', workspace)
             select = re.search(r'<select[^>]*name="event_type".*?</select>', edit, re.S).group(0)
             assert re.findall(r'<option value="([^"]+)"', select) == ["personal", "interview", "meeting", "exam"]
     finally:
@@ -206,7 +211,7 @@ def test_new_event_workspace_uses_split_pane_controls():
     for marker in ("personal-workspace-head", "personal-workspace-grid",
                    'formaction="/my-schedule/parse"', "data-invitation-form",
                    "data-reference-summary", "data-map-toggle",
-                   "data-repeat-enabled", "personal-workspace-savebar"):
+                   "data-repeat-enabled", "data-workspace-save"):
         assert marker in page
 
 def test_add_schedule_defaults_to_personal_and_keeps_shared_picker():

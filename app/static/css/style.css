@@ -1025,8 +1025,6 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .personal-reference-list li { padding: 4px 0 10px; overflow-wrap: anywhere; }
 .personal-reference-list li span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 @media (max-width: 650px) { .personal-reference-row { grid-template-columns: minmax(0, 1fr) auto; } .personal-reference-row label { grid-column: 1 / -1; } .personal-reference-row button { grid-column: 2; } }
-.personal-edit-heading .personal-type-pill { margin-bottom: 12px; }
-.personal-edit-heading .section-title { margin-top: 0; }
 .personal-overlap-dialog { width: min(520px, calc(100vw - 28px)); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 24px 70px rgb(16 30 60 / 22%); }
 .personal-overlap-dialog::backdrop { background: rgb(16 30 60 / 45%); }
 .personal-overlap-dialog h2 { margin-top: 0; }

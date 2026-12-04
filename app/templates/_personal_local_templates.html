@@ -16,7 +16,7 @@
 {% with local_template=true, ideas=[], abandoned=false, selected=none, values={}, error=none, scheduled={} %}
 <template id="local-ideas-template"><main>{% include '_personal_ideas_content.html' %}</main></template>
 {% endwith %}
-{% with local_template=true, values={'workday_only':false,'skip_weekends':false}, error=none, warnings=[], preview=false, date_only=true,
+{% with local_template=true, editing=false, event=none, values={'workday_only':false,'skip_weekends':false,'repeat_weekdays':[], 'reference_links':[]}, error=none, warnings=[], preview=false, date_only=true,
     event_labels={'personal':'个人事项','interview':'面试','meeting':'普通会议','exam':'笔试','course':'课程','recruiting':'招聘活动'} %}
-<template id="local-event-form-template"><main>{% include '_personal_new_content.html' %}</main></template>
+<template id="local-event-form-template"><main>{% include '_personal_event_workspace.html' %}</main></template>
 {% endwith %}

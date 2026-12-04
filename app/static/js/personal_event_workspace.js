@@ -6,7 +6,12 @@
       field.__mapBound = true;
       const toggle = field.querySelector('[data-map-toggle]');
       const input = field.querySelector('[data-map-input]');
-      toggle?.addEventListener('click', () => {
+      if (!toggle || !input) return;
+      if (input.querySelector('input')?.value) {
+        input.hidden = false;
+        toggle.hidden = true;
+      }
+      toggle.addEventListener('click', () => {
         input.hidden = false;
         toggle.hidden = true;
         input.querySelector('input')?.focus();
@@ -77,23 +82,19 @@
   document.addEventListener('pageshow', () => resetSubmitButtons());
   document.addEventListener('change', event => {
     if (!event.target.matches('[data-event-type]')) return;
-    const panel = document.querySelector('[data-invitation-form]');
+    const panel = event.target.form?.querySelector('[data-invitation-form]');
     if (panel && !panel.hidden) setInviteOpen(panel, true);
   });
   document.addEventListener('submit', event => {
     const form = event.target;
     const button = event.submitter;
     if (!form.matches?.('.personal-workspace-form') || !button) return;
-    const action = button.getAttribute('formaction') || '';
-    if (action.endsWith('/parse')) {
+    // Calendar dialogs and the local outbox manage their own in-flight state.
+    setTimeout(() => {
+      if (event.defaultPrevented || !button.isConnected) return;
+      button.dataset.originalLabel = button.textContent;
       button.disabled = true;
-      button.textContent = '解析中…';
-      return;
-    }
-    form.querySelectorAll('button[type="submit"]').forEach(item => {
-      if (!item.dataset.originalLabel) item.dataset.originalLabel = item.textContent;
-      item.disabled = true;
-    });
-    button.textContent = action.endsWith('/delete') ? '删除中…' : '保存中…';
+      button.textContent = button.getAttribute('formaction')?.endsWith('/parse') ? '解析中…' : '保存中…';
+    }, 0);
   }, true);
 })();

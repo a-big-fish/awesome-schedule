@@ -198,7 +198,6 @@
     const day = model.parts(Date.now()).day;
     doc.querySelector('[name="start_at"]').value = day + 'T' + snapshot.workday_start;
     doc.querySelector('[name="end_at"]').value = day + 'T' + snapshot.workday_end;
-    doc.querySelectorAll('[data-invitation-form], [data-invitation-divider]').forEach(node => node.remove());
     return doc;
   }
   const handlesMutation=form=>form.method?.toUpperCase()==='POST'&&/^\/my-schedule\/events(?:\/[^/]+\/(?:edit|priority|completion|delete|overdue|close-repeat))?$/.test(new URL(form.action,location.href).pathname);
@@ -369,12 +368,14 @@
       if (!doc) return null;
       const section = doc.querySelector('.personal-form-page'), form = section.querySelector('.personal-event-form');
       normalizeQuickDates(section);
-      const type = section.querySelector('.personal-type-selection');
-      type.querySelector('select').removeAttribute('form');
-      if (!form.contains(type)) form.prepend(type);
-      section.querySelectorAll('[data-invitation-form], [data-invitation-divider], .section-description').forEach(node => node.remove());
-      section.querySelectorAll('[data-time-mode]').forEach(node => {node.dataset.timeMode = 'time';});
-      section.querySelector('h1').textContent='编辑日程';form.action='/my-schedule/events/'+parent+'/edit';
+      section.classList.add('personal-edit-workspace');
+      section.querySelectorAll('[data-time-mode]').forEach(field => {
+        field.dataset.timeMode = 'time';
+        field.querySelector('[data-time-value]').dataset.timeRequired = '1';
+      });
+      const eventUrl = '/my-schedule/events/' + encodeURIComponent(parent);
+      section.querySelector('h1').textContent = '编辑日程';
+      form.action = eventUrl + '/edit';
       const set=(name,value)=>form.querySelectorAll(`[name="${name}"]`).forEach(node=>{
         if(node.type==='checkbox'){node.checked=Array.isArray(value)?value.map(String).includes(node.value):!!value;if(node.checked)node.setAttribute('checked','');else node.removeAttribute('checked')}
         else if(node.tagName==='SELECT'){[...node.options].forEach(option=>{if(option.value===String(value??''))option.setAttribute('selected','');else option.removeAttribute('selected')})}
@@ -387,12 +388,13 @@
       const rows=section.querySelector('[data-reference-rows]'),template=rows?.querySelector('[data-reference-row]')?.cloneNode(true);
       if(rows&&template){rows.replaceChildren();for(const link of e.reference_links?.length?e.reference_links:[{title:'',url:''}]){const row=template.cloneNode(true);row.querySelector('[name=reference_title]').setAttribute('value',link.title||'');row.querySelector('[name=reference_url]').setAttribute('value',link.url||'');rows.append(row)}}
       let csrfInput=form.querySelector('[name=csrf_token]');if(!csrfInput){csrfInput=document.createElement('input');csrfInput.type='hidden';csrfInput.name='csrf_token';form.append(csrfInput)}csrfInput.setAttribute('value',csrf());
-      form.querySelector('[type=submit]').textContent='保存修改';
-      section.querySelectorAll('a[href]').forEach(link=>{if(!link.target && !link.closest('.personal-reference-actions'))link.href='/my-schedule/events/'+parent});
-      let heading=section.querySelector('.personal-edit-heading');
-      if(!heading){heading=document.createElement('div');heading.className='personal-toolbar personal-edit-heading';const title=section.querySelector('h1');title.before(heading);heading.append(title)}
-      const back=document.createElement('a');back.className='btn secondary';back.dataset.localEditReturn='';back.href='/my-schedule/events/'+parent;back.textContent='返回详情';heading.append(back);
-      const deletion=document.createElement('form');deletion.className='personal-delete-form';deletion.method='post';deletion.action='/my-schedule/events/'+parent+'/delete';deletion.innerHTML='<button class="btn secondary" type="submit">删除日程</button>';section.append(deletion);
+      section.querySelector('[data-workspace-save]').textContent = '保存修改';
+      section.querySelector('[data-workspace-cancel]').href = eventUrl;
+      const deletion = section.querySelector('[data-workspace-delete]');
+      deletion.action = eventUrl + '/delete';
+      const deleteToken = deletion.querySelector('[name=csrf_token]');
+      if (deleteToken) deleteToken.value = csrf();
+      deletion.hidden = false;
       return section;
     }
     const esc=model.esc,safeLink=value=>{try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)?esc(url.href):''}catch{return ''}};
