@@ -22,12 +22,20 @@
     return editorLibrary;
   }
 
-  function makeImage(src) {
+  function makeImagePreview(src, lazy = false) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'personal-note-image-open';
+    button.dataset.noteImageOpen = '';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-label', '放大备注图片');
     const image = document.createElement('img');
     image.alt = '备注图片';
     image.draggable = false;
+    if (lazy) image.loading = 'lazy';
     image.src = src;
-    return image;
+    button.append(image);
+    return button;
   }
 
   function noteParts(note) {
@@ -105,7 +113,7 @@
       this.figure.tabIndex = -1;
       if (!this.url && !this.file) return this.figure;
       if (!this.url) this.preview = URL.createObjectURL(this.file);
-      this.picture = makeImage(this.url || this.preview);
+      const previewButton = makeImagePreview(this.url || this.preview);
       this.status = document.createElement('figcaption');
       this.status.className = 'personal-note-status';
       this.status.role = 'status';
@@ -115,7 +123,7 @@
       this.retry.textContent = '重试上传图片';
       this.retry.hidden = true;
       this.retry.onclick = () => this.upload();
-      this.figure.append(this.picture, this.status, this.retry);
+      this.figure.append(previewButton, this.status, this.retry);
       if (this.file) this.upload();
       return this.figure;
     }
@@ -303,9 +311,7 @@
       if (container.querySelector('img') || !container.textContent.includes('![备注图片](')) return;
       container.replaceChildren(...noteParts(container.textContent).map(part => {
         if (!part.url) return part.text;
-        const image = makeImage(part.url);
-        image.loading = 'lazy';
-        return image;
+        return makeImagePreview(part.url, true);
       }));
     });
   }

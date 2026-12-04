@@ -212,7 +212,43 @@
 .personal-note-help, .personal-note-status { margin: 6px 0 0; color: var(--muted); font-size: .875rem; }
 .personal-note-status:empty { display: none; }
 .personal-note-status[data-error] { color: var(--danger); }
-.personal-note-image button { margin-top: 6px; }
+.personal-note-image .btn { margin-top: 6px; }
+.personal-note-image-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: zoom-in;
+}
+.personal-note-image-open:focus-visible,
+.personal-note-viewer-stage:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.personal-note-viewer {
+  width: min(1100px, calc(100% - 24px));
+  height: min(850px, calc(100dvh - 24px));
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: white;
+  color: var(--text);
+}
+.personal-note-viewer[open] { display: flex; flex-direction: column; }
+.personal-note-viewer::backdrop { background: rgb(15 23 42 / 75%); }
+.personal-note-viewer-toolbar,
+.personal-note-viewer-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.personal-note-viewer-toolbar { justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.personal-note-viewer-toolbar h2 { margin: 0; font-size: 16px; }
+.personal-note-viewer-actions form { margin: 0; }
+.personal-note-viewer-actions output { min-width: 4ch; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.personal-note-viewer-stage { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--bg); }
+.personal-note-viewer-stage:focus-visible { outline-offset: -2px; }
+.personal-note-viewer-canvas { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; }
+.personal-note-viewer-canvas img { max-width: none; height: auto; }
+.personal-note-viewer-canvas p { margin: 12px; color: var(--muted); }
+.personal-note-viewer-canvas p:empty { display: none; }
 [data-note-field] [hidden] { display: none; }
 @media(max-width:1100px) { .calendar-workspace-toolbar { flex-wrap: wrap; justify-content: center; } .calendar-toolbar-end { justify-content: center; } }
 @media(max-width:640px) { .calendar-workspace-toolbar { padding: 12px; gap: 12px; } .calendar-date-navigation { gap: 12px; } .calendar-workspace-subtoolbar { padding-inline: 12px; flex-wrap: wrap; } .personal-event-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; } .personal-event-dialog .personal-form-page { padding: 8px 16px 24px; } .personal-event-dialog .personal-event-summary h1 { font-size: 22px; } }

@@ -1,0 +1,20 @@
+<dialog class="personal-note-viewer" data-note-image-viewer aria-labelledby="note-image-viewer-title">
+  <header class="personal-note-viewer-toolbar">
+    <h2 id="note-image-viewer-title">备注图片</h2>
+    <div class="personal-note-viewer-actions">
+      <button type="button" class="btn secondary small" data-note-zoom="out" aria-label="缩小图片" disabled>−</button>
+      <output data-note-zoom-level aria-live="off">—</output>
+      <button type="button" class="btn secondary small" data-note-zoom="in" aria-label="放大图片" disabled>+</button>
+      <button type="button" class="btn secondary small" data-note-zoom="fit" disabled>适应窗口</button>
+      <form method="dialog">
+        <button type="submit" class="event-dialog-close" aria-label="关闭图片预览" autofocus>×</button>
+      </form>
+    </div>
+  </header>
+  <div class="personal-note-viewer-stage" data-note-viewer-stage tabindex="0" aria-label="图片预览，可滚动查看更多">
+    <div class="personal-note-viewer-canvas">
+      <img data-note-viewer-image alt="备注图片" draggable="false" hidden>
+      <p data-note-viewer-status role="status"></p>
+    </div>
+  </div>
+</dialog>
