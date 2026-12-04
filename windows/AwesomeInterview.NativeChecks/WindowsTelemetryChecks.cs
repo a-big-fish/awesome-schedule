@@ -23,8 +23,12 @@ internal static class WindowsTelemetryChecks
                 case "/my-schedule/telemetry":
                     string form = await request.Content!.ReadAsStringAsync(token);
                     batches.Add(WebUtility.UrlDecode(form["payload=".Length..]));
-                    return new HttpResponseMessage(batches.Count == 1
-                        ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.NoContent);
+                    return new HttpResponseMessage(batches.Count switch
+                    {
+                        1 => HttpStatusCode.ServiceUnavailable,
+                        2 => HttpStatusCode.RequestTimeout,
+                        _ => HttpStatusCode.NoContent
+                    });
                 default:
                     throw new InvalidOperationException("Unexpected fixture endpoint");
             }
@@ -36,7 +40,8 @@ internal static class WindowsTelemetryChecks
         await api.FlushTelemetryAsync();
         await api.FlushTelemetryAsync();
 
-        check(batches.Count == 2 && batches[0] == batches[1], "Windows telemetry retries the same batch and dequeues after success");
+        await api.FlushTelemetryAsync();
+        check(batches.Count == 3 && batches.All(batch => batch == batches[0]), "Windows telemetry retries the same batch and dequeues after success");
         using var payload = JsonDocument.Parse(batches[0]);
         var samples = payload.RootElement.GetProperty("samples").EnumerateArray().ToArray();
         check(Guid.TryParseExact(trace, "N", out _) && samples.Length == 2 &&

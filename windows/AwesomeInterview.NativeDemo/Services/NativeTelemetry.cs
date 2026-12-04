@@ -57,7 +57,7 @@ public sealed partial class NativeApi
                     lost = lostSamples;
                     lostSamples = 0;
                 }
-                if (lost > 0) WindowsDiagnostics.Record("windows_telemetry", "telemetry_overflow", 0, 503);
+                if (lost > 0) WindowsDiagnostics.RecordOverflow(lost);
                 if (batch.Length == 0) break;
                 var status = await PostTelemetryAsync(batch, session, deadline.Token).ConfigureAwait(false);
                 if (status == HttpStatusCode.UnprocessableEntity)
@@ -106,6 +106,6 @@ public sealed partial class NativeApi
     }
 
     static bool IsRetryable(HttpStatusCode status) =>
-        status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests ||
+        status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests ||
         (int)status is >= 300 and < 400 or >= 500;
 }

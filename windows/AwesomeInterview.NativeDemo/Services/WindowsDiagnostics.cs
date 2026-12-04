@@ -29,10 +29,14 @@ internal static class WindowsDiagnostics
 
     internal static int FailureStatus(Exception error) => error switch
     {
+        ApiFailure { Status: 301 or 302 or 303 or 307 or 308 } => 401,
         ApiFailure failure => failure.Status,
         System.Net.Http.HttpRequestException { StatusCode: { } status } => (int)status,
         _ => 0
     };
+
+    internal static void RecordOverflow(int count) =>
+        Volatile.Read(ref log)?.Write(new WindowsSample("windows_telemetry", "telemetry_overflow", 0, 503), dropped: count);
 
     internal static void Record(string node, string metric, double duration, int status = 200,
         NativeApi? api = null, Exception? error = null, string? traceId = null)
@@ -71,7 +75,7 @@ internal sealed class WindowsDiagnosticLog : IDisposable
         writer = Task.Run(() => WriteAsync(directory));
     }
 
-    internal void Write(WindowsSample sample, Exception? error = null)
+    internal void Write(WindowsSample sample, Exception? error = null, int? dropped = null)
     {
         pending.Writer.TryWrite(JsonSerializer.Serialize(new
         {
@@ -82,7 +86,8 @@ internal sealed class WindowsDiagnosticLog : IDisposable
             duration_ms = Math.Round(sample.Duration, 1),
             sample.Status,
             sample.TraceId,
-            error_type = error?.GetType().Name
+            error_type = error?.GetType().Name,
+            dropped_samples = dropped
         }, Wire.Json));
     }
 
