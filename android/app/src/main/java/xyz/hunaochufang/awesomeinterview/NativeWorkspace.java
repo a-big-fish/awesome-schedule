@@ -88,10 +88,6 @@ final class NativeWorkspace {
         });
     }
 
-    void publicExperience(String id) {
-        get(API + "/plaza/" + Uri.encode(id), detail -> renderExperience(detail, false, this::close));
-    }
-
     void interviews(JSONObject snapshot, LocalDate day) {
         Panel panel = new Panel();
         panel.text(day.toString());

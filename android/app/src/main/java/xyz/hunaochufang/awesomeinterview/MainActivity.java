@@ -327,6 +327,11 @@ public final class MainActivity extends Activity {
             }
         });
         experienceList = new NativeExperienceList(this, new NativeExperienceList.Actions() {
+            @Override public void detail(String id) {
+                showExperienceHub();
+                experienceHub.openDetail(NativeWorkspace.API + "/experiences/" + Uri.encode(id),
+                        () -> workspace.experience(id), MainActivity.this::showExperienceList);
+            }
             @Override public void edit(String id) { workspace.experience(id); }
             @Override public void export(String id) { showNativeExport(id); }
             @Override public void create() { showExperienceHub(); experienceHub.newNote(); }
@@ -340,9 +345,10 @@ public final class MainActivity extends Activity {
         experienceHub = new NativeExperienceHub(this, new NativeExperienceHub.Actions() {
             @Override public void list(String path, java.util.function.Consumer<JSONObject> success,
                                        java.util.function.Consumer<String> failure) {
-                loadPlazaPage(path, success, failure);
+                if (path.startsWith(NativeWorkspace.API + "/experiences/"))
+                    workspaceRequest("GET", path, null, success, failure);
+                else loadPlazaPage(path, success, failure);
             }
-            @Override public void detail(String id) { workspace.publicExperience(id); }
             @Override public void publish(JSONObject note, java.util.function.Consumer<String> completion) {
                 if (workspaceBusy) { completion.accept("有请求正在处理，请稍后重试"); return; }
                 workspaceRequest("POST", NativeWorkspace.API + "/experiences/publish-note", note, result -> {

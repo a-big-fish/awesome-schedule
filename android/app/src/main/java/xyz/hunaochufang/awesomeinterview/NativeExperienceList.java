@@ -20,7 +20,7 @@ import java.util.List;
 /** Owner-scoped notes list rendered immediately from the encrypted snapshot. */
 final class NativeExperienceList extends ScrollView {
     interface Actions {
-        void edit(String id); void export(String id); void create(); void plaza();
+        void detail(String id); void edit(String id); void export(String id); void create(); void plaza();
         void load(String query, String visibility, String order, int page);
     }
     private final LinearLayout body;
@@ -130,7 +130,7 @@ final class NativeExperienceList extends ScrollView {
             card.setBackground(shape);
             TextView heading = text(note.optString("title"), 16, true);
             heading.setMinHeight(dp(48));
-            heading.setOnClickListener(v -> actions.edit(note.optString("id")));
+            heading.setOnClickListener(v -> actions.detail(note.optString("id")));
             card.addView(heading);
             JSONArray questions = note.optJSONArray("questions");
             String company = note.isNull("company") ? "公司待补充" : note.optString("company", "公司待补充");

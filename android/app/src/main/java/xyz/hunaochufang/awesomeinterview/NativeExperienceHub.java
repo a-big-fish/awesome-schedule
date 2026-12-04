@@ -42,12 +42,11 @@ import java.util.regex.Pattern;
 final class NativeExperienceHub extends LinearLayout {
     interface Actions {
         void list(String path, Consumer<JSONObject> success, Consumer<String> failure);
-        void detail(String id);
         void publish(JSONObject note, Consumer<String> completion);
         void own();
     }
 
-    private enum Screen { PLAZA, EDITOR, DRAFTS }
+    private enum Screen { PLAZA, EDITOR, DRAFTS, DETAIL }
     private static final int INK = Color.rgb(23, 41, 61);
     private static final int MUTED = Color.rgb(71, 93, 108);
     private static final int PAPER = Color.rgb(248, 251, 252);
@@ -78,6 +77,9 @@ final class NativeExperienceHub extends LinearLayout {
     private boolean dirty;
     private final Runnable savePending = this::flushDraft;
     private Runnable resetFilters;
+    private int detailGeneration;
+    private int feedPosition, feedOffset;
+    private Runnable detailBack;
 
     NativeExperienceHub(Activity activity, Actions actions, Executor writer) {
         super(activity);
@@ -110,7 +112,15 @@ final class NativeExperienceHub extends LinearLayout {
         adapter = new FeedAdapter();
         feed.setAdapter(adapter);
         feed.setOnItemClickListener((parent, row, index, id) -> {
-            if (index < posts.size()) actions.detail(posts.get(index).optString("id"));
+            if (index < posts.size()) {
+                feedPosition = feed.getFirstVisiblePosition();
+                feedOffset = feed.getChildCount() > 0 ? feed.getChildAt(0).getTop() - feed.getPaddingTop() : 0;
+                openDetail(NativeWorkspace.API + "/plaza/" + Uri.encode(posts.get(index).optString("id")), null,
+                        () -> {
+                            openPlaza(false);
+                            feed.setSelectionFromTop(feedPosition, feedOffset);
+                        });
+            }
         });
         feed.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override public void onScrollStateChanged(AbsListView view, int state) {
@@ -180,7 +190,8 @@ final class NativeExperienceHub extends LinearLayout {
 
     boolean goBack() {
         if (screen == Screen.PLAZA) return false;
-        if (screen == Screen.EDITOR) openDrafts();
+        if (screen == Screen.DETAIL) detailBack.run();
+        else if (screen == Screen.EDITOR) openDrafts();
         else openPlaza(false);
         return true;
     }
@@ -188,9 +199,14 @@ final class NativeExperienceHub extends LinearLayout {
     private void show(Screen page, View view) {
         leave();
         screen = page;
+        navigation.setVisibility(page == Screen.DETAIL ? GONE : VISIBLE);
+        if (page != Screen.DETAIL) {
+            detailGeneration++;
+            detailBack = null;
+        }
         navigation.removeAllViews();
         String[] names = {"逛面经广场", "新建面经", "草稿箱"};
-        Screen[] screens = Screen.values();
+        Screen[] screens = {Screen.PLAZA, Screen.EDITOR, Screen.DRAFTS};
         for (int i = 0; i < screens.length; i++) {
             Screen target = screens[i];
             boolean active = page == target;
@@ -206,6 +222,19 @@ final class NativeExperienceHub extends LinearLayout {
         if (body.getChildCount() == 1 && body.getChildAt(0) == view) return;
         body.removeAllViews();
         body.addView(view, new LayoutParams(-1, -1));
+    }
+
+    void openDetail(String path, Runnable edit, Runnable back) {
+        NativeExperienceReader reader = new NativeExperienceReader(activity, back,
+                () -> openDetail(path, edit, back), edit);
+        detailBack = back;
+        show(Screen.DETAIL, reader);
+        int requested = ++detailGeneration;
+        actions.list(path, result -> {
+            if (requested == detailGeneration && isShown()) reader.showDetail(result);
+        }, error -> {
+            if (requested == detailGeneration && isShown()) reader.showError(error);
+        });
     }
 
     private void openPlaza(boolean refresh) {
