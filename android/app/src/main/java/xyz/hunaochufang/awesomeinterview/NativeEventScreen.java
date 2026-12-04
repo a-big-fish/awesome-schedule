@@ -812,18 +812,68 @@ final class NativeEventScreen extends LinearLayout {
 
     private void renderDetail() {
         addHeading(event.optString("title", "日程详情"));
-        if (!event.isNull("completed_at") && !event.optString("completed_at").isEmpty()) {
-            TextView completed = text("✓ 已完成", 14, true);
-            completed.setTextColor(Color.rgb(0, 122, 127));
-            completed.setPadding(0, 0, 0, dp(12));
-            body.addView(completed);
+        boolean done = !event.isNull("completed_at") && !event.optString("completed_at").isEmpty();
+        boolean cancelled = !event.isNull("cancelled_at");
+        boolean occurrence = eventId.contains("~");
+        JSONArray repeat = event.optJSONArray("repeat_weekdays");
+        boolean series = repeat != null && repeat.length() > 0 && !occurrence;
+        boolean overdue = !done && !cancelled && !series && !occurrence
+                && parseDate(event.optString("end_at"), ZonedDateTime.now(ZONE)).isBefore(ZonedDateTime.now(ZONE));
+
+        LinearLayout controls = new LinearLayout(getContext());
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        Button back = NativeButtons.make(getContext(), "‹ 日历", NativeButtons.Role.TEXT);
+        back.setOnClickListener(v -> actions.back());
+        controls.addView(back);
+        controls.addView(new View(getContext()), new LayoutParams(0, 1, 1));
+        Button edit = NativeButtons.make(getContext(), occurrence ? "重复系列" : "编辑", NativeButtons.Role.TONAL);
+        edit.setOnClickListener(v -> {
+            if (occurrence) actions.openSeries(eventId.split("~", 2)[0]);
+            else showForm(event);
+        });
+        controls.addView(edit);
+        boolean canEndSeries = series && event.isNull("repeat_closed_on");
+        if (!occurrence || "interview".equals(event.optString("type"))) {
+            Button more = NativeButtons.make(getContext(), "⋯", NativeButtons.Role.TEXT);
+            more.setContentDescription("更多日程操作");
+            more.setOnClickListener(v -> {
+                android.widget.PopupMenu menu = new android.widget.PopupMenu(getContext(), more);
+                if ("interview".equals(event.optString("type")))
+                    menu.getMenu().add("查看当前简历").setOnMenuItemClickListener(item -> { actions.openResume(); return true; });
+                if (overdue) {
+                    menu.getMenu().add("延期").setOnMenuItemClickListener(item -> { chooseDeadline(); return true; });
+                    menu.getMenu().add("废除日程").setOnMenuItemClickListener(item -> {
+                        confirm("废除已到期日程？", () -> actions.resolve(eventId, "cancel", null));
+                        return true;
+                    });
+                }
+                if (canEndSeries) menu.getMenu().add("结束重复系列").setOnMenuItemClickListener(item -> {
+                    confirm("结束重复系列？", () -> actions.resolve(eventId, "close_repeat", null));
+                    return true;
+                });
+                if (!occurrence) menu.getMenu().add("删除日程").setOnMenuItemClickListener(item -> {
+                    actions.delete(eventId);
+                    return true;
+                });
+                menu.show();
+            });
+            controls.addView(more, new LayoutParams(dp(48), dp(48)));
         }
-        int index = 0;
-        for (int i = 0; i < VALUES.length; i++) if (VALUES[i].equals(event.optString("type"))) index = i;
-        ZonedDateTime first = parseDate(event.optString("start_at"), ZonedDateTime.now(ZONE));
-        ZonedDateTime last = parseDate(event.optString("end_at"), ZonedDateTime.now(ZONE));
-        String period = event.optBoolean("all_day") ? dayRange(first, last) : displayDate(first) + " — " + displayDate(last);
-        body.addView(text(TYPES[index] + " · " + period, 15, false));
+        body.addView(controls, 0);
+        body.addView(NativeScheduleUi.timeCard(getContext(), event));
+        LinearLayout status = new LinearLayout(getContext());
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        String state = cancelled ? "已废除" : done ? "已完成" : overdue ? "已到期" : "待完成";
+        TextView statusLabel = NativeScheduleUi.text(getContext(), state, 13, NativeScheduleUi.MUTED, true);
+        statusLabel.setPadding(dp(4), 0, 0, 0);
+        status.addView(statusLabel, new LayoutParams(0, -2, 1));
+        if (!cancelled) {
+            Button complete = NativeButtons.make(getContext(), done ? "恢复未完成" : "✓ 标记完成", NativeButtons.Role.TEXT);
+            complete.setOnClickListener(v -> actions.complete(eventId, !done));
+            status.addView(complete);
+        }
+        status.setMinimumHeight(dp(48));
+        body.addView(status);
         for (String key : new String[]{"position", "location_text", "note"}) {
             String value = event.optString(key);
             if (!value.isEmpty() && !"null".equals(value)) {
@@ -841,35 +891,6 @@ final class NativeEventScreen extends LinearLayout {
             String title = NativeWorkspace.value(link, "title");
             String url = NativeWorkspace.value(link, "url");
             addLink(title.isEmpty() ? url : title, url);
-        }
-        if ("interview".equals(event.optString("type")))
-            button("查看当前简历", NativeButtons.Role.OUTLINED).setOnClickListener(v -> actions.openResume());
-        if (eventId.contains("~")) {
-            button("查看重复系列", NativeButtons.Role.PRIMARY).setOnClickListener(v -> actions.openSeries(eventId.split("~", 2)[0]));
-        } else {
-            button("编辑日程", NativeButtons.Role.PRIMARY).setOnClickListener(v -> showForm(event));
-        }
-        boolean done = !event.isNull("completed_at") && !event.optString("completed_at").isEmpty();
-        boolean cancelled = !event.isNull("cancelled_at");
-        if (!cancelled) button(done ? "恢复为未完成" : "标记为已完成", NativeButtons.Role.TONAL)
-                .setOnClickListener(v -> actions.complete(eventId, !done));
-        else body.addView(text("已废除", 14, true));
-        JSONArray repeat = event.optJSONArray("repeat_weekdays");
-        boolean series = repeat != null && repeat.length() > 0 && !eventId.contains("~");
-        if (series && event.isNull("repeat_closed_on"))
-            button("结束重复系列", NativeButtons.Role.OUTLINED).setOnClickListener(v ->
-                    confirm("结束重复系列？", () -> actions.resolve(eventId, "close_repeat", null)));
-        if (!done && !cancelled && !series && !eventId.contains("~") &&
-                parseDate(event.optString("end_at"), ZonedDateTime.now(ZONE)).isBefore(ZonedDateTime.now(ZONE))) {
-            button("延期", NativeButtons.Role.OUTLINED).setOnClickListener(v -> chooseDeadline());
-            button("废除日程", NativeButtons.Role.DANGER).setOnClickListener(v ->
-                    confirm("废除已到期日程？", () -> actions.resolve(eventId, "cancel", null)));
-        }
-        button("返回日历", NativeButtons.Role.OUTLINED).setOnClickListener(v -> actions.back());
-        if (!eventId.contains("~")) {
-            Button delete = button("删除日程", NativeButtons.Role.TEXT);
-            delete.setTextColor(Color.rgb(174, 45, 64));
-            delete.setOnClickListener(v -> actions.delete(eventId));
         }
         body.requestFocus();
         scroll.scrollTo(0, 0);

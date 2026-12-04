@@ -57,7 +57,6 @@ final class NativeDashboard extends LinearLayout {
     private static final java.time.temporal.WeekFields SUNDAY_WEEK =
             java.time.temporal.WeekFields.SUNDAY_START;
     private static final ZoneId ZONE = CalendarProjection.DISPLAY_ZONE;
-    private static final DateTimeFormatter EVENT_DATE_TIME = DateTimeFormatter.ofPattern("M月d日 HH:mm");
     private final Actions actions;
     private final LinearLayout calendarHeader;
     private final FrameLayout canvas;
@@ -589,39 +588,41 @@ final class NativeDashboard extends LinearLayout {
             previewEvent(events.get(0).event);
             return;
         }
-        String[] rows = events.stream().map(segment -> segment.event.optString("title") + "\n"
-                + eventDateTime(segment.event, "start_at") + " — " + eventDateTime(segment.event, "end_at"))
-                .toArray(String[]::new);
-        new AlertDialog.Builder(getContext()).setTitle(heading)
-                .setItems(rows, (dialog, index) -> previewEvent(events.get(index).event))
-                .setNegativeButton("关闭", null).show();
-    }
-
-    private String eventDateTime(JSONObject event, String field) {
-        return java.time.OffsetDateTime.parse(event.optString(field)).atZoneSameInstant(ZONE).format(EVENT_DATE_TIME);
+        NativeScheduleUi.sheet(getContext(), heading, (dialog, body) -> {
+            for (CalendarProjection.Segment segment : events) {
+                JSONObject event = segment.event;
+                body.addView(NativeScheduleUi.choice(getContext(), event,
+                        eventColor(event.optString("type")), () -> {
+                            dialog.dismiss();
+                            previewEvent(event);
+                        }));
+            }
+        });
     }
 
     private void previewEvent(JSONObject event) {
-        String time = eventDateTime(event, "start_at") + " — " + eventDateTime(event, "end_at");
-        if (event.optBoolean("all_day")) {
-            DateTimeFormatter days = DateTimeFormatter.ofPattern("M月d日");
-            ZoneId zone = ZoneId.of(event.optString("timezone", ZONE.getId()));
-            String first = java.time.OffsetDateTime.parse(event.optString("start_at")).atZoneSameInstant(zone).format(days);
-            String last = java.time.OffsetDateTime.parse(event.optString("end_at")).atZoneSameInstant(zone).minusDays(1).format(days);
-            time = "全天 · " + first + (first.equals(last) ? "" : " — " + last);
-        }
-        String location = NativeWorkspace.value(event, "location_text");
-        String note = NativeWorkspace.value(event, "note");
-        StringBuilder message = new StringBuilder(time);
-        if (!location.isEmpty()) message.append("\n\n").append(location);
-        if (!note.isEmpty()) message.append("\n\n").append(note.length() <= 180 ? note : note.substring(0, 180) + "…");
-        AlertDialog.Builder dialog = new AlertDialog.Builder(getContext())
-                .setTitle(event.optString("title"))
-                .setMessage(message)
-                .setNegativeButton("关闭", null);
-        if (!showingDemo())
-            dialog.setPositiveButton("完整详情", (view, button) -> actions.openEvent(event.optString("id")));
-        dialog.show();
+        NativeScheduleUi.sheet(getContext(), event.optString("title"), (dialog, content) -> {
+            content.addView(NativeScheduleUi.timeCard(getContext(), event));
+            for (String field : new String[]{"location_text", "note"}) {
+                String value = NativeWorkspace.value(event, field);
+                if (value.isEmpty()) continue;
+                TextView detail = text(value, 14, INK, false);
+                detail.setMaxLines(field.equals("note") ? 4 : 2);
+                detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                detail.setPadding(dp(4), dp(8), dp(4), 0);
+                content.addView(detail);
+            }
+            if (!showingDemo()) {
+                TextView details = NativeButtons.make(getContext(), "查看日程详情 ›", NativeButtons.Role.TONAL);
+                LayoutParams slot = new LayoutParams(-1, dp(48));
+                slot.topMargin = dp(12);
+                details.setOnClickListener(view -> {
+                    dialog.dismiss();
+                    actions.openEvent(event.optString("id"));
+                });
+                content.addView(details, slot);
+            }
+        });
     }
 
     void showCalendarOptions() {
@@ -730,9 +731,33 @@ final class NativeDashboard extends LinearLayout {
             addWeekCards(column, entries);
             columns.addView(column, new LayoutParams(0, -1, 1));
         }
-        addResizeHandle(calendarHeader, "⌄", "展开月视图", () -> changeMode(CalendarMode.MONTH));
         calendarHeader.addView(dates);
         if (hasSpanning) calendarHeader.addView(allDayRow);
+        LinearLayout weekActions = new LinearLayout(getContext());
+        weekActions.setGravity(Gravity.CENTER_VERTICAL);
+        List<CalendarProjection.Segment> selectedEvents = segments(selected);
+        String day = selected.format(DateTimeFormatter.ofPattern("M月d日"));
+        String summary = selectedEvents.isEmpty() ? "当天暂无日程" :
+                "当天 · " + selectedEvents.get(0).event.optString("title")
+                        + (selectedEvents.size() > 1 ? " 等 " + selectedEvents.size() + " 项" : "");
+        TextView agenda = NativeButtons.make(getContext(), summary + "  ›",
+                NativeButtons.Role.TONAL);
+        agenda.setTextSize(12);
+        agenda.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        agenda.setSingleLine(true);
+        agenda.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        agenda.setContentDescription(day + "，查看当天 " + selectedEvents.size() + " 项日程");
+        agenda.setOnClickListener(v -> {
+            if (selectedEvents.isEmpty()) NativeScheduleUi.sheet(getContext(), day, (dialog, content) ->
+                    content.addView(empty("当天没有日程。")));
+            else chooseSpanning(selectedEvents, day + "的日程");
+        });
+        weekActions.addView(agenda, new LayoutParams(0, dp(48), 1));
+        TextView expand = NativeButtons.make(getContext(), "⌄", NativeButtons.Role.TEXT);
+        expand.setContentDescription("展开月视图");
+        expand.setOnClickListener(v -> changeMode(CalendarMode.MONTH));
+        weekActions.addView(expand, new LayoutParams(dp(48), dp(48)));
+        calendarHeader.addView(weekActions, new LayoutParams(-1, -2));
         LocalDate today = LocalDate.now(ZONE);
         boolean currentWeek = !today.isBefore(sunday) && today.isBefore(sunday.plusWeeks(1));
         if (currentWeek) addCurrentTime(axes);
@@ -778,11 +803,14 @@ final class NativeDashboard extends LinearLayout {
 
     private void addWeekCard(FrameLayout column, List<CalendarProjection.Segment> entries, int bottom) {
         CalendarProjection.Segment first = entries.get(0);
-        String title = entries.size() == 1 ? first.event.optString("title") : entries.size() + " 项日程";
+        boolean grouped = entries.size() > 1;
+        String title = grouped ? entries.size() + " 项日程" : first.event.optString("title");
         int top = timelinePosition(first.startMinute);
         LinearLayout card = vertical(3, 4, 2, 0);
-        card.setBackground(background(0xfff3f8fa, 5, eventColor(first.event.optString("type"))));
-        TextView label = text(title, 10, INK, true);
+        int accent = eventColor(first.event.optString("type"));
+        card.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x26007a7f),
+                background(grouped ? PALE : 0xfff3f8fa, 5, grouped ? TEAL : accent), null));
+        TextView label = text(grouped ? entries.size() + " 项 ›" : title, 10, grouped ? TEAL : INK, true);
         label.setSingleLine(true);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(label, new LayoutParams(-1, -2));

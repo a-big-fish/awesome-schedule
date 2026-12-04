@@ -242,7 +242,7 @@ public final class MainActivity extends Activity {
                         .show();
             }
             @Override public void openEvent(String id) {
-                activeTab = ADD_TAB;
+                activeTab = CALENDAR_TAB;
                 updateNavigation();
                 showEventFromSnapshot(id);
             }
