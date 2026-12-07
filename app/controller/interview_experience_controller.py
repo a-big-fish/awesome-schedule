@@ -128,10 +128,12 @@ def experience_list(request: Request, q: str = "", visibility: str = "all", orde
     if current != requested:
         summaries, total = service.list_summaries(query=query, visibility=visibility, order=order,
                                                   page=current, page_size=PAGE_SIZE)
+    event_options = service.schedule_service.list_interview_options()
+    release_shared_connection()
     return templates.TemplateResponse(request, "interview_experience_list.html", {
         "experiences": [row["experience"] for row in summaries],
         "count_by_id": {row["experience"].id: row["question_count"] for row in summaries},
-        "event_options": service.schedule_service.list_interview_options(),
+        "event_options": event_options,
         "total": total, "page": current, "page_count": page_count, "page_size": PAGE_SIZE,
         "query": query, "visibility": visibility, "order": order,
         "has_filters": bool(query or visibility != "all" or order != "newest"),
@@ -178,6 +180,7 @@ def experience_plaza(request: Request, company: str = "", q: str = "", order: st
     auth_service = getattr(request.app.state, "auth_service", None)
     owner_ids = [] if guest else list({row["experience"].owner_id for row in items})
     authors = auth_service.mapper.get_users(owner_ids) if auth_service else {}
+    release_shared_connection()
     for row in items:
         if guest:
             continue

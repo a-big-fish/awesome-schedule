@@ -61,8 +61,9 @@
   async function ensure() {await hydrate(); if (!state && !stopped) await refresh(); return state;}
   async function refresh() {
     await hydrate();
-    if (stopped || document.hidden || state?.outbox?.length || Date.now() - lastPull < 60000) return state;
+    if (stopped || document.hidden || state?.outbox?.length) return state;
     if (pending) return pending;
+    if (Date.now() - lastPull < 60000) return state;
     lastPull = Date.now(); const version = revision;
     pending = (async () => {
       const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 12000);

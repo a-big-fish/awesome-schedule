@@ -19,7 +19,7 @@ test('calendar dependency distinguishes a rejected idea from one waiting to sync
   assert.match(waiting.waiting, /等待关联事项同步/);
   assert.equal(await app.api.flushForIdea('accepted'), null);
 });
-function browser({records=new Map([['u',{schema_version:1,user_id:'u',confirmed_ideas:[],outbox:[],ideas:[],shell:'synthetic'}]]),owner='u'}={}){
+function browser({records=new Map([['u',{schema_version:1,user_id:'u',confirmed_ideas:[],outbox:[],ideas:[],shell:'synthetic'}]]),owner='u',hidden=true,fetchResponse}={}){
  const events={},timers=new Map();let timerId=0,broken=false,fetches=0;
  const indexedDB={open(){if(broken)throw Error('storage disabled');const request={};queueMicrotask(()=>{
   request.result={close(){},transaction(_,mode){
@@ -32,18 +32,32 @@ function browser({records=new Map([['u',{schema_version:1,user_id:'u',confirmed_
    return tx;
   }};request.onsuccess();
  });return request;}};
- const document={hidden:true,querySelector:selector=>selector==='meta[name="calendar-user"]'?{content:owner}:null,
+ const document={hidden,querySelector:selector=>selector==='meta[name="calendar-user"]'?{content:owner}:null,
   addEventListener:(type,fn)=>(events[type]||=[]).push(fn),dispatchEvent(){}};
  const context={window:{awesomeInterviewIdeaModel:model,awesomeInterviewCalendarOutbox:queue,addEventListener(){}},document,
-  indexedDB,structuredClone,crypto:globalThis.crypto,navigator:{onLine:false},URL,Date,
+  indexedDB,structuredClone,AbortController,crypto:globalThis.crypto,navigator:{onLine:false},URL,Date,
   location:{pathname:'/my-schedule/experiences/plaza',href:'https://test.local/my-schedule/experiences/plaza'},
   Event:class{constructor(type){this.type=type;}},
   setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);},
-  fetch(){fetches++;throw Error('offline');}};
+  fetch(){fetches++;if(fetchResponse)return fetchResponse;throw Error('offline');}};
  vm.runInNewContext(source,context);
  return {api:context.window.awesomeInterviewIdeaData,records,events,broken:()=>broken=true,
   async ready(){await tick();await tick();},get fetches(){return fetches;}};
 }
+test('cold navigation waits for an in-flight ideas fetch during the cooldown', async () => {
+  let respond;
+  const fetchResponse = new Promise(resolve => {respond = resolve;});
+  const app = browser({records:new Map(), hidden:false, fetchResponse});
+  await app.ready();
+  assert.equal(app.fetches, 1);
+  let finished = false;
+  const navigation = app.api.ensure().then(state => {finished = true; return state;});
+  await app.ready();
+  assert.equal(finished, false, 'navigation should wait for the shared fetch instead of falling back to SSR');
+  respond({status:200, ok:true, json:async () => ({schema_version:1, user_id:'u', ideas:[], scheduled:{}})});
+  assert.equal((await navigation).user_id, 'u');
+  assert.equal(app.fetches, 1);
+});
 test('durable local create/edit restores the projected state and command IDs without network',async()=>{
  const app=browser();await app.ready();
  await app.api.enqueue({action:'create',title:'synthetic',note:'',reference_links:[]},'operation');

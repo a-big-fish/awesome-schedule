@@ -441,7 +441,9 @@ def personal_dashboard(
         selected = datetime.now(DISPLAY_ZONE).date()
     # Always render both sets once; the calendar-only toggle reuses this DOM locally.
     user = getattr(request.state, "user", None)
-    context = _dashboard_context(service, selected, view,
+    events = service.list_events()
+    release_shared_connection()
+    context = _dashboard_context(service, selected, view, events=events,
         workday_start=user.workday_start if user else "08:00",
         workday_end=user.workday_end if user else "18:00")
     context["show_all"] = show_all
@@ -455,6 +457,7 @@ def personal_calendar_data(request: Request,
     user = getattr(request.state, "user", None)
     work_start, work_end = (user.workday_start, user.workday_end) if user else ("08:00", "18:00")
     events = service.list_events()
+    release_shared_connection()
     payload = _calendar_payload(service.owner_id, events, work_start, work_end)
     if format == "json":
         return JSONResponse(payload, headers={"Cache-Control": "no-store"})
@@ -462,7 +465,6 @@ def personal_calendar_data(request: Request,
     context = _dashboard_context(service, datetime.now(DISPLAY_ZONE).date(), events=[],
                                  workday_start=work_start, workday_end=work_end)
     context.update(request=request, show_all=False, calendar_bootstrap=None)
-    release_shared_connection()  # the shell render is pure CPU; the payload is already built
     payload["shell"] = templates.get_template("personal_dashboard.html").render(context)
     return JSONResponse(payload, headers={"Cache-Control": "no-store"})
 
@@ -571,6 +573,7 @@ def personal_ideas_data(request: Request,
     """Bootstrap private local idea state and a reusable, empty page shell."""
     items = ideas.mapper.list_all(ideas.owner_id)
     scheduled = ideas.arranged_event_ids(schedule, [item for item in items if item.status == "pending"])
+    release_shared_connection()
     payload = {"schema_version": 1, "user_id": ideas.owner_id,
                "ideas": [item.model_dump(mode="json", exclude={"owner_id"}) for item in items],
                "scheduled": scheduled}
@@ -578,7 +581,6 @@ def personal_ideas_data(request: Request,
         return JSONResponse(payload, headers={"Cache-Control": "no-store"})
     context = {"request": request, "ideas": [], "shelved_ideas": [], "selected": None,
                "values": None, "error": None, "scheduled": {}}
-    release_shared_connection()
     return JSONResponse({**payload,
                          "shell": templates.get_template("personal_ideas.html").render(context),
                          "arrange_shell": _new_page(request).body.decode("utf-8")},
@@ -617,6 +619,7 @@ def personal_ideas(request: Request, edit: str | None = None,
     items, shelved = ideas.list_by_status()
     # Only the deterministic event ids are needed, so the ideas page no longer loads every event.
     scheduled = ideas.arranged_event_ids(schedule, items)
+    release_shared_connection()
     return templates.TemplateResponse(request, "personal_ideas.html", {
         "ideas": items, "shelved_ideas": shelved, "selected": selected,
         "values": selected, "error": None, "scheduled": scheduled})
