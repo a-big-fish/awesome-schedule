@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-07",
+  "variant": "emulatorFixture",
+  "android_api": 29,
+  "version_code": 9045,
+  "data": "synthetic fixture",
+  "screens": [
+    {"file": "01-320dp-125pct.png", "width_dp": 320, "density_dpi": 320, "font_scale": 1.25},
+    {"file": "02-430dp-100pct.png", "width_dp": 430, "density_dpi": 400, "font_scale": 1.0}
+  ]
+}
