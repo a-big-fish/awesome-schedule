@@ -17,20 +17,29 @@ public final class CalendarLayoutTest {
         long day = 86_400L;
         long sixHours = 6 * 3_600L;
         assert CalendarPriority.at(10, true, false, end, end - 8 * day)
-                .equals(new CalendarPriority.State(10, end - 7 * day));
+                .equals(new CalendarPriority.State(10, false, end - 7 * day));
         assert CalendarPriority.at(10, true, false, end, end - 7 * day)
-                .equals(new CalendarPriority.State(11, end - 3 * day));
+                .equals(new CalendarPriority.State(11, false, end - 3 * day));
         assert CalendarPriority.at(10, true, false, end, end - 3 * day)
-                .equals(new CalendarPriority.State(12, end - day));
+                .equals(new CalendarPriority.State(12, false, end - day));
         assert CalendarPriority.at(10, true, false, end, end - day)
-                .equals(new CalendarPriority.State(14, end - sixHours));
+                .equals(new CalendarPriority.State(14, false, end - sixHours));
         assert CalendarPriority.at(10, true, false, end, end - sixHours)
-                .equals(new CalendarPriority.State(16, end));
+                .equals(new CalendarPriority.State(20, true, end));
+        assert CalendarPriority.at(1, true, false, end, end - sixHours)
+                .equals(new CalendarPriority.State(20, true, end));
         assert CalendarPriority.at(18, true, false, end, end - day)
-                .equals(new CalendarPriority.State(20, end));
+                .equals(new CalendarPriority.State(20, false, end - sixHours));
+        assert CalendarPriority.at(19, true, false, end, end - 6 * day)
+                .equals(new CalendarPriority.State(20, false, end - sixHours));
+        assert CalendarPriority.at(20, true, false, end, end - 30 * day)
+                .equals(new CalendarPriority.State(20, false, end - sixHours));
+        assert CalendarPriority.at(20, true, false, end, end - sixHours)
+                .equals(new CalendarPriority.State(20, true, end));
         assert CalendarPriority.at(10, true, true, end, end - 1).level() == 10;
         assert CalendarPriority.at(10, false, false, end, end - 1).level() == 10;
         assert CalendarPriority.at(10, true, false, end, end).level() == 10;
+        assert !CalendarPriority.at(20, true, false, end, end).urgent();
     }
 
     private static void overlapLanes() {
@@ -64,5 +73,8 @@ public final class CalendarLayoutTest {
         }
         assert fills.size() == 20 && accents.size() == 20;
         assert CalendarPalette.forPriority(21).equals(CalendarPalette.forPriority(20));
+        var urgent = CalendarPalette.forEvent(new CalendarPriority.State(20, true, 0), false);
+        assert urgent.fill() != CalendarPalette.forPriority(20).fill();
+        assert urgent.title() == 0xffffed75;
     }
 }

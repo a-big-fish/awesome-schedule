@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-07",
+  "variant": "emulatorFixture",
+  "android_api": 29,
+  "version_code": 9045,
+  "data": "synthetic fixture",
+  "screens": [
+    {"file": "01-day-393dp.png", "case": "日视图把全天和跨天事项沿时间轴绘制成可点击的长条。"},
+    {"file": "02-week-393dp.png", "case": "周视图在各日期列内绘制跨天和全天长条。"},
+    {"file": "03-day-360dp-large-text.png", "case": "360 dp 窄屏、125% 字体下，普通重叠事项保持相邻。"},
+    {"file": "04-before-deadline.png", "case": "跨天事项距结束超过 6 小时，有效优先级为 14。"},
+    {"file": "05-deadline-urgent.png", "case": "同一事项到达阈值后自动变为优先级 20 和深红底亮黄字。"}
+  ]
+}

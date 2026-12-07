@@ -2,10 +2,13 @@ package xyz.hunaochufang.awesomeinterview;
 
 /** Web and Windows calendar OKLCH priority scale, converted once to Android sRGB. */
 final class CalendarPalette {
-    record Colors(int fill, int accent) { }
+    record Colors(int fill, int accent, int title, int secondary) {
+        Colors(int fill, int accent) { this(fill, accent, 0xff17293d, 0xff617383); }
+    }
 
     private static final Colors[] LEVELS = new Colors[20];
     private static final Colors INACTIVE = new Colors(0xfff1f4f6, 0xff687a89);
+    private static final Colors URGENT = new Colors(0xff881d33, 0xffb22d43, 0xffffed75, 0xffffedab);
 
     static {
         for (int index = 0; index < LEVELS.length; index++) {
@@ -20,8 +23,9 @@ final class CalendarPalette {
 
     static Colors forPriority(int priority) { return LEVELS[CalendarPriority.clamp(priority) - 1]; }
 
-    static Colors forEvent(int priority, boolean inactive) {
-        return inactive ? INACTIVE : forPriority(priority);
+    static Colors forEvent(CalendarPriority.State priority, boolean inactive) {
+        if (inactive) return INACTIVE;
+        return priority.urgent() ? URGENT : forPriority(priority.level());
     }
 
     // OKLab conversion coefficients from Björn Ottosson, also used by PortableOklch on Windows.

@@ -36,6 +36,8 @@ final class CalendarProjection {
         }
 
         long durationSeconds() { return endsAt.getEpochSecond() - startsAt.getEpochSecond(); }
+
+        boolean isSpanning() { return before || after || event.optBoolean("all_day"); }
     }
 
     private CalendarProjection() { }

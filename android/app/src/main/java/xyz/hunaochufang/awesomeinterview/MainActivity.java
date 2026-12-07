@@ -794,15 +794,17 @@ public final class MainActivity extends Activity {
                 return false;
             } finally {OfflineStore.clear(files);}
         }
-        if ("calendar-now".equals(screen)) {
+        if ("calendar-now".equals(screen) || "calendar-deadline".equals(screen)) {
             try {
                 var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE);
                 var midnight = now.toLocalDate().atStartOfDay(CalendarProjection.DISPLAY_ZONE);
+                boolean deadline = "calendar-deadline".equals(screen);
                 var start = now.minusHours(1).isBefore(midnight) ? midnight : now.minusHours(1);
                 JSONObject event = new JSONObject().put("id", "fixture-in-progress")
-                        .put("title", "正在进行的日程").put("type", "meeting")
-                        .put("start_at", start.toOffsetDateTime().toString())
-                        .put("end_at", midnight.plusDays(1).toOffsetDateTime().toString());
+                        .put("title", deadline ? "跨天维护窗口" : "正在进行的日程").put("type", "meeting")
+                        .put("start_at", (deadline ? midnight.minusHours(4) : start).toOffsetDateTime().toString())
+                        .put("end_at", (deadline ? now.plusHours(6).plusSeconds(20) : midnight.plusDays(1))
+                                .toOffsetDateTime().toString());
                 JSONObject fixture = new JSONObject().put("events", new JSONArray().put(event));
                 initialHomePending = false;
                 activeTab = CALENDAR_TAB;
