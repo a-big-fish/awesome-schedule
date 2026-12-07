@@ -1,0 +1,23 @@
+{% for row in items %}{% set card = row.card %}{% set annotation = row.annotation %}
+<article class="card experience-plaza-card bagu-plaza-card" data-bagu-id="{{ card.card_id }}">
+  <div class="bagu-plaza-card-top">
+    <span class="experience-plaza-card-kicker">{{ card.technology }}{% if card.topic %} · {{ card.topic }}{% endif %} · L{{ card.technical_depth }}</span>
+    <span class="bagu-status bagu-status-{{ card.verification_status|lower }}">{{ {'VERIFIED':'已核验','DRAFT':'草稿','RAW':'原始','CONFLICTED':'有冲突','REJECTED':'已拒绝'}.get(card.verification_status, card.verification_status) }}</span>
+  </div>
+  <h2><a class="bagu-plaza-title" href="/my-schedule/bagu/plaza/{{ card.card_id }}">{{ card.question }}</a></h2>
+  {% if card.reference_answer %}<p class="experience-plaza-excerpt">{{ card.reference_answer[:150] }}{% if card.reference_answer|length > 150 %}…{% endif %}</p>{% endif %}
+  <div class="experience-plaza-card-meta">
+    <span>{{ '有可靠证据' if card.evidence_refs else '暂无证据' }}{% if card.technical_version %} · {{ card.technical_version }}{% endif %}</span>
+    <span>{{ card.answer_points|length }} 个答案点</span>
+  </div>
+  <div class="bagu-annotation-row">
+    {% if annotation and annotation.marked %}<span class="bagu-marked-label">★ 已标重点</span>{% endif %}
+    <form method="post" action="/my-schedule/bagu/{{ card.card_id }}/annotation">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="marked" value="{{ '0' if annotation and annotation.marked else '1' }}">
+      <input type="hidden" name="next" value="/my-schedule/bagu/plaza/{{ card.card_id }}">
+      <button class="btn secondary small" type="submit">{{ '取消重点' if annotation and annotation.marked else '标为重点' }}</button>
+    </form>
+  </div>
+</article>
+{% endfor %}

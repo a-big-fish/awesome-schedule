@@ -36,6 +36,7 @@
         </StackPanel>
         <StackPanel Margin="14,0,14,0">
           <Button Content="面经广场" Tag="/my-schedule/experiences/plaza" Click="Navigate_Click" Style="{StaticResource NavButton}"/>
+          <Button Content="八股广场" Tag="/my-schedule/bagu/plaza" Click="Navigate_Click" Style="{StaticResource NavButton}"/>
           <Button Content="日程表" Tag="/my-schedule" Click="Navigate_Click" Style="{StaticResource NavButton}"/>
           <Button Content="添加日程" Tag="/my-schedule/new" Click="Navigate_Click" Style="{StaticResource NavButton}"/>
           <Button Content="我的面试" Tag="/my-schedule/interviews" Click="Navigate_Click" Style="{StaticResource NavButton}"/>

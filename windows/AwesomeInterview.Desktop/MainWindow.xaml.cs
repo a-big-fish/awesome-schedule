@@ -379,7 +379,8 @@ public partial class MainWindow : Window
     {
         if (sender is not FrameworkElement { Tag: string path }) return;
         if (Browser.CoreWebView2 is not null &&
-            path is ("/my-schedule" or "/my-schedule/experiences" or "/my-schedule/experiences/plaza"))
+            path is ("/my-schedule" or "/my-schedule/experiences" or "/my-schedule/experiences/plaza"
+                     or "/my-schedule/bagu/plaza"))
         {
             try
             {

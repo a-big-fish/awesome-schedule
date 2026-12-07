@@ -87,3 +87,31 @@
 .my-resume-panel[data-resume-cache]{flex-direction:column;justify-content:flex-start;gap:4px}.my-resume-panel[data-resume-cache] .own-resume-a4{flex:1 1 auto;width:100%;height:auto;min-height:320px}.my-resume-panel[data-resume-cache] .resume-panel-error{position:static}.resume-panel-toolbar,.resume-cache-status,.resume-cache-name,.resume-replace-form{flex-shrink:0}@media(max-width:1000px){.my-resume-panel[data-resume-cache] .own-resume-a4{flex:none;height:65vh;min-height:360px}}
 
 .my-resume-panel[data-resume-cache] .resume-replace-form{position:static;top:auto;right:auto;left:auto}.my-resume-panel[data-resume-cache] .resume-panel-toolbar{min-height:36px}
+
+/* 八股广场：独立入口，复用面经广场卡片与详情布局 */
+.bagu-plaza-page .bagu-plaza-filters{flex-wrap:wrap}
+.bagu-plaza-page .bagu-plaza-filters label{flex:1 1 150px}
+.bagu-plaza-page .bagu-marked-filter{display:flex;align-items:center;gap:6px;flex:0 1 auto;white-space:nowrap}
+.bagu-plaza-card{display:flex;flex-direction:column;gap:0}
+.bagu-plaza-card-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bagu-plaza-card h2 a{color:inherit;text-decoration:none}
+.bagu-plaza-card h2 a:hover{text-decoration:underline}
+.bagu-annotation-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid #edf1f7}
+.bagu-annotation-row form{margin:0}
+.bagu-marked-label{color:#a56b00;font-size:13px;font-weight:700}
+.bagu-status{display:inline-flex;align-items:center;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:700;white-space:nowrap;background:#eef2fa;color:#52617d}
+.bagu-status-verified{background:#e8f6ee;color:#20754b}
+.bagu-status-draft{background:#fff5e6;color:#8a5b12}
+.bagu-status-conflicted,.bagu-status-rejected{background:#fdeaea;color:#9a3030}
+.bagu-warning{padding:12px 14px;border:1px solid #f0d5a7;border-radius:9px;background:#fff8eb;color:#7a5316;line-height:1.6}
+.bagu-point-list{padding-left:22px}
+.bagu-point-list>li{margin:16px 0}
+.bagu-point-list p{white-space:pre-wrap;line-height:1.7}
+.bagu-evidence-list{font-size:13px;color:#52617d}
+.bagu-evidence-list a{color:#2459de;overflow-wrap:anywhere}
+.bagu-annotation-card{margin-top:32px;border-top:1px solid #dce5f2;padding-top:20px}
+.bagu-annotation-card form{display:grid;gap:12px}
+.bagu-annotation-card label{display:grid;gap:6px}
+.bagu-mark-check{display:flex!important;align-items:center;gap:8px}
+.bagu-annotation-card textarea{width:100%;box-sizing:border-box}
+@media(max-width:720px){.bagu-plaza-page{padding:18px 12px 44px}.bagu-plaza-page .bagu-plaza-filters{display:grid}.bagu-plaza-page .bagu-marked-filter{white-space:normal}}

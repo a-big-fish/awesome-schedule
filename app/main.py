@@ -20,6 +20,7 @@ from app.controller import (
     account_profile_controller,
     ai_interview_controller,
     auth_controller,
+    bagu_plaza_controller,
     client_download_controller,
     page_controller,
     personal_resume_controller,
@@ -259,6 +260,8 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
                                    dependencies=[Depends(require_current_user)])
         application.include_router(interview_experience_controller.router,
                                    dependencies=[Depends(require_current_user)])
+        application.include_router(bagu_plaza_controller.router,
+                                   dependencies=[Depends(require_current_user)])
         application.include_router(account_profile_controller.router,
                                    dependencies=[Depends(require_current_user)])
         application.include_router(mobile_api_controller.router,
@@ -274,6 +277,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         application.include_router(ai_interview_controller.router)
         application.include_router(personal_schedule_controller.router)
         application.include_router(interview_experience_controller.router)
+        application.include_router(bagu_plaza_controller.router)
 
     @application.middleware("http")
     async def reuse_one_connection_per_read(request: Request, call_next):

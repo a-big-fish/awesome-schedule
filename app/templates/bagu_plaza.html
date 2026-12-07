@@ -1,0 +1,42 @@
+{% extends 'personal_base.html' %}
+{% block title %}八股广场 - Awesome Interview{% endblock %}
+{% block main_class %}personal-experiences-main{% endblock %}
+{% block content %}
+<div class="experiences-page experience-plaza-page bagu-plaza-page">
+  <header>
+    <h1>八股广场</h1>
+    <p>标准技术问答卡片。可筛选、阅读，并把重要题目标为重点；标注和笔记只对自己的账号可见。</p>
+    <p class="muted-text">标准八股题库是独立知识资产，不伪装成用户面经。未核验卡片会明确标注，不作为“已验证标准答案”。</p>
+  </header>
+  <form class="card experience-plaza-filters bagu-plaza-filters" method="get" action="/my-schedule/bagu/plaza">
+    <label>关键词<input name="q" value="{{ q }}" maxlength="120" placeholder="问题、答案或技术词"></label>
+    <label>技术方向<select name="technology">
+      <option value="">全部</option>
+      {% for value in filters.technologies %}<option value="{{ value }}" {% if technology == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select></label>
+    <label>知识点<select name="topic">
+      <option value="">全部</option>
+      {% for value in filters.topics %}<option value="{{ value }}" {% if topic == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+    </select></label>
+    <label>状态<select name="status">
+      <option value="">全部</option>
+      <option value="VERIFIED" {% if status == 'VERIFIED' %}selected{% endif %}>已核验</option>
+      <option value="DRAFT" {% if status == 'DRAFT' %}selected{% endif %}>草稿</option>
+    </select></label>
+    <label>深度<select name="depth">
+      <option value="">全部</option>
+      {% for value in [1,2,3,4,5] %}<option value="{{ value }}" {% if depth == value %}selected{% endif %}>L{{ value }}</option>{% endfor %}
+    </select></label>
+    <label class="bagu-marked-filter"><input type="checkbox" name="marked" value="1" {% if marked == 1 %}checked{% endif %}> 只看我标重点的（{{ filters.marked_count }}）</label>
+    <button class="btn" type="submit">筛选</button>
+  </form>
+  <p class="experience-plaza-count">找到 {{ total }} 张卡片 · 已标重点 {{ marked_count }} 张 · 已核验 {{ filters.verified_count }} 张</p>
+  <div class="experience-plaza-grid">{% if items %}{% include '_bagu_plaza_cards.html' %}{% endif %}</div>
+  {% if not items %}<div class="card experience-plaza-empty">暂无符合条件的八股卡片。试试减少筛选条件。</div>{% endif %}
+  {% if next_page %}
+  <nav class="experience-plaza-pagination" aria-label="分页">
+    <a class="btn secondary" href="?page={{ next_page }}&q={{ q|urlencode }}&technology={{ technology|urlencode }}&topic={{ topic|urlencode }}&status={{ status }}&depth={{ depth or '' }}&marked={{ marked }}">加载更多</a>
+  </nav>
+  {% endif %}
+</div>
+{% endblock %}

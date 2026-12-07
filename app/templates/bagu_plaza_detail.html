@@ -1,0 +1,52 @@
+{% extends 'personal_base.html' %}
+{% block title %}{{ card.question }} - 八股广场{% endblock %}
+{% block main_class %}personal-experiences-main{% endblock %}
+{% block content %}
+<article class="card experience-public-detail bagu-detail">
+  <a href="/my-schedule/bagu/plaza">‹ 返回八股广场</a>
+  <header>
+    <span class="experience-plaza-card-kicker">{{ card.technology }}{% if card.topic %} · {{ card.topic }}{% endif %} · L{{ card.technical_depth }}</span>
+    <h1>{{ card.question }}</h1>
+    <p>{{ card.domain }} · {{ card.difficulty }} · {{ card.technical_version or '版本未标注' }}</p>
+    <p><span class="bagu-status bagu-status-{{ card.verification_status|lower }}">{{ {'VERIFIED':'已核验','DRAFT':'草稿','RAW':'原始','CONFLICTED':'有冲突','REJECTED':'已拒绝'}.get(card.verification_status, card.verification_status) }}</span></p>
+  </header>
+  {% if card.verification_status != 'VERIFIED' %}
+  <p class="bagu-warning">这张卡片尚未通过可靠证据核验，仅作为练习线索；不能当作已验证的标准答案。</p>
+  {% endif %}
+  <section class="experience-public-feeling">
+    <h2>参考答案</h2>
+    <p>{{ card.reference_answer or '暂无参考答案。' }}</p>
+  </section>
+  {% if card.answer_points %}
+  <section class="experience-public-section">
+    <h2>答案点与证据</h2>
+    <ol class="bagu-point-list">
+      {% for point in card.answer_points %}
+      <li>
+        <strong>{{ '必答' if point.required else '补充' }} · {{ point.status }}</strong>
+        <p>{{ point.text }}</p>
+        {% if point.evidence %}
+        <ul class="bagu-evidence-list">
+          {% for evidence in point.evidence %}
+          <li><a href="{{ evidence.url }}" target="_blank" rel="noopener noreferrer">{{ evidence.title or evidence.url }}</a> · {{ evidence.source_type }}{% if evidence.technical_version %} · {{ evidence.technical_version }}{% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+  <section class="bagu-annotation-card">
+    <h2>重点标注</h2>
+    <p class="muted-text">标注与笔记仅当前账号可见，可用于面试前快速复习。</p>
+    <form method="post" action="/my-schedule/bagu/{{ card.card_id }}/annotation">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="/my-schedule/bagu/plaza/{{ card.card_id }}">
+      <label class="bagu-mark-check"><input type="checkbox" name="marked" value="1" {% if annotation and annotation.marked %}checked{% endif %}> 标为重点题目</label>
+      <label>我的笔记<textarea class="textarea" name="note" rows="5" maxlength="2000" placeholder="例如：易错点、面试追问、复习时间">{{ annotation.note if annotation else '' }}</textarea></label>
+      <button class="btn" type="submit">保存标注</button>
+    </form>
+  </section>
+</article>
+{% endblock %}

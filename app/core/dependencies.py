@@ -12,6 +12,7 @@ from app.mapper.base_interview_experience_mapper import BaseInterviewExperienceM
 from app.mapper.base_company_profile_mapper import BaseCompanyProfileMapper
 from app.mapper.base_interview_session_mapper import BaseInterviewSessionMapper
 from app.mapper.base_bagu_card_mapper import BaseBaguCardMapper
+from app.mapper.base_bagu_annotation_mapper import BaseBaguAnnotationMapper
 from app.mapper.base_enterprise_calendar_mapper import BaseEnterpriseCalendarMapper
 from app.mapper.base_personal_event_mapper import BasePersonalEventMapper
 from app.mapper.base_personal_todo_mapper import BasePersonalTodoMapper
@@ -301,6 +302,30 @@ def get_bagu_card_mapper() -> BaseBaguCardMapper:
     if settings.storage_backend in {"postgres", "rustfs", "minio"}:
         return PostgresBaguCardMapper(settings=settings)
     return MemoryBaguCardMapper()
+
+
+@lru_cache
+def get_bagu_annotation_mapper() -> BaseBaguAnnotationMapper:
+    from app.mapper.memory_bagu_annotation_mapper import MemoryBaguAnnotationMapper
+    from app.mapper.postgres_bagu_annotation_mapper import PostgresBaguAnnotationMapper
+    settings = get_settings()
+    if settings.storage_backend in {"postgres", "rustfs", "minio"}:
+        return PostgresBaguAnnotationMapper(settings=settings)
+    return MemoryBaguAnnotationMapper()
+
+
+def get_bagu_plaza_service(
+    request: Request,
+    cards: BaseBaguCardMapper = Depends(get_bagu_card_mapper),
+    annotations: BaseBaguAnnotationMapper = Depends(get_bagu_annotation_mapper),
+):
+    from app.service.bagu_plaza_service import BaguPlazaService
+    if request.app.state.settings.app_mode == "public_personal":
+        user = getattr(request.state, "user", None)
+        owner_id = user.id if user else "__guest__"
+    else:
+        owner_id = "local"
+    return BaguPlazaService(cards, annotations, owner_id)
 
 
 def get_mock_interview_service(
