@@ -3,6 +3,7 @@
 import asyncio
 import math
 import hashlib
+import json
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
@@ -27,6 +28,7 @@ from app.core.postgres_pool import release_shared_connection
 from app.service.event_text_parser import EventInterpretService, LocalScheduleError
 from app.service.event_text_parser.glm import EventTextParserError
 from app.service.interview_experience_service import InterviewExperienceService
+from app.service.mobile_workspace_service import mobile_workspace
 from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.personal_todo_service import PersonalTodoService
 from app.service.personal_idea_service import PersonalIdeaService
@@ -422,46 +424,47 @@ def save_experience(payload: NativeExperienceInput, response: Response, experien
 @router.get("/snapshot")
 def snapshot(
     request: Request,
-    response: Response,
     schedule: PersonalScheduleService = Depends(get_personal_schedule_service),
     experiences: InterviewExperienceService = Depends(get_interview_experience_service),
     todos: PersonalTodoService = Depends(get_personal_todo_service),
     ideas: PersonalIdeaService = Depends(get_personal_idea_service),
-) -> dict:
-    """Return one authoritative, owner-scoped snapshot for read-only offline use."""
-    response.headers["Cache-Control"] = "no-store"
-    return {
-        "schema_version": 1,
-        "user_id": request.state.user.id,
-        "is_admin": request.state.user.is_admin,
-        "server_time": datetime.now(timezone.utc).isoformat(),
-        "events": [event.model_dump(mode="json", exclude={"raw_invitation"}) for event in schedule.list_events()],
-        "experiences": experiences.snapshot_experiences(),
-        "todos": [todo.model_dump(mode="json") for todo in todos.list_todos()],
-        "ideas": _ideas_payload(ideas, schedule),
-        "profile": _profile(request.state.user),
-    }
-
-
-def _ideas_payload(ideas: PersonalIdeaService, schedule: PersonalScheduleService) -> list[dict]:
-    pending = ideas.list()
-    arranged = ideas.arranged_event_ids(schedule, pending)
-    return [{**item.model_dump(mode="json"), "arranged_event_id": arranged.get(item.id)}
-            for item in pending + ideas.list(True)]
+    conditional: bool = False,
+) -> Response:
+    """Return an authorized offline snapshot, or validate a client's existing copy."""
+    user = request.state.user
+    profile = _profile(user)
+    # Include session-dependent response fields, so privilege and profile edits invalidate the tag.
+    variant = None
+    if conditional:
+        encoded = json.dumps(["workspace-v1", user.id, user.is_admin, profile], sort_keys=True).encode()
+        variant = hashlib.sha256(encoded).hexdigest()
+    fields, revision = mobile_workspace(
+        schedule, todos, ideas, experiences, variant=variant,
+        known_revision=request.headers.get("if-none-match") if conditional else None,
+    )
+    headers = {"Cache-Control": "no-store"}
+    if revision is not None:
+        headers["ETag"] = revision
+    if fields is None:
+        return Response(status_code=304, headers=headers)
+    return JSONResponse({
+        "schema_version": 1, "user_id": user.id, "is_admin": user.is_admin,
+        "server_time": datetime.now(timezone.utc).isoformat(), **fields, "profile": profile,
+    }, headers=headers)
 
 
 @router.get("/calendar")
-def calendar(request: Request, response: Response,
+def calendar(request: Request,
              schedule: PersonalScheduleService = Depends(get_personal_schedule_service),
              todos: PersonalTodoService = Depends(get_personal_todo_service),
-             ideas: PersonalIdeaService = Depends(get_personal_idea_service)) -> dict:
+             ideas: PersonalIdeaService = Depends(get_personal_idea_service)) -> JSONResponse:
     """Refresh scheduling resources without reading notes/questions or resume files."""
-    response.headers["Cache-Control"] = "no-store"
-    return {"schema_version": 1, "user_id": request.state.user.id, "is_admin": request.state.user.is_admin,
-            "server_time": datetime.now(timezone.utc).isoformat(),
-            "events": [e.model_dump(mode="json", exclude={"raw_invitation"}) for e in schedule.list_events()],
-            "todos": [t.model_dump(mode="json") for t in todos.list_todos()],
-            "ideas": _ideas_payload(ideas, schedule), "profile": _profile(request.state.user)}
+    fields, _ = mobile_workspace(schedule, todos, ideas)
+    return JSONResponse({
+        "schema_version": 1, "user_id": request.state.user.id, "is_admin": request.state.user.is_admin,
+        "server_time": datetime.now(timezone.utc).isoformat(),
+        **fields, "profile": _profile(request.state.user),
+    }, headers={"Cache-Control": "no-store"})
 
 
 class NativeIdeaInput(BaseModel):

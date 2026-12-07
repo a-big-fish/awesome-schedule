@@ -156,11 +156,15 @@ class InterviewExperienceService:
 
     def snapshot_experiences(self) -> list[dict]:
         """Two bounded reads instead of one questions query per experience."""
+        return self.format_snapshot(self.list_experiences(), self.mapper.list_owned_questions(self.owner_id))
+
+    @staticmethod
+    def format_snapshot(experiences: list[InterviewExperience], questions: list[InterviewQuestion]) -> list[dict]:
         grouped: dict[str, list[dict]] = {}
-        for question in self.mapper.list_owned_questions(self.owner_id):
+        for question in questions:
             grouped.setdefault(question.experience_id, []).append(question.model_dump(mode="json"))
         return [{**item.model_dump(mode="json", exclude={"raw_text_draft"}),
-                 "questions": grouped.get(item.id, [])} for item in self.list_experiences()]
+                 "questions": grouped.get(item.id, [])} for item in experiences]
 
     def list_questions(self, experience_id: str) -> list[InterviewQuestion]:
         if not self.get_experience(experience_id):

@@ -93,8 +93,8 @@ var paths=new List<string>();int writes=0;
 var transport=new Routing(async request=>{
     string path=request.RequestUri!.AbsolutePath;paths.Add(path);
     if(path.EndsWith("/session"))return Json(new SessionInfo("a","fixture"));
-    if(path.EndsWith("/snapshot"))return Json(initialState);
-    if(path.EndsWith("/calendar"))return Json(new CalendarState(1,"a",DateTimeOffset.UtcNow,new(){workEvent},new(),new(),profileContract));
+    if(path.EndsWith("/snapshot"))return Json(initialState with { IsAdmin=false });
+    if(path.EndsWith("/calendar"))return Json(new CalendarState(1,"a",DateTimeOffset.UtcNow,new(){workEvent},new(),new(),profileContract, IsAdmin:true));
     if(path.Contains("/calendar-sync/")){
         writes++;
         string operation=path[(path.LastIndexOf('/')+1)..];
@@ -113,7 +113,10 @@ try {
         var entity=await repo.SaveEventQueuedAsync(payload,null);
         await repo.FlushSyncAsync();
         Check(writes==1&&paths.Count==before+1&&repo.Current!.Events.Single(e=>e.Id==entity).Title=="saved","queued calendar write patches locally with exactly one HTTP call");
+        var beforeRefresh=paths.Count;
         await repo.RefreshCalendarAsync();
+        Check(paths.Skip(beforeRefresh).SequenceEqual(new[]{"/api/mobile/v1/calendar"}) && repo.Api!.Session!.IsAdmin,
+            "authenticated calendar refresh uses one HTTP trip and refreshes administrator capability");
         Check(repo.Current!.ServerTime==initialState.ServerTime,"calendar refresh does not renew freshness of untouched experiences");
         Check(repo.Current!.Experiences.Single().Id=="note"&&repo.Current.Events.Single().WorkdayOnly,"calendar-only refresh preserves note resources and updates display rules");
         await repo.FlushCacheAsync();
@@ -128,6 +131,10 @@ try {
             Check(restoredPaths.Contains("/api/mobile/v1/snapshot"),"expired full snapshot reloads notes after calendar-only refresh and restart");
             await restored.FlushCacheAsync();
         }
+        beforeRefresh=paths.Count;
+        await repo.SynchronizeAsync();
+        Check(paths.Skip(beforeRefresh).SequenceEqual(new[]{"/api/mobile/v1/snapshot"}) && !repo.Api!.Session!.IsAdmin,
+            "authenticated full refresh uses one HTTP trip and observes revoked administrator capability");
         await repo.LogoutAsync();Check(await repoCache.ReadConnectionAsync()==null,"logout waits for persistence then clears identity");
     }
     await repoCache.SaveConnectionAsync(new("https://example.test/","a","fixture-session"));
@@ -157,17 +164,23 @@ try {
     var allowSnapshot = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     var snapshotRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     int backgroundSnapshots = 0;
-    HttpStatusCode sessionStatus = HttpStatusCode.OK;
+    HttpStatusCode snapshotStatus = HttpStatusCode.OK;
     using (var repo = new WorkspaceRepository(repoCache, address => new NativeApi(address, new Routing(async request =>
     {
         if (request.RequestUri!.AbsolutePath.EndsWith("/session"))
-            return sessionStatus == HttpStatusCode.OK ? Json(new SessionInfo("a", "fixture")) : new HttpResponseMessage(sessionStatus);
+            return Json(new SessionInfo("a", "fixture"));
         if (!request.RequestUri.AbsolutePath.EndsWith("/snapshot")) return new HttpResponseMessage(HttpStatusCode.NoContent);
+        var etag = new System.Net.Http.Headers.EntityTagHeaderValue("\"fixture-v1\"", isWeak: true);
+        if (snapshotStatus != HttpStatusCode.OK) return new HttpResponseMessage(snapshotStatus);
         backgroundSnapshots++;
+        if (request.Headers.IfNoneMatch.Contains(etag))
+            return new HttpResponseMessage(HttpStatusCode.NotModified);
         snapshotRequested.TrySetResult();
         await allowSnapshot.Task;
-        return Json(initialState with { ServerTime = DateTimeOffset.UtcNow,
+        var result = Json(initialState with { ServerTime = DateTimeOffset.UtcNow,
             Events = new() { workEvent with { Title = "Updated from Web" } } });
+        result.Headers.ETag = etag;
+        return result;
     }))))
     {
         await repo.SynchronizeInBackgroundAsync();
@@ -181,18 +194,22 @@ try {
         await refresh;
         Check(repo.Online && !repo.BackgroundRefresh && repo.Current!.Events.Single().Title == "Updated from Web",
             "scheduled refresh fetches the full workspace and updates cached calendar data");
-        sessionStatus = HttpStatusCode.ServiceUnavailable;
+        var current = repo.Current;
+        await repo.SynchronizeInBackgroundAsync();
+        Check(repo.Online && backgroundSnapshots == 2 && ReferenceEquals(current, repo.Current),
+            "unchanged workspace uses its validator and retains the existing projection");
+        snapshotStatus = HttpStatusCode.ServiceUnavailable;
         await repo.SynchronizeInBackgroundAsync();
         Check(!repo.Online && !repo.RequiresSignIn && repo.Current!.Events.Single().Title == "Updated from Web",
             "network failure keeps the most recent cached workspace");
-        sessionStatus = HttpStatusCode.OK;
+        snapshotStatus = HttpStatusCode.OK;
         await repo.SynchronizeInBackgroundAsync();
-        Check(repo.Online && backgroundSnapshots == 2, "scheduled refresh reconnects after a temporary outage");
-        sessionStatus = HttpStatusCode.Unauthorized;
+        Check(repo.Online && backgroundSnapshots == 3, "scheduled refresh reconnects after a temporary outage");
+        snapshotStatus = HttpStatusCode.Unauthorized;
         await repo.SynchronizeInBackgroundAsync();
-        sessionStatus = HttpStatusCode.OK;
+        snapshotStatus = HttpStatusCode.OK;
         await repo.SynchronizeInBackgroundAsync();
-        Check(repo.RequiresSignIn && backgroundSnapshots == 2, "scheduled refresh pauses after the session expires");
+        Check(repo.RequiresSignIn && backgroundSnapshots == 3, "scheduled refresh pauses after the session expires");
         await repo.LogoutAsync();
     }
 } finally {foreach(var file in Directory.GetFiles(repoDir))File.Delete(file);Directory.Delete(repoDir);}

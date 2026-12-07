@@ -286,17 +286,33 @@ public sealed partial class WorkspaceRepository : IDisposable
         Busy=true; BackgroundRefresh=background;
         try {
             Changed?.Invoke();
-            await Api.ConnectAsync();
+            if (Api.Session == null) await Api.ConnectAsync();
             if((Current?.UserId ?? identity?.UserId) is string owner && owner != Api.Session!.UserId)
                 throw new ApiFailure(401,"会话账号已变化，请重新登录。");
-            if(full || Current == null) Current=await Api.SnapshotAsync();
+            if (full || Current == null)
+            {
+                var snapshot = Current == null ? await Api.SnapshotAsync() : await Api.RefreshSnapshotAsync();
+                if (snapshot == null)
+                {
+                    Online = true;
+                    RequiresSignIn = false;
+                    Message = $"已检查更新 · {CalendarProjection.Now:HH:mm} · 当前数据已是最新";
+                    sync.Complete(304);
+                    return;
+                }
+                Current = snapshot;
+            }
             else {
                 var state=await Api.GetAsync<CalendarState>("api/mobile/v1/calendar");
+                if (!string.IsNullOrEmpty(state.UserId) && state.UserId != Api.Session!.UserId)
+                    throw new ApiFailure(401, "会话账号已变化，请重新登录。");
                 // ServerTime tracks the full snapshot's freshness, including experiences.
                 // A calendar-only refresh must not extend the lifetime of untouched notes.
                 var next=Current with { SchemaVersion=state.SchemaVersion, UserId=state.UserId,
                     Events=state.Events, Todos=state.Todos, Ideas=state.Ideas, Profile=state.Profile };
-                next.Validate(Api.Session!.UserId); Current=next;
+                next.Validate(Api.Session!.UserId);
+                Api.UpdateAdminCapability(state.IsAdmin);
+                Current=next;
             }
             confirmedIdeas = Current.Ideas.ToList(); confirmedEvents = Current.Events.ToList(); RebuildProjection();
             Online=true; RequiresSignIn=false; Message=$"已同步 · {CalendarProjection.Now:HH:mm} · {Current.Events.Count} 条日程 / {Current.Experiences.Count} 份面经"+

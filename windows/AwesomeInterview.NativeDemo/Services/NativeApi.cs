@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -21,6 +22,7 @@ public sealed class ApiFailure : Exception
 public sealed partial class NativeApi : IDisposable
 {
     readonly CookieContainer cookies = new();
+    EntityTagHeaderValue? snapshotRevision;
     internal static string? Node(string path, string method = "GET")
     {
         // HttpClient resolves relative requests in place before the decode phase.
@@ -140,15 +142,45 @@ public sealed partial class NativeApi : IDisposable
         {
             ClearNoteImages();
             ClearTelemetry();
+            snapshotRevision = null;
         }
         Session = session;
     }
-    public async Task<Snapshot> SnapshotAsync(CancellationToken cancellation = default)
+    public async Task<Snapshot> SnapshotAsync(CancellationToken cancellation = default) =>
+        await ReadSnapshotAsync(revalidate: false, cancellation) ??
+        throw new InvalidDataException("服务未返回工作区快照。");
+
+    internal Task<Snapshot?> RefreshSnapshotAsync(CancellationToken cancellation = default) =>
+        ReadSnapshotAsync(revalidate: true, cancellation);
+
+    async Task<Snapshot?> ReadSnapshotAsync(bool revalidate, CancellationToken cancellation)
     {
         var owner = Session?.UserId ?? throw new ApiFailure(401, "请先登录。");
-        var snapshot = await GetAsync<Snapshot>("api/mobile/v1/snapshot", cancellation);
-        snapshot.Validate(owner); return snapshot;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/mobile/v1/snapshot?conditional=true");
+        var revision = revalidate ? snapshotRevision : null;
+        if (revision != null) request.Headers.IfNoneMatch.Add(revision);
+        using var response = await SendMeasuredAsync(request, deadline.Token);
+        if (response.StatusCode == HttpStatusCode.NotModified && revision != null)
+            return null;
+        if (!response.IsSuccessStatusCode) throw Failure((int)response.StatusCode);
+        var snapshot = await DecodeAsync<Snapshot>(request, response, deadline.Token);
+        if (!string.IsNullOrEmpty(snapshot.UserId) && snapshot.UserId != owner)
+            throw new ApiFailure(401, "会话账号已变化，请重新登录。");
+        snapshot.Validate(owner);
+        UpdateAdminCapability(snapshot.IsAdmin);
+        snapshotRevision = response.Headers.ETag;
+        return snapshot;
     }
+
+    internal void UpdateAdminCapability(bool? isAdmin)
+    {
+        // A successful authenticated read carries current privileges without a separate session request.
+        if (Session is { } session && isAdmin.HasValue && session.IsAdmin != isAdmin.Value)
+            Session = session with { IsAdmin = isAdmin.Value };
+    }
+
     public async Task<T> GetAsync<T>(string path, CancellationToken cancellation = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
@@ -181,6 +213,11 @@ public sealed partial class NativeApi : IDisposable
             }
             throw Failure((int)response.StatusCode);
         }
+        return await DecodeAsync<T>(request, response, cancellation);
+    }
+
+    async Task<T> DecodeAsync<T>(HttpRequestMessage request, HttpResponseMessage response, CancellationToken cancellation)
+    {
         var node = Node(request.RequestUri?.ToString() ?? "", request.Method.Method);
         var decode = node == null ? null : WindowsDiagnostics.Measure(node, "response_decode", this, TraceId(request));
         try
@@ -206,6 +243,7 @@ public sealed partial class NativeApi : IDisposable
             using var response = await SendMeasuredAsync(request);
         }
         Session = null;
+        snapshotRevision = null;
         ClearTelemetry();
         ClearNoteImages();
     }

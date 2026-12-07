@@ -51,8 +51,12 @@ class PersonalIdeaService:
 
     def list_by_status(self) -> tuple[list[PersonalIdea], list[PersonalIdea]]:
         """Read active and shelved ideas in one query, most recent first."""
+        return self.split_by_status(reversed(self.mapper.list_all(self.owner_id)))
+
+    @staticmethod
+    def split_by_status(items) -> tuple[list[PersonalIdea], list[PersonalIdea]]:
         pending, shelved = [], []
-        for item in reversed(self.mapper.list_all(self.owner_id)):
+        for item in items:
             (pending if item.status == "pending" else shelved).append(item)
         return pending, shelved
 
@@ -65,11 +69,12 @@ class PersonalIdeaService:
                                               "updated_at": datetime.now(ZoneInfo("Asia/Shanghai"))})
         return self.mapper.save(updated)
 
-    def arranged_event_ids(self, schedule, items=None) -> dict[str, str]:
+    def arranged_event_ids(self, schedule, items=None, *, known_event_ids: set[str] | None = None) -> dict[str, str]:
         """Map arranged ideas to their event ids without loading whole event payloads."""
         candidates = {item.id: str(uuid5(NAMESPACE_URL, f"idea:{self.owner_id}:{item.id}"))
                       for item in (self.list() if items is None else items)}
-        arranged = schedule.mapper.existing_ids(list(candidates.values()), self.owner_id)
+        arranged = (known_event_ids if known_event_ids is not None
+                    else schedule.mapper.existing_ids(list(candidates.values()), self.owner_id))
         return {idea_id: event_id for idea_id, event_id in candidates.items() if event_id in arranged}
 
     def pending_summary(self, schedule):

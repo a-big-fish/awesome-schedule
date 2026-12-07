@@ -142,11 +142,12 @@ public record ExperienceData
 }
 public record TodoData(string Id, string OwnerId, string Title, DateOnly DueDate, DateTimeOffset? CompletedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 public record IdeaData(string Id, string OwnerId, string Title, string Note, List<ReferenceLink> ReferenceLinks, string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, string? ArrangedEventId = null);
-public record CalendarState(int SchemaVersion, string UserId, DateTimeOffset ServerTime, List<EventData> Events, List<TodoData> Todos, List<IdeaData> Ideas, ProfileData Profile);
+public record CalendarState(int SchemaVersion, string UserId, DateTimeOffset ServerTime, List<EventData> Events, List<TodoData> Todos, List<IdeaData> Ideas, ProfileData Profile, bool? IsAdmin = null);
 public record Snapshot
 {
     public required int SchemaVersion { get; init; }
     public required string UserId { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? IsAdmin { get; init; }
     public required DateTimeOffset ServerTime { get; init; }
     public required List<EventData> Events { get; init; }
     public required List<ExperienceData> Experiences { get; init; }
