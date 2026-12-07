@@ -1,0 +1,52 @@
+{
+  "schema": "bagu_cards.v1",
+  "cards": [
+    {
+      "card_id": "fixture-mysql-index",
+      "question": "MySQL InnoDB 为什么使用 B+ 树索引？",
+      "original_question": "讲一下 MySQL 的索引实现",
+      "category": "fundamentals",
+      "domain": "database",
+      "technology": "mysql",
+      "topic": "index",
+      "subtopic": null,
+      "difficulty": "hard",
+      "technical_depth": 3,
+      "reference_answer": "InnoDB 使用 B-tree/B+ 树索引，叶子页存放索引记录，适合范围查询。",
+      "answer_points": [
+        {
+          "point_id": "p1",
+          "text": "InnoDB 索引使用 B-tree 数据结构",
+          "required": true,
+          "status": "supported",
+          "evidence": [
+            {
+              "evidence_id": "fixture-evidence-1",
+              "point_id": "p1",
+              "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/innodb-physical-structure.html",
+              "title": "MySQL 8.0 Reference Manual 17.6.2.2",
+              "snippet": "With the exception of spatial indexes, InnoDB indexes are B-tree data structures.",
+              "source_type": "official_docs",
+              "technical_version": "MySQL 8.0",
+              "supports": "supports"
+            }
+          ]
+        }
+      ],
+      "accepted_alternatives": [],
+      "common_mistakes": [],
+      "follow_up_topics": ["覆盖索引", "最左前缀", "回表"],
+      "technical_version": "MySQL 8.0",
+      "source_refs": [
+        {"file": "fixture.md", "section": "MySQL篇", "page": null, "char_start": 0, "char_end": 20}
+      ],
+      "evidence_refs": ["fixture-evidence-1"],
+      "verification_status": "VERIFIED",
+      "processing_version": "bagu-v1",
+      "content_hash": "fixture-hash",
+      "manual_edited": false,
+      "created_at": "2026-12-07T00:00:00+08:00",
+      "updated_at": "2026-12-07T00:00:00+08:00"
+    }
+  ]
+}
