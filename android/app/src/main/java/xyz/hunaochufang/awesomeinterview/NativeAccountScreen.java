@@ -29,6 +29,7 @@ final class NativeAccountScreen {
         void pendingChanges();
         void clearCache();
         void openModels();
+        void addWidget();
         void login();
         void logout();
     }
@@ -65,6 +66,7 @@ final class NativeAccountScreen {
     void show(JSONObject snapshot, boolean loggedIn) {
         body.removeAllViews();
         addTitle("我的", "账号、工作时间与同步设置");
+        addWidgetCard();
 
         if (!loggedIn) {
             LinearLayout card = card();
@@ -205,6 +207,18 @@ final class NativeAccountScreen {
         area.addView(settings, new LinearLayout.LayoutParams(-1, dp(46)));
         if (NativeGlmSettings.usesPersonalAsr(activity, owner)) addCaption(area, "语音转写 · 直连智谱");
         addCaption(area, "可使用个人 Key 补充日程解析，并在本机开启智谱语音直连。");
+    }
+
+    private void addWidgetCard() {
+        LinearLayout card = card();
+        addLabel(card, "桌面组件");
+        addCaption(card, "可在手机桌面长按空白处，从「小组件」添加「日程一览」。长按组件并拖动边缘可切换高度。");
+        Button add = NativeButtons.make(activity, activity.getString(R.string.widget_add_to_home), NativeButtons.Role.TONAL);
+        add.setOnClickListener(view -> actions.addWidget());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+        params.topMargin = dp(10);
+        card.addView(add, params);
+        body.addView(card);
     }
 
     private void addVersionCard() {

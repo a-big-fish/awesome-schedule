@@ -397,6 +397,7 @@ public final class MainActivity extends Activity {
             @Override public void pendingChanges() { showPendingChanges(); }
             @Override public void clearCache() { confirmClearCache(); }
             @Override public void openModels() { showModelSettings(); }
+            @Override public void addWidget() { LauncherEntries.pinAgenda(MainActivity.this); }
             @Override public void login() { showNativeAuth("login"); }
             @Override public void logout() { confirmLogout(); }
         });
@@ -700,8 +701,8 @@ public final class MainActivity extends Activity {
     }
 
     private boolean showAcceptanceFixture(String screen) {
-        if (("launcher-agenda".equals(screen) || "launcher-widget-today".equals(screen) ||
-                "launcher-widget-week".equals(screen)) && BuildConfig.APPLICATION_ID.endsWith(".acceptance")) {
+        if (screen != null && (screen.startsWith("launcher-widget-") || "launcher-agenda".equals(screen))
+                && BuildConfig.APPLICATION_ID.endsWith(".acceptance")) {
             try {
                 var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE);
                 JSONObject fixture = DemoCalendar.snapshot(now)
@@ -711,8 +712,7 @@ public final class MainActivity extends Activity {
                 executor.execute(() -> LauncherEntries.publish(getApplicationContext()));
                 initialHomePending = false;
                 if ("launcher-agenda".equals(screen)) showNative(true);
-                else AgendaWidget.showFixturePreview(this, "launcher-widget-week".equals(screen),
-                        "launcher-widget-week".equals(screen));
+                else AgendaWidget.showFixturePreview(this, screen);
                 return true;
             } catch (Exception error) {
                 android.util.Log.e("LauncherEntries", "Could not load the synthetic widget fixture", error);
@@ -3143,6 +3143,16 @@ public final class MainActivity extends Activity {
         } else if (LauncherEntries.ADD.equals(action)) {
             if (eventScreen.getVisibility() != View.VISIBLE || eventScreen.editingEventId() != null)
                 selectTab(ADD_TAB);
+        } else if (LauncherEntries.TODOS.equals(action)) {
+            activeTab = CALENDAR_TAB;
+            updateNavigation();
+            dashboard.showToday();
+            showNative(false);
+        } else if (LauncherEntries.VOICE.equals(action)) {
+            if (eventScreen.getVisibility() != View.VISIBLE || eventScreen.editingEventId() != null)
+                selectTab(ADD_TAB);
+            addVoiceButton.requestFocus();
+            Toast.makeText(this, R.string.widget_hold_to_record, Toast.LENGTH_LONG).show();
         } else if (LauncherEntries.PLAZA.equals(action)) {
             selectTab(EXPERIENCES_TAB);
         } else {

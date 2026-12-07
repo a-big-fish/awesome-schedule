@@ -22,6 +22,9 @@ import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -29,11 +32,16 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -41,6 +49,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -54,33 +63,56 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-internal data class WidgetOptions(val week: Boolean = false, val titles: Boolean = false) {
+internal data class WidgetOptions(val todo: Boolean = false, val titles: Boolean = false) {
     companion object {
         private fun prefs(context: Context) =
             context.getSharedPreferences("agenda_widget", Context.MODE_PRIVATE)
 
         fun read(context: Context, id: Int): WidgetOptions {
             val settings = prefs(context)
-            return WidgetOptions(settings.getBoolean("week:$id", false), settings.getBoolean("titles:$id", false))
+            return WidgetOptions(settings.getBoolean("todos:$id", false), settings.getBoolean("titles:$id", false))
         }
 
         fun save(context: Context, id: Int, value: WidgetOptions) {
-            prefs(context).edit().putBoolean("week:$id", value.week)
+            prefs(context).edit().putBoolean("todos:$id", value.todo)
                 .putBoolean("titles:$id", value.titles).apply()
         }
 
         fun remove(context: Context, ids: IntArray) {
             val edit = prefs(context).edit()
-            for (id in ids) edit.remove("week:$id").remove("titles:$id")
+            for (id in ids) edit.remove("todos:$id").remove("titles:$id").remove("week:$id")
             edit.apply()
         }
     }
 }
 
-private data class AgendaRow(val time: String, val title: String)
-private data class AgendaContent(val options: WidgetOptions, val signedIn: Boolean, val rows: List<AgendaRow>)
+private data class AgendaRow(
+    val title: String,
+    val priority: Int,
+    val order: String,
+    val start: Int? = null,
+    val end: Int? = null,
+    val allDay: Boolean = false,
+)
+private data class AgendaContent(
+    val options: WidgetOptions, val signedIn: Boolean,
+    val events: List<AgendaRow> = emptyList(), val todos: List<AgendaRow> = emptyList(),
+)
+
+class AgendaModeAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+        val todo = parameters[Todo] ?: return
+        WidgetOptions.save(context, id, WidgetOptions.read(context, id).copy(todo = todo))
+        AgendaWidget.refresh(context)
+    }
+
+    companion object {
+        val Todo = ActionParameters.Key<Boolean>("todo")
+    }
+}
 
 class AgendaWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = AgendaWidget
@@ -98,7 +130,8 @@ object AgendaWidget : GlanceAppWidget() {
     private val ink = ColorProvider(Color(0xff172b38))
     private val muted = ColorProvider(Color(0xff52646b))
     private val accent = ColorProvider(Color(0xff00696c))
-    private val dayFormat = DateTimeFormatter.ofPattern("M/d")
+    private val rule = ColorProvider(Color(0xffcbdfdc))
+    private val background = ColorProvider(Color(0xffd8eeea))
 
     @JvmStatic fun refresh(context: Context) {
         val app = context.applicationContext
@@ -129,15 +162,15 @@ object AgendaWidget : GlanceAppWidget() {
 
     private fun readAgenda(context: Context, options: WidgetOptions): AgendaContent {
         val owner = OfflineStore.prefs(context).getString("user_id", null)
-        if (owner == null) return AgendaContent(options, false, emptyList())
+        if (owner == null) return AgendaContent(options, false)
         val snapshot = try {
             OfflineStore.load(context)
         } catch (_: Exception) {
-            return AgendaContent(options, false, emptyList())
+            return AgendaContent(options, false)
         }
         val events = snapshot.optJSONArray("events")
         val scheduled = (0 until (events?.length() ?: 0)).mapNotNull { events?.optJSONObject(it) }
-            .filter { it.isNull("completed_at") && it.isNull("abandoned_at") }
+            .filter { it.isNull("completed_at") && it.isNull("cancelled_at") }
         val profile = snapshot.optJSONObject("profile")
         fun workTime(field: String, default: String): LocalTime = try {
             LocalTime.parse(profile?.optString(field, default) ?: default)
@@ -147,27 +180,40 @@ object AgendaWidget : GlanceAppWidget() {
         val start = workTime("workday_start", "08:00")
         val end = workTime("workday_end", "18:00")
         val today = LocalDate.now(CalendarProjection.DISPLAY_ZONE)
-        val rows = (0 until if (options.week) 7 else 1).flatMap { offset ->
-            val day = today.plusDays(offset.toLong())
-            CalendarProjection.forDay(scheduled, day, start, end).map { segment ->
-                val time = if (segment.event.optBoolean("all_day")) context.getString(R.string.widget_all_day)
-                    else "%02d:%02d".format(java.util.Locale.ROOT, segment.startMinute / 60, segment.startMinute % 60)
-                AgendaRow(if (options.week) day.format(dayFormat) + "  " + time else time,
-                    if (options.titles) segment.event.optString("title", context.getString(R.string.widget_hidden_event))
-                    else context.getString(R.string.widget_hidden_event))
-            }
+        val calendar = CalendarProjection.forDay(scheduled, today, start, end)
+            .filter { it.event.isNull("completed_at") }.map { segment ->
+            val event = segment.event
+            AgendaRow(
+                if (options.titles) event.optString("title") else context.getString(R.string.widget_hidden_event),
+                event.optInt("priority", 10), rank(event.optString("priority_order")),
+                segment.startMinute, segment.endMinute, event.optBoolean("all_day"),
+            )
         }
+        val due = snapshot.optJSONArray("todos")
+        val todos = (0 until (due?.length() ?: 0)).mapNotNull { due?.optJSONObject(it) }
+            .filter { it.isNull("completed_at") && it.optString("due_date") <= today.toString()
+                      && it.optString("due_date").isNotEmpty() }
+            .map { item ->
+                AgendaRow(
+                    if (options.titles) item.optString("title") else context.getString(R.string.widget_todo_hidden),
+                    item.optInt("priority", 10), rank(item.optString("priority_order")),
+                )
+            }
         if (OfflineStore.prefs(context).getString("user_id", null) != owner)
-            return AgendaContent(options, false, emptyList())
-        return AgendaContent(options, true, rows)
+            return AgendaContent(options, false)
+        return AgendaContent(options, true, calendar, todos)
     }
 
     @OptIn(ExperimentalGlanceRemoteViewsApi::class)
-    @JvmStatic fun showFixturePreview(activity: Activity, week: Boolean, titles: Boolean) {
+    @JvmStatic fun showFixturePreview(activity: Activity, mode: String) {
         if (!BuildConfig.DEBUG || !BuildConfig.APPLICATION_ID.endsWith(".acceptance")) return
         val density = activity.resources.displayMetrics.density
         val width = (activity.resources.configuration.screenWidthDp - 28).coerceIn(190, 380)
-        val height = if (week) 200 else 155
+        val height = when (mode) {
+            "launcher-widget-compact" -> 64
+            "launcher-widget-large" -> 400
+            else -> 228
+        }
         val panel = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -182,7 +228,7 @@ object AgendaWidget : GlanceAppWidget() {
         activity.setContentView(panel)
         scope.launch {
             try {
-                val content = readAgenda(activity, WidgetOptions(week, titles))
+                val content = readAgenda(activity, WidgetOptions(mode == "launcher-widget-todos", true))
                 val preview = GlanceRemoteViews().compose(activity, DpSize(width.dp, height.dp)) {
                     Agenda(activity, AppWidgetManager.INVALID_APPWIDGET_ID, content)
                 }
@@ -201,41 +247,158 @@ object AgendaWidget : GlanceAppWidget() {
     @Composable private fun Agenda(context: Context, widgetId: Int, content: AgendaContent) {
         val size = LocalSize.current
         val open = actionStartActivity(LauncherEntries.intent(context, LauncherEntries.TODAY))
+        val openTodos = actionStartActivity(LauncherEntries.intent(context, LauncherEntries.TODOS))
+        val voice = actionStartActivity(LauncherEntries.intent(context, LauncherEntries.VOICE))
         val settings = actionStartActivity(Intent(context, AgendaWidgetSettings::class.java)
             .setData(Uri.fromParts("agenda-widget", widgetId.toString(), null))
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
-        val period = context.getString(if (content.options.week) R.string.widget_week else R.string.widget_today)
-        val room = ((size.height.value - 78) / 27).toInt().coerceIn(1, 6)
+        val compact = size.height.value < 90
+        val expanded = size.height.value >= 236
         Column(GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_surface))
-            .padding(horizontal = 13.dp, vertical = 9.dp)) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(context.getString(R.string.widget_title),
-                    modifier = GlanceModifier.defaultWeight().clickable(open),
-                    style = TextStyle(color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text(context.getString(R.string.widget_settings_short), GlanceModifier.clickable(settings).padding(7.dp),
-                    style = TextStyle(color = accent, fontSize = 13.sp))
-            }
-            if (!content.signedIn || content.rows.isEmpty()) {
-                Text(if (content.signedIn) context.getString(R.string.widget_empty)
-                    else context.getString(R.string.widget_login),
-                    GlanceModifier.fillMaxWidth().clickable(open).padding(top = 8.dp),
-                    style = TextStyle(color = muted, fontSize = 13.sp), maxLines = 2)
-            } else {
-                Text(context.getString(R.string.widget_summary, period, content.rows.size),
-                    GlanceModifier.fillMaxWidth().clickable(open),
-                    style = TextStyle(color = muted, fontSize = 12.sp), maxLines = 1)
-                Spacer(GlanceModifier.height(4.dp))
-                for (row in content.rows.take(room)) {
-                    Text(row.time + "   " + row.title,
-                        GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 3.dp),
-                        style = TextStyle(color = ink, fontSize = 13.sp), maxLines = 1)
+            .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 8.dp),
+            verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top) {
+            if (compact) {
+                val top = (content.events + content.todos).minWithOrNull(
+                    compareByDescending<AgendaRow> { it.priority }.thenBy { it.order }.thenBy { it.start ?: 1440 },
+                )
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Label(R.string.widget_priority_title, context, accent, 13)
+                    val title = top?.title ?: context.getString(
+                        if (content.signedIn) R.string.widget_empty else R.string.widget_login,
+                    )
+                    Text(title, GlanceModifier.defaultWeight().clickable(open).padding(horizontal = 7.dp),
+                        style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    if (top?.start != null && !top.allDay)
+                        Text(time(top.start), style = TextStyle(color = muted, fontSize = 12.sp), maxLines = 1)
                 }
-                if (content.rows.size > room && size.height.value >= 140) {
-                    Text(context.getString(R.string.widget_more, content.rows.size - room),
-                        GlanceModifier.fillMaxWidth().clickable(open),
-                        style = TextStyle(color = accent, fontSize = 11.sp), maxLines = 1)
+            } else {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(context.getString(R.string.widget_title),
+                        GlanceModifier.defaultWeight().clickable(open),
+                        style = TextStyle(color = ink, fontSize = 17.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                    Text(context.getString(R.string.widget_settings_short),
+                        GlanceModifier.clickable(settings).padding(7.dp),
+                        style = TextStyle(color = accent, fontSize = 13.sp), maxLines = 1)
+                }
+                if (!content.signedIn) {
+                    Text(context.getString(R.string.widget_login),
+                        GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 5.dp),
+                        style = TextStyle(color = muted, fontSize = 13.sp), maxLines = 2)
+                } else if (expanded) {
+                    val timelineWidth = (size.width.value - 30).coerceAtLeast(120f)
+                    if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+                        // RemoteViews previews outside a launcher cannot bind a scrolling collection.
+                        Column(GlanceModifier.defaultWeight().fillMaxWidth()) {
+                            ExpandedPreview(context, content, timelineWidth, open, openTodos)
+                        }
+                    } else {
+                        LazyColumn(GlanceModifier.defaultWeight().fillMaxWidth()) {
+                            item { Label(R.string.widget_agenda_mode, context, accent, 13) }
+                            if (content.events.isEmpty()) item { Label(R.string.widget_agenda_empty, context, muted, 13) }
+                            items(content.events) { ScheduleLine(context, it, timelineWidth, open) }
+                            item { Spacer(GlanceModifier.height(8.dp)); Label(R.string.widget_todo_mode, context, accent, 13) }
+                            if (content.todos.isEmpty()) item { Label(R.string.widget_todo_empty, context, muted, 13) }
+                            items(content.todos) { TodoLine(it, openTodos) }
+                        }
+                    }
+                } else {
+                    Row(GlanceModifier.fillMaxWidth().padding(bottom = 1.dp)) {
+                        Mode(context, R.string.widget_agenda_mode, false, !content.options.todo, widgetId)
+                        Spacer(GlanceModifier.width(6.dp))
+                        Mode(context, R.string.widget_todo_mode, true, content.options.todo, widgetId)
+                    }
+                    val rows = if (content.options.todo) content.todos else content.events
+                    val selectedAction = if (content.options.todo) openTodos else open
+                    val width = (size.width.value - 24).coerceAtLeast(120f)
+                    if (rows.isEmpty()) {
+                        Label(if (content.options.todo) R.string.widget_todo_empty else R.string.widget_agenda_empty,
+                            context, muted, 13)
+                    } else if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                        LazyColumn(GlanceModifier.defaultWeight().fillMaxWidth()) {
+                            items(rows) { row ->
+                                if (content.options.todo) TodoLine(row, selectedAction)
+                                else ScheduleLine(context, row, width, selectedAction)
+                            }
+                        }
+                    } else {
+                        val room = ((size.height.value - 72) / 25).toInt().coerceIn(1, 9)
+                        val visible = if (rows.size > room && room > 1) room - 1 else room
+                        for (row in rows.take(visible))
+                            if (content.options.todo) TodoLine(row, selectedAction)
+                            else ScheduleLine(context, row, width, selectedAction)
+                        if (rows.size > visible) {
+                            Text(context.getString(R.string.widget_more, rows.size - visible),
+                                GlanceModifier.clickable(selectedAction),
+                                style = TextStyle(color = accent, fontSize = 11.sp), maxLines = 1)
+                        }
+                    }
+                }
+                if (expanded) {
+                    Row(GlanceModifier.fillMaxWidth().background(background).clickable(voice)
+                        .padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.glance.Image(ImageProvider(R.drawable.ic_mic), null,
+                            GlanceModifier.width(18.dp).height(18.dp))
+                        Spacer(GlanceModifier.width(6.dp))
+                        Label(R.string.widget_record, context, accent, 14)
+                    }
                 }
             }
         }
     }
+
+    @Composable private fun ExpandedPreview(
+        context: Context, content: AgendaContent, width: Float, open: Action, openTodos: Action,
+    ) {
+        Column(GlanceModifier.fillMaxWidth()) {
+            Label(R.string.widget_agenda_mode, context, accent, 13)
+            for (event in content.events.take(8)) ScheduleLine(context, event, width, open)
+        }
+        Spacer(GlanceModifier.height(8.dp))
+        Column(GlanceModifier.fillMaxWidth()) {
+            Label(R.string.widget_todo_mode, context, accent, 13)
+            for (todo in content.todos.take(3)) TodoLine(todo, openTodos)
+        }
+    }
+
+    @Composable private fun Mode(context: Context, label: Int, todo: Boolean, selected: Boolean, widgetId: Int) {
+        var modifier = GlanceModifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        if (selected) modifier = modifier.background(background)
+        if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) modifier = modifier.clickable(
+            actionRunCallback<AgendaModeAction>(actionParametersOf(AgendaModeAction.Todo to todo)),
+        )
+        Text(context.getString(label), modifier,
+            style = TextStyle(color = if (selected) accent else muted, fontSize = 12.sp), maxLines = 1)
+    }
+
+    @Composable private fun ScheduleLine(context: Context, row: AgendaRow, width: Float, open: Action) {
+        val label = if (row.allDay) context.getString(R.string.widget_all_day)
+            else time(row.start ?: 0) + "–" + time(row.end ?: 0)
+        val from = if (row.allDay) 0f else ((row.start ?: 0) / 1440f).coerceIn(0f, 1f)
+        val until = if (row.allDay) 1f else ((row.end ?: 0) / 1440f).coerceIn(0f, 1f)
+        Column(GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 3.dp)) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, GlanceModifier.width(91.dp), style = TextStyle(color = muted, fontSize = 11.sp), maxLines = 1)
+                Text(row.title, GlanceModifier.defaultWeight(),
+                    style = TextStyle(color = ink, fontSize = 12.sp), maxLines = 1)
+            }
+            Row(GlanceModifier.fillMaxWidth().height(2.dp).background(rule)) {
+                Spacer(GlanceModifier.width((width * from).dp))
+                Box(GlanceModifier.width((width * (until - from)).coerceAtLeast(2f).dp).height(2.dp)
+                    .background(if (row.allDay) muted else accent)) {}
+            }
+        }
+    }
+
+    @Composable private fun TodoLine(row: AgendaRow, open: Action) {
+        Text("□  " + row.title, GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 4.dp),
+            style = TextStyle(color = ink, fontSize = 13.sp), maxLines = 1)
+    }
+
+    @Composable private fun Label(resource: Int, context: Context, color: ColorProvider, size: Int) {
+        Text(context.getString(resource), style = TextStyle(color = color, fontSize = size.sp), maxLines = 1)
+    }
+
+    private fun rank(order: String): String = if (order.isBlank() || order == "null") "~" else order
+
+    private fun time(minute: Int): String = "%02d:%02d".format(Locale.ROOT, minute / 60, minute % 60)
 }

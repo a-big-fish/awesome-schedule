@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-07",
+  "variant": "usbFixture",
+  "android_api": 33,
+  "version_code": 9043,
+  "data": "synthetic fixture",
+  "screens": [
+    {
+      "file": "01-compact.png",
+      "surface": "Glance RemoteViews preview",
+      "case": "64dp 紧凑档，显示最高优先级的 17:00 面试。"
+    },
+    {
+      "file": "02-calendar.png",
+      "surface": "Glance RemoteViews preview",
+      "case": "228dp 中档，显示事件时间段与对应的时间条。"
+    },
+    {
+      "file": "03-todos.png",
+      "surface": "Glance RemoteViews preview",
+      "case": "228dp 中档切到待办，显示当天未完成的待办。"
+    },
+    {
+      "file": "04-expanded.png",
+      "surface": "Glance RemoteViews preview",
+      "case": "400dp 大档，显示完整示例日程、待办及语音入口。"
+    },
+    {
+      "file": "05-guest-calendar.png",
+      "surface": "native app",
+      "case": "未登录的原生日视图，包含重叠事件和全天重复的「要开心！」。"
+    },
+    {
+      "file": "06-my-widget-entry.png",
+      "surface": "native app",
+      "case": "「我的」页的添加按钮、桌面组件列表和调整尺寸说明。"
+    }
+  ]
+}

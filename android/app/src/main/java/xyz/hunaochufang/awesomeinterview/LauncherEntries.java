@@ -8,7 +8,6 @@ import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.graphics.drawable.Icon;
 import android.util.Log;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -18,6 +17,8 @@ import java.util.List;
 final class LauncherEntries {
     static final String TODAY = "xyz.hunaochufang.awesomeinterview.OPEN_TODAY";
     static final String ADD = "xyz.hunaochufang.awesomeinterview.OPEN_ADD";
+    static final String TODOS = "xyz.hunaochufang.awesomeinterview.OPEN_TODOS";
+    static final String VOICE = "xyz.hunaochufang.awesomeinterview.OPEN_VOICE";
     static final String PLAZA = "xyz.hunaochufang.awesomeinterview.OPEN_PLAZA";
 
     private LauncherEntries() { }
@@ -45,11 +46,17 @@ final class LauncherEntries {
 
     static void pinAgenda(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        if (manager.isRequestPinAppWidgetSupported()
-                && manager.requestPinAppWidget(new ComponentName(context, AgendaWidgetReceiver.class), null, null)) {
-            return;
+        try {
+            if (manager.isRequestPinAppWidgetSupported() &&
+                    manager.requestPinAppWidget(new ComponentName(context, AgendaWidgetReceiver.class), null, null)) {
+                return;
+            }
+        } catch (IllegalStateException error) {
+            Log.w("LauncherEntries", "Unable to pin agenda widget", error);
         }
-        Toast.makeText(context, R.string.widget_pin_unavailable, Toast.LENGTH_LONG).show();
+        new android.app.AlertDialog.Builder(context)
+                .setTitle(R.string.widget_title).setMessage(R.string.widget_pin_unavailable)
+                .setPositiveButton(android.R.string.ok, null).show();
     }
 
     private static ShortcutInfo shortcut(Context context, String id, String action, int label, int icon) {

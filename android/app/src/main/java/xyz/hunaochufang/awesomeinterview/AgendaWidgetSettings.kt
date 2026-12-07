@@ -47,13 +47,18 @@ class AgendaWidgetSettings : Activity() {
             setTextColor(0xff172b38.toInt())
             textSize = 25f
         })
-        val days = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val today = choice(R.string.widget_today)
-        val week = choice(R.string.widget_week)
-        days.addView(today)
-        days.addView(week)
-        days.check(if (previous.week) week.id else today.id)
-        root.addView(days)
+        root.addView(TextView(this).apply {
+            setText(R.string.widget_options_hint)
+            setTextColor(0xff52646b.toInt())
+            setPadding(0, dp(8), 0, dp(10))
+        })
+        val modes = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
+        val schedule = choice(R.string.widget_agenda_mode)
+        val todos = choice(R.string.widget_todo_mode)
+        modes.addView(schedule)
+        modes.addView(todos)
+        modes.check(if (previous.todo) todos.id else schedule.id)
+        root.addView(modes)
         val titles = CheckBox(this).apply {
             setText(R.string.widget_privacy)
             isChecked = previous.titles
@@ -62,7 +67,7 @@ class AgendaWidgetSettings : Activity() {
         root.addView(titles)
         root.addView(NativeButtons.make(this, getString(R.string.widget_save), NativeButtons.Role.PRIMARY).apply {
             setOnClickListener {
-                WidgetOptions.save(this@AgendaWidgetSettings, id, WidgetOptions(days.checkedRadioButtonId == week.id, titles.isChecked))
+                WidgetOptions.save(this@AgendaWidgetSettings, id, WidgetOptions(modes.checkedRadioButtonId == todos.id, titles.isChecked))
                 AgendaWidget.refresh(this@AgendaWidgetSettings)
                 setResult(RESULT_OK, reply)
                 finish()
