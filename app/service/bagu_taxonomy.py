@@ -30,6 +30,25 @@ TECHNOLOGY_ALIASES: dict[str, str] = {
     "linux": "os", "操作系统": "os", "agent": "agent", "rag": "rag", "llm": "llm",
 }
 
+TECH_KEYWORDS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"redis|rdb|aof|哨兵|cluster|缓存击穿|缓存穿透|缓存雪崩|redisson|zset|跳表|大\s*key", re.I), "redis"),
+    (re.compile(r"jvm|垃圾回收|\bgc\b|类加载|双亲委派|cms|g1|内存模型|堆内存|栈内存", re.I), "jvm"),
+    (re.compile(r"线程池|synchronized|volatile|\bcas\b|\baqs\b|threadlocal|concurrenthashmap|"
+                r"阻塞队列|reentrantlock|countdownlatch|semaphore|wait\s*\(\s*\)|sleep\s*\(", re.I), "java_concurrency"),
+    (re.compile(r"spring|aop|ioc|bean|循环依赖", re.I), "spring"),
+    (re.compile(r"mybatis|mybatis\s*plus", re.I), "mybatis"),
+    (re.compile(r"消息队列|kafka|rabbitmq|rocketmq|\bmq\b|消息积压|消息丢失|消息顺序|幂等", re.I), "message_queue"),
+    (re.compile(r"tcp|udp|http|https|dns|握手|挥手|滑动窗口|拥塞控制|cookie|session|token|websocket", re.I), "network"),
+    (re.compile(r"进程|线程|死锁|虚拟内存|分页|分段|页面置换|进程调度|ipc", re.I), "os"),
+    (re.compile(r"\bmysql\b|innodb|索引|b\+|回表|mvcc|事务隔离|redo\s*log|undo\s*log|binlog|"
+                r"分库分表|最左前缀", re.I), "mysql"),
+    (re.compile(r"hashmap|arraylist|linkedlist|equals|hashcode|stringbuilder|"
+                r"面向对象|反射|泛型|异常", re.I), "java"),
+    (re.compile(r"\bagent\b|mcp|function\s*calling|react|workflow|记忆压缩|工具调用", re.I), "agent"),
+    (re.compile(r"\brag\b|检索增强|召回|重排|chunk|向量检索", re.I), "rag"),
+    (re.compile(r"\bllm\b|大模型|transformer|token|温度|上下文窗口", re.I), "llm"),
+]
+
 TOPIC_RULES: dict[str, list[tuple[re.Pattern[str], str]]] = {
     "mysql": [
         (re.compile(r"索引|B\+|回表|覆盖索引|最左|explain|慢查询", re.I), "index"),
@@ -117,19 +136,25 @@ def section_tags(section: str | None) -> tuple[str, str]:
 
 
 def detect_technology(question: str, section: str | None) -> tuple[str, str]:
-    domain, technology = section_tags(section)
+    domain, section_technology = section_tags(section)
+    technology = section_technology
     text = question.casefold()
     for alias, canonical in TECHNOLOGY_ALIASES.items():
-        if alias in text:
+        if re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", text):
             technology = canonical
-            domain = {
-                "mysql": "database", "redis": "database",
-                "jvm": "java", "java_concurrency": "java", "java": "java",
-                "spring": "java", "mybatis": "java",
-                "message_queue": "middleware", "network": "network",
-                "os": "os", "agent": "ai", "rag": "ai", "llm": "ai",
-            }[canonical]
             break
+    if technology == "general":
+        for pattern, canonical in TECH_KEYWORDS:
+            if pattern.search(text):
+                technology = canonical
+                break
+    domain = {
+        "mysql": "database", "redis": "database",
+        "jvm": "java", "java_concurrency": "java", "java": "java",
+        "spring": "java", "mybatis": "java",
+        "message_queue": "middleware", "network": "network",
+        "os": "os", "agent": "ai", "rag": "ai", "llm": "ai",
+    }.get(technology, domain)
     return domain, technology
 
 

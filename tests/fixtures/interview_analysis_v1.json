@@ -1,0 +1,66 @@
+{
+  "schema": "interview_analysis.v1",
+  "quality": {
+    "experience_id": "fixture-exp",
+    "sequence_quality": "ordered",
+    "completeness": "complete",
+    "duplicate_group_id": "dup-fixture",
+    "analysis_status": "ANALYZED",
+    "analysis_version": "b1-v1",
+    "question_count": 2,
+    "answer_count": 2,
+    "explicit_relation_count": 1,
+    "inferred_relation_count": 0,
+    "related_relation_count": 0,
+    "unresolved_adjacent_count": 0,
+    "reasons": ["questions=2", "answers=2"],
+    "content_hash": "fixture-quality-hash"
+  },
+  "questions": [
+    {
+      "experience_id": "fixture-exp",
+      "question_id": "fixture-q1",
+      "original_category": "fundamentals",
+      "inferred_category": "fundamentals",
+      "domain": "database",
+      "technology": "mysql",
+      "topic": "transaction",
+      "subtopic": null,
+      "technical_depth": 2,
+      "assessment_intent": "mechanism",
+      "analysis_status": "ANALYZED",
+      "analysis_version": "b1-v1",
+      "content_hash": "fixture-q1-hash"
+    },
+    {
+      "experience_id": "fixture-exp",
+      "question_id": "fixture-q2",
+      "original_category": "fundamentals",
+      "inferred_category": "fundamentals",
+      "domain": "database",
+      "technology": "mysql",
+      "topic": "transaction",
+      "subtopic": null,
+      "technical_depth": 3,
+      "assessment_intent": "mechanism",
+      "analysis_status": "ANALYZED",
+      "analysis_version": "b1-v1",
+      "content_hash": "fixture-q2-hash"
+    }
+  ],
+  "relations": [
+    {
+      "relation_id": "fixture-relation",
+      "experience_id": "fixture-exp",
+      "parent_question_id": "fixture-q1",
+      "child_question_id": "fixture-q2",
+      "evidence_level": "EXPLICIT",
+      "evidence_refs": ["parent_question_id"],
+      "relation_type": "explicit_parent",
+      "depth_gain": 1,
+      "review_status": "approved",
+      "analysis_version": "b1-v1",
+      "content_hash": "fixture-relation-hash"
+    }
+  ]
+}
