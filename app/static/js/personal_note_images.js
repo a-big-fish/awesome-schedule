@@ -226,6 +226,27 @@
     }
   }
 
+  function focusNoteFromBlankClick(event, editor, holder) {
+    const target = event.target;
+    if (event.defaultPrevented || event.button !== 0 || !(target instanceof Element)) return;
+    if (target !== holder && !target.matches('.codex-editor, .codex-editor__redactor, .ce-block, .ce-block__content')) return;
+    const selection = document.getSelection();
+    if (selection && !selection.isCollapsed && holder.contains(selection.anchorNode)) return;
+
+    // Editor.js handles its redactor separately and may insert a block on a click below the text.
+    event.stopPropagation();
+    const {blocks, caret} = editor;
+    const paragraph = target.closest('.ce-block')?.querySelector('.ce-paragraph');
+    let block = paragraph && blocks.getBlockByElement(paragraph);
+    if (!block) {
+      const count = blocks.getBlocksCount();
+      block = count ? blocks.getBlockByIndex(count - 1) : null;
+      if (block?.name !== 'paragraph') block = blocks.insert('paragraph', {}, undefined, count, false);
+    }
+    block.holder.querySelector('.ce-paragraph')?.focus({preventScroll: true});
+    caret.setToBlock(blocks.getBlockIndex(block.id), 'end');
+  }
+
   async function initField(field, state) {
     const textarea = field.querySelector('textarea');
     const holder = field.querySelector('[data-note-holder]');
@@ -266,6 +287,7 @@
       holder.hidden = false;
       help.hidden = false;
       textarea.hidden = true;
+      holder.addEventListener('click', event => focusNoteFromBlankClick(event, editor, holder), true);
       holder.addEventListener('paste', event => pastePictures(event, editor, holder, files, status), true);
       holder.addEventListener('drop', event => event.preventDefault(), true);
       holder.addEventListener('focusin', event => {
