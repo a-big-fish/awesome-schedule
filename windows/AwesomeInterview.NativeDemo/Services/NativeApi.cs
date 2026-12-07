@@ -104,7 +104,10 @@ public sealed partial class NativeApi : IDisposable
         if (uri.Scheme != "https" && !(uri.Scheme == "http" && uri.IsLoopback)) throw new ArgumentException("服务地址必须使用 HTTPS；本机调试可用 HTTP。");
         if (!string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath != "/" || uri.Query != "" || uri.Fragment != "") throw new ArgumentException("请填写网站根地址，不包含路径、参数或账号。");
         Server = uri;
-        http = new HttpClient(transport ?? new HttpClientHandler { CookieContainer = cookies, AllowAutoRedirect = false }) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(180) };
+        http = new HttpClient(transport ?? new HttpClientHandler
+        {
+            CookieContainer = cookies, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.GZip
+        }) { BaseAddress = uri, Timeout = TimeSpan.FromSeconds(180) };
         http.DefaultRequestHeaders.Add("X-Awesome-Client","windows");
         flushTimer=new Timer(_=>{_ = FlushTelemetryAsync();},null,TimeSpan.FromMinutes(1),TimeSpan.FromMinutes(1));
     }
@@ -149,6 +152,8 @@ public sealed partial class NativeApi : IDisposable
     public async Task<Snapshot> SnapshotAsync(CancellationToken cancellation = default) =>
         await ReadSnapshotAsync(revalidate: false, cancellation) ??
         throw new InvalidDataException("服务未返回工作区快照。");
+
+    internal void InvalidateSnapshotRevision() => snapshotRevision = null;
 
     internal Task<Snapshot?> RefreshSnapshotAsync(CancellationToken cancellation = default) =>
         ReadSnapshotAsync(revalidate: true, cancellation);
@@ -213,6 +218,8 @@ public sealed partial class NativeApi : IDisposable
             }
             throw Failure((int)response.StatusCode);
         }
+        if (request.Method != HttpMethod.Get && request.Method != HttpMethod.Head)
+            InvalidateSnapshotRevision();
         return await DecodeAsync<T>(request, response, cancellation);
     }
 
@@ -267,6 +274,7 @@ public sealed partial class NativeApi : IDisposable
         request.Headers.Add("X-CSRF-Token",Session?.CsrfToken??throw new ApiFailure(401,"请先登录。"));
         using var response=await SendMeasuredAsync(request);
         if(response.StatusCode!=HttpStatusCode.NoContent)throw Failure((int)response.StatusCode);
+        InvalidateSnapshotRevision();
     }
     static ApiFailure Failure(int status) => new(status, status switch {
         301 or 302 or 303 or 307 or 401 => "登录已过期，请重新登录。", 403 => "会话校验失败，请重新登录。",

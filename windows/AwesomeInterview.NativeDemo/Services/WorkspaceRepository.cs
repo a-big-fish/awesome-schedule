@@ -312,6 +312,8 @@ public sealed partial class WorkspaceRepository : IDisposable
                     Events=state.Events, Todos=state.Todos, Ideas=state.Ideas, Profile=state.Profile };
                 next.Validate(Api.Session!.UserId);
                 Api.UpdateAdminCapability(state.IsAdmin);
+                // The validator describes the prior full response, not this mix of full and partial data.
+                Api.InvalidateSnapshotRevision();
                 Current=next;
             }
             confirmedIdeas = Current.Ideas.ToList(); confirmedEvents = Current.Events.ToList(); RebuildProjection();
@@ -755,7 +757,7 @@ public sealed partial class WorkspaceRepository : IDisposable
         Current=Current with {Ideas=Current.Ideas.Select(i=>i.Id==ideaId?i with{ArrangedEventId=eventId}:i).ToList()};QueuePersist();Changed?.Invoke();
     }
     public void SetProfile(ProfileData profile)
-    { if(Current==null||Current.UserId!=profile.UserId)return;Current=Current with{Profile=profile};QueuePersist(); }
+    { if(Current==null||Current.UserId!=profile.UserId)return;if (Current.Profile != profile) Api?.InvalidateSnapshotRevision();Current=Current with{Profile=profile};QueuePersist(); }
 
     async Task<T> MutateAsync<T>(Func<Task<T>> write,Action<T> patch)
     {

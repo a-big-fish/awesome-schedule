@@ -114,3 +114,45 @@ def test_native_snapshot_batches_questions_and_calendar_skips_notes(tmp_path):
         mapper.list_experiences = forbidden
         mapper.list_owned_questions = forbidden
         assert client.get("/api/mobile/v1/calendar").status_code == 200
+
+def test_snapshot_revalidates_only_after_auth_and_negotiates_compression(tmp_path, monkeypatch):
+    from app.service import mobile_workspace_service
+    from app.model.personal_idea import PersonalIdea
+
+    app, users, _, _, _, _ = _public_fixture(tmp_path)
+    account = AuthUser(email="snapshot-test@example.test", password_hash=hash_password("password"), email_verified=True)
+    users.create_user(account)
+
+    monkeypatch.setattr(mobile_workspace_service, "workspace_dsn", lambda *args: "fixture")
+    reads = []
+    idea = PersonalIdea(owner_id=account.id, title="fixture", note="a" * 5000)
+
+    def read(dsn, owner_id, *, include_experiences, variant, known_revision):
+        assert dsn == "fixture" and owner_id == account.id and include_experiences
+        tag = f'W/"{variant}"'
+        reads.append(known_revision)
+        if known_revision == tag:
+            return None, tag
+        return {
+            "events": [], "todos": [], "experiences": [], "questions": [],
+            "ideas": [idea],
+        }, tag
+
+    monkeypatch.setattr(mobile_workspace_service, "read_workspace", read)
+    with TestClient(app, base_url="https://testserver") as client:
+        url = "/api/mobile/v1/snapshot?conditional=true"
+        assert client.get(url, headers={"If-None-Match": 'W/"old"'}).status_code == 401
+        assert not reads
+        _login(client, account.email, "password")
+        plain = client.get(url, headers={"Accept-Encoding": "gzip;q=0, *;q=1"})
+        compressed = client.get(url, headers={"Accept-Encoding": "gzip"})
+        assert plain.status_code == compressed.status_code == 200
+        assert "content-encoding" not in plain.headers
+        assert compressed.headers["content-encoding"] == "gzip"
+        assert int(compressed.headers["content-length"]) < int(plain.headers["content-length"])
+        assert compressed.json()["ideas"] == plain.json()["ideas"]
+        assert "accept-encoding" in compressed.headers["vary"].lower()
+        assert compressed.headers["etag"] == plain.headers["etag"]
+        same = client.get(url, headers={"If-None-Match": compressed.headers["etag"]})
+        assert same.status_code == 304 and not same.content
+        assert same.headers["cache-control"] == "no-store"

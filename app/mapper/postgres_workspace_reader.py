@@ -3,6 +3,7 @@
 from psycopg.rows import dict_row
 
 from app.core.performance import timed_postgres_connect
+from app.core.postgres_pool import release_shared_connection
 from app.mapper.postgres_interview_experience_mapper import PostgresInterviewExperienceMapper
 from app.mapper.postgres_personal_event_mapper import PostgresPersonalEventMapper
 from app.mapper.postgres_personal_idea_mapper import PostgresPersonalIdeaMapper
@@ -12,8 +13,9 @@ from app.model.personal_event import PersonalEvent
 from app.model.personal_idea import PersonalIdea
 from app.model.personal_todo import PersonalTodo
 
+# These private source fields are excluded by the native response contract.
 _CALENDAR_READS = {
-    "events": """SELECT payload FROM personal_schedule_events
+    "events": """SELECT payload - 'raw_invitation' FROM personal_schedule_events
                  WHERE owner_id = %(owner)s ORDER BY start_at, id""",
     "todos": """SELECT payload FROM personal_todos
                 WHERE owner_id = %(owner)s ORDER BY due_date, id""",
@@ -22,7 +24,7 @@ _CALENDAR_READS = {
 }
 _WORKSPACE_READS = {
     **_CALENDAR_READS,
-    "experiences": """SELECT payload FROM personal_interview_experiences
+    "experiences": """SELECT payload - 'raw_text_draft' FROM personal_interview_experiences
                       WHERE owner_id = %(owner)s ORDER BY updated_at DESC, id DESC""",
     "questions": """SELECT q.payload FROM personal_interview_questions q
                     JOIN personal_interview_experiences e ON e.id = q.experience_id
@@ -96,6 +98,8 @@ def read_workspace(
         params = {"owner": owner_id}
     with timed_postgres_connect(dsn, row_factory=dict_row) as connection:
         row = connection.execute(sql, params, binary=True).fetchone()
+    # Validation, serialization and compression do not need to occupy a pooled connection.
+    release_shared_connection()
     if row["events"] is None:
         return None, row["revision"]
     return {

@@ -1,6 +1,7 @@
 """Authenticated Android snapshot and dated tasks."""
 
 import asyncio
+import gzip
 import math
 import hashlib
 import json
@@ -421,6 +422,23 @@ def save_experience(payload: NativeExperienceInput, response: Response, experien
     return {"experience": item.model_dump(mode="json")}
 
 
+def _accepts_snapshot_gzip(header: str) -> bool:
+    """Honor explicit gzip refusal even if the client also sends a wildcard."""
+    encodings = {}
+    for item in header.lower().split(","):
+        coding, *parameters = item.strip().split(";")
+        quality = 1.0
+        for parameter in parameters:
+            key, _, value = parameter.strip().partition("=")
+            if key.strip() == "q":
+                try:
+                    quality = float(value)
+                except ValueError:
+                    quality = 0
+        encodings[coding.strip()] = quality
+    return 0 < encodings.get("gzip", encodings.get("*", 0)) <= 1
+
+
 @router.get("/snapshot")
 def snapshot(
     request: Request,
@@ -442,15 +460,19 @@ def snapshot(
         schedule, todos, ideas, experiences, variant=variant,
         known_revision=request.headers.get("if-none-match") if conditional else None,
     )
-    headers = {"Cache-Control": "no-store"}
+    headers = {"Cache-Control": "no-store", "Vary": "Accept-Encoding"}
     if revision is not None:
         headers["ETag"] = revision
     if fields is None:
         return Response(status_code=304, headers=headers)
-    return JSONResponse({
+    response = JSONResponse({
         "schema_version": 1, "user_id": user.id, "is_admin": user.is_admin,
         "server_time": datetime.now(timezone.utc).isoformat(), **fields, "profile": profile,
     }, headers=headers)
+    if len(response.body) < 4096 or not _accepts_snapshot_gzip(request.headers.get("accept-encoding", "")):
+        return response
+    body = gzip.compress(response.body, compresslevel=1, mtime=0)
+    return Response(body, media_type="application/json", headers={**headers, "Content-Encoding": "gzip"})
 
 
 @router.get("/calendar")

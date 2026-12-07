@@ -169,6 +169,9 @@ try {
     {
         if (request.RequestUri!.AbsolutePath.EndsWith("/session"))
             return Json(new SessionInfo("a", "fixture"));
+        if (request.RequestUri.AbsolutePath.EndsWith("/calendar"))
+            return Json(new CalendarState(1,"a",DateTimeOffset.UtcNow,new(){workEvent with { Title = "Partial update" }},
+                new(),new(),profileContract));
         if (!request.RequestUri.AbsolutePath.EndsWith("/snapshot")) return new HttpResponseMessage(HttpStatusCode.NoContent);
         var etag = new System.Net.Http.Headers.EntityTagHeaderValue("\"fixture-v1\"", isWeak: true);
         if (snapshotStatus != HttpStatusCode.OK) return new HttpResponseMessage(snapshotStatus);
@@ -198,18 +201,23 @@ try {
         await repo.SynchronizeInBackgroundAsync();
         Check(repo.Online && backgroundSnapshots == 2 && ReferenceEquals(current, repo.Current),
             "unchanged workspace uses its validator and retains the existing projection");
+        await repo.RefreshCalendarAsync();
+        Check(repo.Current!.Events.Single().Title == "Partial update", "calendar-only refresh replaces event fields");
+        await repo.SynchronizeInBackgroundAsync();
+        Check(repo.Current!.Events.Single().Title == "Updated from Web",
+            "the next full sync cannot reuse a revision after the local projection changes");
         snapshotStatus = HttpStatusCode.ServiceUnavailable;
         await repo.SynchronizeInBackgroundAsync();
         Check(!repo.Online && !repo.RequiresSignIn && repo.Current!.Events.Single().Title == "Updated from Web",
             "network failure keeps the most recent cached workspace");
         snapshotStatus = HttpStatusCode.OK;
         await repo.SynchronizeInBackgroundAsync();
-        Check(repo.Online && backgroundSnapshots == 3, "scheduled refresh reconnects after a temporary outage");
+        Check(repo.Online && backgroundSnapshots == 4, "scheduled refresh reconnects after a temporary outage");
         snapshotStatus = HttpStatusCode.Unauthorized;
         await repo.SynchronizeInBackgroundAsync();
         snapshotStatus = HttpStatusCode.OK;
         await repo.SynchronizeInBackgroundAsync();
-        Check(repo.RequiresSignIn && backgroundSnapshots == 3, "scheduled refresh pauses after the session expires");
+        Check(repo.RequiresSignIn && backgroundSnapshots == 4, "scheduled refresh pauses after the session expires");
         await repo.LogoutAsync();
     }
 } finally {foreach(var file in Directory.GetFiles(repoDir))File.Delete(file);Directory.Delete(repoDir);}
