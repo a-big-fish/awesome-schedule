@@ -1,11 +1,17 @@
+from __future__ import annotations
+
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import Depends, Request
 
 from app.core.config import Settings, get_settings
 from app.mapper.base_my_resume_mapper import BaseMyResumeMapper
 from app.mapper.base_interview_experience_mapper import BaseInterviewExperienceMapper
+from app.mapper.base_company_profile_mapper import BaseCompanyProfileMapper
+from app.mapper.base_interview_session_mapper import BaseInterviewSessionMapper
+from app.mapper.base_bagu_card_mapper import BaseBaguCardMapper
 from app.mapper.base_enterprise_calendar_mapper import BaseEnterpriseCalendarMapper
 from app.mapper.base_personal_event_mapper import BasePersonalEventMapper
 from app.mapper.base_personal_todo_mapper import BasePersonalTodoMapper
@@ -15,6 +21,7 @@ from app.mapper.base_schedule_mapper import BaseScheduleMapper
 from app.mapper.local_resume_file_storage import LocalResumeFileStorage
 from app.mapper.memory_my_resume_mapper import MemoryMyResumeMapper
 from app.mapper.memory_interview_experience_mapper import MemoryInterviewExperienceMapper
+from app.mapper.memory_company_profile_mapper import MemoryCompanyProfileMapper
 from app.mapper.memory_enterprise_calendar_mapper import MemoryEnterpriseCalendarMapper
 from app.mapper.memory_personal_event_mapper import MemoryPersonalEventMapper
 from app.mapper.memory_personal_todo_mapper import MemoryPersonalTodoMapper
@@ -22,6 +29,7 @@ from app.mapper.memory_resume_mapper import MemoryResumeMapper
 from app.mapper.memory_schedule_mapper import MemoryScheduleMapper
 from app.mapper.postgres_my_resume_mapper import PostgresMyResumeMapper
 from app.mapper.postgres_interview_experience_mapper import PostgresInterviewExperienceMapper
+from app.mapper.postgres_company_profile_mapper import PostgresCompanyProfileMapper
 from app.mapper.postgres_enterprise_calendar_mapper import PostgresEnterpriseCalendarMapper
 from app.mapper.postgres_personal_event_mapper import PostgresPersonalEventMapper
 from app.mapper.postgres_personal_todo_mapper import PostgresPersonalTodoMapper
@@ -41,6 +49,10 @@ from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.personal_todo_service import PersonalTodoService
 from app.service.interview_experience_service import InterviewExperienceService
 from app.service.personal_resume_service import PersonalResumeStateService
+
+if TYPE_CHECKING:
+    from app.mapper.experience_analysis_reader import B1ExperienceAnalysisReader
+    from app.service.company_profile import CompanyNormalizationService, CompanyProfileService
 
 
 @lru_cache
@@ -229,3 +241,73 @@ def get_personal_resume_state_service(
 ) -> PersonalResumeStateService:
     owner_id = request.state.user.id if request.app.state.settings.app_mode == "public_personal" else "local"
     return PersonalResumeStateService(profiles, resumes, owner_id)
+
+
+@lru_cache
+def get_company_profile_mapper() -> BaseCompanyProfileMapper:
+    settings = get_settings()
+    if settings.storage_backend in {"postgres", "rustfs", "minio"}:
+        return PostgresCompanyProfileMapper(settings=settings)
+    return MemoryCompanyProfileMapper()
+
+
+@lru_cache
+def get_company_normalization_service() -> CompanyNormalizationService:
+    from app.service.company_profile import CompanyNormalizationService
+    return CompanyNormalizationService(get_company_profile_mapper())
+
+
+@lru_cache
+def get_company_profile_analysis_reader() -> B1ExperienceAnalysisReader:
+    """Read persisted B1 analysis when present; B1's analyzer fills gaps offline."""
+    from app.mapper.experience_analysis_reader import B1ExperienceAnalysisReader
+    settings = get_settings()
+    if settings.storage_backend in {"postgres", "rustfs", "minio"}:
+        from app.mapper.postgres_interview_analysis_mapper import PostgresInterviewAnalysisMapper
+        analysis_mapper = PostgresInterviewAnalysisMapper(settings=settings)
+    else:
+        from app.mapper.memory_interview_analysis_mapper import MemoryInterviewAnalysisMapper
+        analysis_mapper = MemoryInterviewAnalysisMapper()
+    return B1ExperienceAnalysisReader(analysis_mapper)
+
+
+@lru_cache
+def get_company_profile_service() -> CompanyProfileService:
+    from app.service.company_profile import CompanyProfileConfig, CompanyProfileService
+    return CompanyProfileService(
+        experience_mapper=get_interview_experience_mapper(),
+        profile_mapper=get_company_profile_mapper(),
+        normalization=get_company_normalization_service(),
+        analysis_reader=get_company_profile_analysis_reader(),
+        config=CompanyProfileConfig.from_settings(get_settings()),
+    )
+
+
+@lru_cache
+def get_interview_session_mapper() -> BaseInterviewSessionMapper:
+    from app.mapper.memory_interview_session_mapper import MemoryInterviewSessionMapper
+    from app.mapper.postgres_interview_session_mapper import PostgresInterviewSessionMapper
+    settings = get_settings()
+    if settings.storage_backend in {"postgres", "rustfs", "minio"}:
+        return PostgresInterviewSessionMapper(settings=settings)
+    return MemoryInterviewSessionMapper()
+
+
+@lru_cache
+def get_bagu_card_mapper() -> BaseBaguCardMapper:
+    from app.mapper.memory_bagu_card_mapper import MemoryBaguCardMapper
+    from app.mapper.postgres_bagu_card_mapper import PostgresBaguCardMapper
+    settings = get_settings()
+    if settings.storage_backend in {"postgres", "rustfs", "minio"}:
+        return PostgresBaguCardMapper(settings=settings)
+    return MemoryBaguCardMapper()
+
+
+def get_mock_interview_service(
+    session_mapper: BaseInterviewSessionMapper = Depends(get_interview_session_mapper),
+    bagu_mapper: BaseBaguCardMapper = Depends(get_bagu_card_mapper),
+    company_profiles: CompanyProfileService = Depends(get_company_profile_service),
+    provider: AIInterviewProvider = Depends(get_ai_interview_provider),
+) -> "MockInterviewService":
+    from app.service.mock_interview_service import MockInterviewService
+    return MockInterviewService(session_mapper, bagu_mapper, company_profiles, provider)

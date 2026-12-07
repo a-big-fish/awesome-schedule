@@ -1,0 +1,151 @@
+"""D-task integration tests: facade and SSE bridge (mock provider)."""
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+from app.controller.schema.resume_assistant_dto import MockInterviewConfig
+from app.mapper.memory_bagu_card_mapper import MemoryBaguCardMapper
+from app.mapper.memory_interview_session_mapper import MemoryInterviewSessionMapper
+from app.service.mock_interview_service import MockInterviewService
+from app.service.resume_assistant_service import ResumeContext
+
+
+def config():
+    return MockInterviewConfig(company="字节跳动", role="Java 后端", round="一面",
+                               question_budget=4, knowledge_ratio=0.3,
+                               max_followups=1, max_clarifications=1)
+
+
+def resume():
+    return ResumeContext(1, {1: "项目：订单系统\n负责支付模块，QPS 从 800 提升到 2400"})
+
+
+def test_facade_start_answer_and_review():
+    service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper())
+    session = asyncio.run(service.start("owner", resume(), config()))
+    assert session.phase == "INTERVIEWING"
+    assert session.current_question
+    assert session.budget.main_asked == 1
+    assert "订单系统" in session.current_question.question_text
+    session = asyncio.run(service.answer("owner", session.session_id,
+                                        "我负责支付模块，QPS 从 800 提升到 2400", request_id="r1"))
+    assert session.current_turn == 1
+    assert session.turn_records[-1].technical_evaluation is not None
+    session = asyncio.run(service.review("owner", session.session_id))
+    assert session.phase == "FINISHED"
+    assert session.report
+    assert session.report["actual_question_count"] == 1
+    assert session.report["technical"]["unverifiable"] >= 0
+    # The rendered report never includes a reference answer field.
+    assert "reference_answer" not in json.dumps(session.report, ensure_ascii=False)
+
+
+def test_facade_enforces_owner_isolation():
+    service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper())
+    session = asyncio.run(service.start("owner", resume(), config()))
+    assert service.get("other", session.session_id) is None
+    try:
+        asyncio.run(service.answer("other", session.session_id, "answer"))
+    except LookupError:
+        pass
+    else:
+        raise AssertionError("owner isolation failed")
+
+
+def test_facade_uses_verified_card_for_fundamentals():
+    bagu = MemoryBaguCardMapper()
+    from app.model.bagu_card import BaguCard, BaguAnswerPoint, BaguSourceRef
+
+    card = BaguCard(
+        card_id="card-1", question="MySQL 索引为什么使用 B+ 树？", original_question="索引",
+        domain="database", technology="mysql", topic="mysql", technical_depth=3,
+        reference_answer="B+ 树降低树高并支持范围查询。",
+        answer_points=[BaguAnswerPoint(point_id="p1", text="B+ 树降低树高并支持范围查询",
+                                       required=True, status="supported")],
+        verification_status="VERIFIED", content_hash="hash-card-1",
+        source_refs=[BaguSourceRef(file="fixture", char_start=0, char_end=1)],
+    )
+    bagu.upsert(card)
+    profile = SimpleNamespace(
+        company_id="company-1", company_name="字节跳动",
+        profile_version="p1", confidence_level="moderate", sample_count=8,
+        preferred_topics=[SimpleNamespace(
+            technology="mysql", independent_experience_count=6, question_count=10,
+            depth_distribution={"3": 4}, confidence_level="moderate",
+            applicable_scope="company_all")],
+        observed_follow_up_patterns=[object()],
+    )
+    company = SimpleNamespace(get_profile=lambda *args, **kwargs: profile)
+    service = MockInterviewService(MemoryInterviewSessionMapper(), bagu, company)
+    session = asyncio.run(service.start("owner", resume(), MockInterviewConfig(
+        company="字节跳动", role="Java 后端", question_budget=4,
+        knowledge_ratio=0.99, max_followups=1, max_clarifications=1)))
+    assert session.current_question.question_card_id == "card-1"
+    assert "B+ 树" in session.current_question.question_text
+    session = asyncio.run(service.answer(
+        "owner", session.session_id,
+        "B+ 树降低树高并支持范围查询，所以适合索引。", request_id="answer-card"))
+    assert session.turn_records[-1].technical_evaluation["verdict"] == "CORRECT"
+
+
+def test_old_dto_defaults_to_practice():
+    from app.controller.schema.resume_assistant_dto import ResumeAssistantInput
+
+    payload = ResumeAssistantInput(version="v1", action="start")
+    assert payload.mode == "practice"
+    assert payload.session_id is None
+
+
+def test_full_20_question_interview_hits_6_14_ratio_and_no_repeats():
+    service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper())
+    answer = ("我负责支付模块的幂等和对账，使用唯一键和状态机保证重复请求只处理一次；"
+              "上线后日均订单 80 万，支付失败率从 1.2% 降到 0.3%，并通过压测验证 QPS 2400。")
+    context = ResumeContext(1, {1: "项目：订单系统\n负责支付模块\n项目：IM 系统"})
+    config_ = MockInterviewConfig(company="字节跳动", role="Java 后端", round="一面",
+                                  question_budget=20, knowledge_ratio=0.3,
+                                  max_followups=2, max_clarifications=2)
+    session = asyncio.run(service.start("owner", context, config_))
+    for index in range(40):
+        if session.phase != "INTERVIEWING":
+            break
+        session = asyncio.run(service.answer("owner", session.session_id, answer,
+                                             request_id=f"full-{index}"))
+    assert session.phase == "FINISHED"
+    assert len(session.turn_records) == 20
+    assert session.budget.knowledge_asked == 6
+    assert session.budget.project_asked == 14
+    assert len(session.asked_question_hashes) == len(set(session.asked_question_hashes))
+    report = asyncio.run(service.review("owner", session.session_id)).report
+    assert report["actual_question_count"] == 20
+
+
+def test_session_json_roundtrip_keeps_resume_context():
+    service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper())
+    session = asyncio.run(service.start("owner", resume(), config()))
+    restored = type(session).model_validate_json(session.model_dump_json())
+    assert restored.context.resume_pages[1].startswith("项目：订单系统")
+    assert restored.current_question.question_text == session.current_question.question_text
+
+
+def test_mock_sse_bridge_emits_only_public_question_and_report():
+    from app.controller.personal_resume_assistant_controller import _mock_interview_response
+    from app.controller.schema.resume_assistant_dto import ResumeAssistantInput
+
+    service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper())
+    session = asyncio.run(service.start("local", resume(), config()))
+
+    payload = ResumeAssistantInput(version="v1", action="review", mode="mock_interview",
+                                   session_id=session.session_id)
+    response = _mock_interview_response(mock_service=service, owner_id="local",
+                                        payload=payload, context=resume())
+    body = asyncio.run(_collect(response))
+    assert '"type": "report"' in body
+    assert "reference_answer" not in body
+
+
+async def _collect(response):
+    chunks = []
+    async for chunk in response.body_iterator:
+        chunks.append(chunk)
+    return "".join(chunks)

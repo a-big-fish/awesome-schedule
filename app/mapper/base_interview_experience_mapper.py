@@ -61,6 +61,17 @@ class BaseInterviewExperienceMapper(ABC):
     @abstractmethod
     def list_public_questions(self, experience_id: str) -> list[InterviewQuestion]: ...
 
+    def list_public_questions_bulk(
+            self, experience_ids: list[str]) -> dict[str, list[InterviewQuestion]]:
+        """Load public questions for several experiences in one boundary call.
+
+        The default keeps memory/legacy implementations compatible; PostgreSQL
+        overrides it with a single query so company aggregation does not issue one
+        query per experience.
+        """
+        return {experience_id: self.list_public_questions(experience_id)
+                for experience_id in experience_ids}
+
     @abstractmethod
     def count_public_questions(self) -> dict[str, int]: ...
 

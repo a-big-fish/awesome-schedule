@@ -28,6 +28,10 @@ class ResumeAssistantInput(BaseModel):
     model_ids: list[Annotated[str, StringConstraints(min_length=1, max_length=64)]] | None = Field(
         default=None, min_length=1, max_length=2,
     )
+    mode: Literal["practice", "mock_interview"] = "practice"
+    session_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)] | None = None
+    request_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)] | None = None
+    mock_config: "MockInterviewConfig | None" = None
 
     @model_validator(mode="after")
     def validate_model_selection(self):
@@ -37,7 +41,33 @@ class ResumeAssistantInput(BaseModel):
             self.action != "optimize" or len(set(self.model_ids)) != len(self.model_ids)
         ):
             raise ValueError("简历优化只接受不同的模型配置。")
+        if self.mode == "mock_interview":
+            if self.action not in {"start", "answer", "review"}:
+                raise ValueError("模拟面试只支持 start、answer、review。")
+            if self.action == "start" and self.mock_config is None:
+                raise ValueError("开始模拟面试需要面试配置。")
+            if self.action in {"answer", "review"} and not self.session_id:
+                raise ValueError("模拟面试缺少 session_id。")
+            if self.action == "answer" and not self.answer:
+                raise ValueError("模拟面试回答不能为空。")
         return self
+
+
+class MockInterviewConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company: ShortText = ""
+    role: ShortText = ""
+    round: ShortText = ""
+    focus: ShortText = ""
+    persona_preset: Literal["warm", "robotic", "mismatched"] = "warm"
+    question_budget: int = Field(default=20, ge=4, le=60)
+    knowledge_ratio: float = Field(default=0.3, gt=0, lt=1)
+    max_followups: int = Field(default=2, ge=0, le=5)
+    max_clarifications: int = Field(default=2, ge=0, le=5)
+    include_algorithm: bool = False
+    duration_minutes: int | None = Field(default=None, ge=10, le=180)
+    use_llm: bool = True
 
 
 class ResumeModelCredentials(BaseModel):
@@ -58,3 +88,5 @@ class ResumeModelCredentials(BaseModel):
 class ResumeModelInput(ResumeModelCredentials):
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] = ""
     model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+ResumeAssistantInput.model_rebuild()

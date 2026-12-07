@@ -15,11 +15,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from app.controller.schema.resume_assistant_dto import ResumeAssistantInput, ResumeModelCredentials, ResumeModelInput
+from app.controller.schema.resume_assistant_dto import (
+    MockInterviewConfig, ResumeAssistantInput, ResumeModelCredentials, ResumeModelInput,
+)
 from app.controller.schema.review_dto import ReviewInput
 from app.core.dependencies import (
     get_ai_interview_provider, get_interview_experience_service,
-    get_personal_resume_state_service, get_resume_file_storage, get_resume_parser_service,
+    get_mock_interview_service, get_personal_resume_state_service,
+    get_resume_file_storage, get_resume_parser_service,
 )
 from app.core.exceptions import AIInterviewError, AIOutputTruncatedError, ResumeFileNotFoundError
 from app.core.performance import channel_for_request, measure_phase
@@ -40,6 +43,7 @@ from app.service.personal_resume_service import PersonalResumeStateService
 from app.service.resume_assistant_service import (
     ResumeContext, ResumeSuggestion, ResumeSuggestionReview, assistant_messages, select_experience_questions,
 )
+from app.service.mock_interview_service import MockInterviewService
 from app.service.resume_parser_service import ResumeParserService
 
 
@@ -150,6 +154,83 @@ def delete_resume_model(
 
 def _event(kind: str, **payload) -> str:
     return f"data: {json.dumps({'type': kind, **payload}, ensure_ascii=False)}\n\n"
+
+
+def _mock_progress(session) -> dict:
+    budget, agenda = session.budget, session.agenda
+    return {
+        "asked": budget.main_asked, "total": agenda.total_main_questions,
+        "knowledge_asked": budget.knowledge_asked, "knowledge_target": agenda.knowledge_target,
+        "project_asked": budget.project_asked, "project_target": agenda.project_target,
+        "turn_count": budget.turn_count, "max_turns": agenda.max_turns,
+    }
+
+
+def _mock_question_payload(session) -> dict | None:
+    question = session.current_question
+    if not question:
+        return None
+    return {
+        "session_id": session.session_id, "turn_id": session.current_turn,
+        "question": question.question_text, "category": question.category,
+        "target_topic": question.target_topic, "target_depth": question.target_depth,
+        "assessment_intent": question.assessment_intent,
+    }
+
+
+def _mock_interview_response(*, mock_service: MockInterviewService, owner_id: str,
+                             payload: ResumeAssistantInput, context: ResumeContext) -> StreamingResponse:
+    async def stream() -> AsyncIterator[str]:
+        try:
+            yield _event("progress", stage="preparing", message="正在准备模拟面试…")
+            if payload.action == "start":
+                session = await mock_service.start(owner_id, context, payload.mock_config)
+            elif payload.action == "answer":
+                yield _event("progress", stage="analyzing", message="正在分析回答…")
+                session = await mock_service.answer(
+                    owner_id, payload.session_id or "", payload.answer,
+                    request_id=payload.request_id,
+                )
+            else:
+                session = await mock_service.review(owner_id, payload.session_id or "")
+            if payload.action == "review":
+                yield _event("report", report=session.report or {})
+                yield _event("progress", stage="done", message="面试报告已生成。", **_mock_progress(session))
+            elif session.current_question:
+                yield _event("question", **_mock_question_payload(session),
+                             progress=_mock_progress(session))
+            else:
+                yield _event("end", session_id=session.session_id, **_mock_progress(session))
+            yield _event("done")
+        except LookupError as exc:
+            yield _event("error", message=str(exc))
+        except ValueError as exc:
+            yield _event("error", message=str(exc))
+        except RuntimeError as exc:
+            yield _event("error", message=str(exc))
+        except Exception as exc:  # noqa: BLE001 - keep the SSE contract
+            logger.warning("Mock interview stream failed error=%s", type(exc).__name__)
+            yield _event("error", message="模拟面试处理失败，请刷新后重试。")
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@router.get("/resume/assistant/mock/{session_id}")
+def mock_interview_status(
+    session_id: str, request: Request,
+    state: PersonalResumeStateService = Depends(get_personal_resume_state_service),
+    mock_service: MockInterviewService = Depends(get_mock_interview_service),
+):
+    session = mock_service.get(_owner_id(request), session_id)
+    if not session:
+        raise HTTPException(404, "面试会话不存在。")
+    return {
+        "session_id": session.session_id, "phase": session.phase,
+        "question": _mock_question_payload(session),
+        "progress": _mock_progress(session),
+        "report": session.report,
+    }
 
 
 async def _stream_model_review(
@@ -378,6 +459,7 @@ def resume_assistant(
     custom: AIInterviewProvider = Depends(get_custom_resume_provider),
     store: ResumeModelStore = Depends(get_resume_model_store),
     review_store: ResumeReviewStore = Depends(get_resume_review_store),
+    mock_service: MockInterviewService = Depends(get_mock_interview_service),
 ) -> StreamingResponse:
     targets = []
     if payload.model_ids is not None:
@@ -392,15 +474,16 @@ def resume_assistant(
             if config is None:
                 raise HTTPException(404, "有模型配置不可用，请重新选择。")
             targets.append((model_id, custom, config))
-    elif provider.name == "static":
+    elif provider.name == "static" and payload.mode != "mock_interview":
         raise HTTPException(503, "服务端还没有配置可用的 AI 模型。")
     elif payload.action == "optimize":
         targets.append((None, _review_provider(provider), None))
 
-    if payload.action == "answer" and (not payload.answer or not payload.history):
-        raise HTTPException(422, "请先开始练习并填写回答。")
-    if payload.action == "review" and not any(turn.role == "user" for turn in payload.history):
-        raise HTTPException(422, "至少回答一道问题后可以复盘。")
+    if payload.mode != "mock_interview":
+        if payload.action == "answer" and (not payload.answer or not payload.history):
+            raise HTTPException(422, "请先开始练习并填写回答。")
+        if payload.action == "review" and not any(turn.role == "user" for turn in payload.history):
+            raise HTTPException(422, "至少回答一道问题后可以复盘。")
 
     current = state.current()
     if not current:
@@ -422,6 +505,13 @@ def resume_assistant(
         raise HTTPException(404, "无法读取简历，请同步或重新上传。") from exc
     if not context.pages:
         raise HTTPException(422, "这份 PDF 没有可提取的文字，请上传可选中文字的 PDF。")
+
+    if payload.mode == "mock_interview":
+        return _mock_interview_response(
+            mock_service=mock_service, owner_id=_owner_id(request),
+            payload=payload, context=context,
+        )
+
     messages = assistant_messages(
         context, payload.action, payload.position, payload.focus,
         [(turn.role, turn.content) for turn in payload.history], payload.answer, sources, resume.candidate_name,

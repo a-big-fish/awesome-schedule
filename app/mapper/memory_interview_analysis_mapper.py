@@ -94,3 +94,10 @@ class MemoryInterviewAnalysisMapper(BaseInterviewAnalysisMapper):
 
     def all_qualities(self, limit: int = 1000) -> list[ExperienceQuality]:
         return list(self._quality.values())[:limit]
+
+    def bulk_load(self, experience_ids):
+        return {experience_id: ExperienceAnalysis(
+            quality=self._quality[experience_id],
+            questions=self.questions(experience_id),
+            relations=self.relations(experience_id),
+        ) for experience_id in experience_ids if experience_id in self._quality}

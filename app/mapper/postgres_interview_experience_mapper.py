@@ -237,6 +237,24 @@ class PostgresInterviewExperienceMapper(BaseInterviewExperienceMapper):
             ).fetchall()
         return [InterviewQuestion.model_validate(row["payload"]) for row in rows]
 
+    def list_public_questions_bulk(
+            self, experience_ids: list[str]) -> dict[str, list[InterviewQuestion]]:
+        if not experience_ids:
+            return {}
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT q.experience_id, q.payload FROM personal_interview_questions q "
+                "JOIN personal_interview_experiences e ON e.id=q.experience_id "
+                "WHERE e.id=ANY(%s) AND COALESCE((e.payload->>'is_public')::boolean, TRUE) "
+                "ORDER BY q.experience_id, q.asked_order, q.id",
+                (list(experience_ids),),
+            ).fetchall()
+        grouped: dict[str, list[InterviewQuestion]] = {}
+        for row in rows:
+            grouped.setdefault(row["experience_id"], []).append(
+                InterviewQuestion.model_validate(row["payload"]))
+        return grouped
+
     def count_public_questions(self) -> dict[str, int]:
         with self._connect() as connection:
             rows = connection.execute(

@@ -36,6 +36,17 @@ class Settings(BaseSettings):
     performance_enabled: bool = True
     performance_db_path: str = "data/performance.sqlite3"
 
+    # Company profile aggregation (task B2). Bands are engineering thresholds,
+    # not statistical confidence intervals; adjust them without touching code.
+    company_profile_min_scope_samples: int = Field(default=3, ge=1, le=100)
+    company_profile_weak_max: int = Field(default=2, ge=0, le=100)
+    company_profile_preliminary_max: int = Field(default=5, ge=1, le=100)
+    company_profile_moderate_max: int = Field(default=10, ge=2, le=200)
+    company_profile_max_topics: int = Field(default=20, ge=1, le=100)
+    company_profile_max_patterns: int = Field(default=20, ge=1, le=100)
+    company_profile_max_questions: int = Field(default=12, ge=1, le=100)
+    company_profile_stale_after_days: int = Field(default=730, ge=30)
+
     rustfs_endpoint_url: str = "http://127.0.0.1:9007"
     rustfs_access_key_id: str = ""
     rustfs_secret_access_key: str = ""

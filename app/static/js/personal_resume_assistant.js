@@ -268,6 +268,17 @@
     const resetButton = find('[data-practice-reset]');
     const reviewButton = find('[data-practice-review]');
     const sourceBox = find('[data-practice-sources]');
+    const mockSetup = find('[data-mock-setup]');
+    const mockSession = find('[data-mock-session]');
+    const mockTurns = find('[data-mock-turns]');
+    const mockAnswerForm = find('[data-mock-answer]');
+    const mockAnswerInput = mockAnswerForm.elements.answer;
+    const mockProgress = find('[data-mock-progress]');
+    const mockReport = find('[data-mock-report]');
+    const mockReset = find('[data-mock-reset]');
+    const mockEnd = find('[data-mock-end]');
+    let mockRequest = null, mockSessionId = '', mockDone = false;
+    const mockStorageKey = () => 'mockInterviewSession:' + version;
     const optimizeForm = find('[data-optimize-form]');
     const results = find('[data-optimize-results]');
     const resultTemplate = find('[data-optimize-result-template]');
@@ -275,10 +286,10 @@
     const reviewHistoryList = find('[data-review-history-list]');
     const reviewHistoryStatus = find('[data-review-history-status]');
     let historyLoaded = false;
-    const notices = {practice: '', optimize: '', audit: ''};
+    const notices = {practice: '', mock: '', optimize: '', audit: ''};
     let mode = 'practice', version = resume.dataset.resumeVersion || '', request = null;
     let options = {}, history = [], ended = false;
-    let error = {practice: false, optimize: false, audit: false};
+    let error = {practice: false, mock: false, optimize: false, audit: false};
     const modelPicker = initModels(find, controls);
 
     function showStatus(text, isError = false, target = mode) {
@@ -610,6 +621,176 @@
       controls();
     }
 
+    function mockMessage(text, isError = false) {
+      showStatus(text, isError, 'mock');
+    }
+
+    function mockProgressText(progress) {
+      if (!progress) return '';
+      return `进度：主问题 ${progress.asked}/${progress.total} · `
+        + `八股 ${progress.knowledge_asked}/${progress.knowledge_target} · `
+        + `项目 ${progress.project_asked}/${progress.project_target}`;
+    }
+
+    function addMockTurn(role, label, text = '') {
+      const turn = document.createElement('li');
+      turn.dataset.role = role;
+      const body = element('p', text);
+      turn.append(element('strong', label), body);
+      mockTurns.append(turn);
+      mockTurns.scrollTop = mockTurns.scrollHeight;
+      return {turn, body};
+    }
+
+    function showMockQuestion(event) {
+      if (!event || !event.question) return;
+      if (event.session_id) {
+        mockSessionId = event.session_id;
+        localStorage.setItem(mockStorageKey(), mockSessionId);
+      }
+      mockSetup.hidden = true;
+      mockSession.hidden = false;
+      mockAnswerForm.hidden = false;
+      addMockTurn('assistant', '面试官', event.question);
+      if (event.progress) mockProgress.textContent = mockProgressText(event.progress);
+      mockAnswerInput.focus();
+    }
+
+    function renderMockReport(report) {
+      mockReport.replaceChildren();
+      if (!report || !Object.keys(report).length) {
+        mockReport.append(element('p', '报告尚未生成。'));
+        mockReport.hidden = false;
+        return;
+      }
+      const title = element('h3', '模拟面试报告');
+      mockReport.append(title);
+      mockReport.append(element('p', report.summary || '面试已结束。'));
+      const ratio = report.category_ratio || {};
+      mockReport.append(element('p', `实际问题 ${report.actual_question_count || 0} 道 · `
+        + `八股 ${ratio.fundamentals || 0} · 项目 ${ratio.project || 0} · `
+        + `算法 ${ratio.algorithm || 0}`));
+      const technical = report.technical || {};
+      if (technical.correctness_rate !== null && technical.correctness_rate !== undefined) {
+        mockReport.append(element('p', `技术正确率 ${Math.round(technical.correctness_rate * 100)}% · `
+          + `验证覆盖 ${Math.round((technical.verification_coverage || 0) * 100)}%`));
+      } else {
+        mockReport.append(element('p', '技术正确率：可验证样本不足，未生成。'));
+      }
+      const weak = report.weak_points || [];
+      if (weak.length) {
+        const list = document.createElement('ul');
+        for (const item of weak) list.append(element('li', `需复习：${item.topic} · ${item.reason || ''}`));
+        mockReport.append(element('strong', '薄弱知识点'), list);
+      }
+      const unknown = report.unverifiable_items || [];
+      if (unknown.length) {
+        const list = document.createElement('ul');
+        for (const item of unknown.slice(0, 8)) list.append(element('li', `无法验证：${item.topic || item.question}`));
+        mockReport.append(element('strong', '无法验证的技术内容'), list);
+      }
+      const suggestions = report.practice_suggestions || [];
+      if (suggestions.length) {
+        const list = document.createElement('ul');
+        for (const item of suggestions.slice(0, 8)) list.append(element('li', `${item.topic}：${item.reason}`));
+        mockReport.append(element('strong', '后续练习建议'), list);
+      }
+      mockReport.hidden = false;
+    }
+
+    function mockEvent(event) {
+      if (event.type === 'question') showMockQuestion(event);
+      if (event.type === 'progress') {
+        if (event.progress) mockProgress.textContent = mockProgressText(event.progress);
+        if (event.message) mockMessage(event.message);
+      }
+      if (event.type === 'end') {
+        mockDone = true;
+        mockAnswerForm.hidden = true;
+        mockProgress.textContent = mockProgressText(event);
+        mockMessage('面试已结束，可以生成报告。');
+      }
+      if (event.type === 'report') {
+        mockDone = true;
+        mockAnswerForm.hidden = true;
+        renderMockReport(event.report);
+      }
+    }
+
+    async function mockRun(action, config = {}) {
+      if (mockRequest || !version) {
+        if (!version) mockMessage('请先上传或同步 PDF 简历。', true);
+        return;
+      }
+      const controller = new AbortController();
+      mockRequest = controller;
+      const timeout = setTimeout(() => controller.abort(), 120000);
+      mockMessage(action === 'start' ? '正在准备模拟面试…'
+        : action === 'review' ? '正在生成面试报告…' : '正在分析回答…');
+      try {
+        const payload = {version, mode: 'mock_interview', action, ...config};
+        if (action === 'answer') {
+          payload.session_id = mockSessionId;
+          payload.request_id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+        }
+        if (action === 'review') payload.session_id = mockSessionId;
+        const response = await fetch(assistantUrl, {
+          method: 'POST', cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
+          headers: {'Content-Type': 'application/json', Accept: 'text/event-stream', ...csrfHeader()},
+          body: JSON.stringify(payload),
+        });
+        await readEvents(response, mockEvent);
+        mockMessage('');
+      } catch (error) {
+        if (error.name !== 'AbortError') mockMessage(error.message, true);
+        else mockMessage('等待超时，请重试。', true);
+      } finally {
+        clearTimeout(timeout);
+        if (mockRequest === controller) mockRequest = null;
+      }
+    }
+
+    async function restoreMock() {
+      if (!version) return;
+      const sessionId = localStorage.getItem(mockStorageKey());
+      if (!sessionId) return;
+      try {
+        const response = await fetch(`${assistantUrl}/mock/${encodeURIComponent(sessionId)}`, {
+          cache: 'no-store', credentials: 'same-origin',
+          headers: {Accept: 'application/json', ...csrfHeader()},
+        });
+        if (!response.ok) {
+          localStorage.removeItem(mockStorageKey());
+          return;
+        }
+        const data = await response.json();
+        mockSessionId = sessionId;
+        mockSetup.hidden = true;
+        mockSession.hidden = false;
+        mockAnswerForm.hidden = data.phase === 'FINISHED';
+        if (data.question) addMockTurn('assistant', '面试官（已恢复）', data.question.question);
+        mockProgress.textContent = mockProgressText(data.progress);
+        if (data.report) renderMockReport(data.report);
+        mockMessage(data.phase === 'FINISHED' ? '已恢复已结束的面试。' : '已恢复上次面试进度。');
+      } catch {
+        localStorage.removeItem(mockStorageKey());
+      }
+    }
+
+    function resetMock() {
+      localStorage.removeItem(mockStorageKey());
+      mockSessionId = '';
+      mockDone = false;
+      mockTurns.replaceChildren();
+      mockReport.replaceChildren();
+      mockReport.hidden = true;
+      mockAnswerInput.value = '';
+      mockSetup.hidden = false;
+      mockSession.hidden = true;
+      mockProgress.textContent = '';
+      mockMessage('');
+    }
+
     function syncVersion() {
       const next = resume.dataset.resumeVersion || '';
       if (version === next) return;
@@ -617,10 +798,12 @@
       request = null;
       version = next;
       resetPractice();
+      resetMock();
       results.hidden = true;
       results.replaceChildren();
       const message = version ? '简历已更新，可重新开始练习或分析。' : '请先上传或同步 PDF 简历。';
       showStatus(message, false, 'practice');
+      showStatus(message, false, 'mock');
       showStatus(message, false, 'optimize');
     }
 
@@ -827,6 +1010,40 @@
       if (answer) void run('answer', {...options, answer, history: recentHistory()});
     });
     reviewButton.addEventListener('click', () => void run('review', {...options, history: recentHistory()}));
+    mockSetup.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!version) {
+        mockMessage('请先上传或同步 PDF 简历。', true);
+        return;
+      }
+      const value = name => String(mockSetup.elements[name]?.value || '').trim();
+      const ratio = Number(value('knowledge_ratio') || 0.3);
+      const budget = Number(value('question_budget') || 20);
+      void mockRun('start', {
+        mock_config: {
+          company: value('company'), role: value('role'), round: value('round'),
+          focus: value('focus'), persona_preset: value('persona_preset') || 'warm',
+          question_budget: Number.isFinite(budget) ? budget : 20,
+          knowledge_ratio: Number.isFinite(ratio) ? ratio : 0.3,
+          max_followups: 2, max_clarifications: 2,
+          include_algorithm: false, use_llm: true,
+        },
+      });
+    });
+    mockAnswerForm.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!mockSessionId || mockRequest || mockDone) return;
+      const answer = mockAnswerInput.value.trim();
+      if (!answer) return;
+      addMockTurn('user', '你', answer);
+      mockAnswerInput.value = '';
+      void mockRun('answer', {answer});
+    });
+    mockEnd.addEventListener('click', () => {
+      if (!mockSessionId || mockRequest) return;
+      void mockRun('review');
+    });
+    mockReset.addEventListener('click', resetMock);
     optimizeForm.addEventListener('submit', event => {
       event.preventDefault();
       const models = modelPicker.selected();
@@ -842,9 +1059,11 @@
     observer.observe(resume, {attributeFilter: ['data-resume-version']});
     if (!version) {
       showStatus('请先上传或同步 PDF 简历。', false, 'practice');
+      showStatus('请先上传或同步 PDF 简历。', false, 'mock');
       showStatus('请先上传或同步 PDF 简历。', false, 'optimize');
     }
     controls();
+    void restoreMock();
     dispose = () => {
       observer.disconnect();
       modelPicker.dispose();

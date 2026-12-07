@@ -9,6 +9,7 @@
   <div class="resume-assistant-toolbar">
     <div class="resume-assistant-modes" role="group" aria-label="简历助手模式">
       <button class="btn secondary small" type="button" data-assistant-mode="practice" aria-pressed="true" aria-controls="resume-practice">练一练</button>
+      <button class="btn secondary small" type="button" data-assistant-mode="mock" aria-pressed="false" aria-controls="resume-mock">模拟面试</button>
       <button class="btn secondary small" type="button" data-assistant-mode="optimize" aria-pressed="false" aria-controls="resume-optimize">简历优化</button>
       <button class="btn secondary small" type="button" data-assistant-mode="audit" aria-pressed="false" aria-controls="resume-audit">审阅</button>
     </div>
@@ -43,6 +44,44 @@
           <button class="btn secondary" type="button" data-practice-review disabled>结束并复盘</button>
         </div>
       </form>
+    </div>
+  </div>
+  <div id="resume-mock" class="resume-assistant-pane" data-assistant-pane="mock" hidden>
+    <form class="resume-assistant-form" data-mock-setup>
+      <div class="resume-assistant-fields">
+        <label>目标公司 <input class="input" name="company" maxlength="200" placeholder="例如 字节跳动"></label>
+        <label>目标岗位 <input class="input" name="role" maxlength="200" placeholder="例如 Java 后端"></label>
+        <label>面试轮次 <input class="input" name="round" maxlength="80" placeholder="例如 一面"></label>
+        <label>关注方向 <input class="input" name="focus" maxlength="200" placeholder="可选"></label>
+      </div>
+      <div class="resume-assistant-fields">
+        <label>预计问题数 <input class="input" name="question_budget" type="number" min="4" max="60" value="20"></label>
+        <label>八股比例 <select class="input" name="knowledge_ratio">
+          <option value="0.2">20%</option><option value="0.3" selected>30%</option>
+          <option value="0.4">40%</option><option value="0.5">50%</option>
+        </select></label>
+        <label>面试官人格 <select class="input" name="persona_preset">
+          <option value="warm" selected>热情有回应</option><option value="robotic">人机型</option>
+          <option value="mismatched">技术栈不合</option>
+        </select></label>
+      </div>
+      <p class="muted-text">公司样本不足时会自动结合岗位和简历考察；不会宣称复现真实公司行为。在线面试不使用联网搜索。</p>
+      <div><button class="btn" type="submit">开始模拟面试</button></div>
+    </form>
+    <div class="resume-assistant-conversation" data-mock-session hidden>
+      <div class="resume-assistant-session-bar">
+        <p data-mock-progress role="status"></p>
+        <button class="btn secondary small" type="button" data-mock-reset>重新开始</button>
+      </div>
+      <ol class="resume-assistant-turns" data-mock-turns aria-label="模拟面试对话"></ol>
+      <form class="resume-assistant-form" data-mock-answer>
+        <label>你的回答 <textarea class="textarea" name="answer" rows="4" maxlength="3000" required></textarea></label>
+        <div class="resume-assistant-submit">
+          <button class="btn" type="submit">提交回答</button>
+          <button class="btn secondary" type="button" data-mock-end>结束并生成报告</button>
+        </div>
+      </form>
+      <section class="resume-assistant-results" data-mock-report hidden></section>
     </div>
   </div>
   <div id="resume-optimize" class="resume-assistant-pane" data-assistant-pane="optimize" hidden>

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 InterviewPhase = Literal["INITIALIZING", "INTERVIEWING", "FINISHED", "REVIEWED"]
@@ -81,6 +81,18 @@ class InterviewContext(BaseModel):
     profile_version: str = ""
     profile_confidence: float = Field(default=0.0, ge=0, le=1)
     resume_page_count: int = 0
+    resume_pages: dict[int, str] = Field(default_factory=dict)
+    company_id: str = ""
+    company_name: str = ""
+    company_confidence: str = "insufficient"
+    company_sample_count: int = 0
+
+    @field_validator("resume_pages", mode="before")
+    @classmethod
+    def _page_keys(cls, value):
+        if not isinstance(value, dict):
+            return value
+        return {int(key): text for key, text in value.items()}
 
 
 class AgendaItem(BaseModel):
@@ -117,6 +129,7 @@ class InterviewBudget(BaseModel):
     knowledge_target: int = 0
     project_target: int = 0
     main_asked: int = 0
+    effective_asked: int = 0
     knowledge_asked: int = 0
     project_asked: int = 0
     follow_up_count: int = 0
@@ -212,6 +225,7 @@ class InterviewSession(BaseModel):
     phase: InterviewPhase = "INITIALIZING"
     current_turn: int = 0
     agenda: InterviewAgenda = Field(default_factory=InterviewAgenda)
+    agenda_cursor: int = 0
     budget: InterviewBudget = Field(default_factory=InterviewBudget)
     current_topic: str = ""
     current_question: QuestionDraft | None = None
@@ -229,6 +243,7 @@ class InterviewSession(BaseModel):
     last_request_id: str = ""
     asked_question_hashes: list[str] = Field(default_factory=list)
     setup: InterviewSetup = Field(default_factory=InterviewSetup)
+    report: dict | None = None
     version: int = 0
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)

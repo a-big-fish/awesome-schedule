@@ -59,7 +59,7 @@ class InterviewContextBuilder:
             projects=projects, profile_topics=topics[:12],
             question_cards=list(question_cards or [])[:20],
             profile_version=profile_version, profile_confidence=profile_confidence,
-            resume_page_count=len(resume_pages or {}),
+            resume_page_count=len(resume_pages or {}), resume_pages=dict(resume_pages or {}),
         )
 
 
@@ -91,17 +91,32 @@ class InterviewPlanner:
         items: list[AgendaItem] = []
 
         projects = context.projects or [ProjectRef(name="候选人项目经历", source_ref="resume")]
+        aspects = [
+            ("职责与结果", "project_authenticity"),
+            ("技术选型", "technology_choice"),
+            ("实现与异常", "error_handling"),
+            ("验证与优化", "result_validation"),
+            ("架构与扩展", "architecture"),
+            ("协作与取舍", "project_authenticity"),
+            ("复盘与改进", "result_validation"),
+        ]
         for index in range(project_target):
             project = projects[index % len(projects)]
+            aspect, intent = aspects[index % len(aspects)]
             items.append(AgendaItem(
                 item_id=f"project-{index + 1}", category="project",
-                target_topic=project.name, technology="",
+                target_topic=f"{project.name}·{aspect}", technology="",
                 target_depth=2 if index < project_target / 2 else 3,
-                assessment_intent="project_authenticity" if index % 2 == 0 else "result_validation",
+                assessment_intent=intent,
                 source_refs=[project.source_ref], priority=total - index,
             ))
 
         knowledge_topics = context.profile_topics
+        knowledge_aspects = [
+            ("核心原理", "mechanism"), ("使用场景", "usage"),
+            ("异常边界", "error_handling"), ("性能优化", "performance"),
+            ("版本差异", "usage"), ("选型取舍", "technology_choice"),
+        ]
         for index in range(knowledge_target):
             if knowledge_topics:
                 topic = knowledge_topics[index % len(knowledge_topics)]
@@ -110,12 +125,13 @@ class InterviewPlanner:
             else:
                 technology, name, depth = "general", "基础技术", 2
                 confidence = 0.0
+            aspect, intent = knowledge_aspects[index % len(knowledge_aspects)]
             card = next((card for card in context.question_cards
                          if card.get("technology") == technology and card.get("topic") == name), None)
             items.append(AgendaItem(
                 item_id=f"knowledge-{index + 1}", category="fundamentals",
-                target_topic=name, technology=technology, target_depth=depth,
-                assessment_intent="mechanism" if depth >= 3 else "usage",
+                target_topic=f"{name}·{aspect}", technology=technology, target_depth=depth,
+                assessment_intent=intent,
                 source_refs=[f"profile:{technology}/{name}", f"confidence:{confidence:.2f}"],
                 priority=knowledge_target - index,
             ))
@@ -208,6 +224,14 @@ class TemplateInterviewer:
         )
 
 
+def _category_exhausted(session: InterviewSession, category: str) -> bool:
+    if category == "project":
+        return session.budget.project_asked >= session.agenda.project_target
+    if category == "fundamentals":
+        return session.budget.knowledge_asked >= session.agenda.knowledge_target
+    return False
+
+
 class InterviewPolicyEngine:
     def decide(self, session: InterviewSession, analysis: AnswerAnalysis) -> InterviewDecision:
         budget = session.budget
@@ -216,6 +240,8 @@ class InterviewPolicyEngine:
             return self._end(session, "面试不在进行中")
         if budget.turn_count >= agenda.max_turns:
             return self._end(session, "达到全局轮次上限")
+        if budget.effective_asked >= agenda.total_main_questions:
+            return self._end(session, "有效考察问题预算已用完")
         if budget.main_asked >= agenda.total_main_questions and not self._has_next_item(session):
             return self._end(session, "主问题预算已用完")
 
@@ -240,7 +266,7 @@ class InterviewPolicyEngine:
                 source_refs=["analyzer:contradiction"], reason="回答存在有依据的矛盾点",
             )
         if analysis.follow_up_opportunities and session.follow_up_count < agenda.max_followups \
-                and analysis.completeness < 0.8:
+                and analysis.completeness < 0.8 and not _category_exhausted(session, current.category):
             action = "PROBE" if current.category == "project" else "FOLLOW_UP"
             return InterviewDecision(
                 action=action, category=current.category, target_topic=current.target_topic,
@@ -277,8 +303,9 @@ class InterviewPolicyEngine:
 
     @staticmethod
     def _next_item(session: InterviewSession, category: str | None = None) -> AgendaItem | None:
-        start = session.budget.main_asked
-        for item in session.agenda.items[start:]:
+        for item in session.agenda.items:
+            if item.target_topic in session.assessed_topics:
+                continue
             if category is None or item.category == category:
                 return item
         return None
@@ -360,6 +387,7 @@ class InterviewEngine:
                 session.clarification_count += 1
             elif decision.action in {"FOLLOW_UP", "PROBE", "CHALLENGE"}:
                 session.follow_up_count += 1
+                self._consume_effective(session, decision)
             elif decision.action == "GIVE_HINT":
                 session.budget.hint_count += 1
             if decision.action in {"ASK_NEW", "SWITCH_TOPIC"}:
@@ -368,7 +396,8 @@ class InterviewEngine:
                 session.clarification_count = 0
             draft = await self.interviewer.ask(session, decision)
             digest = _hash(draft.question_text)
-            if digest in session.asked_question_hashes:
+            if digest in session.asked_question_hashes and decision.action in {
+                    "ASK_NEW", "SWITCH_TOPIC"}:
                 decision = self.policy._end(session, "检测到重复问题，提前结束")
                 session.phase = "FINISHED"
                 session.current_question = None
@@ -408,6 +437,17 @@ class InterviewEngine:
     @staticmethod
     def _consume_main(session: InterviewSession, decision: InterviewDecision) -> None:
         session.budget.main_asked += 1
+        session.budget.effective_asked += 1
+        session.agenda_cursor = min(len(session.agenda.items), session.agenda_cursor + 1)
+        if decision.category == "project":
+            session.budget.project_asked += 1
+        elif decision.category == "fundamentals":
+            session.budget.knowledge_asked += 1
+
+    @staticmethod
+    def _consume_effective(session: InterviewSession, decision: InterviewDecision) -> None:
+        """A follow-up with a new assessment target consumes the effective budget."""
+        session.budget.effective_asked += 1
         if decision.category == "project":
             session.budget.project_asked += 1
         elif decision.category == "fundamentals":

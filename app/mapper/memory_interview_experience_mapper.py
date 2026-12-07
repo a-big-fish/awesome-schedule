@@ -99,6 +99,20 @@ class MemoryInterviewExperienceMapper(BaseInterviewExperienceMapper):
                            if item.experience_id == experience_id],
                           key=lambda item: (item.asked_order, item.id))
 
+    def list_public_questions_bulk(
+            self, experience_ids: list[str]) -> dict[str, list[InterviewQuestion]]:
+        requested = set(experience_ids)
+        with self._lock:
+            public_ids = {item.id for item in self._experiences.values()
+                          if item.is_public and item.id in requested}
+            grouped: dict[str, list[InterviewQuestion]] = {item_id: [] for item_id in public_ids}
+            for item in self._questions.values():
+                if item.experience_id in grouped:
+                    grouped[item.experience_id].append(item.model_copy(deep=True))
+        for items in grouped.values():
+            items.sort(key=lambda item: (item.asked_order, item.id))
+        return grouped
+
     def count_public_questions(self) -> dict[str, int]:
         with self._lock:
             public_ids = {item.id for item in self._experiences.values() if item.is_public}

@@ -250,3 +250,40 @@ class PostgresInterviewAnalysisMapper(BaseInterviewAnalysisMapper):
                 "SELECT payload FROM interview_experience_quality LIMIT %s", (limit,)
             ).fetchall()
         return [ExperienceQuality.model_validate(row["payload"]) for row in rows]
+
+    def bulk_load(self, experience_ids: list[str]) -> dict[str, ExperienceAnalysis]:
+        if not experience_ids:
+            return {}
+        with self._connect() as connection:
+            quality_rows = connection.execute(
+                "SELECT payload FROM interview_experience_quality WHERE experience_id=ANY(%s)",
+                (list(experience_ids),),
+            ).fetchall()
+            question_rows = connection.execute(
+                "SELECT payload FROM interview_question_analyses WHERE experience_id=ANY(%s)",
+                (list(experience_ids),),
+            ).fetchall()
+            relation_rows = connection.execute(
+                "SELECT payload FROM interview_followup_relations WHERE experience_id=ANY(%s)",
+                (list(experience_ids),),
+            ).fetchall()
+        qualities = {row["payload"]["experience_id"]: ExperienceQuality.model_validate(row["payload"])
+                     for row in quality_rows}
+        questions: dict[str, list[QuestionAnalysis]] = {}
+        for row in question_rows:
+            item = QuestionAnalysis.model_validate(row["payload"])
+            questions.setdefault(item.experience_id, []).append(item)
+        relations: dict[str, list[FollowUpRelation]] = {}
+        for row in relation_rows:
+            item = FollowUpRelation.model_validate(row["payload"])
+            relations.setdefault(item.experience_id, []).append(item)
+        result = {}
+        for experience_id, quality in qualities.items():
+            result[experience_id] = ExperienceAnalysis(
+                quality=quality,
+                questions=[item for item in questions.get(experience_id, [])
+                           if item.analysis_version == quality.analysis_version],
+                relations=[item for item in relations.get(experience_id, [])
+                           if item.analysis_version == quality.analysis_version],
+            )
+        return result
