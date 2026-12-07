@@ -1,0 +1,54 @@
+{
+  "schema": "interview_engine.v1",
+  "setup": {
+    "company": "字节跳动",
+    "role": "Java 后端",
+    "round": "一面",
+    "question_budget": 4,
+    "knowledge_ratio": 0.3,
+    "max_followups": 2,
+    "max_clarifications": 2
+  },
+  "decision": {
+    "action": "FOLLOW_UP",
+    "category": "project",
+    "target_topic": "订单系统",
+    "target_depth": 3,
+    "assessment_intent": "result_validation",
+    "source_refs": ["analyzer:follow_up"],
+    "question_card_id": null,
+    "reason": "回答仍有可深挖的具体点"
+  },
+  "question": {
+    "question_text": "再具体一点：订单系统里你个人负责了什么，结果怎么验证？",
+    "category": "project",
+    "assessment_intent": "result_validation",
+    "target_topic": "订单系统",
+    "target_depth": 3,
+    "factual_claims": [],
+    "evidence_refs": ["analyzer:follow_up"],
+    "question_card_id": null,
+    "source_type": "template"
+  },
+  "answer_analysis": {
+    "turn_id": 1,
+    "response_relevance": 0.6,
+    "completeness": 0.4,
+    "covered_points": ["支付模块"],
+    "missing_points": ["结果验证"],
+    "candidate_claims": [],
+    "contradictions": [],
+    "follow_up_opportunities": ["追问指标和验证方式"],
+    "suggested_action": "FOLLOW_UP",
+    "suggested_topic": "订单系统",
+    "suggested_depth": 3,
+    "technical_verdict": "unverifiable",
+    "evidence_refs": ["answer_chars:42"]
+  },
+  "validation": {
+    "status": "UNVERIFIABLE",
+    "issues": ["C2 validator not implemented"],
+    "corrected_question": null,
+    "evidence_refs": []
+  }
+}
