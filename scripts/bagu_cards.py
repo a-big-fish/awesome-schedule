@@ -56,13 +56,20 @@ def verify(args) -> None:
     service = BaguCardService(mapper_for(args.apply))
     if args.evidence:
         collector = FileEvidenceCollector(args.evidence)
-        cards = [card for card in service.query(limit=500)
-                 if card.content_hash in collector.by_hash]
     else:
         base_url = os.getenv("BAGU_SEARCH_URL", "")
         if not base_url:
             raise SystemExit("缺少 BAGU_SEARCH_URL；离线验证请提供 --evidence 文件")
         collector = HttpSearchCollector(base_url, api_key=os.getenv("BAGU_SEARCH_API_KEY", ""))
+    if args.card_id:
+        card = service.get(args.card_id)
+        if not card:
+            raise SystemExit("卡片不存在")
+        cards = [card]
+    elif args.evidence:
+        cards = [card for card in service.query(limit=500)
+                 if card.content_hash in collector.by_hash]
+    else:
         cards = service.query(status=None, limit=args.limit or 20)
     verifier = BaguVerifier()
     counts = {}
@@ -110,6 +117,7 @@ def main() -> None:
     command.add_argument("--limit", type=int, default=20)
     command.add_argument("--show", type=int, default=10)
     command.add_argument("--evidence")
+    command.add_argument("--card-id")
     command.set_defaults(func=verify)
     command = sub.add_parser("report")
     command.add_argument("--apply", action="store_true")

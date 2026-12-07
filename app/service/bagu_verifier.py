@@ -9,6 +9,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -70,10 +71,19 @@ class HttpSearchCollector:
         headers = {"Accept": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        response = httpx.get(f"{self.base_url}/search", params={"q": query, "format": "json"},
-                             headers=headers, timeout=self.timeout)
-        response.raise_for_status()
-        return response.json().get("results", [])[:limit]
+        error: Exception | None = None
+        for attempt in range(3):
+            try:
+                response = httpx.get(f"{self.base_url}/search",
+                                     params={"q": query, "format": "json"},
+                                     headers=headers, timeout=self.timeout)
+                response.raise_for_status()
+                return response.json().get("results", [])[:limit]
+            except (httpx.HTTPError, ValueError) as exc:
+                error = exc
+                if attempt < 2:
+                    time.sleep(0.4 * (attempt + 1))
+        raise error or RuntimeError("search failed")
 
     def collect(self, card: BaguCard, point: BaguAnswerPoint) -> list[BaguEvidence]:
         query = f"{card.technology} {card.topic} {point.text} official documentation"
@@ -116,15 +126,20 @@ def _allowed(technology: str, url: str) -> bool:
 def _kind(url: str) -> EvidenceKind:
     if "rfc-editor.org" in url:
         return "rfc"
-    if "github.com" in url or "openjdk.org" in url:
+    if "github.com" in url:
         return "source_code"
+    if any(domain in url for domains in OFFICIAL_DOMAINS.values() for domain in domains):
+        return "official_docs"
     if "docs." in url or "developer.mozilla.org" in url:
         return "official_docs"
     return "article"
 
 
 def _tokens(text: str) -> set[str]:
-    return {token for token in re.findall(r"[A-Za-z0-9_]{3,}|[\u4e00-\u9fff]{2,}", text.casefold())}
+    tokens = {token for token in re.findall(r"[A-Za-z0-9_]{3,}", text.casefold())}
+    for sequence in re.findall(r"[\u4e00-\u9fff]+", text):
+        tokens.update(sequence[index:index + 2] for index in range(max(1, len(sequence) - 1)))
+    return tokens
 
 
 def _token_match(text: str, point: str) -> bool:

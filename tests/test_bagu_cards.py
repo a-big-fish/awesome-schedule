@@ -141,5 +141,37 @@ def test_file_evidence_collector_maps_point_evidence(tmp_path):
     assert BaguVerifier().verify(card, collector).status == "VERIFIED"
 
 
+def test_http_search_collector_filters_to_official_domains(monkeypatch):
+    import httpx
+    from app.service.bagu_verifier import HttpSearchCollector
+
+    class Response:
+        def __init__(self, payload=None, text=""):
+            self.payload, self.text = payload, text
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    def fake_get(url, **kwargs):
+        if url.endswith("/search"):
+            return Response({"results": [
+                {"url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-indexes.html",
+                 "title": "MySQL Indexes"},
+                {"url": "https://example.com/blog", "title": "Blog"},
+            ]})
+        return Response(text="InnoDB indexes are B-tree data structures and support range queries.")
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    collector = HttpSearchCollector("https://search.example", max_queries=2)
+    card = _card([BaguAnswerPoint(point_id="p1", text="B-tree indexes support range queries")])
+    evidence = collector.collect(card, card.answer_points[0])
+    assert len(evidence) == 1
+    assert evidence[0].url.startswith("https://dev.mysql.com")
+    assert evidence[0].source_type == "official_docs"
+
+
 def test_parser_does_not_create_cards_without_a_question():
     assert parse_docx_text("empty.docx", "MySQL篇\n答：没有题目\n").cards == []
