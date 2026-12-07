@@ -23,16 +23,19 @@ final class CalendarProjection {
         final JSONObject event;
         final int startMinute, endMinute;
         final boolean before, after;
-        final Instant startsAt;
+        final Instant startsAt, endsAt;
 
-        Segment(JSONObject event, int startMinute, int endMinute, boolean before, boolean after, Instant startsAt) {
+        Segment(JSONObject event, int startMinute, int endMinute, boolean before, boolean after, Instant startsAt, Instant endsAt) {
             this.event = event;
             this.startMinute = startMinute;
             this.endMinute = endMinute;
             this.before = before;
             this.after = after;
             this.startsAt = startsAt;
+            this.endsAt = endsAt;
         }
+
+        long durationSeconds() { return endsAt.getEpochSecond() - startsAt.getEpochSecond(); }
     }
 
     private CalendarProjection() { }
@@ -99,6 +102,6 @@ final class CalendarProjection {
         Instant clippedEnd = end.isBefore(upper) ? end : upper;
         if (clippedStart.isBefore(clippedEnd))
             result.add(new Segment(event, (int) Duration.between(dayStart, clippedStart).toMinutes(),
-                    (int) Duration.between(dayStart, clippedEnd).toMinutes(), start.isBefore(dayStart), end.isAfter(dayEnd), start));
+                    (int) Duration.between(dayStart, clippedEnd).toMinutes(), start.isBefore(dayStart), end.isAfter(dayEnd), start, end));
     }
 }

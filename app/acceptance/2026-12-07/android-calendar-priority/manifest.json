@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-07",
+  "variant": "emulatorFixture",
+  "android_api": 29,
+  "device": "Pixel 4 AVD, x86_64",
+  "version_code": 9044,
+  "data": "synthetic fixture",
+  "screens": [
+    {"file": "01-day.png", "case": "日视图显示全天和跨天卡片，同级重叠时长事项靠左。"},
+    {"file": "02-overnight-detail.png", "case": "点开夜间维护，显示跨午夜的实际起止时间。"},
+    {"file": "03-week.png", "case": "本周的全天、跨天安排，以及周六开始的跨周出差。"},
+    {"file": "04-next-week.png", "case": "同一出差在次周的周日、周一继续显示。"},
+    {"file": "05-widget.png", "case": "Glance 大号组件预览，显示全天、跨天标记和优先级时间条。"},
+    {"file": "06-month.png", "case": "全屏月视图里的优先级色和日程条目。"}
+  ]
+}

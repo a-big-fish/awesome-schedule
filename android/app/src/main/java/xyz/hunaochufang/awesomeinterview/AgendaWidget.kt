@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
@@ -95,6 +96,8 @@ private data class AgendaRow(
     val start: Int? = null,
     val end: Int? = null,
     val allDay: Boolean = false,
+    val startBeforeToday: Boolean = false,
+    val endAfterToday: Boolean = false,
 )
 private data class AgendaContent(
     val options: WidgetOptions, val signedIn: Boolean,
@@ -179,14 +182,16 @@ object AgendaWidget : GlanceAppWidget() {
         }
         val start = workTime("workday_start", "08:00")
         val end = workTime("workday_end", "18:00")
-        val today = LocalDate.now(CalendarProjection.DISPLAY_ZONE)
+        val now = Instant.now()
+        val today = now.atZone(CalendarProjection.DISPLAY_ZONE).toLocalDate()
         val calendar = CalendarProjection.forDay(scheduled, today, start, end)
             .filter { it.event.isNull("completed_at") }.map { segment ->
             val event = segment.event
             AgendaRow(
                 if (options.titles) event.optString("title") else context.getString(R.string.widget_hidden_event),
-                event.optInt("priority", 10), rank(event.optString("priority_order")),
+                CalendarPriority.at(segment, now.epochSecond).level(), rank(event.optString("priority_order")),
                 segment.startMinute, segment.endMinute, event.optBoolean("all_day"),
+                segment.before, segment.after,
             )
         }
         val due = snapshot.optJSONArray("todos")
@@ -371,8 +376,12 @@ object AgendaWidget : GlanceAppWidget() {
     }
 
     @Composable private fun ScheduleLine(context: Context, row: AgendaRow, width: Float, open: Action) {
-        val label = if (row.allDay) context.getString(R.string.widget_all_day)
-            else time(row.start ?: 0) + "–" + time(row.end ?: 0)
+        val label = if (row.allDay) context.getString(R.string.widget_all_day) else buildString {
+            if (row.startBeforeToday) append("‹")
+            append(time(row.start ?: 0)).append("–").append(time(row.end ?: 0))
+            if (row.endAfterToday) append("›")
+        }
+        val priorityColor = ColorProvider(Color(CalendarPalette.forPriority(row.priority).accent()))
         val from = if (row.allDay) 0f else ((row.start ?: 0) / 1440f).coerceIn(0f, 1f)
         val until = if (row.allDay) 1f else ((row.end ?: 0) / 1440f).coerceIn(0f, 1f)
         Column(GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 3.dp)) {
@@ -384,7 +393,7 @@ object AgendaWidget : GlanceAppWidget() {
             Row(GlanceModifier.fillMaxWidth().height(2.dp).background(rule)) {
                 Spacer(GlanceModifier.width((width * from).dp))
                 Box(GlanceModifier.width((width * (until - from)).coerceAtLeast(2f).dp).height(2.dp)
-                    .background(if (row.allDay) muted else accent)) {}
+                    .background(priorityColor)) {}
             }
         }
     }

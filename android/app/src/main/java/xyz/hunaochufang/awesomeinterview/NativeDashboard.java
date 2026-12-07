@@ -17,6 +17,7 @@ import android.view.ViewConfiguration;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -74,6 +75,9 @@ final class NativeDashboard extends LinearLayout {
     private Runnable demoLogin;
     private final java.util.Map<LocalDate, List<CalendarProjection.Segment>> segmentsByDay =
             new java.util.LinkedHashMap<>();
+    private long priorityNow;
+    private long nextPriorityChange;
+    private final java.util.Map<String, Integer> priorities = new java.util.HashMap<>();
     private LocalDate selected = LocalDate.now(ZONE);
     private enum CalendarMode { DAY, WEEK, MONTH, FULL_MONTH }
     private CalendarMode mode = CalendarMode.DAY;
@@ -210,6 +214,9 @@ final class NativeDashboard extends LinearLayout {
         int previousOffset = sameCalendarPage || keepTimelineOffset
                 ? (pendingScroll == null ? scroll.getScrollY() : pendingScroll) : -1;
         stopTimelineScroll();
+        priorityNow = java.time.Instant.now().getEpochSecond();
+        nextPriorityChange = Long.MAX_VALUE;
+        priorities.clear();
         currentLine = null;
         currentTimeLabel = null;
         hiddenHour = -1;
@@ -523,14 +530,15 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void addMonthEvents(LinearLayout cell, LocalDate day) {
-        List<CalendarProjection.Segment> entries = segments(day);
+        List<CalendarProjection.Segment> entries = byPriority(segments(day));
         for (int i = 0; i < Math.min(entries.size(), 2); i++) {
-            JSONObject event = entries.get(i).event;
-            TextView chip = text(event.optString("title"), 10, eventColor(event.optString("type")), true);
+            var item = entries.get(i);
+            JSONObject event = item.event;
+            TextView chip = text(event.optString("title"), 10, INK, true);
             chip.setSingleLine(true);
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setPadding(dp(3), 0, dp(2), 0);
-            chip.setBackground(background(0xffedf5f5, 4, Color.TRANSPARENT));
+            chip.setBackground(background(colors(item).fill(), 4, Color.TRANSPARENT));
             chip.setOnClickListener(view -> previewEvent(event));
             LayoutParams chipSlot = new LayoutParams(-1, dp(19));
             chipSlot.setMargins(dp(2), dp(2), dp(2), 0);
@@ -585,22 +593,47 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void addSpanningSummary(List<CalendarProjection.Segment> spanning) {
-        String first = spanning.get(0).event.optString("title");
-        boolean hasAllDay = spanning.stream().anyMatch(item -> item.event.optBoolean("all_day"));
-        boolean hasTimed = spanning.stream().anyMatch(item -> !item.event.optBoolean("all_day"));
-        String section = hasAllDay ? (hasTimed ? "全天与跨天" : "全天") : "跨天";
-        String heading = section + " · " + spanning.size() + " 项";
-        TextView summary = NativeButtons.make(getContext(), "", NativeButtons.Role.TONAL);
-        summary.setText(heading + "　" + first + (spanning.size() > 1 ? " 等  ›" : "  ›"));
-        summary.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        summary.setSingleLine(true);
-        summary.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        summary.setContentDescription(heading + "，查看" + section + "安排");
-        summary.setOnClickListener(view -> chooseSpanning(spanning, section + "安排"));
+        HorizontalScrollView scroller = new HorizontalScrollView(getContext());
+        scroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(getContext());
+        var ordered = byPriority(spanning);
+        int visible = Math.min(ordered.size(), 4);
+        for (int i = 0; i < visible; i++) {
+            var entry = ordered.get(i);
+            String category = entry.event.optBoolean("all_day") ? "全天" : "跨天";
+            LinearLayout chip = vertical(9, 4, 9, 4);
+            var palette = colors(entry);
+            chip.setBackground(background(palette.fill(), 9, palette.accent()));
+            TextView title = text(entry.event.optString("title"), 13, INK, true);
+            title.setSingleLine(true);
+            title.setMaxWidth(dp(175));
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.addView(title);
+            DateTimeFormatter date = DateTimeFormatter.ofPattern("M/d");
+            String time = category;
+            if (!entry.event.optBoolean("all_day")) {
+                time += " · " + entry.startsAt.atZone(ZONE).format(date)
+                        + "–" + entry.endsAt.atZone(ZONE).format(date);
+            }
+            chip.addView(text(time, 10, MUTED, false));
+            chip.setFocusable(true);
+            chip.setContentDescription(time + "，" + entry.event.optString("title"));
+            chip.setOnClickListener(view -> previewEvent(entry.event));
+            LayoutParams slot = new LayoutParams(-2, -2);
+            slot.rightMargin = dp(5);
+            row.addView(chip, slot);
+        }
+        if (ordered.size() > visible) {
+            TextView more = NativeButtons.make(getContext(), "+" + (ordered.size() - visible), NativeButtons.Role.TEXT);
+            more.setContentDescription("查看全部 " + ordered.size() + " 项全天与跨天日程");
+            more.setOnClickListener(view -> chooseSpanning(ordered, "全天与跨天安排"));
+            row.addView(more, new LayoutParams(-2, dp(42)));
+        }
+        scroller.addView(row);
         LayoutParams position = new LayoutParams(-1, -2);
         position.topMargin = dp(4);
-        position.bottomMargin = dp(6);
-        periodHeader.addView(summary, position);
+        position.bottomMargin = dp(5);
+        periodHeader.addView(scroller, position);
     }
 
     private void chooseSpanning(List<CalendarProjection.Segment> events, String heading) {
@@ -612,7 +645,7 @@ final class NativeDashboard extends LinearLayout {
             for (CalendarProjection.Segment segment : events) {
                 JSONObject event = segment.event;
                 body.addView(NativeScheduleUi.choice(getContext(), event,
-                        eventColor(event.optString("type")), () -> {
+                        colors(segment).accent(), () -> {
                             dialog.dismiss();
                             previewEvent(event);
                         }));
@@ -671,9 +704,10 @@ final class NativeDashboard extends LinearLayout {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
             params.topMargin = dp(8);
             line.setLayoutParams(params);
-            line.setBackground(background(Color.WHITE, 12, LINE));
+            var palette = colors(segment);
+            line.setBackground(background(palette.fill(), 12, LINE));
             View stripe = new View(getContext());
-            stripe.setBackground(background(eventColor(item.optString("type")), 4, Color.TRANSPARENT));
+            stripe.setBackground(background(palette.accent(), 4, Color.TRANSPARENT));
             line.addView(stripe, new LinearLayout.LayoutParams(dp(4), dp(38)));
             LinearLayout words = new LinearLayout(getContext());
             words.setPadding(dp(12), 0, 0, 0);
@@ -713,7 +747,7 @@ final class NativeDashboard extends LinearLayout {
         LinearLayout dates = new LinearLayout(getContext());
         dates.setPadding(timeGutter, 0, 0, 0);
         LinearLayout allDayRow = new LinearLayout(getContext());
-        allDayRow.addView(text("全天", 10, MUTED, true), new LayoutParams(timeGutter, dp(32)));
+        allDayRow.addView(text("全天\n跨天", 10, MUTED, true), new LayoutParams(timeGutter, -2));
         boolean hasSpanning = false;
         FrameLayout axes = new FrameLayout(getContext());
         axes.setBackgroundColor(Color.WHITE);
@@ -732,20 +766,31 @@ final class NativeDashboard extends LinearLayout {
             List<CalendarProjection.Segment> entries = new ArrayList<>(segments(day));
             List<CalendarProjection.Segment> spanning = new ArrayList<>(entries);
             spanning.removeIf(segment -> !segment.before && !segment.after && !segment.event.optBoolean("all_day"));
-            TextView ribbon = text("", 9, TEAL, true);
+            LinearLayout ribbons = vertical(1, 1, 1, 1);
             if (!spanning.isEmpty()) {
                 hasSpanning = true;
-                JSONObject event = spanning.get(0).event;
-                ribbon.setText(event.optString("title") + (spanning.size() > 1 ? " +" + (spanning.size() - 1) : ""));
-                ribbon.setSingleLine(true);
-                ribbon.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                ribbon.setPadding(dp(3), 0, dp(2), 0);
-                ribbon.setBackground(background(PALE, 4, Color.TRANSPARENT));
-                ribbon.setOnClickListener(view -> chooseSpanning(spanning, "全天与跨天安排"));
+                var ordered = byPriority(spanning);
+                for (int index = 0; index < Math.min(ordered.size(), 2); index++) {
+                    var entry = ordered.get(index);
+                    boolean more = index == 1 && ordered.size() > 2;
+                    String label = more ? "+" + (ordered.size() - 1) + " 项" : entry.event.optString("title");
+                    TextView ribbon = text(label, 9, INK, true);
+                    ribbon.setSingleLine(true);
+                    ribbon.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    ribbon.setPadding(dp(3), 0, dp(2), 0);
+                    ribbon.setGravity(Gravity.CENTER_VERTICAL);
+                    ribbon.setBackground(background(colors(entry).fill(), 4, Color.TRANSPARENT));
+                    ribbon.setContentDescription(more ? "查看全天与跨天日程" : entry.event.optString("title"));
+                    ribbon.setOnClickListener(view -> {
+                        if (more) chooseSpanning(ordered, "全天与跨天安排");
+                        else previewEvent(entry.event);
+                    });
+                    LayoutParams ribbonSlot = new LayoutParams(-1, dp(21));
+                    ribbonSlot.bottomMargin = dp(2);
+                    ribbons.addView(ribbon, ribbonSlot);
+                }
             }
-            LayoutParams ribbonSlot = new LayoutParams(0, dp(28), 1);
-            ribbonSlot.setMargins(dp(1), dp(2), dp(1), dp(2));
-            allDayRow.addView(ribbon, ribbonSlot);
+            allDayRow.addView(ribbons, new LayoutParams(0, -2, 1));
             entries.removeIf(segment -> segment.event.optBoolean("all_day") || segment.before || segment.after);
             entries.sort(java.util.Comparator.comparingInt(segment -> segment.startMinute));
             addWeekCards(column, entries);
@@ -827,10 +872,11 @@ final class NativeDashboard extends LinearLayout {
         String title = grouped ? entries.size() + " 项日程" : first.event.optString("title");
         int top = timelinePosition(first.startMinute);
         LinearLayout card = vertical(3, 4, 2, 0);
-        int accent = eventColor(first.event.optString("type"));
+        var ordered = grouped ? byPriority(entries) : entries;
+        var palette = colors(ordered.get(0));
         card.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x26007a7f),
-                background(grouped ? PALE : 0xfff3f8fa, 5, grouped ? TEAL : accent), null));
-        TextView label = text(grouped ? entries.size() + " 项 ›" : title, 10, grouped ? TEAL : INK, true);
+                background(palette.fill(), 5, palette.accent()), null));
+        TextView label = text(grouped ? entries.size() + " 项 ›" : title, 10, INK, true);
         label.setSingleLine(true);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         card.addView(label, new LayoutParams(-1, -2));
@@ -838,9 +884,9 @@ final class NativeDashboard extends LinearLayout {
         time.setSingleLine(true);
         card.addView(time);
         card.setContentDescription(title + "，" + formatTime(first.startMinute));
-        card.setOnClickListener(view -> chooseSpanning(entries, title));
+        card.setOnClickListener(view -> chooseSpanning(ordered, title));
         FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-1, bottom - top);
-        slot.setMargins(dp(2), top, dp(2), 0);
+        slot.setMargins(dp(1), top, dp(1), 0);
         column.addView(card, slot);
     }
 
@@ -935,30 +981,17 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void addTimedCards(FrameLayout axes, List<CalendarProjection.Segment> day) {
-        List<Integer> laneEnds = new ArrayList<>();
-        List<Integer> lanes = new ArrayList<>();
-        List<Integer> widths = new ArrayList<>();
+        List<CalendarLanes.Interval> intervals = new ArrayList<>();
         List<View> cards = new ArrayList<>();
         List<Integer> desiredWidths = new ArrayList<>();
-        int groupEnd = 0;
         for (CalendarProjection.Segment item : day) {
             int top = timelinePosition(item.startMinute);
-            if (top >= groupEnd) {
-                while (widths.size() < cards.size()) widths.add(laneEnds.size());
-                laneEnds.clear();
-                groupEnd = top;
-            }
             int height = Math.max(dp(34), timelinePosition(item.endMinute) - top);
-            int lane = 0;
-            while (lane < laneEnds.size() && laneEnds.get(lane) > top) lane++;
-            if (lane == laneEnds.size()) laneEnds.add(top + height);
-            else laneEnds.set(lane, top + height);
-            lanes.add(lane);
-            groupEnd = Math.max(groupEnd, top + height);
+            intervals.add(new CalendarLanes.Interval(top, top + height));
 
             String title = item.event.optString("title");
             String when = formatTime(item.startMinute) + "–" + formatTime(item.endMinute);
-            int accent = eventColor(item.event.optString("type"));
+            var palette = colors(item);
             boolean extraTime = height >= dp(42);
             TextView card = text(title, 13, INK, true);
             if (extraTime) {
@@ -973,8 +1006,8 @@ final class NativeDashboard extends LinearLayout {
             card.setPadding(dp(8), dp(5), dp(6), 0);
             card.setMaxLines(extraTime ? 2 : 1);
             card.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            card.setBackground(background(0xfff3f8fa, 7, accent));
-            card.setContentDescription(title + "，" + when);
+            card.setBackground(background(palette.fill(), 7, palette.accent()));
+            card.setContentDescription(title + "，" + when + "，优先级 " + priority(item));
             card.setOnClickListener(view -> previewEvent(item.event));
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(1, height);
             params.topMargin = top;
@@ -984,19 +1017,33 @@ final class NativeDashboard extends LinearLayout {
                     extraTime ? card.getPaint().measureText(when) * .76f : 0);
             desiredWidths.add(Math.max(dp(74), (int) Math.ceil(textWidth) + dp(18)));
         }
-        while (widths.size() < cards.size()) widths.add(laneEnds.size());
-        int leftGutter = timeGutter + dp(3);
+        int[] lanes = new int[day.size()];
+        var order = priorityOrder();
+        List<CalendarLanes.Group> groups = CalendarLanes.place(intervals, (a, b) -> order.compare(day.get(a), day.get(b)), lanes);
+        int leftGutter = timeGutter + dp(2);
+        int gap = dp(2.5f);
         axes.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left == oldRight - oldLeft) return;
             int available = Math.max(1, right - left - leftGutter);
-            for (int index = 0; index < cards.size(); index++) {
-                View card = cards.get(index);
-                int lane = lanes.get(index);
-                int width = available / widths.get(index);
-                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
-                params.width = Math.max(1, Math.min(width - dp(5), desiredWidths.get(index)));
-                params.leftMargin = leftGutter + lane * width;
-                card.setLayoutParams(params);
+            for (CalendarLanes.Group group : groups) {
+                int[] desired = new int[group.count()];
+                for (int index = group.first(); index < group.last(); index++)
+                    desired[lanes[index]] = Math.max(desired[lanes[index]], desiredWidths.get(index));
+                int groupGap = group.count() == 1 ? 0
+                        : Math.min(gap, Math.max(0, (available - group.count()) / (group.count() - 1)));
+                int[] widths = CalendarLanes.widths(desired, available, groupGap);
+                int[] offsets = new int[group.count()];
+                offsets[0] = leftGutter;
+                for (int lane = 1; lane < offsets.length; lane++)
+                    offsets[lane] = offsets[lane - 1] + widths[lane - 1] + groupGap;
+                for (int index = group.first(); index < group.last(); index++) {
+                    View card = cards.get(index);
+                    int lane = lanes[index];
+                    FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) card.getLayoutParams();
+                    params.width = widths[lane];
+                    params.leftMargin = offsets[lane];
+                    card.setLayoutParams(params);
+                }
             }
         });
     }
@@ -1011,10 +1058,10 @@ final class NativeDashboard extends LinearLayout {
     private final Runnable tickTime = new Runnable() {
         @Override public void run() {
             LocalDate today = LocalDate.now(ZONE);
-            if (!today.equals(timelineToday)) {
-                timelineToday = today;
-                if (calendar && !isMonth()) render();
-            }
+            boolean dayChanged = !today.equals(timelineToday);
+            timelineToday = today;
+            if (isShown() && (dayChanged || java.time.Instant.now().getEpochSecond() >= nextPriorityChange))
+                render();
             if (currentLine != null) {
                 int minute = minuteOfDay();
                 positionCurrentTime(currentLine, minute);
@@ -1179,14 +1226,33 @@ final class NativeDashboard extends LinearLayout {
         return !item.isNull("completed_at") && !item.optString("completed_at").isEmpty();
     }
 
-    private static int eventColor(String type) {
-        switch (type) {
-            case "interview": return Color.rgb(70, 99, 218);
-            case "exam": return Color.rgb(202, 100, 62);
-            case "course": return Color.rgb(124, 91, 176);
-            case "meeting": return Color.rgb(0, 139, 143);
-            default: return Color.rgb(91, 112, 128);
-        }
+    private int priority(CalendarProjection.Segment segment) {
+        String id = segment.event.optString("id");
+        Integer remembered = priorities.get(id);
+        if (remembered != null) return remembered;
+        var state = CalendarPriority.at(segment, priorityNow);
+        nextPriorityChange = Math.min(nextPriorityChange, state.nextChange());
+        if (!id.isEmpty()) priorities.put(id, state.level());
+        return state.level();
+    }
+
+    private CalendarPalette.Colors colors(CalendarProjection.Segment segment) {
+        return CalendarPalette.forEvent(priority(segment),
+                completed(segment.event) || !segment.event.isNull("cancelled_at"));
+    }
+
+    private java.util.Comparator<CalendarProjection.Segment> priorityOrder() {
+        return java.util.Comparator.comparingInt(this::priority).reversed()
+                .thenComparing(java.util.Comparator.comparingLong(CalendarProjection.Segment::durationSeconds).reversed())
+                .thenComparing(segment -> segment.event.optString("priority_order", "~"))
+                .thenComparing(segment -> segment.startsAt)
+                .thenComparing(segment -> segment.event.optString("id"));
+    }
+
+    private List<CalendarProjection.Segment> byPriority(List<CalendarProjection.Segment> events) {
+        var sorted = new ArrayList<>(events);
+        sorted.sort(priorityOrder());
+        return sorted;
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {

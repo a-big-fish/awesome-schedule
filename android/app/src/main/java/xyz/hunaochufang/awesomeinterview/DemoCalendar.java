@@ -32,8 +32,8 @@ final class DemoCalendar {
                         new JSONArray().put(0).put(1).put(2).put(3).put(4).put(5).put(6)))
                 .put(event("overnight", "夜间维护", "meeting", midnight.plusHours(22).plusMinutes(30),
                         midnight.plusDays(1).plusHours(1), false, "示例 · 从今晚延续到次日"))
-                .put(event("across-weeks", "跨周出差", "personal", sunday.plusHours(20),
-                        sunday.plusDays(1).plusHours(10), false, "示例 · 从周日延续到下一周的周一"));
+                .put(event("across-weeks", "跨周出差", "personal", sunday.minusDays(1).plusHours(20),
+                        sunday.plusDays(1).plusHours(10), false, "示例 · 从周六延续到周一"));
         JSONArray todos = new JSONArray()
                 .put(NativeWorkspace.object("id", "demo-todo-prepare", "title", "整理面试项目经历",
                         "due_date", today.toString()))
