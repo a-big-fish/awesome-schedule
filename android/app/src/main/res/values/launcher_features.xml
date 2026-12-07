@@ -1,0 +1,22 @@
+<resources>
+    <string name="shortcut_today">今天日程</string>
+    <string name="shortcut_add">新建日程</string>
+    <string name="shortcut_plaza">面经广场</string>
+    <string name="widget_title">日程一览</string>
+    <string name="widget_description">查看今天或未来 7 天的日程</string>
+    <string name="widget_settings_short">设置</string>
+    <string name="widget_add_to_home">添加桌面组件</string>
+    <string name="widget_pin_unavailable">请从桌面的小组件列表添加「日程一览」</string>
+    <string name="widget_settings">配置日程组件</string>
+    <string name="widget_today">今天</string>
+    <string name="widget_week">未来 7 天</string>
+    <string name="widget_privacy">在桌面显示日程标题</string>
+    <string name="widget_save">应用设置</string>
+    <string name="widget_cancel">取消</string>
+    <string name="widget_login">打开应用，登录并同步日程</string>
+    <string name="widget_empty">这段时间没有安排</string>
+    <string name="widget_summary">%1$s · %2$d 项</string>
+    <string name="widget_hidden_event">日程</string>
+    <string name="widget_more">还有 %1$d 项，打开日程表查看</string>
+    <string name="widget_all_day">全天</string>
+</resources>

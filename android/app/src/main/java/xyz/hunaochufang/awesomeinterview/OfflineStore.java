@@ -60,6 +60,7 @@ final class OfflineStore {
         saveEncrypted(file(context), snapshot.toString().getBytes(StandardCharsets.UTF_8));
         prefs(context).edit().putString("user_id", userId)
                 .putString("synced_at", snapshot.getString("server_time")).apply();
+        AgendaWidget.refresh(context);
     }
 
     static JSONObject load(Context context) throws Exception {
@@ -75,6 +76,7 @@ final class OfflineStore {
         if (cached.exists() && !cached.delete()) throw new IllegalStateException("无法清除本地缓存");
         clearResume(context);
         prefs(context).edit().clear().apply();
+        AgendaWidget.refresh(context);
     }
 
     static void saveResume(Context context, byte[] content) throws Exception {

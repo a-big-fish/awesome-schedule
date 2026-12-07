@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-07",
+  "platform": "android",
+  "os_api": 33,
+  "variant": "usbFixture",
+  "version_code": 9040,
+  "fixture": "synthetic schedule data",
+  "screens": [
+    {
+      "file": "01-launcher-shortcuts.png",
+      "surface": "MIUI launcher",
+      "cropped": true
+    },
+    {
+      "file": "02-new-schedule-shortcut.png",
+      "surface": "native schedule editor"
+    },
+    {
+      "file": "03-widget-today-redacted.png",
+      "surface": "Glance RemoteViews preview on device"
+    },
+    {
+      "file": "04-widget-week-titles.png",
+      "surface": "Glance RemoteViews preview on device"
+    }
+  ]
+}

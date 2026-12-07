@@ -213,9 +213,15 @@ public final class MainActivity extends Activity {
             if (onCalendar) entries.add("日历选项");
             if (onCalendar && !dashboard.showingDemo()) entries.add("本周待办");
             entries.addAll(java.util.Arrays.asList("我的面试", "本机与同步", "待同步修改"));
+            String widgetAction = getString(R.string.widget_add_to_home);
+            entries.add(widgetAction);
             if (administrator) entries.add("管理员看板");
             String[] options = entries.toArray(new String[0]);
             new AlertDialog.Builder(this).setTitle("更多选项").setItems(options, (dialog, which) -> {
+                if (widgetAction.equals(options[which])) {
+                    LauncherEntries.pinAgenda(this);
+                    return;
+                }
                 switch (options[which]) {
                     case "日历选项" -> dashboard.showCalendarOptions();
                     case "本周待办" -> showNative(false);
@@ -539,7 +545,8 @@ public final class MainActivity extends Activity {
         }
         if (BuildConfig.DEBUG && showAcceptanceFixture(getIntent().getStringExtra("acceptance_screen"))) return;
         initialHomePending = false;
-        showNative(true);
+        executor.execute(() -> LauncherEntries.publish(getApplicationContext()));
+        if (!openLauncherEntry(getIntent())) showNative(true);
         if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) syncSnapshot(true);
     }
 
@@ -693,6 +700,25 @@ public final class MainActivity extends Activity {
     }
 
     private boolean showAcceptanceFixture(String screen) {
+        if (("launcher-agenda".equals(screen) || "launcher-widget-today".equals(screen) ||
+                "launcher-widget-week".equals(screen)) && BuildConfig.APPLICATION_ID.endsWith(".acceptance")) {
+            try {
+                var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE);
+                JSONObject fixture = DemoCalendar.snapshot(now)
+                        .put("user_id", "00000000-0000-0000-0000-000000000001")
+                        .put("server_time", now.toOffsetDateTime().toString());
+                OfflineStore.save(this, fixture);
+                executor.execute(() -> LauncherEntries.publish(getApplicationContext()));
+                initialHomePending = false;
+                if ("launcher-agenda".equals(screen)) showNative(true);
+                else AgendaWidget.showFixturePreview(this, "launcher-widget-week".equals(screen),
+                        "launcher-widget-week".equals(screen));
+                return true;
+            } catch (Exception error) {
+                android.util.Log.e("LauncherEntries", "Could not load the synthetic widget fixture", error);
+                return false;
+            }
+        }
         if (BuildConfig.APPLICATION_ID.endsWith(".acceptance") && screen != null
                 && screen.startsWith("schedule-nlp-") && hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
             String sample = switch (screen) {
@@ -3109,9 +3135,26 @@ public final class MainActivity extends Activity {
         startBackgroundSync();
     }
 
+    private boolean openLauncherEntry(Intent intent) {
+        String action = intent.getAction();
+        if (LauncherEntries.TODAY.equals(action)) {
+            selectTab(CALENDAR_TAB);
+            dashboard.showToday();
+        } else if (LauncherEntries.ADD.equals(action)) {
+            if (eventScreen.getVisibility() != View.VISIBLE || eventScreen.editingEventId() != null)
+                selectTab(ADD_TAB);
+        } else if (LauncherEntries.PLAZA.equals(action)) {
+            selectTab(EXPERIENCES_TAB);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (openLauncherEntry(intent)) return;
         String eventId = intent.getStringExtra("event_id");
         if (eventId != null) {
             pendingEventId = eventId;

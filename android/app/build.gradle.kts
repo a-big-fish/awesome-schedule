@@ -5,6 +5,7 @@ import java.util.Locale
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Every build gets a distinct, monotonically useful version. Releases can pin
@@ -38,7 +39,7 @@ android {
     namespace = "xyz.hunaochufang.awesomeinterview"
     compileSdk = 36
 
-    buildFeatures { buildConfig = true }
+    buildFeatures { buildConfig = true; compose = true }
     sourceSets.getByName("main").assets.srcDir(asrPackages.dir("assets"))
     packaging.jniLibs.excludes.addAll(setOf(
         "**/libsherpa-onnx-c-api.so",
@@ -92,6 +93,8 @@ android {
 
 dependencies {
     implementation(files(sherpaAar))
+    implementation("androidx.glance:glance-appwidget:1.2.0")
+    implementation("androidx.glance:glance-material3:1.2.0")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
 }
 
