@@ -51,6 +51,7 @@ final class NativeDashboard extends LinearLayout {
     private static final int LINE = Color.rgb(222, 231, 235);
     private static final int CALENDAR_INSET = 12;
     private static final int CURRENT_TIME_SP = 16;
+    private static final int WEEK_CURRENT_TIME_SP = 12;
     private static final Typeface CLOCK_FACE = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
     private static final String[] WEEKDAYS = {"一", "二", "三", "四", "五", "六", "日"};
     private static final String[] WEEK_HEADER = {"日", "1", "2", "3", "4", "5", "六"};
@@ -69,6 +70,7 @@ final class NativeDashboard extends LinearLayout {
     private final LinearLayout body;
     private final int touchSlop;
     private final int timeGutter;
+    private final int weekTimeGutter;
     private final TextView[] hourLabels = new TextView[25];
     private JSONObject snapshot;
     private Runnable demoLogin;
@@ -107,6 +109,9 @@ final class NativeDashboard extends LinearLayout {
         clock.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CURRENT_TIME_SP,
                 getResources().getDisplayMetrics()));
         timeGutter = Math.max(dp(56), (int) Math.ceil(clock.measureText("88:88")) + dp(12));
+        clock.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, WEEK_CURRENT_TIME_SP,
+                getResources().getDisplayMetrics()));
+        weekTimeGutter = Math.max(dp(38), (int) Math.ceil(clock.measureText("88:88")) + dp(6));
         calendarHeader = vertical(CALENDAR_INSET, 0, CALENDAR_INSET, 0);
         calendarHeader.setBackgroundColor(Color.WHITE);
         periodHeader = vertical(0, 0, 0, 0);
@@ -691,7 +696,7 @@ final class NativeDashboard extends LinearLayout {
     private void renderDayTimeline(List<CalendarProjection.Segment> day, int previousOffset) {
         FrameLayout axes = new FrameLayout(getContext());
         axes.setBackgroundColor(Color.WHITE);
-        addTimeGrid(axes);
+        addTimeGrid(axes, false);
         List<CalendarProjection.Segment> timed = new ArrayList<>();
         List<CalendarProjection.Segment> spanning = new ArrayList<>();
         for (var segment : day) (segment.isSpanning() ? spanning : timed).add(segment);
@@ -713,7 +718,7 @@ final class NativeDashboard extends LinearLayout {
             }
             addTimelineCards(spanningColumn, spanning, false, !timed.isEmpty());
         }
-        if (selected.equals(LocalDate.now(ZONE))) addCurrentTime(axes);
+        if (selected.equals(LocalDate.now(ZONE))) addCurrentTime(axes, false);
         body.addView(axes, new LayoutParams(-1, timelinePosition(1440) + dp(36)));
         int firstTimed = timed.isEmpty() ? 8 * 60 : timed.get(0).startMinute;
         int initialMinute = selected.equals(LocalDate.now(ZONE)) ? minuteOfDay() : firstTimed;
@@ -723,25 +728,44 @@ final class NativeDashboard extends LinearLayout {
     private void renderWeek(int previousOffset) {
         LocalDate sunday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         LinearLayout dates = new LinearLayout(getContext());
-        dates.setPadding(timeGutter, 0, 0, 0);
+        dates.setPadding(weekTimeGutter, 0, 0, 0);
+        LinearLayout allDayRow = new LinearLayout(getContext());
+        allDayRow.setGravity(Gravity.CENTER_VERTICAL);
+        TextView allDayLabel = text("全天", 10, MUTED, true);
+        allDayLabel.setGravity(Gravity.CENTER);
+        allDayRow.addView(allDayLabel, new LayoutParams(weekTimeGutter, -2));
+        boolean hasAllDay = false;
         FrameLayout axes = new FrameLayout(getContext());
         axes.setBackgroundColor(Color.WHITE);
-        addTimeGrid(axes);
+        addTimeGrid(axes, true);
         LinearLayout columns = new LinearLayout(getContext());
         FrameLayout.LayoutParams columnsSlot = new FrameLayout.LayoutParams(-1, -1);
-        columnsSlot.leftMargin = timeGutter;
+        columnsSlot.leftMargin = weekTimeGutter;
         axes.addView(columns, columnsSlot);
+        var chronological = java.util.Comparator.comparingInt((CalendarProjection.Segment item) -> item.startMinute);
         for (int i = 0; i < 7; i++) {
             LocalDate day = sunday.plusDays(i);
-            dates.addView(calendarDay(day, false, WEEK_HEADER[i]), new LayoutParams(0, -2, 1));
+            List<CalendarProjection.Segment> entries = segments(day);
+            View dateCell = calendarDay(day, false, WEEK_HEADER[i]);
+            if (day.equals(selected) && !entries.isEmpty()) {
+                String heading = day.format(DateTimeFormatter.ofPattern("M月d日")) + "的日程";
+                dateCell.setContentDescription(dateCell.getContentDescription() + "，点按查看当天日程");
+                dateCell.setOnClickListener(v -> chooseSpanning(entries, heading));
+            }
+            dates.addView(dateCell, new LayoutParams(0, -2, 1));
             FrameLayout column = new FrameLayout(getContext());
             View divider = new View(getContext());
             divider.setBackgroundColor(LINE);
             column.addView(divider, new FrameLayout.LayoutParams(dp(1), -1));
             List<CalendarProjection.Segment> timed = new ArrayList<>();
             List<CalendarProjection.Segment> spanning = new ArrayList<>();
-            for (var segment : segments(day)) (segment.isSpanning() ? spanning : timed).add(segment);
-            var chronological = java.util.Comparator.comparingInt((CalendarProjection.Segment item) -> item.startMinute);
+            List<CalendarProjection.Segment> allDay = new ArrayList<>();
+            for (var segment : entries) {
+                if (segment.event.optBoolean("all_day")) allDay.add(segment);
+                else (segment.isSpanning() ? spanning : timed).add(segment);
+            }
+            hasAllDay |= !allDay.isEmpty();
+            addWeekAllDayCell(allDayRow, day, allDay);
             timed.sort(chronological);
             spanning.sort(chronological);
             if (spanning.isEmpty()) {
@@ -759,53 +783,58 @@ final class NativeDashboard extends LinearLayout {
             columns.addView(column, new LayoutParams(0, -1, 1));
         }
         periodHeader.addView(dates);
-        LinearLayout weekActions = new LinearLayout(getContext());
-        weekActions.setGravity(Gravity.CENTER_VERTICAL);
-        List<CalendarProjection.Segment> selectedEvents = segments(selected);
-        String day = selected.format(DateTimeFormatter.ofPattern("M月d日"));
-        String summary = selectedEvents.isEmpty() ? "当天暂无日程" :
-                "当天 · " + selectedEvents.get(0).event.optString("title")
-                        + (selectedEvents.size() > 1 ? " 等 " + selectedEvents.size() + " 项" : "");
-        TextView agenda = NativeButtons.make(getContext(), summary + "  ›",
-                NativeButtons.Role.TONAL);
-        agenda.setTextSize(12);
-        agenda.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        agenda.setSingleLine(true);
-        agenda.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        agenda.setContentDescription(day + "，查看当天 " + selectedEvents.size() + " 项日程");
-        agenda.setOnClickListener(v -> {
-            if (selectedEvents.isEmpty()) NativeScheduleUi.sheet(getContext(), day, (dialog, content) ->
-                    content.addView(empty("当天没有日程。")));
-            else chooseSpanning(selectedEvents, day + "的日程");
-        });
-        weekActions.addView(agenda, new LayoutParams(0, dp(48), 1));
-        TextView expand = NativeButtons.make(getContext(), "⌄", NativeButtons.Role.TEXT);
-        expand.setContentDescription("展开月视图");
-        expand.setOnClickListener(v -> changeMode(CalendarMode.MONTH));
-        weekActions.addView(expand, new LayoutParams(dp(48), dp(48)));
-        periodHeader.addView(weekActions, new LayoutParams(-1, -2));
+        if (hasAllDay) {
+            periodHeader.addView(allDayRow, new LayoutParams(-1, -2));
+            View separator = new View(getContext());
+            separator.setBackgroundColor(LINE);
+            periodHeader.addView(separator, new LayoutParams(-1, dp(1)));
+        }
         LocalDate today = LocalDate.now(ZONE);
         boolean currentWeek = !today.isBefore(sunday) && today.isBefore(sunday.plusWeeks(1));
-        if (currentWeek) addCurrentTime(axes);
+        if (currentWeek) addCurrentTime(axes, true);
         LayoutParams grid = new LayoutParams(-1, timelinePosition(1440) + dp(36));
         grid.setMargins(dp(CALENDAR_INSET), 0, dp(CALENDAR_INSET), 0);
         body.addView(axes, grid);
         focusTimeline(previousOffset, currentWeek ? minuteOfDay() : 8 * 60);
     }
 
-    private void addTimeGrid(FrameLayout axes) {
+    private void addWeekAllDayCell(LinearLayout row, LocalDate day, List<CalendarProjection.Segment> entries) {
+        FrameLayout cell = new FrameLayout(getContext());
+        row.addView(cell, new LayoutParams(0, -2, 1));
+        if (entries.isEmpty()) return;
+        var ordered = byPriority(entries);
+        var first = ordered.get(0);
+        var palette = colors(first);
+        String title = first.event.optString("title");
+        boolean multiple = ordered.size() > 1;
+        TextView bar = text(multiple ? ordered.size() + " 项 ›" : title, 10, palette.title(), true);
+        bar.setMinHeight(dp(22));
+        bar.setPadding(0, dp(2), 0, dp(2));
+        bar.setGravity(Gravity.CENTER);
+        bar.setSingleLine(true);
+        bar.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.setBackground(background(palette.fill(), 4, Color.TRANSPARENT));
+        bar.setContentDescription(day + "，全天，" + (multiple ? ordered.size() + " 项日程" : title));
+        bar.setOnClickListener(v -> chooseSpanning(ordered, day.format(DateTimeFormatter.ofPattern("M月d日")) + "全天日程"));
+        FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(-1, -2);
+        position.setMargins(dp(1), dp(1), dp(1), dp(3));
+        cell.addView(bar, position);
+    }
+
+    private void addTimeGrid(FrameLayout axes, boolean week) {
+        int gutter = week ? weekTimeGutter : timeGutter;
         for (int hour = 0; hour <= 24; hour++) {
-            TextView time = text(String.format(java.util.Locale.ROOT, "%02d:00", hour), 12, MUTED, false);
+            TextView time = text(String.format(java.util.Locale.ROOT, "%02d:00", hour), week ? 11 : 12, MUTED, false);
             time.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-            time.setPadding(dp(4), 0, dp(8), 0);
-            FrameLayout.LayoutParams hourLabel = new FrameLayout.LayoutParams(timeGutter, dp(20));
+            time.setPadding(dp(week ? 1 : 4), 0, dp(week ? 5 : 8), 0);
+            FrameLayout.LayoutParams hourLabel = new FrameLayout.LayoutParams(gutter, dp(20));
             hourLabel.topMargin = dp(hour * 52);
             axes.addView(time, hourLabel);
             hourLabels[hour] = time;
             View rule = new View(getContext());
             rule.setBackgroundColor(LINE);
             FrameLayout.LayoutParams ruleLayout = new FrameLayout.LayoutParams(-1, dp(1));
-            ruleLayout.leftMargin = timeGutter;
+            ruleLayout.leftMargin = gutter;
             ruleLayout.topMargin = dp(hour * 52 + 9);
             axes.addView(rule, ruleLayout);
         }
@@ -853,17 +882,17 @@ final class NativeDashboard extends LinearLayout {
         column.addView(card, slot);
     }
 
-    private void addCurrentTime(FrameLayout axes) {
+    private void addCurrentTime(FrameLayout axes, boolean week) {
         LinearLayout marker = new LinearLayout(getContext());
         marker.setGravity(Gravity.CENTER_VERTICAL);
         int minute = minuteOfDay();
-        currentTimeLabel = text(formatTime(minute), CURRENT_TIME_SP, NOW_RED, true);
+        currentTimeLabel = text(formatTime(minute), week ? WEEK_CURRENT_TIME_SP : CURRENT_TIME_SP, NOW_RED, true);
         currentTimeLabel.setTypeface(CLOCK_FACE);
         currentTimeLabel.setSingleLine(true);
         currentTimeLabel.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         currentTimeLabel.setIncludeFontPadding(false);
-        currentTimeLabel.setPadding(dp(4), 0, dp(8), 0);
-        marker.addView(currentTimeLabel, new LayoutParams(timeGutter, -2));
+        currentTimeLabel.setPadding(dp(week ? 1 : 4), 0, dp(week ? 5 : 8), 0);
+        marker.addView(currentTimeLabel, new LayoutParams(week ? weekTimeGutter : timeGutter, -2));
         View stroke = new View(getContext());
         stroke.setBackgroundColor(NOW_RED);
         marker.addView(stroke, new LayoutParams(0, dp(1), 1));

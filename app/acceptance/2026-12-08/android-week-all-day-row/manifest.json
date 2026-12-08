@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-08",
+  "data": "guest synthetic examples",
+  "screens": [
+    {"file": "01-redmi-before.png", "device": "Redmi 13C 5G", "android_api": 33, "width_dp": 360, "version_code": 1326},
+    {"file": "02-redmi-week.png", "device": "Redmi 13C 5G", "android_api": 33, "width_dp": 360, "version_code": 9047},
+    {"file": "03-redmi-overnight.png", "device": "Redmi 13C 5G", "android_api": 33, "width_dp": 360, "version_code": 9047},
+    {"file": "04-emulator-320dp.png", "device": "Pixel 4 AVD", "android_api": 29, "width_dp": 320, "font_scale": 1.25, "version_code": 9047}
+  ]
+}
