@@ -706,7 +706,7 @@ final class NativeDashboard extends LinearLayout {
         axes.addView(columns, gridColumns);
         FrameLayout timedColumn = new FrameLayout(getContext());
         columns.addView(timedColumn, new LayoutParams(0, -1, 1));
-        addTimelineCards(timedColumn, timed, false, false);
+        addTimelineCards(timedColumn, timed, false);
         if (!spanning.isEmpty()) {
             FrameLayout spanningColumn = new FrameLayout(getContext());
             if (timed.isEmpty()) {
@@ -716,7 +716,7 @@ final class NativeDashboard extends LinearLayout {
                 rail.leftMargin = dp(3);
                 columns.addView(spanningColumn, rail);
             }
-            addTimelineCards(spanningColumn, spanning, false, !timed.isEmpty());
+            addTimelineCards(spanningColumn, spanning, !timed.isEmpty());
         }
         if (selected.equals(LocalDate.now(ZONE))) addCurrentTime(axes, false);
         body.addView(axes, new LayoutParams(-1, timelinePosition(1440) + dp(36)));
@@ -758,28 +758,15 @@ final class NativeDashboard extends LinearLayout {
             divider.setBackgroundColor(LINE);
             column.addView(divider, new FrameLayout.LayoutParams(dp(1), -1));
             List<CalendarProjection.Segment> timed = new ArrayList<>();
-            List<CalendarProjection.Segment> spanning = new ArrayList<>();
             List<CalendarProjection.Segment> allDay = new ArrayList<>();
             for (var segment : entries) {
                 if (segment.event.optBoolean("all_day")) allDay.add(segment);
-                else (segment.isSpanning() ? spanning : timed).add(segment);
+                else timed.add(segment);
             }
             hasAllDay |= !allDay.isEmpty();
             addWeekAllDayCell(allDayRow, day, allDay);
             timed.sort(chronological);
-            spanning.sort(chronological);
-            if (spanning.isEmpty()) {
-                addWeekCards(column, timed);
-            } else {
-                LinearLayout lanes = new LinearLayout(getContext());
-                FrameLayout timedColumn = new FrameLayout(getContext());
-                lanes.addView(timedColumn, new LayoutParams(0, -1, timed.isEmpty() ? 0 : 2));
-                FrameLayout spanningColumn = new FrameLayout(getContext());
-                lanes.addView(spanningColumn, new LayoutParams(0, -1, 1));
-                column.addView(lanes, new FrameLayout.LayoutParams(-1, -1));
-                addWeekCards(timedColumn, timed);
-                addTimelineCards(spanningColumn, spanning, true, true);
-            }
+            addWeekCards(column, timed);
             columns.addView(column, new LayoutParams(0, -1, 1));
         }
         periodHeader.addView(dates);
@@ -857,29 +844,47 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void addWeekCard(FrameLayout column, List<CalendarProjection.Segment> entries, int bottom) {
-        CalendarProjection.Segment first = entries.get(0);
-        boolean grouped = entries.size() > 1;
-        String title = grouped ? entries.size() + " 项日程" : first.event.optString("title");
-        int top = timelinePosition(first.startMinute);
-        LinearLayout card = vertical(3, 4, 2, 0);
-        var ordered = grouped ? byPriority(entries) : entries;
-        var palette = colors(ordered.get(0));
+        int top = timelinePosition(entries.get(0).startMinute);
+        int height = bottom - top;
+        LinearLayout card = vertical(2, 3, 2, 3);
+        var ordered = entries.size() > 1 ? byPriority(entries) : entries;
+        var first = ordered.get(0);
+        var palette = colors(first);
+        String firstTitle = first.event.optString("title");
         card.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x26007a7f),
                 background(palette.fill(), 5, palette.accent()), null));
-        TextView label = text(grouped ? entries.size() + " 项 ›" : title, 10, palette.title(), true);
-        label.setMaxWidth(dp(44));
-        label.setSingleLine(true);
-        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        card.addView(label, new LayoutParams(-2, -2));
-        TextView time = text(formatTime(first.startMinute), 9, palette.secondary(), false);
-        time.setMaxWidth(dp(44));
-        time.setSingleLine(true);
-        card.addView(time);
-        card.setContentDescription(title + "，" + formatTime(first.startMinute));
-        card.setOnClickListener(view -> chooseSpanning(ordered, title));
-        FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-2, bottom - top);
+        TextView title = weekCardTitle(firstTitle, palette.title(), true);
+        int budget = Math.max(1, (height - dp(8)) / title.getLineHeight());
+        int visibleTitles = entries.size() > 1 && budget >= 6 ? 2 : 1;
+        int remaining = entries.size() - visibleTitles;
+        boolean showCount = remaining > 0 && budget >= 3;
+        if (showCount) budget--;
+        title.setMaxLines(Math.min(3, budget / visibleTitles));
+        card.addView(title, new LayoutParams(-1, -2));
+        if (visibleTitles == 2) {
+            TextView second = weekCardTitle(ordered.get(1).event.optString("title"), palette.title(), false);
+            second.setMaxLines(Math.min(3, budget - title.getMaxLines()));
+            LayoutParams secondSlot = new LayoutParams(-1, -2);
+            secondSlot.topMargin = dp(2);
+            card.addView(second, secondSlot);
+        }
+        if (showCount)
+            card.addView(weekCardTitle("+" + remaining, palette.secondary(), false), new LayoutParams(-1, -2));
+        String heading = entries.size() > 1 ? entries.size() + " 项日程" : firstTitle;
+        card.setContentDescription(heading + (entries.size() > 1 ? "，" + firstTitle : "")
+                + "，" + formatTime(entries.get(0).startMinute));
+        card.setOnClickListener(view -> chooseSpanning(ordered, heading));
+        FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-1, height);
         slot.setMargins(dp(1), top, dp(1), 0);
         column.addView(card, slot);
+    }
+
+    private TextView weekCardTitle(String title, int color, boolean bold) {
+        TextView label = text(title, 10, color, bold);
+        label.setIncludeFontPadding(false);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return label;
     }
 
     private void addCurrentTime(FrameLayout axes, boolean week) {
@@ -972,8 +977,7 @@ final class NativeDashboard extends LinearLayout {
         pendingScroll = null;
     }
 
-    private void addTimelineCards(FrameLayout axes, List<CalendarProjection.Segment> entries,
-                                  boolean compact, boolean alignEnd) {
+    private void addTimelineCards(FrameLayout axes, List<CalendarProjection.Segment> entries, boolean alignEnd) {
         if (entries.isEmpty()) return;
         List<CalendarLanes.Interval> intervals = new ArrayList<>();
         List<View> cards = new ArrayList<>();
@@ -981,7 +985,7 @@ final class NativeDashboard extends LinearLayout {
         for (int index = 0; index < entries.size(); index++) {
             var item = entries.get(index);
             int top = timelinePosition(item.startMinute);
-            int height = Math.max(dp(compact ? 12 : 34), timelinePosition(item.endMinute) - top);
+            int height = Math.max(dp(34), timelinePosition(item.endMinute) - top);
             intervals.add(new CalendarLanes.Interval(top, top + height));
             var state = priority(item);
             var palette = colors(item);
@@ -992,8 +996,8 @@ final class NativeDashboard extends LinearLayout {
             String detail = state.urgent() ? "6 小时内到期" : time;
 
             FrameLayout card = new FrameLayout(getContext());
-            var shape = background(palette.fill(), compact ? 4 : 7, palette.accent());
-            float radius = dp(compact ? 4 : 7);
+            var shape = background(palette.fill(), 7, palette.accent());
+            float radius = dp(7);
             float start = item.before ? 0 : radius;
             float end = item.after ? 0 : radius;
             shape.setCornerRadii(new float[]{start, start, start, start, end, end, end, end});
@@ -1007,15 +1011,15 @@ final class NativeDashboard extends LinearLayout {
             cards.add(card);
 
             boolean spanning = item.isSpanning();
-            int padding = dp(compact ? 2 : spanning ? 4 : 5);
+            int padding = dp(spanning ? 4 : 5);
             LinearLayout words = new LinearLayout(getContext());
             words.setOrientation(VERTICAL);
             words.setPadding(padding, padding, padding, padding);
             words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-            TextView label = text(title, compact ? 9 : 12, palette.title(), true);
+            TextView label = text(title, 12, palette.title(), true);
             label.setIncludeFontPadding(false);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            boolean extraTime = !compact && height >= dp(42);
+            boolean extraTime = height >= dp(42);
             TextView subtitle = null;
             if (extraTime) {
                 subtitle = text(detail, 10, palette.secondary(), false);
@@ -1025,34 +1029,26 @@ final class NativeDashboard extends LinearLayout {
             }
             int twoLineHeight = 2 * padding + 2 * label.getLineHeight()
                     + (subtitle == null ? 0 : subtitle.getLineHeight());
-            if (spanning && !compact && height >= twoLineHeight) label.setMaxLines(2);
+            if (spanning && height >= twoLineHeight) label.setMaxLines(2);
             else label.setSingleLine(true);
             words.addView(label, new LayoutParams(-1, -2));
             if (subtitle != null) words.addView(subtitle, new LayoutParams(-1, -2));
             card.addView(words, new FrameLayout.LayoutParams(-1, -2));
             float textWidth = Math.max(label.getPaint().measureText(title),
                     extraTime ? label.getPaint().measureText(detail) * .8f : 0);
-            desiredWidths[index] = compact ? dp(28)
-                    : Math.max(dp(62), Math.min(dp(100), (int) Math.ceil(textWidth) + 2 * padding));
+            desiredWidths[index] = Math.max(dp(62), Math.min(dp(100), (int) Math.ceil(textWidth) + 2 * padding));
 
             if (spanning) {
                 Runnable pin = () -> words.setTranslationY(Math.max(0,
                         Math.min(scroll.getScrollY() - top, card.getHeight() - words.getHeight())));
                 pinnedLabels.add(pin);
                 words.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> pin.run());
-                if (compact) {
-                    String shortLabel = state.urgent() ? "!" : allDay ? "全" : "跨";
-                    card.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
-                        if (r - l != oldR - oldL)
-                            label.setText(r - l < dp(24) ? shortLabel : title);
-                    });
-                }
             }
         }
         int[] lanes = new int[entries.size()];
         var order = priorityOrder();
         var groups = CalendarLanes.place(intervals, (a, b) -> order.compare(entries.get(a), entries.get(b)), lanes);
-        int gap = dp(compact ? 1 : 2.5f);
+        int gap = dp(2.5f);
         axes.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (right - left == oldRight - oldLeft) return;
             int available = Math.max(1, right - left);
