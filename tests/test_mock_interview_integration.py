@@ -103,6 +103,15 @@ def test_mock_config_defaults_to_reference_experiences():
     assert config_.use_llm is True
 
 
+def test_generic_c2_rewrite_is_not_accepted_as_a_follow_up():
+    from app.service.mock_interview_service import _is_generic_rewrite
+
+    assert _is_generic_rewrite("请说明这项技术的基本原理、适用版本和适用条件")
+    assert _is_generic_rewrite("请从通用原理角度说明 index 的适用条件")
+    assert _is_generic_rewrite("请介绍一个你实际负责的项目")
+    assert not _is_generic_rewrite("你提到 Redis 幂等键，过期时间设多长？")
+
+
 def test_reference_questions_extend_planner_topics_without_raw_experience_prompt():
     profile = SimpleNamespace(
         company_id="company-2", company_name="腾讯", profile_version="p2",

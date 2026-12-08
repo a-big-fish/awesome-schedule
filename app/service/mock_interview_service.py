@@ -283,10 +283,11 @@ class MockInterviewService:
             previous_answer=session.turn_records[-1].candidate_answer if session.turn_records else None,
         )
         if prepared.display_text:
-            # C2's generic fallback can erase the project/aspect target. Keep the
-            # C1 agenda-grounded project question in that case so the next
-            # question remains specific and is not detected as a duplicate.
-            if prepared.validation.status == "FALLBACK" and question.category == "project":
+            # C2's generic fallback can erase the answer-specific context. Keep
+            # the interviewer's original question unless C2 produced a real
+            # grounded rewrite/pass; a generic template is worse than the
+            # question the model just generated from the transcript.
+            if prepared.validation.status == "FALLBACK" or _is_generic_rewrite(prepared.display_text):
                 session.current_question = question
             else:
                 session.current_question = prepared.draft.model_copy(
@@ -300,3 +301,16 @@ class MockInterviewService:
         return next((card for card in cards
                      if card.topic.casefold() == topic
                      or card.technology.casefold() == topic), None)
+
+
+_GENERIC_REWRITES = (
+    "请说明这项技术的基本原理",
+    "请从通用原理角度说明",
+    "请介绍一个你实际负责的项目",
+    "请结合你的项目经历",
+    "请从通用原理",
+)
+
+
+def _is_generic_rewrite(text: str) -> bool:
+    return any(marker in (text or "") for marker in _GENERIC_REWRITES)
