@@ -4,6 +4,7 @@
   "data": "guest synthetic examples and local update feed",
   "screens": [
     {"file": "01-week-overlap.png", "device": "Pixel 4 AVD", "android_api": 29, "version_code": 9048},
-    {"file": "02-update-notes.png", "device": "Pixel 4 AVD", "android_api": 29, "version_code": 9048}
+    {"file": "02-update-notes.png", "device": "Pixel 4 AVD", "android_api": 29, "version_code": 9048},
+    {"file": "03-redmi-1327-week.png", "device": "Redmi 13C 5G", "android_api": 33, "width_dp": 360, "version_code": 1327, "variant": "public ARM64 release"}
   ]
 }
