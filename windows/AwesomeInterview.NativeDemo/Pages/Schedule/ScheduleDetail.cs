@@ -47,10 +47,13 @@ internal sealed partial class SchedulePages
         var times = new ScheduleEditorColumns(DetailField("开始时间", item.Local(item.StartAt).ToString("yyyy-MM-dd HH:mm")),
             DetailField("结束时间", item.Local(item.EndAt).ToString("yyyy-MM-dd HH:mm")), 275, gap: 10);
         summary.Children.Add(times);
-        var location = new ScheduleEditorColumns(DetailField("地点", item.LocationText),
-            DetailField("会议号", item.RoomNumber), 275, gap: 10);
-        if (!string.IsNullOrWhiteSpace(item.RoomNumber)) summary.Children.Add(location);
-        else if (!string.IsNullOrWhiteSpace(item.LocationText)) summary.Children.Add(DetailField("地点", item.LocationText));
+        bool hasLocation = !string.IsNullOrWhiteSpace(item.LocationText);
+        bool hasRoom = !string.IsNullOrWhiteSpace(item.RoomNumber);
+        if (hasLocation && hasRoom)
+            summary.Children.Add(new ScheduleEditorColumns(DetailField("地点", item.LocationText),
+                DetailField("会议号", item.RoomNumber), 275, gap: 10));
+        else if (hasLocation) summary.Children.Add(DetailField("地点", item.LocationText));
+        else if (hasRoom) summary.Children.Add(DetailField("会议号", item.RoomNumber));
         if (!string.IsNullOrWhiteSpace(item.Position)) summary.Children.Add(DetailField("应聘岗位", item.Position));
         if (item.RepeatWeekdays.Count > 0)
             summary.Children.Add(Text($"重复任务 · 连续完成 {item.RepeatStreak} 天 · 累积未完成 {item.RepeatMissed} 天", 12, "#52647D", new Thickness(0, 0, 0, 8)));
@@ -62,22 +65,16 @@ internal sealed partial class SchedulePages
             links.Children.Add(DetailButton($"参考资料 · {item.ReferenceLinks.Count}", () => ShowDetailReferences(dialog, item)));
         if (links.Children.Count > 0) summary.Children.Add(links);
 
-        var note = new StackPanel();
-        var noteBar = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-        noteBar.Children.Add(Text("备注", 13, "#52647D", new Thickness(0, 6, 0, 0)));
-        var parts = ScheduleNoteImages.Parts(item.Note ?? "").ToArray();
-        if (parts.Length == 0 || string.IsNullOrWhiteSpace(item.Note))
+        if (!string.IsNullOrWhiteSpace(item.Note))
         {
-            note.Children.Add(noteBar);
-            note.Children.Add(Text("未填写", 14, "#64748B"));
-        }
-        else
-        {
-            var full = DetailButton("查看完整备注", () => ShowFullNote(dialog, item.Note!));
+            var note = new StackPanel();
+            var noteBar = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            noteBar.Children.Add(Text("备注", 13, "#52647D", new Thickness(0, 6, 0, 0)));
+            var parts = ScheduleNoteImages.Parts(item.Note).ToArray();
+            var full = DetailButton("查看完整备注", () => ShowFullNote(dialog, item.Note));
             full.HorizontalAlignment = HorizontalAlignment.Right;
             noteBar.Children.Add(full);
             note.Children.Add(noteBar);
-
             bool imageShown = false;
             foreach (var part in parts.Where(part => part.IsImage || !string.IsNullOrWhiteSpace(part.Value)).Take(3))
             {
@@ -89,9 +86,9 @@ internal sealed partial class SchedulePages
                     AddNoteContent(note, new[] { part }, dialog, 156);
                 }
             }
+            note.Margin = new Thickness(0, 7, 0, 0);
+            summary.Children.Add(note);
         }
-        note.Margin = new Thickness(0, 7, 0, 0);
-        summary.Children.Add(note);
 
         var edits = new StackPanel();
         var editHeading = Text("编辑与操作", 17, margin: new Thickness(0, 0, 0, 12));
