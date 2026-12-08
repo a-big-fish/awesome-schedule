@@ -105,6 +105,7 @@ public sealed partial class MainWindow : Window
         AddNav(links, "添加日程", "\uE710", schedule.ShowAdd);
         AddNav(links, "我的面试", "\uE8D4", interviews.ShowInterviews);
         AddNav(links, "面经广场", "\uE774", experiences.ShowPlaza);
+        AddNav(links, "八股广场", "\uE8F1", () => OpenLink("https://schedule.hunaochufang.xyz/my-schedule/bagu/plaza"));
         AddNav(links, "我的面经", "\uE8A5", experiences.ShowExperience);
         AddNav(links, "随身日程", "\uE8A7", desktop.ShowPortable);
         var settingsNav = AddNav(links, "设置与版本", "\uE713", settings.ShowSettings);
@@ -189,18 +190,9 @@ public sealed partial class MainWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         panel.Children.Add(footer);
 
-        var paging = new StackPanel { Orientation = Orientation.Horizontal };
-        paging.Children.Add(Button("上一屏", () => Viewport.ScrollToVerticalOffset(
-            Math.Max(0, Viewport.VerticalOffset - Viewport.ViewportHeight))));
-        paging.Children.Add(Button("下一屏", () => Viewport.ScrollToVerticalOffset(
-            Viewport.VerticalOffset + Viewport.ViewportHeight)));
-        DockPanel.SetDock(paging, Dock.Bottom);
-        panel.Children.Add(paging);
         Viewport.ScrollChanged += (_, args) =>
         {
             if (args.OriginalSource != Viewport) return;
-            paging.Visibility = Route != PageRoute.Calendar && Viewport.ScrollableHeight > 1
-                ? Visibility.Visible : Visibility.Collapsed;
             experiences.OnViewportScroll(args);
         };
         var calendarArea = new Grid();

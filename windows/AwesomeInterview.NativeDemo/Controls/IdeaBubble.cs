@@ -32,12 +32,7 @@ internal sealed class IdeaBubble : Grid
             StrokeThickness = 1.8, StrokeLineJoin = PenLineJoin.Round,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
         };
-        bool suppressClick = false;
-        button = Button(Label, () =>
-        {
-            if (suppressClick) { suppressClick = false; return; }
-            open();
-        });
+        button = Button(Label, () => { });
         button.Width = button.Height = 48;
         button.Margin = new(0);
         button.Padding = new(0);
@@ -75,7 +70,6 @@ internal sealed class IdeaBubble : Grid
             dragOrigin = e.GetPosition(parent);
             dragMargin = Margin;
             dragging = false;
-            suppressClick = false;
         };
         button.PreviewMouseMove += (_, e) =>
         {
@@ -103,11 +97,21 @@ internal sealed class IdeaBubble : Grid
             button.Cursor = System.Windows.Input.Cursors.Arrow;
             if (dragging)
             {
-                suppressClick = true;
                 e.Handled = true;
+            }
+            else if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
+            {
+                e.Handled = true;
+                open();
             }
             dragging = false;
             dragOrigin = null;
+        };
+        button.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)) return;
+            e.Handled = true;
+            open();
         };
         button.LostMouseCapture += (_, _) =>
         {

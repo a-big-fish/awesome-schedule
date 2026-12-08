@@ -25,6 +25,7 @@ public sealed partial class NativeApi
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false));
         string? url = payload.RootElement.TryGetProperty("url", out var value) ? value.GetString() : null;
         if (string.IsNullOrWhiteSpace(url)) throw new InvalidDataException("服务没有返回图片地址。");
+        CacheNoteImage(url, bytes);
         return url;
     }
 }

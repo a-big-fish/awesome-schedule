@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Media;
 using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
@@ -13,7 +14,7 @@ internal sealed partial class SchedulePages
 {
     Window ScheduleDialog(string title, Window? owner, double width, double height, double minWidth, double minHeight)
     {
-        var dialog = new Window
+        return new Window
         {
             Title = title,
             Owner = owner,
@@ -22,13 +23,45 @@ internal sealed partial class SchedulePages
             MinWidth = minWidth,
             MinHeight = minHeight,
             FontFamily = FontFamily,
-            Background = Brush("#F6F8FC"),
+            Background = Brushes.Transparent,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            ResizeMode = ResizeMode.CanResize,
             WindowStartupLocation = owner == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
             ShowInTaskbar = owner == null,
             UseLayoutRounding = true
         };
-        _ = new NativeWindowPlacement(dialog);
-        return dialog;
+    }
+
+    static void SetDialogContent(Window dialog, UIElement content)
+    {
+        var frame = new Grid();
+        frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
+        frame.RowDefinitions.Add(new RowDefinition());
+        var bar = new Grid { Background = Brush("#F6F8FC") };
+        var title = Text(dialog.Title, 13, "#52647D", new Thickness(14, 0, 0, 0));
+        title.VerticalAlignment = VerticalAlignment.Center;
+        bar.Children.Add(title);
+        var close = Button("✕", dialog.Close);
+        close.Width = 34; close.Height = 30; close.Padding = new Thickness(0);
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        close.VerticalAlignment = VerticalAlignment.Center;
+        close.Margin = new Thickness(0, 0, 8, 0);
+        close.Background = Brushes.Transparent;
+        close.BorderThickness = new Thickness(0);
+        close.FontSize = 14;
+        bar.Children.Add(close);
+        bar.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed) dialog.DragMove(); };
+        Grid.SetRow(bar, 0);
+        frame.Children.Add(bar);
+        Grid.SetRow((FrameworkElement)content, 1);
+        frame.Children.Add(content);
+        var shell = new Border
+        {
+            Background = Brush("#F6F8FC"), BorderBrush = Brush("#D6DFEC"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = frame
+        };
+        dialog.Content = shell;
     }
 
     internal void ShowEventDetail(EventData item, Window? fallbackOwner = null)
@@ -197,7 +230,7 @@ internal sealed partial class SchedulePages
             e.Handled = true;
             dialog.Close();
         };
-        dialog.Content = new ScheduleDialogLayout(DetailCard(summary), DetailCard(edits));
+        SetDialogContent(dialog, new ScheduleDialogLayout(DetailCard(summary), DetailCard(edits)));
         RecordDialogRender(dialog, opening);
         dialog.ShowDialog();
     }
@@ -217,7 +250,7 @@ internal sealed partial class SchedulePages
         var dialog = ScheduleDialog("完整备注", owner, 830, 670, 520, 360);
         var content = new StackPanel { Margin = new Thickness(22) };
         AddNoteContent(content, ScheduleNoteImages.Parts(text), dialog, 360);
-        dialog.Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        SetDialogContent(dialog, new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         dialog.ShowDialog();
     }
 
@@ -233,7 +266,7 @@ internal sealed partial class SchedulePages
             button.ToolTip = link.Url;
             content.Children.Add(button);
         }
-        dialog.Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        SetDialogContent(dialog, new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         dialog.ShowDialog();
     }
 

@@ -11,7 +11,6 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Microsoft.Win32;
 using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
@@ -134,9 +133,10 @@ internal sealed partial class SchedulePages
         var noteBox = new StackPanel();
         noteBox.Children.Add(note);
         var noteTools = new WrapPanel { Margin = new(0, 6, 0, 0) };
-        noteTools.Children.Add(Button("插入图片…", PickNoteImage));
-        noteTools.Children.Add(Text("或 Ctrl+V 粘贴截图", 12, "#8492A6", new(8, 6, 0, 0)));
+        noteTools.Children.Add(Text("Ctrl+V 粘贴截图", 12, "#8492A6", new(0, 6, 0, 0)));
         noteBox.Children.Add(noteTools);
+        var notePreview = new WrapPanel { Margin = new(0, 8, 0, 0) };
+        noteBox.Children.Add(notePreview);
         supplementary.Children.Add(Surface(Labeled("备注", noteBox), new(14)));
         supplementary.Children.Add(Surface(Labeled("参考资料（最多 20 条）", links), new(14)));
         foreach(var pair in new[]{(title,"事件标题"),(start,"开始时间"),(end,"结束时间"),(location,"地点"),(map,"地图链接"),(position,"应聘岗位"),(note,"备注"),(invitation,"会议邀请原文"),(meetingUrl,"入会链接"),(room,"会议号")}){AutomationProperties.SetName(pair.Item1,pair.Item2);pair.Item1.TextChanged+=(_,_)=>MarkDirty();}
@@ -147,20 +147,6 @@ internal sealed partial class SchedulePages
         schedulePanel.VerticalAlignment = VerticalAlignment.Top;
         supplementary.VerticalAlignment = VerticalAlignment.Top;
         fields.Children.Add(new ScheduleEditorColumns(schedulePanel, supplementary, 704, 3, 2, 16));
-
-        void PickNoteImage()
-        {
-            var picker = new OpenFileDialog
-            {
-                Title = "插入备注图片", Filter = "图片|*.png;*.jpg;*.jpeg;*.gif;*.webp", Multiselect = false
-            };
-            if (picker.ShowDialog() != true) return;
-            try { UploadNoteImage(File.ReadAllBytes(picker.FileName)); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                Status.Text = "无法读取图片：" + error.Message;
-            }
-        }
 
         void UploadNoteImage(byte[] bytes)
         {
@@ -177,6 +163,11 @@ internal sealed partial class SchedulePages
                     string marker = $"{prefix}![备注图片]({url})\n";
                     note.Text = note.Text.Insert(caret, marker);
                     note.CaretIndex = caret + marker.Length;
+                    notePreview.Children.Add(new Image
+                    {
+                        Source = NotePreview(bytes), MaxHeight = 110, Margin = new(0, 0, 8, 8),
+                        ToolTip = "已插入备注图片"
+                    });
                     MarkDirty();
                     note.Focus();
                     Status.Text = "已插入备注图片。";
@@ -186,6 +177,19 @@ internal sealed partial class SchedulePages
                     Status.Text = WorkspaceRepository.Explain(error);
                 }
             });
+        }
+
+        static BitmapSource NotePreview(byte[] bytes)
+        {
+            var image = new BitmapImage();
+            using var stream = new MemoryStream(bytes);
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.DecodePixelHeight = 110;
+            image.EndInit();
+            image.Freeze();
+            return image;
         }
 
         note.PreviewKeyDown += (_, e) =>
@@ -285,7 +289,7 @@ internal sealed partial class SchedulePages
         DockPanel.SetDock(actions, Dock.Top);
         root.Children.Add(actions);
         root.Children.Add(new ScheduleDialogLayout(editor, 820));
-        dialog.Content = root;
+        SetDialogContent(dialog, root);
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Escape || saving) return;
