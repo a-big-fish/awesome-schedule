@@ -347,6 +347,7 @@ function initTimePicker() {
     progress.textContent = labels.map((label, index) => index === step ? `● ${label}` : label).join('  →  ');
     back.hidden = step === 0;
     dialog.classList.toggle('is-calendar', step === 0);
+    dialog.classList.toggle('is-clock', step === 1);
     options.replaceChildren();
 
     if (step === 0) {
@@ -362,6 +363,7 @@ function initTimePicker() {
       caption.textContent = title;
       const grid = document.createElement('div');
       grid.className = 'personal-time-grid';
+      grid.dataset.kind = kind;
       grid.setAttribute('role', 'group');
       grid.setAttribute('aria-label', title);
       for (let index = 0; index < count; index += 1) {

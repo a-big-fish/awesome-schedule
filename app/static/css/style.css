@@ -3370,3 +3370,22 @@ button:disabled {
 .personal-event-content { min-width: 0; transform: translateY(var(--content-offset, 0px)); }
 .personal-event-content .event-head { flex-wrap: wrap; }
 .personal-event-content .event-meta { margin-top: 5px; overflow-wrap: anywhere; }
+
+/* Time step: show all 24 hours and 60 minutes without an inner scrollbar. */
+.personal-time-dialog.is-clock { width: min(700px, calc(100vw - 28px)); }
+.personal-clock-columns .personal-time-grid[data-kind="hour"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-height: none;
+  overflow: visible;
+}
+.personal-clock-columns .personal-time-grid[data-kind="minute"] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  max-height: none;
+  overflow: visible;
+}
+@media (max-width: 520px) {
+  .personal-clock-columns .personal-time-grid[data-kind="minute"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .personal-clock-columns .personal-time-choice { min-height: 38px; padding: 6px 2px; }
+}
+
+.personal-time-dialog.is-clock { overflow: auto; max-height: calc(100dvh - 24px); }
