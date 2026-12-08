@@ -59,6 +59,7 @@ internal static class ScheduleNoteImageChecks
                 : new HttpResponseMessage(HttpStatusCode.NotFound);
         }));
 
+        api.CacheNoteImages = false;
         await api.ConnectAsync();
         var first = api.LoadNoteImageAsync(webpPath);
         var second = api.LoadNoteImageAsync(webpPath);
@@ -121,6 +122,7 @@ internal static class ScheduleNoteImageChecks
                     _ => ImageResponse(new byte[8 * 1024 * 1024 + 1], "webp")
                 });
             }));
+            retryApi.CacheNoteImages = false;
             await retryApi.ConnectAsync();
             try
             {

@@ -289,7 +289,7 @@ internal sealed partial class SchedulePages
         DockPanel.SetDock(actions, Dock.Top);
         root.Children.Add(actions);
         root.Children.Add(new ScheduleDialogLayout(editor, 820));
-        SetDialogContent(dialog, root);
+        dialog.Content = root;
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Escape || saving) return;

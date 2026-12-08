@@ -9,7 +9,7 @@ namespace AwesomeInterview.NativeDemo.Data;
 public sealed partial class NativeApi
 {
     ScheduleNoteImageCache noteImages = new();
-    readonly System.Collections.Generic.Dictionary<string, byte[]> uploadedImages = new(StringComparer.Ordinal);
+    internal bool CacheNoteImages { get; set; } = true;
     volatile bool disposed;
 
     internal Task<ScheduleNoteImage> LoadNoteImageAsync(string path)
@@ -19,7 +19,7 @@ public sealed partial class NativeApi
         var owner = Session?.UserId ?? throw new ApiFailure(401, "请先登录后查看备注图片。");
         return noteImages.GetAsync(path, async () =>
         {
-            if (uploadedImages.TryGetValue(path, out var cached))
+            if (CacheNoteImages && NoteImageDiskCache.TryRead(path, out var cached))
                 return await Task.Run(() => ScheduleNoteImages.Decode(cached, format)).ConfigureAwait(false);
             if (disposed || Session?.UserId != owner)
                 throw new ApiFailure(401, "请重新打开日程详情。");
@@ -50,6 +50,7 @@ public sealed partial class NativeApi
             try
             {
                 var result = await Task.Run(() => ScheduleNoteImages.Decode(bytes, format), cancellation).ConfigureAwait(false);
+                if (CacheNoteImages) NoteImageDiskCache.Write(path, bytes);
                 decode.Complete();
                 return result;
             }
@@ -57,11 +58,13 @@ public sealed partial class NativeApi
         });
     }
 
-    void CacheNoteImage(string url, byte[] bytes) => uploadedImages[url] = bytes;
+    void CacheNoteImage(string url, byte[] bytes)
+    {
+        if (CacheNoteImages) NoteImageDiskCache.Write(url, bytes);
+    }
 
     void ClearNoteImages()
     {
         noteImages = new ScheduleNoteImageCache();
-        uploadedImages.Clear();
     }
 }

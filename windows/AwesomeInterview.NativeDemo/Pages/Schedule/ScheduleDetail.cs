@@ -12,56 +12,26 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SchedulePages
 {
-    Window ScheduleDialog(string title, Window? owner, double width, double height, double minWidth, double minHeight)
+    Window ScheduleDialog(string title, Window? owner, double width, double height, double minWidth, double minHeight,
+        bool fitContent = false)
     {
-        return new Window
+        var dialog = new Window
         {
             Title = title,
             Owner = owner,
             Width = width,
-            Height = height,
+            Height = fitContent ? double.NaN : height,
             MinWidth = minWidth,
             MinHeight = minHeight,
+            MaxHeight = SystemParameters.WorkArea.Height - 40,
             FontFamily = FontFamily,
-            Background = Brushes.Transparent,
-            WindowStyle = WindowStyle.None,
-            AllowsTransparency = true,
-            ResizeMode = ResizeMode.CanResize,
+            Background = Brush("#F6F8FC"),
+            SizeToContent = fitContent ? SizeToContent.Height : SizeToContent.Manual,
             WindowStartupLocation = owner == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
             ShowInTaskbar = owner == null,
             UseLayoutRounding = true
         };
-    }
-
-    static void SetDialogContent(Window dialog, UIElement content)
-    {
-        var frame = new Grid();
-        frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
-        frame.RowDefinitions.Add(new RowDefinition());
-        var bar = new Grid { Background = Brush("#F6F8FC") };
-        var title = Text(dialog.Title, 13, "#52647D", new Thickness(14, 0, 0, 0));
-        title.VerticalAlignment = VerticalAlignment.Center;
-        bar.Children.Add(title);
-        var close = Button("✕", dialog.Close);
-        close.Width = 34; close.Height = 30; close.Padding = new Thickness(0);
-        close.HorizontalAlignment = HorizontalAlignment.Right;
-        close.VerticalAlignment = VerticalAlignment.Center;
-        close.Margin = new Thickness(0, 0, 8, 0);
-        close.Background = Brushes.Transparent;
-        close.BorderThickness = new Thickness(0);
-        close.FontSize = 14;
-        bar.Children.Add(close);
-        bar.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == System.Windows.Input.MouseButtonState.Pressed) dialog.DragMove(); };
-        Grid.SetRow(bar, 0);
-        frame.Children.Add(bar);
-        Grid.SetRow((FrameworkElement)content, 1);
-        frame.Children.Add(content);
-        var shell = new Border
-        {
-            Background = Brush("#F6F8FC"), BorderBrush = Brush("#D6DFEC"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = frame
-        };
-        dialog.Content = shell;
+        return dialog;
     }
 
     internal void ShowEventDetail(EventData item, Window? fallbackOwner = null)
@@ -165,7 +135,7 @@ internal sealed partial class SchedulePages
         {
             if (Repository.Current == null) return;
             var openingEditor = WindowsDiagnostics.Measure("schedule_new", "dialog_render", Repository.Api);
-            var editor = ScheduleDialog("编辑日程", dialog, 1140, 760, 640, 450);
+            var editor = ScheduleDialog("编辑日程", dialog, 1140, 760, 640, 450, fitContent: true);
             ShowEditorForm(target, null, target.Type, editor);
             RecordDialogRender(editor, openingEditor);
             if (editor.ShowDialog() == true) dialog.Close();
@@ -230,7 +200,7 @@ internal sealed partial class SchedulePages
             e.Handled = true;
             dialog.Close();
         };
-        SetDialogContent(dialog, new ScheduleDialogLayout(DetailCard(summary), DetailCard(edits)));
+        dialog.Content = new ScheduleDialogLayout(DetailCard(summary), DetailCard(edits));
         RecordDialogRender(dialog, opening);
         dialog.ShowDialog();
     }
@@ -250,7 +220,7 @@ internal sealed partial class SchedulePages
         var dialog = ScheduleDialog("完整备注", owner, 830, 670, 520, 360);
         var content = new StackPanel { Margin = new Thickness(22) };
         AddNoteContent(content, ScheduleNoteImages.Parts(text), dialog, 360);
-        SetDialogContent(dialog, new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        dialog.Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         dialog.ShowDialog();
     }
 
@@ -266,7 +236,7 @@ internal sealed partial class SchedulePages
             button.ToolTip = link.Url;
             content.Children.Add(button);
         }
-        SetDialogContent(dialog, new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        dialog.Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         dialog.ShowDialog();
     }
 
