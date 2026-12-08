@@ -23,6 +23,8 @@ ABIS = {"arm64-v8a", "armeabi-v7a", "x86_64", "x86"}
 PREFIX = "android/"
 APK_MIME = "application/vnd.android.package-archive"
 UPDATE_HOST = "cfr2.hunaochufang.xyz"
+MAX_RELEASE_NOTES = 6
+MAX_RELEASE_NOTE_LENGTH = 160
 
 
 def run(*args: str) -> str:
@@ -117,10 +119,19 @@ def main() -> int:
     parser.add_argument("--build-tools", type=Path, required=True)
     parser.add_argument("--stage-dir", type=Path, default=REPO_ROOT / "dist" / "android-release")
     parser.add_argument("--env", type=Path, default=REPO_ROOT / ".env")
+    parser.add_argument("--release-note", action="append", default=[],
+                        help="添加一条应用内可见的版本说明，可重复传入，最多 6 条")
     parser.add_argument("--publish", action="store_true", help="显式上传到 R2，默认只生成本地发布目录")
     args = parser.parse_args()
     try:
+        notes = [note.strip() for note in args.release_note]
+        if len(notes) > MAX_RELEASE_NOTES or any(
+            not note or len(note) > MAX_RELEASE_NOTE_LENGTH or len(note.splitlines()) != 1 for note in notes
+        ):
+            raise PublishError("版本说明最多 6 条，每条须为 1–160 字的单行文本")
         manifest = read_apk(args.apk.resolve(), args.build_tools.resolve())
+        if notes:
+            manifest["release_notes"] = notes
         if args.publish and manifest["package_name"] != PACKAGE:
             raise PublishError("验收 APK 仅允许本地暂存")
         args.stage_dir.mkdir(parents=True, exist_ok=True)

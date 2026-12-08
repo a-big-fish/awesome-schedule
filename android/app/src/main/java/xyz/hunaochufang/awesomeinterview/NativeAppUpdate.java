@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -35,6 +36,8 @@ final class NativeAppUpdate {
     static final int INSTALL_PERMISSION_REQUEST = 29;
     private static final long MAX_APK_BYTES = 512L * 1024 * 1024;
     private static final int MAX_FEED_BYTES = 32 * 1024;
+    private static final int MAX_RELEASE_NOTES = 6;
+    private static final int MAX_RELEASE_NOTE_LENGTH = 160;
     private static final Object DOWNLOAD_LOCK = new Object();
     private final Activity activity;
     private final Runnable render;
@@ -82,6 +85,7 @@ final class NativeAppUpdate {
     boolean available() { return latest != null; }
     boolean busy() { return checking || downloading || waitingForPermission; }
     String status() { return status; }
+    String releaseNotes() { return latest == null ? "" : latest.releaseNotes; }
     DownloadProgress progress() { return progress; }
     boolean readyToInstall() { return ready != null && ready.isFile(); }
 
@@ -418,6 +422,7 @@ final class NativeAppUpdate {
         final String signer;
         final int minSdk;
         final String json;
+        final String releaseNotes;
 
         Release(JSONObject data) throws Exception {
             json = data.toString();
@@ -428,6 +433,16 @@ final class NativeAppUpdate {
             sha256 = data.getString("sha256").toLowerCase(Locale.ROOT);
             signer = data.getString("signer_sha256").toLowerCase(Locale.ROOT);
             minSdk = data.getInt("min_sdk");
+            JSONArray notes = data.optJSONArray("release_notes");
+            StringBuilder summary = new StringBuilder();
+            for (int index = 0; notes != null && index < Math.min(MAX_RELEASE_NOTES, notes.length()); index++) {
+                if (!(notes.opt(index) instanceof String value)) continue;
+                String note = value.trim();
+                if (note.isEmpty() || note.codePointCount(0, note.length()) > MAX_RELEASE_NOTE_LENGTH) continue;
+                if (summary.length() > 0) summary.append('\n');
+                summary.append("• ").append(note);
+            }
+            releaseNotes = summary.toString();
             if (data.getInt("schema_version") != 1 || !BuildConfig.APPLICATION_ID.equals(data.getString("package_name"))
                     || !BuildConfig.ANDROID_UPDATE_ABI.equals(data.getString("abi"))
                     || !filename.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,150}\\.apk")

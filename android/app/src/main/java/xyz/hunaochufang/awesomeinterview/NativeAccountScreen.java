@@ -42,6 +42,8 @@ final class NativeAccountScreen {
     private View versionBadge;
     private View checkUpdateBadge;
     private TextView updateStatus;
+    private View updateNotesPanel;
+    private TextView updateNotes;
     private TextView updateBytes;
     private android.widget.ProgressBar updateProgress;
     private Button checkUpdate;
@@ -238,6 +240,18 @@ final class NativeAccountScreen {
                 "\n服务端 " + BuildConfig.SERVER_ORIGIN);
         updateStatus = addCaption(versionCard, "");
         updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout notes = new LinearLayout(activity);
+        notes.setOrientation(LinearLayout.VERTICAL);
+        notes.setPadding(dp(12), dp(8), dp(12), dp(4));
+        notes.setBackground(round(0xfff0f7f7, 10, Color.TRANSPARENT));
+        addLabel(notes, "本版更新内容");
+        updateNotes = addCaption(notes, "");
+        updateNotes.setTextSize(13);
+        updateNotes.setLineSpacing(dp(2), 1);
+        LinearLayout.LayoutParams notesSlot = new LinearLayout.LayoutParams(-1, -2);
+        notesSlot.bottomMargin = dp(10);
+        versionCard.addView(notes, notesSlot);
+        updateNotesPanel = notes;
         updateProgress = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         updateProgress.setMax(100);
         updateProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff007a7f));
@@ -275,6 +289,9 @@ final class NativeAccountScreen {
         checkUpdate.setContentDescription(available ? "检查更新，有新版本" : "检查更新");
         if (!status.contentEquals(updateStatus.getText())) updateStatus.setText(status);
         updateStatus.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
+        String notes = available ? update.releaseNotes() : "";
+        if (!notes.contentEquals(updateNotes.getText())) updateNotes.setText(notes);
+        updateNotesPanel.setVisibility(notes.isEmpty() ? View.GONE : View.VISIBLE);
         NativeAppUpdate.DownloadProgress progress = update == null ? null : update.progress();
         updateProgress.setVisibility(progress == null ? View.GONE : View.VISIBLE);
         updateBytes.setVisibility(progress == null ? View.GONE : View.VISIBLE);
