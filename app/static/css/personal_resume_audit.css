@@ -25,3 +25,6 @@
 .resume-audit-tooltip strong:first-child { margin-top: 0; }
 .resume-audit-tooltip ul { margin: 2px 0 0; padding-left: 16px; }
 .resume-audit-tooltip p { margin: 2px 0 0; color: #64748b; }
+
+.resume-audit-sample { margin: 8px 0 0; padding: 9px 11px; border: 1px dashed #c9b27a; border-radius: 8px; background: #fffbef; color: #59451b; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.resume-audit-sample strong { color: #8a650f; }

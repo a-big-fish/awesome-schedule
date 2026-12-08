@@ -17,3 +17,5 @@ def test_resume_assistant_defaults_to_mock_mode():
     script = Path("app/static/js/personal_resume_assistant.js").read_text(encoding="utf-8")
     assert "let mode = 'mock'" in script
     assert "switchMode(mode);" in script
+    assert "resume-audit-sample" in script
+    assert "[示范改进（仅作参考）]" in script

@@ -39,6 +39,7 @@ class ReviewSuggestion(BaseModel):
     advice: str = Field(default="", max_length=400)
     severity: ReviewSeverity = "medium"
     source: ReviewSource = "review"
+    sample_improvement: str = Field(default="", max_length=1000)
 
 
 class ReviewReport(BaseModel):

@@ -50,6 +50,41 @@ def test_validator_anchors_dedupes_and_orders_suggestions():
     assert suggestion.advice == "补改造前数据"
 
 
+def test_validator_keeps_demo_improvement_only_for_project_findings():
+    data = {
+        "summary": {"verdict": "整体可用"},
+        "suggestions": [
+            {"category": "project", "original": "QPS 从 800 提升到 2400",
+             "issue": "缺少业务场景和数据口径", "advice": "补充场景与验证方式",
+             "severity": "high", "source": "jd",
+             "sample_improvement": "[示范改进（仅作参考）] 在某中型电商订单场景中，将支付链路拆成幂等受理与异步对账..."},
+            {"category": "wording", "original": "QPS 从 800 提升到 2400",
+             "issue": "措辞空泛", "advice": "改为具体动作",
+             "severity": "low", "source": "review",
+             "sample_improvement": "不应保留"},
+        ],
+    }
+    report = validate_report(data, CONTEXT)
+    project = next(item for item in report.suggestions if item.category == "project")
+    wording = next(item for item in report.suggestions if item.category == "wording")
+    assert project.sample_improvement.startswith("在某中型电商订单场景中")
+    assert "示范改进（仅作参考）" not in project.sample_improvement
+    assert wording.sample_improvement == ""
+
+
+def test_review_prompt_requests_grounded_demo_improvement():
+    from app.service.review.context import review_messages
+
+    payload = ReviewInput(version="v1", jd="Java 后端", company="字节跳动",
+                          role="Java 后端", requirements="重点看项目结果")
+    messages = review_messages(CONTEXT, payload, [], [])
+    system = messages[0].content
+    assert "sample_improvement" in system
+    assert "[示范改进（仅作参考）]" in system or "示范改进（仅作参考）" in system
+    assert "不得使用真实公司名" in system
+    assert "不得把 sample_improvement 的内容写入" in system
+
+
 def test_validator_drops_coverage_evidence_that_is_not_in_the_resume():
     data = {
         "summary": {

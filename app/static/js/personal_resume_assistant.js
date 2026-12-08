@@ -420,6 +420,12 @@
           advice.className = 'resume-audit-advice';
           row.append(advice);
         }
+        if (item.sample_improvement) {
+          const sample = element('p', '');
+          sample.className = 'resume-audit-sample';
+          sample.append(element('strong', '[示范改进（仅作参考）]'), document.createTextNode(' ' + item.sample_improvement));
+          row.append(sample);
+        }
         auditList.append(row);
       }
       auditEmpty.hidden = (report.suggestions || []).length > 0;

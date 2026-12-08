@@ -67,6 +67,14 @@ def validate_report(data: dict, context: ResumeContext) -> ReviewReport:
         if page is None:
             continue
         suggestion.page = page
+        sample = str(suggestion.sample_improvement or "").strip()
+        # Demo improvements are only meaningful for project/evidence findings.
+        if suggestion.category not in {"project", "evidence"}:
+            sample = ""
+        else:
+            sample = re.sub(r"^\s*\[?示范改进（仅作参考）\]?\s*[:：]?\s*", "", sample)
+            sample = sample[:1000]
+        suggestion.sample_improvement = sample
         key = (_compact(suggestion.original), _compact(suggestion.issue))
         if key in seen:
             continue
