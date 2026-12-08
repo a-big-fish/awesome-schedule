@@ -2,7 +2,7 @@
 {% block title %}{{ card.question }} - 八股广场{% endblock %}
 {% block main_class %}personal-experiences-main{% endblock %}
 {% block content %}
-<article class="card experience-public-detail bagu-detail">
+<article class="card experience-public-detail bagu-detail" data-bagu-study="quiz">
   <a href="/my-schedule/bagu/plaza">‹ 返回八股广场</a>
   <header>
     <span class="experience-plaza-card-kicker">{{ card.technology }}{% if card.topic %} · {{ card.topic }}{% endif %} · L{{ card.technical_depth }}</span>
@@ -14,29 +14,32 @@
   <p class="bagu-warning">这张卡片尚未通过可靠证据核验，仅作为练习线索；不能当作已验证的标准答案。</p>
   {% endif %}
   <section class="experience-public-feeling">
-    <h2>参考答案</h2>
-    <p>{{ card.reference_answer or '暂无参考答案。' }}</p>
+    <div class="bagu-answer-heading">
+      <h2>参考答案</h2>
+      <button class="btn secondary small" type="button" data-bagu-reveal aria-pressed="false">显示答案</button>
+    </div>
+    <div class="bagu-answer-content" data-bagu-answer data-hidden="true">
+      <p>{{ card.reference_answer or '暂无参考答案。' }}</p>
+      {% if card.answer_points %}
+      <h3>答案点与证据</h3>
+      <ol class="bagu-point-list">
+        {% for point in card.answer_points %}
+        <li>
+          <strong>{{ '必答' if point.required else '补充' }} · {{ point.status }}</strong>
+          <p>{{ point.text }}</p>
+          {% if point.evidence %}
+          <ul class="bagu-evidence-list">
+            {% for evidence in point.evidence %}
+            <li><a href="{{ evidence.url }}" target="_blank" rel="noopener noreferrer">{{ evidence.title or evidence.url }}</a> · {{ evidence.source_type }}{% if evidence.technical_version %} · {{ evidence.technical_version }}{% endif %}</li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+    </div>
   </section>
-  {% if card.answer_points %}
-  <section class="experience-public-section">
-    <h2>答案点与证据</h2>
-    <ol class="bagu-point-list">
-      {% for point in card.answer_points %}
-      <li>
-        <strong>{{ '必答' if point.required else '补充' }} · {{ point.status }}</strong>
-        <p>{{ point.text }}</p>
-        {% if point.evidence %}
-        <ul class="bagu-evidence-list">
-          {% for evidence in point.evidence %}
-          <li><a href="{{ evidence.url }}" target="_blank" rel="noopener noreferrer">{{ evidence.title or evidence.url }}</a> · {{ evidence.source_type }}{% if evidence.technical_version %} · {{ evidence.technical_version }}{% endif %}</li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-      </li>
-      {% endfor %}
-    </ol>
-  </section>
-  {% endif %}
   <section class="bagu-annotation-card">
     <h2>重点标注</h2>
     <p class="muted-text">标注与笔记仅当前账号可见，可用于面试前快速复习。</p>
@@ -50,3 +53,5 @@
   </section>
 </article>
 {% endblock %}
+
+{% block scripts %}{{ super() }}<script src="{{ asset_url('js/bagu_plaza.js') }}" defer></script>{% endblock %}

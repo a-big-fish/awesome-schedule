@@ -66,3 +66,35 @@ class MemoryBaguCardMapper(BaseBaguCardMapper):
 
     def all_cards(self, limit: int = 500) -> list[BaguCard]:
         return list(self.cards.values())[:limit]
+
+    def search_page(self, *, q="", technology="", topic="", status="",
+                    depth=None, marked_ids=None, limit=24, offset=0):
+        cards = list(self.cards.values())
+        needle = q.casefold()
+        selected = []
+        marked = set(marked_ids or [])
+        for card in cards:
+            if technology and card.technology != technology:
+                continue
+            if topic and card.topic != topic:
+                continue
+            if status and card.verification_status != status:
+                continue
+            if depth is not None and card.technical_depth != depth:
+                continue
+            if marked_ids is not None and card.card_id not in marked:
+                continue
+            if needle and needle not in f"{card.question}\n{card.reference_answer}".casefold():
+                continue
+            selected.append(card)
+        selected.sort(key=lambda card: (card.technology, card.technical_depth, card.question))
+        return selected[offset:offset + limit], len(selected)
+
+    def facets(self):
+        cards = list(self.cards.values())
+        return {
+            "technologies": sorted({card.technology for card in cards}),
+            "topics": sorted({card.topic for card in cards}),
+            "card_count": len(cards),
+            "verified_count": sum(1 for card in cards if card.verification_status == "VERIFIED"),
+        }

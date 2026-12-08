@@ -2,11 +2,15 @@
 {% block title %}八股广场 - Awesome Interview{% endblock %}
 {% block main_class %}personal-experiences-main{% endblock %}
 {% block content %}
-<div class="experiences-page experience-plaza-page bagu-plaza-page">
+<div class="experiences-page experience-plaza-page bagu-plaza-page" data-bagu-study="quiz">
   <header>
     <h1>八股广场</h1>
     <p>标准技术问答卡片。可筛选、阅读，并把重要题目标为重点；标注和笔记只对自己的账号可见。</p>
     <p class="muted-text">标准八股题库是独立知识资产，不伪装成用户面经。未核验卡片会明确标注，不作为“已验证标准答案”。</p>
+    <div class="bagu-study-switch" role="group" aria-label="背题模式">
+      <button class="btn secondary small" type="button" data-bagu-mode="quiz" aria-pressed="true">过关模式</button>
+      <button class="btn secondary small" type="button" data-bagu-mode="recite" aria-pressed="false">背题模式</button>
+    </div>
   </header>
   <form class="card experience-plaza-filters bagu-plaza-filters" method="get" action="/my-schedule/bagu/plaza">
     <label>关键词<input name="q" value="{{ q }}" maxlength="120" placeholder="问题、答案或技术词"></label>
@@ -40,3 +44,5 @@
   {% endif %}
 </div>
 {% endblock %}
+
+{% block scripts %}{{ super() }}<script src="{{ asset_url('js/bagu_plaza.js') }}" defer></script>{% endblock %}

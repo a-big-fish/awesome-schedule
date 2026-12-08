@@ -5,7 +5,7 @@
     <span class="bagu-status bagu-status-{{ card.verification_status|lower }}">{{ {'VERIFIED':'已核验','DRAFT':'草稿','RAW':'原始','CONFLICTED':'有冲突','REJECTED':'已拒绝'}.get(card.verification_status, card.verification_status) }}</span>
   </div>
   <h2><a class="bagu-plaza-title" href="/my-schedule/bagu/plaza/{{ card.card_id }}">{{ card.question }}</a></h2>
-  {% if card.reference_answer %}<p class="experience-plaza-excerpt">{{ card.reference_answer[:150] }}{% if card.reference_answer|length > 150 %}…{% endif %}</p>{% endif %}
+  {% if card.reference_answer %}<p class="experience-plaza-excerpt bagu-answer-excerpt">{{ card.reference_answer[:150] }}{% if card.reference_answer|length > 150 %}…{% endif %}</p>{% endif %}
   <div class="experience-plaza-card-meta">
     <span>{{ '有可靠证据' if card.evidence_refs else '暂无证据' }}{% if card.technical_version %} · {{ card.technical_version }}{% endif %}</span>
     <span>{{ card.answer_points|length }} 个答案点</span>

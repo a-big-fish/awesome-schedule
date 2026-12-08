@@ -84,3 +84,21 @@ def test_http_plaza_and_annotation_form():
 
     marked = client.get("/my-schedule/bagu/plaza?marked=1")
     assert "已标重点" in marked.text
+
+    # Empty query-string values from the browser form must not become a 422.
+    filtered = client.get("/my-schedule/bagu/plaza?status=VERIFIED&depth=&technology=&topic=")
+    assert filtered.status_code == 200
+
+
+def test_bagu_plaza_has_study_mode_and_answer_reveal_controls():
+    from pathlib import Path
+
+    template = Path("app/templates/bagu_plaza.html").read_text(encoding="utf-8")
+    detail = Path("app/templates/bagu_plaza_detail.html").read_text(encoding="utf-8")
+    script = Path("app/static/js/bagu_plaza.js").read_text(encoding="utf-8")
+    assert "data-bagu-mode=\"quiz\"" in template
+    assert "data-bagu-mode=\"recite\"" in template
+    assert "bagu_plaza.js" in template and "bagu_plaza.js" in detail
+    assert "data-bagu-reveal" in detail
+    assert "data-bagu-answer" in detail
+    assert "setAnswer" in script

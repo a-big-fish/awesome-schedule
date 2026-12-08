@@ -200,3 +200,57 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
 
     def all_cards(self, limit: int = 500) -> list[BaguCard]:
         return self.query(limit=limit)
+
+    def search_page(self, *, q="", technology="", topic="", status="", depth=None,
+                    marked_ids=None, limit=24, offset=0):
+        clauses, values = [], []
+        if technology:
+            clauses.append("technology = %s")
+            values.append(technology)
+        if topic:
+            clauses.append("topic = %s")
+            values.append(topic)
+        if status:
+            clauses.append("verification_status = %s")
+            values.append(status)
+        if depth is not None:
+            clauses.append("technical_depth = %s")
+            values.append(depth)
+        if marked_ids is not None:
+            if not marked_ids:
+                return [], 0
+            clauses.append("id = ANY(%s)")
+            values.append(list(marked_ids))
+        if q:
+            clauses.append("(payload->>'question' ILIKE %s OR payload->>'reference_answer' ILIKE %s)")
+            needle = f"%{q}%"
+            values.extend([needle, needle])
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with self._connect() as connection:
+            rows = connection.execute(
+                f"SELECT payload, count(*) OVER() AS total FROM bagu_cards {where} "
+                "ORDER BY technology, technical_depth, id LIMIT %s OFFSET %s",
+                [*values, limit, offset],
+            ).fetchall()
+            if rows:
+                total = int(rows[0]["total"])
+            else:
+                total = int(connection.execute(
+                    f"SELECT count(*) AS n FROM bagu_cards {where}", values
+                ).fetchone()["n"])
+        return [BaguCard.model_validate(row["payload"]) for row in rows], total
+
+    def facets(self):
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT "
+                "(SELECT array_agg(DISTINCT technology) FROM bagu_cards) AS technologies, "
+                "(SELECT array_agg(DISTINCT topic) FROM bagu_cards) AS topics, "
+                "count(*) AS total, "
+                "count(*) FILTER (WHERE verification_status='VERIFIED') AS verified "
+                "FROM bagu_cards"
+            ).fetchone()
+        return {"technologies": sorted(row["technologies"] or []),
+                "topics": sorted(row["topics"] or []),
+                "card_count": int(row["total"]),
+                "verified_count": int(row["verified"])}

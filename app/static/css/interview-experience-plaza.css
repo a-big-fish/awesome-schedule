@@ -115,3 +115,12 @@
 .bagu-mark-check{display:flex!important;align-items:center;gap:8px}
 .bagu-annotation-card textarea{width:100%;box-sizing:border-box}
 @media(max-width:720px){.bagu-plaza-page{padding:18px 12px 44px}.bagu-plaza-page .bagu-plaza-filters{display:grid}.bagu-plaza-page .bagu-marked-filter{white-space:normal}}
+
+.bagu-study-switch { display: inline-flex; gap: 3px; margin-top: 12px; padding: 3px; border: 1px solid #dce5f2; border-radius: 9px; background: #f6f8fd; }
+.bagu-study-switch button { border: 0; border-radius: 7px; background: transparent; color: #65748e; padding: 7px 12px; }
+.bagu-study-switch button[aria-pressed="true"] { background: #fff; color: #2459de; box-shadow: 0 1px 5px #13264d18; }
+[data-bagu-study="quiz"] .bagu-answer-excerpt { display: none; }
+.bagu-answer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bagu-answer-heading h2 { margin: 0; }
+.bagu-answer-content[data-hidden="true"] { filter: blur(7px); opacity: .55; user-select: none; pointer-events: none; }
+.bagu-answer-content { transition: filter .15s ease, opacity .15s ease; }
