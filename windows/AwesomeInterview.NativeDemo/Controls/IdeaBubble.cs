@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -6,6 +8,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
 namespace AwesomeInterview.NativeDemo;
@@ -17,9 +20,22 @@ internal sealed class IdeaBubble : Grid
     readonly Button button;
     readonly Border badge;
     readonly TextBlock count;
-
-    internal IdeaBubble(Action open)
+    readonly Popup popup = new()
     {
+        Placement = PlacementMode.Top, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade
+    };
+    readonly Action openAll;
+    readonly Action<IdeaData> edit;
+    readonly Action<IdeaData> arrange;
+    readonly Action add;
+    IReadOnlyList<IdeaData> pending = Array.Empty<IdeaData>();
+
+    internal IdeaBubble(Action openAll, Action<IdeaData> edit, Action<IdeaData> arrange, Action add)
+    {
+        this.openAll = openAll;
+        this.edit = edit;
+        this.arrange = arrange;
+        this.add = add;
         HorizontalAlignment = HorizontalAlignment.Right;
         VerticalAlignment = VerticalAlignment.Bottom;
         Margin = new(0, 0, 4, 14);
@@ -61,6 +77,8 @@ internal sealed class IdeaBubble : Grid
             Margin = new(0, -4, -4, 0), IsHitTestVisible = false, Child = count
         };
         Children.Add(badge);
+
+        popup.PlacementTarget = button;
         Point? dragOrigin = null;
         Thickness dragMargin = Margin;
         bool dragging = false;
@@ -93,16 +111,17 @@ internal sealed class IdeaBubble : Grid
         };
         button.PreviewMouseLeftButtonUp += (_, e) =>
         {
+            bool wasDragging = dragging;
             if (button.IsMouseCaptured) button.ReleaseMouseCapture();
             button.Cursor = System.Windows.Input.Cursors.Arrow;
-            if (dragging)
+            if (wasDragging)
             {
                 e.Handled = true;
             }
             else if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
             {
                 e.Handled = true;
-                open();
+                TogglePopup();
             }
             dragging = false;
             dragOrigin = null;
@@ -111,21 +130,63 @@ internal sealed class IdeaBubble : Grid
         {
             if (e.Key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)) return;
             e.Handled = true;
-            open();
+            TogglePopup();
         };
         button.LostMouseCapture += (_, _) =>
         {
             button.Cursor = System.Windows.Input.Cursors.Arrow;
-            dragging = false;
             dragOrigin = null;
         };
     }
 
-    internal void ShowCount(int pending)
+    internal void ShowIdeas(IReadOnlyList<IdeaData> ideas)
     {
-        count.Text = pending > 99 ? "99+" : pending.ToString();
-        badge.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetName(button, pending > 0 ? $"{Label}，{pending} 条未安排" : Label);
+        pending = ideas;
+        int total = ideas.Count;
+        count.Text = total > 99 ? "99+" : total.ToString();
+        badge.Visibility = total > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(button, total > 0 ? $"{Label}，{total} 条未安排" : Label);
         Visibility = Visibility.Visible;
+    }
+
+    void TogglePopup()
+    {
+        if (popup.IsOpen) { popup.IsOpen = false; return; }
+        BuildPopup();
+        popup.IsOpen = true;
+    }
+
+    void BuildPopup()
+    {
+        var body = new StackPanel { Margin = new Thickness(16, 14, 16, 12), Width = 272 };
+        body.Children.Add(Text("还没安排时间的点子", 15));
+        body.Children.Add(Text("先记下来，有空再安排。", 12, "#8492A6", new(0, 4, 0, 10)));
+        foreach (var idea in pending.Take(3))
+        {
+            var title = Text(idea.Title, 14, "#192C46", new(0, 4, 0, 4));
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
+            body.Children.Add(title);
+            var actions = new WrapPanel { Margin = new(0, 0, 0, 8) };
+            actions.Children.Add(Button("安排时间", () => { popup.IsOpen = false; arrange(idea); }));
+            actions.Children.Add(Button("修改", () => { popup.IsOpen = false; edit(idea); }));
+            body.Children.Add(actions);
+        }
+        if (pending.Count == 0) body.Children.Add(Text("还没有待安排的点子。", 12, "#8492A6"));
+
+        var footer = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0, 6, 0, 0) };
+        footer.Children.Add(Button("查看全部新点子", () => { popup.IsOpen = false; openAll(); }));
+        var addButton = Button("新增", () => { popup.IsOpen = false; add(); });
+        addButton.Background = Brush("#285DDD");
+        addButton.Foreground = Brushes.White;
+        addButton.BorderBrush = Brush("#285DDD");
+        footer.Children.Add(addButton);
+        body.Children.Add(footer);
+
+        popup.Child = new Border
+        {
+            Background = Brushes.White, BorderBrush = Brush("#E2E8F2"), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14), Child = body,
+            Effect = new DropShadowEffect { Color = Color.FromRgb(40, 60, 90), BlurRadius = 18, ShadowDepth = 3, Opacity = .18 }
+        };
     }
 }

@@ -86,7 +86,11 @@ public sealed partial class MainWindow : Window
         profile = new WorkspaceProfile(Repository);
         var timePicker = new ScheduleTimePicker(this, profile);
         schedule = new SchedulePages(this, profile, timePicker);
-        ideaBubble = new IdeaBubble(() => Navigate(() => schedule.ShowIdeas()));
+        ideaBubble = new IdeaBubble(
+            () => Navigate(() => schedule.ShowIdeas()),
+            item => Navigate(() => schedule.EditIdea(item)),
+            item => Navigate(() => schedule.ShowEditor(null, item)),
+            () => Navigate(() => schedule.EditIdea(null)));
         account = new AccountPage(this, () => schedule.ShowTasks(false));
         admin = new AdminPage(this);
         experiences = new ExperienceWorkspace(this, timePicker);
@@ -270,7 +274,7 @@ public sealed partial class MainWindow : Window
         Route = route;
         pageActions.Content = null;
         if (route == PageRoute.Calendar && Repository.Current is { } calendar)
-            ideaBubble.ShowCount(calendar.Ideas.Count(item => item.Status == "pending" && item.ArrangedEventId == null));
+            ideaBubble.ShowIdeas(calendar.Ideas.Where(item => item.Status == "pending" && item.ArrangedEventId == null).ToList());
         else
             ideaBubble.Visibility = Visibility.Collapsed;
         if (navigation != null)
