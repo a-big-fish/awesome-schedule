@@ -89,6 +89,26 @@ def test_http_plaza_and_annotation_form():
     filtered = client.get("/my-schedule/bagu/plaza?status=VERIFIED&depth=&technology=&topic=")
     assert filtered.status_code == 200
 
+    batch = client.get("/my-schedule/bagu/plaza?batch=1")
+    assert batch.status_code == 200
+    assert "html" in batch.json()
+    assert "data-bagu-id" in batch.json()["html"]
+
+
+def test_bagu_plaza_uses_incremental_loading_and_auto_filters():
+    from pathlib import Path
+
+    template = Path("app/templates/bagu_plaza.html").read_text(encoding="utf-8")
+    script = Path("app/static/js/bagu_plaza.js").read_text(encoding="utf-8")
+    assert "data-bagu-filter-form" in template
+    assert "data-bagu-clear" in template
+    assert "data-bagu-next-page" in template
+    assert "data-bagu-reveal-size" in template
+    assert "batch=1" not in script or "params.set('batch', '1')" in script
+    assert "requestSubmit" in script
+    assert "revealNext" in script
+    assert "loadNext" in script
+
 
 def test_bagu_plaza_has_study_mode_and_answer_reveal_controls():
     from pathlib import Path
@@ -102,6 +122,7 @@ def test_bagu_plaza_has_study_mode_and_answer_reveal_controls():
     assert "data-bagu-reveal" in detail
     assert "data-bagu-answer" in detail
     assert "setAnswer" in script
+    assert "filter: blur" in Path("app/static/css/interview-experience-plaza.css").read_text(encoding="utf-8")
 
 
 def test_rejected_duplicate_cards_are_hidden_by_default():

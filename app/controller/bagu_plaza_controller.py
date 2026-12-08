@@ -23,10 +23,10 @@ def bagu_plaza(request: Request, q: str = "", technology: str = "", topic: str =
     depth_value = depth_value if depth_value in {1, 2, 3, 4, 5} else None
     items, total, marked_count = service.list_cards(
         q=q[:120], technology=technology[:80], topic=topic[:80], status=status,
-        depth=depth_value, marked_only=marked == 1, page=max(1, page), page_size=12,
+        depth=depth_value, marked_only=marked == 1, page=max(1, page), page_size=24,
     )
     filters = service.filters()
-    next_page = max(1, page) + 1 if max(1, page) * 12 < total else None
+    next_page = max(1, page) + 1 if max(1, page) * 24 < total else None
     if batch:
         return JSONResponse({
             "html": templates.get_template("_bagu_plaza_cards.html").render(

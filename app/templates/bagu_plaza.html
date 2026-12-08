@@ -2,7 +2,9 @@
 {% block title %}八股广场 - Awesome Interview{% endblock %}
 {% block main_class %}personal-experiences-main{% endblock %}
 {% block content %}
-<div class="experiences-page experience-plaza-page bagu-plaza-page" data-bagu-study="quiz">
+<div class="experiences-page experience-plaza-page bagu-plaza-page" data-bagu-study="quiz"
+     data-bagu-next-page="{{ next_page or '' }}" data-bagu-total="{{ total }}"
+     data-bagu-page-size="24" data-bagu-reveal-size="12">
   <header>
     <h1>八股广场</h1>
     <p>标准技术问答卡片。可筛选、阅读，并把重要题目标为重点；标注和笔记只对自己的账号可见。</p>
@@ -12,8 +14,8 @@
       <button class="btn secondary small" type="button" data-bagu-mode="recite" aria-pressed="false">背题模式</button>
     </div>
   </header>
-  <form class="card experience-plaza-filters bagu-plaza-filters" method="get" action="/my-schedule/bagu/plaza">
-    <label>关键词<input name="q" value="{{ q }}" maxlength="120" placeholder="问题、答案或技术词"></label>
+  <form class="card experience-plaza-filters bagu-plaza-filters" method="get" action="/my-schedule/bagu/plaza" data-bagu-filter-form>
+    <label>关键词<input name="q" value="{{ q }}" maxlength="120" placeholder="问题、答案或技术词" autocomplete="off"></label>
     <label>技术方向<select name="technology">
       <option value="">全部</option>
       {% for value in filters.technologies %}<option value="{{ value }}" {% if technology == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
@@ -32,16 +34,15 @@
       {% for value in [1,2,3,4,5] %}<option value="{{ value }}" {% if depth == value %}selected{% endif %}>L{{ value }}</option>{% endfor %}
     </select></label>
     <label class="bagu-marked-filter"><input type="checkbox" name="marked" value="1" {% if marked == 1 %}checked{% endif %}> 只看我标重点的（{{ filters.marked_count }}）</label>
-    <button class="btn" type="submit">筛选</button>
+    <button class="btn secondary" type="button" data-bagu-clear>清空筛选</button>
+    <button class="btn" type="submit" hidden>筛选</button>
   </form>
   <p class="experience-plaza-count">找到 {{ total }} 张卡片 · 已标重点 {{ marked_count }} 张 · 已核验 {{ filters.verified_count }} 张</p>
   <div class="experience-plaza-grid">{% if items %}{% include '_bagu_plaza_cards.html' %}{% endif %}</div>
   {% if not items %}<div class="card experience-plaza-empty">暂无符合条件的八股卡片。试试减少筛选条件。</div>{% endif %}
-  {% if next_page %}
-  <nav class="experience-plaza-pagination" aria-label="分页">
-    <a class="btn secondary" href="?page={{ next_page }}&q={{ q|urlencode }}&technology={{ technology|urlencode }}&topic={{ topic|urlencode }}&status={{ status }}&depth={{ depth or '' }}&marked={{ marked }}">加载更多</a>
-  </nav>
-  {% endif %}
+  <div class="experience-plaza-loader" data-bagu-loader>
+    <p class="muted-text" role="status" data-bagu-load-status>{% if next_page %}下滑自动加载更多{% else %}已显示全部卡片{% endif %}</p>
+  </div>
 </div>
 {% endblock %}
 

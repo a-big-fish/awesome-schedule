@@ -124,3 +124,6 @@
 .bagu-answer-heading h2 { margin: 0; }
 .bagu-answer-content[data-hidden="true"] { filter: blur(7px); opacity: .55; user-select: none; pointer-events: none; }
 .bagu-answer-content { transition: filter .15s ease, opacity .15s ease; }
+
+.experience-plaza-grid [data-bagu-id][hidden] { display: none !important; }
+.bagu-plaza-page .experience-plaza-loader { min-height: 48px; }
