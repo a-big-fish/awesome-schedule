@@ -116,6 +116,9 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(workspace, 1);
         shell.Children.Add(workspace);
         Content = shell;
+        Grid.SetColumnSpan(ideaBubble, 2);
+        Panel.SetZIndex(ideaBubble, 30);
+        shell.Children.Add(ideaBubble);
 
         desktop.Initialize(settings.ShowSettings);
         Repository.Changed += OnRepositoryChanged;
@@ -204,9 +207,6 @@ public sealed partial class MainWindow : Window
         calendarArea.RowDefinitions.Add(new());
         calendarArea.RowDefinitions.Add(new() { Height = GridLength.Auto });
         calendarArea.Children.Add(Viewport);
-        Grid.SetRow(ideaBubble, 0);
-        Panel.SetZIndex(ideaBubble, 20);
-        calendarArea.Children.Add(ideaBubble);
         panel.Children.Add(calendarArea);
         return panel;
     }

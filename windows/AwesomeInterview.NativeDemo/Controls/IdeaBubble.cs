@@ -75,7 +75,7 @@ internal sealed class IdeaBubble : Grid
             dragOrigin = e.GetPosition(parent);
             dragMargin = Margin;
             dragging = false;
-            button.CaptureMouse();
+            suppressClick = false;
         };
         button.PreviewMouseMove += (_, e) =>
         {
@@ -84,7 +84,11 @@ internal sealed class IdeaBubble : Grid
             var point = e.GetPosition(parent);
             double dx = point.X - origin.X, dy = point.Y - origin.Y;
             if (!dragging && Math.Abs(dx) < 4 && Math.Abs(dy) < 4) return;
-            dragging = true;
+            if (!dragging)
+            {
+                dragging = true;
+                button.CaptureMouse();
+            }
             double maxRight = Math.Max(4, parent.ActualWidth - ActualWidth - 4);
             double maxBottom = Math.Max(4, parent.ActualHeight - ActualHeight - 4);
             Margin = new Thickness(0, 0,
