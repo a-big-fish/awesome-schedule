@@ -217,6 +217,8 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
         if status:
             clauses.append("verification_status = %s")
             values.append(status)
+        else:
+            clauses.append("verification_status <> 'REJECTED'")
         if depth is not None:
             clauses.append("technical_depth = %s")
             values.append(depth)

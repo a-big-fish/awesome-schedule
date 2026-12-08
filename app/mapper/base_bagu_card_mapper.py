@@ -52,7 +52,10 @@ class BaseBaguCardMapper(ABC):
                 continue
             if topic and card.topic != topic:
                 continue
-            if status and card.verification_status != status:
+            if status:
+                if card.verification_status != status:
+                    continue
+            elif card.verification_status == "REJECTED":
                 continue
             if depth is not None and card.technical_depth != depth:
                 continue

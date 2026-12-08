@@ -102,3 +102,12 @@ def test_bagu_plaza_has_study_mode_and_answer_reveal_controls():
     assert "data-bagu-reveal" in detail
     assert "data-bagu-answer" in detail
     assert "setAnswer" in script
+
+
+def test_rejected_duplicate_cards_are_hidden_by_default():
+    plaza = service()
+    rejected = card("c3", "重复题", technology="mysql", topic="index", status="REJECTED")
+    plaza.cards.upsert(rejected)
+    items, total, _ = plaza.list_cards()
+    assert all(row["card"].card_id != "c3" for row in items)
+    assert total == 2
