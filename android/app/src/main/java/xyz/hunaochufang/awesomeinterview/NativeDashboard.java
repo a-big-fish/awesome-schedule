@@ -707,7 +707,7 @@ final class NativeDashboard extends LinearLayout {
             if (timed.isEmpty()) {
                 columns.addView(spanningColumn, new LayoutParams(-1, -1));
             } else {
-                LayoutParams rail = new LayoutParams(0, -1, spanning.size() == 1 ? .31f : .55f);
+                LayoutParams rail = new LayoutParams(0, -1, spanning.size() == 1 ? .31f : .65f);
                 rail.leftMargin = dp(3);
                 columns.addView(spanningColumn, rail);
             }
@@ -977,31 +977,36 @@ final class NativeDashboard extends LinearLayout {
             axes.addView(card, position);
             cards.add(card);
 
-            int padding = dp(compact ? 2 : 5);
+            boolean spanning = item.isSpanning();
+            int padding = dp(compact ? 2 : spanning ? 4 : 5);
             LinearLayout words = new LinearLayout(getContext());
             words.setOrientation(VERTICAL);
             words.setPadding(padding, padding, padding, padding);
             words.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             TextView label = text(title, compact ? 9 : 12, palette.title(), true);
-            label.setSingleLine(true);
             label.setIncludeFontPadding(false);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            words.addView(label, new LayoutParams(-1, -2));
             boolean extraTime = !compact && height >= dp(42);
+            TextView subtitle = null;
             if (extraTime) {
-                TextView subtitle = text(detail, 10, palette.secondary(), false);
+                subtitle = text(detail, 10, palette.secondary(), false);
                 subtitle.setSingleLine(true);
                 subtitle.setIncludeFontPadding(false);
                 subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                words.addView(subtitle, new LayoutParams(-1, -2));
             }
+            int twoLineHeight = 2 * padding + 2 * label.getLineHeight()
+                    + (subtitle == null ? 0 : subtitle.getLineHeight());
+            if (spanning && !compact && height >= twoLineHeight) label.setMaxLines(2);
+            else label.setSingleLine(true);
+            words.addView(label, new LayoutParams(-1, -2));
+            if (subtitle != null) words.addView(subtitle, new LayoutParams(-1, -2));
             card.addView(words, new FrameLayout.LayoutParams(-1, -2));
             float textWidth = Math.max(label.getPaint().measureText(title),
                     extraTime ? label.getPaint().measureText(detail) * .8f : 0);
             desiredWidths[index] = compact ? dp(28)
                     : Math.max(dp(62), Math.min(dp(100), (int) Math.ceil(textWidth) + 2 * padding));
 
-            if (item.isSpanning()) {
+            if (spanning) {
                 Runnable pin = () -> words.setTranslationY(Math.max(0,
                         Math.min(scroll.getScrollY() - top, card.getHeight() - words.getHeight())));
                 pinnedLabels.add(pin);

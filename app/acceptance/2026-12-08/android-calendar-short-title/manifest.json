@@ -1,0 +1,9 @@
+{
+  "date": "2026-12-08",
+  "version_code": 9046,
+  "data": "guest synthetic examples",
+  "screens": [
+    {"file": "01-redmi-360dp.png", "device": "Redmi 13C 5G", "android_api": 33, "width_dp": 360, "font_scale": 1.0, "variant": "usbFixture"},
+    {"file": "02-emulator-320dp-150pct.png", "device": "Pixel 4 AVD", "android_api": 29, "width_dp": 320, "font_scale": 1.5, "variant": "emulatorFixture"}
+  ]
+}
