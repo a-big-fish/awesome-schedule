@@ -128,11 +128,15 @@ class InterviewPlanner:
             aspect, intent = knowledge_aspects[index % len(knowledge_aspects)]
             card = next((card for card in context.question_cards
                          if card.get("technology") == technology and card.get("topic") == name), None)
+            refs = [f"profile:{technology}/{name}", f"confidence:{confidence:.2f}"]
+            for reference in context.reference_questions:
+                if reference.get("technology") == technology:
+                    refs.append(f"experience:{reference.get('question_id', '')}")
             items.append(AgendaItem(
                 item_id=f"knowledge-{index + 1}", category="fundamentals",
                 target_topic=f"{name}·{aspect}", technology=technology, target_depth=depth,
                 assessment_intent=intent,
-                source_refs=[f"profile:{technology}/{name}", f"confidence:{confidence:.2f}"],
+                source_refs=refs,
                 priority=knowledge_target - index,
             ))
 

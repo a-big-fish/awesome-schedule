@@ -34,3 +34,8 @@ class MemoryInterviewSessionMapper(BaseInterviewSessionMapper):
             session.version = expected_version + 1
             self.sessions[session.session_id] = session
             return True
+
+    def list_for_owner(self, owner_id: str, limit: int = 30) -> list[InterviewSession]:
+        items = [session for session in self.sessions.values()
+                 if session.owner_id == owner_id]
+        return sorted(items, key=lambda session: session.updated_at, reverse=True)[:limit]

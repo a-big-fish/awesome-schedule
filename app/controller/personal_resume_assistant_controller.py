@@ -216,6 +216,31 @@ def _mock_interview_response(*, mock_service: MockInterviewService, owner_id: st
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
+@router.get("/resume/assistant/mock/sessions")
+def mock_interview_history(
+    request: Request,
+    limit: int = 20,
+    mock_service: MockInterviewService = Depends(get_mock_interview_service),
+):
+    sessions = mock_service.history(_owner_id(request), limit=limit)
+    items = []
+    for session in sessions:
+        report = session.report or {}
+        items.append({
+            "session_id": session.session_id,
+            "company": session.setup.company,
+            "role": session.setup.role,
+            "round": session.setup.round,
+            "phase": session.phase,
+            "current_turn": session.current_turn,
+            "created_at": session.created_at.isoformat(),
+            "updated_at": session.updated_at.isoformat(),
+            "actual_question_count": report.get("actual_question_count", session.current_turn),
+            "has_report": bool(report),
+        })
+    return {"sessions": items}
+
+
 @router.get("/resume/assistant/mock/{session_id}")
 def mock_interview_status(
     session_id: str, request: Request,

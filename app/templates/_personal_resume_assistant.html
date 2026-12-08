@@ -63,9 +63,17 @@
           <option value="mismatched">技术栈不合</option>
         </select></label>
       </div>
+      <div class="resume-assistant-toggles">
+        <label><input type="checkbox" name="reference_experiences" checked> 参考公司面经方向（只使用脱敏后的画像/方向，不直接复述面经）</label>
+      </div>
       <p class="muted-text">公司样本不足时会自动结合岗位和简历考察；不会宣称复现真实公司行为。在线面试不使用联网搜索。</p>
       <div><button class="btn" type="submit">开始模拟面试</button></div>
     </form>
+    <details class="resume-audit-history" data-mock-history>
+      <summary>历史模拟面试</summary>
+      <ul class="resume-audit-history-list" data-mock-history-list></ul>
+      <p class="muted-text" data-mock-history-status role="status">完成一次模拟面试后，记录会保存在这里。</p>
+    </details>
     <div class="resume-assistant-conversation" data-mock-session hidden>
       <div class="resume-assistant-session-bar">
         <p data-mock-progress role="status"></p>
@@ -76,7 +84,7 @@
         <label>你的回答 <textarea class="textarea" name="answer" rows="4" maxlength="3000" required></textarea></label>
         <div class="resume-assistant-submit">
           <button class="btn" type="submit">提交回答</button>
-          <button class="btn secondary" type="button" data-mock-end>结束并生成报告</button>
+          <button class="btn secondary" type="button" data-mock-end>结束面试</button>
         </div>
       </form>
       <section class="resume-assistant-results" data-mock-report hidden></section>
@@ -117,7 +125,7 @@
       </div>
       <label>分析要求（可选，自由填写）<textarea class="textarea" name="requirements" rows="2" maxlength="1000" placeholder="例如：按简约风格审，重点看项目结果；我是转行，帮我看相关性"></textarea></label>
       <div class="resume-assistant-toggles">
-        <label><input type="checkbox" name="use_skill"> 启用简历 Skill（更严格，耗时更长）</label>
+        <label><input type="checkbox" name="use_skill" checked> 启用简历 Skill（更严格，耗时更长）</label>
         <label><input type="checkbox" name="use_experiences" checked> 参考面经（同公司同岗位）</label>
       </div>
       <p class="muted-text">启用后会做多轮分析，耗时明显更长；不启用则使用快速模式。</p>
@@ -136,7 +144,7 @@
       <ol class="resume-audit-suggestions" data-audit-suggestions></ol>
       <p class="muted-text" data-audit-empty hidden>这次没有找到可定位到原文的修改建议。</p>
     </section>
-    <details class="resume-audit-history" data-audit-history hidden>
+    <details class="resume-audit-history" data-audit-history>
       <summary>分析历史</summary>
       <ul class="resume-audit-history-list" data-audit-history-list></ul>
       <p class="muted-text" data-audit-history-status role="status"></p>

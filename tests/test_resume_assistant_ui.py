@@ -22,3 +22,5 @@ def test_resume_assistant_defaults_to_mock_mode():
     assert "addMockPending('正在分析回答…')" in script
     assert "scrollMockToBottom" in script
     assert "event.stage !== 'analyzing'" in script
+    assert "当前没有足够的可验证技术证据" in script
+    assert "loadMockHistory" in script

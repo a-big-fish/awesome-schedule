@@ -94,12 +94,19 @@ class ProviderInterviewer:
             }
         projects = [project.name for project in session.context.projects[:5]]
         resume_excerpt = "\n".join(session.context.resume_pages.values())[:1800]
+        reference_directions = [
+            {"technology": item.get("technology", ""),
+             "question": (item.get("question_text") or "")[:120]}
+            for item in session.context.reference_questions[:6]
+        ]
         user = (
             f"公司/岗位：{session.setup.company}/{session.setup.role}\n"
             f"决策：{decision.action}；类别：{decision.category}；"
             f"方向：{decision.target_topic}；深度：{decision.target_depth}\n"
             f"简历项目：{projects}\n"
             f"简历片段（仅作事实边界）：{resume_excerpt}\n"
+            f"公司面经方向（只作方向参考，不得照抄或当作候选人事实）："
+            f"{json.dumps(reference_directions, ensure_ascii=False)}\n"
             f"近期问答：{json.dumps(recent, ensure_ascii=False)}\n"
             f"上一轮分析：{json.dumps(analysis, ensure_ascii=False)}\n"
             f"行为原因：{decision.reason}\n请直接给出问题。"

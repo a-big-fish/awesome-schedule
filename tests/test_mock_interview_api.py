@@ -105,3 +105,9 @@ def test_http_mock_interview_start_answer_review(monkeypatch):
     assert report_event["report"]["actual_question_count"] >= 1
     assert "reference_answer" not in review.text
     assert "answer_points" not in review.text
+
+    history = client.get("/resume/assistant/mock/sessions")
+    assert history.status_code == 200
+    sessions = history.json()["sessions"]
+    assert any(item["session_id"] == session_id for item in sessions)
+    assert all("reference_answer" not in item for item in sessions)

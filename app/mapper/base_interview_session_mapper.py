@@ -17,3 +17,6 @@ class BaseInterviewSessionMapper(ABC):
 
     @abstractmethod
     def save(self, session: InterviewSession, *, expected_version: int) -> bool: ...
+
+    @abstractmethod
+    def list_for_owner(self, owner_id: str, limit: int = 30) -> list[InterviewSession]: ...

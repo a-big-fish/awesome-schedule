@@ -90,3 +90,16 @@ class PostgresInterviewSessionMapper(BaseInterviewSessionMapper):
             return False
         session.version = row["version"]
         return True
+
+    def list_for_owner(self, owner_id: str, limit: int = 30) -> list[InterviewSession]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT payload, version FROM interview_sessions WHERE owner_id=%s "
+                "ORDER BY updated_at DESC LIMIT %s", (owner_id, limit),
+            ).fetchall()
+        result = []
+        for row in rows:
+            session = InterviewSession.model_validate(row["payload"])
+            session.version = row["version"]
+            result.append(session)
+        return result

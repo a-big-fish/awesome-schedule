@@ -68,6 +68,7 @@ class MockInterviewConfig(BaseModel):
     include_algorithm: bool = False
     duration_minutes: int | None = Field(default=None, ge=10, le=180)
     use_llm: bool = True
+    reference_experiences: bool = True
 
 
 class ResumeModelCredentials(BaseModel):

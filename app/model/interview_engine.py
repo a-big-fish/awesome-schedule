@@ -78,6 +78,7 @@ class InterviewContext(BaseModel):
     projects: list[ProjectRef] = Field(default_factory=list)
     profile_topics: list[ProfileTopic] = Field(default_factory=list)
     question_cards: list[dict] = Field(default_factory=list)
+    reference_questions: list[dict] = Field(default_factory=list)
     profile_version: str = ""
     profile_confidence: float = Field(default=0.0, ge=0, le=1)
     resume_page_count: int = 0

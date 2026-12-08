@@ -68,14 +68,23 @@ class MockInterviewService:
             profile = await asyncio.wait_for(run_in_threadpool(self._profile, config), timeout=3.0)
         except Exception:
             profile = None
+        reference_questions: list[dict] = []
+        if config.reference_experiences and profile:
+            try:
+                reference_questions = await asyncio.wait_for(
+                    run_in_threadpool(self._reference_questions, profile), timeout=2.5)
+            except Exception:
+                reference_questions = []
+        topics = self._merge_reference_topics(self._profile_topics(profile), reference_questions)
         context = InterviewContextBuilder().build(
             self._setup(config),
             resume_pages=resume.pages,
-            profile_topics=self._profile_topics(profile),
+            profile_topics=topics,
             question_cards=[card.model_dump(mode="json") for card in self._cards()],
             profile_version=profile.profile_version if profile else "",
             profile_confidence=_CONFIDENCE.get(profile.confidence_level, 0.1) if profile else 0.0,
         )
+        context.reference_questions = reference_questions
         context.company_id = profile.company_id if profile else ""
         context.company_name = profile.company_name if profile else config.company
         context.company_confidence = profile.confidence_level if profile else "insufficient"
@@ -122,6 +131,9 @@ class MockInterviewService:
 
     def get(self, owner_id: str, session_id: str) -> InterviewSession | None:
         return self.engine.get(owner_id, session_id)
+
+    def history(self, owner_id: str, limit: int = 20) -> list[InterviewSession]:
+        return self.session_mapper.list_for_owner(owner_id, limit=max(1, min(50, limit)))
 
     def report(self, session: InterviewSession) -> InterviewReport | None:
         return InterviewReport.model_validate(session.report) if session.report else None
@@ -179,6 +191,41 @@ class MockInterviewService:
             return self.bagu_mapper.query(status="VERIFIED", limit=50)
         except Exception:
             return []
+
+    def _reference_questions(self, profile: CompanyProfile) -> list[dict]:
+        if not self.company_profiles:
+            return []
+        getter = getattr(self.company_profiles, "representative_question_details", None)
+        if not callable(getter):
+            return []
+        try:
+            return list(getter(profile, limit=12))
+        except Exception:
+            return []
+
+    @staticmethod
+    def _merge_reference_topics(topics: list[ProfileTopic],
+                                reference_questions: list[dict]) -> list[ProfileTopic]:
+        """Use B1 representative questions as directional topics, never raw prompt text."""
+        result = list(topics)
+        seen = {(item.technology, item.topic) for item in result}
+        for question in reference_questions:
+            technology = str(question.get("technology") or "").strip()
+            if not technology or technology == "general":
+                continue
+            key = (technology, technology)
+            if key in seen:
+                continue
+            seen.add(key)
+            raw_depth = str(question.get("technical_depth") or "2")
+            match = next((int(char) for char in raw_depth if char.isdigit()), 2)
+            result.append(ProfileTopic(
+                technology=technology, topic=technology,
+                technical_depth=max(1, min(5, match)),
+                confidence=0.45, source_count=1,
+                followup_preference=0.45,
+            ))
+        return result
 
     def _bundle(self, session: InterviewSession) -> EvidenceBundle:
         cards = []

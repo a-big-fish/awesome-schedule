@@ -97,6 +97,36 @@ def test_old_dto_defaults_to_practice():
     assert payload.session_id is None
 
 
+def test_mock_config_defaults_to_reference_experiences():
+    config_ = MockInterviewConfig()
+    assert config_.reference_experiences is True
+    assert config_.use_llm is True
+
+
+def test_reference_questions_extend_planner_topics_without_raw_experience_prompt():
+    profile = SimpleNamespace(
+        company_id="company-2", company_name="腾讯", profile_version="p2",
+        confidence_level="moderate", sample_count=10,
+        preferred_topics=[], observed_follow_up_patterns=[],
+    )
+
+    def representative_question_details(_profile, limit=None):
+        return [{"question_id": "q1", "experience_id": "e1", "question_text": "MySQL 索引覆盖是什么？",
+                 "technology": "mysql", "technical_depth": "3"}]
+
+    company = SimpleNamespace(
+        get_profile=lambda *args, **kwargs: profile,
+        representative_question_details=representative_question_details,
+    )
+    service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper(), company)
+    session = asyncio.run(service.start("owner", resume(), MockInterviewConfig(
+        company="腾讯", role="Java 后端", question_budget=4, knowledge_ratio=0.9)))
+    assert session.context.reference_questions[0]["question_id"] == "q1"
+    assert any(topic.technology == "mysql" for topic in session.context.profile_topics)
+    assert not any("MySQL 索引覆盖是什么" in str(turn.question.question_text)
+                   for turn in session.turn_records)
+
+
 def test_full_20_question_interview_hits_6_14_ratio_and_no_repeats():
     service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper())
     answer = ("我负责支付模块的幂等和对账，使用唯一键和状态机保证重复请求只处理一次；"
