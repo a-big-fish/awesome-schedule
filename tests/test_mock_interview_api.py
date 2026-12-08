@@ -111,3 +111,4 @@ def test_http_mock_interview_start_answer_review(monkeypatch):
     sessions = history.json()["sessions"]
     assert any(item["session_id"] == session_id for item in sessions)
     assert all("reference_answer" not in item for item in sessions)
+    assert all(item["company"] == "字节跳动" for item in sessions)

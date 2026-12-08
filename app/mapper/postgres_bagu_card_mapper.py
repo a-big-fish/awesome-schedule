@@ -1,6 +1,7 @@
 """PostgreSQL storage for standard 八股 cards and evidence."""
 
 import json
+import time
 from datetime import datetime
 from typing import Any, Callable
 
@@ -19,6 +20,8 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
                  connection_factory: Callable[[], psycopg.Connection] | None = None) -> None:
         self.settings = settings
         self._connection_factory = connection_factory or self._default_connection
+        self._facets_cache = None
+        self._facets_at = 0.0
         if self.settings:
             ensure_postgres_database(self.settings)
         self.ensure_schema()
@@ -87,6 +90,7 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
         return json.dumps(card.model_dump(mode="json"), ensure_ascii=False, separators=(",", ":"))
 
     def upsert(self, card: BaguCard) -> BaguCard:
+        self._facets_cache = None
         existing = self.get_by_hash(card.content_hash)
         if existing and existing.manual_edited and not card.manual_edited:
             return existing
@@ -241,6 +245,8 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
         return [BaguCard.model_validate(row["payload"]) for row in rows], total
 
     def facets(self):
+        if self._facets_cache is not None and time.monotonic() - self._facets_at < 60:
+            return dict(self._facets_cache)
         with self._connect() as connection:
             row = connection.execute(
                 "SELECT "
@@ -250,7 +256,11 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
                 "count(*) FILTER (WHERE verification_status='VERIFIED') AS verified "
                 "FROM bagu_cards"
             ).fetchone()
-        return {"technologies": sorted(row["technologies"] or []),
-                "topics": sorted(row["topics"] or []),
-                "card_count": int(row["total"]),
-                "verified_count": int(row["verified"])}
+        self._facets_cache = {
+            "technologies": sorted(row["technologies"] or []),
+            "topics": sorted(row["topics"] or []),
+            "card_count": int(row["total"]),
+            "verified_count": int(row["verified"]),
+        }
+        self._facets_at = time.monotonic()
+        return dict(self._facets_cache)
