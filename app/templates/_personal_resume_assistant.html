@@ -8,10 +8,8 @@
   </header>
   <div class="resume-assistant-toolbar">
     <div class="resume-assistant-modes" role="group" aria-label="简历助手模式">
-      <button class="btn secondary small" type="button" data-assistant-mode="practice" aria-pressed="true" aria-controls="resume-practice">练一练</button>
-      <button class="btn secondary small" type="button" data-assistant-mode="mock" aria-pressed="false" aria-controls="resume-mock">模拟面试</button>
-      <button class="btn secondary small" type="button" data-assistant-mode="optimize" aria-pressed="false" aria-controls="resume-optimize">简历优化</button>
-      <button class="btn secondary small" type="button" data-assistant-mode="audit" aria-pressed="false" aria-controls="resume-audit">审阅</button>
+      <button class="btn secondary small" type="button" data-assistant-mode="mock" aria-pressed="true" aria-controls="resume-mock">模拟面试</button>
+      <button class="btn secondary small" type="button" data-assistant-mode="audit" aria-pressed="false" aria-controls="resume-audit">简历分析</button>
     </div>
     <div class="resume-model-picker" data-resume-model-picker hidden>
       <div class="resume-model-buttons" data-resume-model-buttons role="group" aria-label="分析模型（最多选择两个）"></div>
@@ -22,7 +20,7 @@
     </div>
   </div>
   <p class="resume-assistant-notice" data-assistant-notice role="status"></p>
-  <div id="resume-practice" class="resume-assistant-pane" data-assistant-pane="practice">
+  <div id="resume-practice" class="resume-assistant-pane" data-assistant-pane="practice" hidden>
     <form class="resume-assistant-form" data-practice-setup>
       <div class="resume-assistant-fields">
         <label>求职方向（可选） <input class="input" name="position" maxlength="200" placeholder="例如 Java 后端"></label>
@@ -46,7 +44,7 @@
       </form>
     </div>
   </div>
-  <div id="resume-mock" class="resume-assistant-pane" data-assistant-pane="mock" hidden>
+  <div id="resume-mock" class="resume-assistant-pane" data-assistant-pane="mock">
     <form class="resume-assistant-form" data-mock-setup>
       <div class="resume-assistant-fields">
         <label>目标公司 <input class="input" name="company" maxlength="200" placeholder="例如 字节跳动"></label>
@@ -110,25 +108,25 @@
     </template>
   </div>
   <div id="resume-audit" class="resume-assistant-pane" data-assistant-pane="audit" hidden>
-    <p class="muted-text">只出审阅意见，不改写简历。除简历外其余项都可留空。</p>
+    <p class="muted-text">只出分析意见，不改写简历。除简历外其余项都可留空。</p>
     <form class="resume-assistant-form" data-audit-form>
       <label>JD（可选）<textarea class="textarea" name="jd" rows="3" maxlength="4000" placeholder="粘贴目标岗位的 JD"></textarea></label>
       <div class="resume-assistant-fields">
         <label>公司（可选）<input class="input" name="company" maxlength="200" placeholder="用于匹配同公司的面经"></label>
         <label>岗位类型（可选）<input class="input" name="role" maxlength="200" placeholder="例如 Java 后端"></label>
       </div>
-      <label>审阅要求（可选，自由填写）<textarea class="textarea" name="requirements" rows="2" maxlength="1000" placeholder="例如：按简约风格审，重点看项目结果；我是转行，帮我看相关性"></textarea></label>
+      <label>分析要求（可选，自由填写）<textarea class="textarea" name="requirements" rows="2" maxlength="1000" placeholder="例如：按简约风格审，重点看项目结果；我是转行，帮我看相关性"></textarea></label>
       <div class="resume-assistant-toggles">
         <label><input type="checkbox" name="use_skill"> 启用简历 Skill（更严格，耗时更长）</label>
         <label><input type="checkbox" name="use_experiences" checked> 参考面经（同公司同岗位）</label>
       </div>
       <p class="muted-text">启用后会做多轮分析，耗时明显更长；不启用则使用快速模式。</p>
-      <div><button class="btn" type="submit">开始审阅</button></div>
+      <div><button class="btn" type="submit">开始分析</button></div>
     </form>
     <div class="resume-audit-status-row">
       <p class="resume-assistant-notice" data-audit-status role="status"></p>
       <button class="resume-audit-info" type="button" data-audit-info hidden
-              aria-label="查看本次审阅使用的 Skill 和参考面经" aria-describedby="audit-sources-tooltip">
+              aria-label="查看本次分析使用的 Skill 和参考面经" aria-describedby="audit-sources-tooltip">
         <span aria-hidden="true">💡</span>
         <span class="resume-audit-tooltip" id="audit-sources-tooltip" data-audit-info-tooltip role="tooltip"></span>
       </button>
@@ -139,7 +137,7 @@
       <p class="muted-text" data-audit-empty hidden>这次没有找到可定位到原文的修改建议。</p>
     </section>
     <details class="resume-audit-history" data-audit-history hidden>
-      <summary>审阅历史</summary>
+      <summary>分析历史</summary>
       <ul class="resume-audit-history-list" data-audit-history-list></ul>
       <p class="muted-text" data-audit-history-status role="status"></p>
     </details>

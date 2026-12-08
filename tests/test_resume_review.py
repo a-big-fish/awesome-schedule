@@ -202,8 +202,8 @@ def test_review_pane_is_rendered_on_the_assistant_page(tmp_path):
     with TestClient(app, base_url="https://testserver") as client:
         _login(client, user.email, "review-password")
         page = client.get("/my-schedule/interviews").text
-        for marker in ('data-assistant-mode="audit"', "data-audit-form", "开始审阅",
-                       "只出审阅意见", "启用简历 Skill", "参考面经",
+        for marker in ('data-assistant-mode="audit"', ">简历分析<", "data-audit-form", "开始分析",
+                       "只出分析意见", "启用简历 Skill", "参考面经",
                        "data-audit-info", "data-audit-info-tooltip"):
             assert marker in page
 

@@ -287,7 +287,7 @@
     const reviewHistoryStatus = find('[data-review-history-status]');
     let historyLoaded = false;
     const notices = {practice: '', mock: '', optimize: '', audit: ''};
-    let mode = 'practice', version = resume.dataset.resumeVersion || '', request = null;
+    let mode = 'mock', version = resume.dataset.resumeVersion || '', request = null;
     let options = {}, history = [], ended = false;
     let error = {practice: false, mock: false, optimize: false, audit: false};
     const modelPicker = initModels(find, controls);
@@ -379,7 +379,7 @@
       if (!auditSummary || !auditList) return;
       const summary = report.summary || {};
       auditSummary.replaceChildren();
-      const verdict = element('h3', summary.verdict || '审阅完成');
+      const verdict = element('h3', summary.verdict || '分析完成');
       auditSummary.append(verdict);
       const highlights = auditListBlock('亮点', summary.highlights);
       const risks = auditListBlock('风险', summary.risks);
@@ -435,7 +435,7 @@
           cache: 'no-store', credentials: 'same-origin', headers: {Accept: 'application/json', ...csrfHeader()},
         });
         const data = await response.json().catch(() => null);
-        if (!response.ok || !data) throw Error('无法加载审阅历史。');
+        if (!response.ok || !data) throw Error('无法加载分析历史。');
         const items = (data.reviews || []).filter(record => record.kind === 'review').slice(0, 10).map(record => {
           const item = document.createElement('li');
           const button = element('button',
@@ -462,7 +462,7 @@
         });
         auditHistoryList.replaceChildren(...items);
         auditHistory.hidden = !items.length;
-        auditHistoryStatus.textContent = items.length ? '' : '完成一次审阅后，记录会保存在这份简历旁边。';
+        auditHistoryStatus.textContent = items.length ? '' : '完成一次分析后，记录会保存在这份简历旁边。';
       } catch (error) {
         auditHistoryStatus.textContent = error.message;
       }
@@ -488,7 +488,7 @@
       const button = form.querySelector('[type=submit]');
       if (button) button.disabled = true;
       if (auditInfo) auditInfo.hidden = true;
-      auditMessage('正在组装审阅材料…');
+      auditMessage('正在组装分析材料…');
       try {
         const response = await fetch('/my-schedule/resume/review', {
           method: 'POST', cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
@@ -497,18 +497,18 @@
         });
         await readEvents(response, event_ => {
           if (event_.type === 'stage') {
-            const labels = {assembling: '正在组装审阅材料…', reviewing: '正在审阅简历…', refining: '正在复核建议…'};
+            const labels = {assembling: '正在组装分析材料…', reviewing: '正在分析简历…', refining: '正在复核建议…'};
             auditMessage(labels[event_.phase] || '正在处理…');
           }
           if (event_.type === 'report') {
             auditRender(event_.report);
-            auditMessage('审阅完成。');
+            auditMessage('分析完成。');
           }
           if (event_.type === 'sources') {
             auditSources({skills: event_.skills, experiences: event_.experiences});
           }
           if (event_.type === 'saved') {
-            auditMessage('审阅完成，已保存到历史。');
+            auditMessage('分析完成，已保存到历史。');
             auditHistoryLoaded = false;
             loadAuditHistory();
           }
@@ -1058,10 +1058,10 @@
     const observer = new MutationObserver(syncVersion);
     observer.observe(resume, {attributeFilter: ['data-resume-version']});
     if (!version) {
-      showStatus('请先上传或同步 PDF 简历。', false, 'practice');
       showStatus('请先上传或同步 PDF 简历。', false, 'mock');
-      showStatus('请先上传或同步 PDF 简历。', false, 'optimize');
+      showStatus('请先上传或同步 PDF 简历。', false, 'audit');
     }
+    switchMode(mode);
     controls();
     void restoreMock();
     dispose = () => {
