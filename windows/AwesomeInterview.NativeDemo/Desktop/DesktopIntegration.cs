@@ -29,12 +29,13 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
     readonly DispatcherTimer automaticSyncTimer = new(DispatcherPriority.Background) { Interval = AutomaticSyncInterval };
     DateTime portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date;
     bool exiting;
-    string PreferencesPath => preferencesPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AwesomeInterviewNativeDemo", "desktop-settings.json");
+    string PreferencesPath => preferencesPath ?? AppPaths.DesktopSettings;
 
     internal void Initialize(Action showSettings)
     {
         try
         {
+            if (preferencesPath == null) AppPaths.EnsureSettingsMigrated();
             if (File.Exists(PreferencesPath))
             {
                 // Settings written before styles were introduced used the clear-outline defaults.

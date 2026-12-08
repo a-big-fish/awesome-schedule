@@ -25,7 +25,7 @@ public sealed class AccountCache
 {
     readonly string folder;
     static readonly byte[] entropy = Encoding.UTF8.GetBytes("AwesomeInterview.Native.1.3");
-    public AccountCache(string? directory = null) => folder = directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AwesomeInterviewNative", "accounts");
+    public AccountCache(string? directory = null) => folder = directory ?? AppPaths.Accounts;
     string PathFor(string server, string owner) => Path.Combine(folder, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(server + "\n" + owner))) + ".bin");
     string OutboxPathFor(string server, string owner) => PathFor(server, owner) + ".outbox.bin";
     string ConnectionPath => Path.Combine(folder, "connection.bin");

@@ -18,7 +18,7 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
         layout.ColumnDefinitions.Add(new());
 
         var categories = new StackPanel { Margin = new(0, 0, 24, 0) };
-        foreach (string label in new[] { "账号", "日程偏好", "桌面行为", "关于与版本" })
+        foreach (string label in new[] { "账号", "日程偏好", "桌面行为", "存储行为", "关于与版本" })
         {
             var entry = Button(label, () =>
             {
@@ -45,6 +45,9 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
                 break;
             case "桌面行为":
                 desktop.AddSettings(body);
+                break;
+            case "存储行为":
+                ShowStorageSettings(body);
                 break;
             default:
                 ShowWindowsUpdates(body);

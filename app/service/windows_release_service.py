@@ -93,8 +93,8 @@ class WindowsRelease(BaseModel):
     notes: list[str] = Field(default_factory=list, max_length=12)
     signing: WindowsSigning | None = None
     github_file: WindowsGithubDownload | None = None
-    github_zip: WindowsGithubDownload | None = None
     directory_installer: WindowsDirectoryInstaller | None = None
+    github_zip: WindowsGithubDownload | None = None
 
     @property
     def github_mirror(self) -> WindowsGithubDownload | None:

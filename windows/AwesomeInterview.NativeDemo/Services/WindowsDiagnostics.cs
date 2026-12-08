@@ -14,8 +14,7 @@ internal static class WindowsDiagnostics
 {
     static WindowsDiagnosticLog? log;
 
-    internal static string DirectoryPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AwesomeInterviewNative", "logs");
+    internal static string DirectoryPath => AppPaths.Logs;
 
     internal static void Start() => Interlocked.Exchange(ref log, new WindowsDiagnosticLog(DirectoryPath))?.Dispose();
 
