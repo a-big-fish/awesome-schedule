@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.IO;
 using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
@@ -128,7 +131,13 @@ internal sealed partial class SchedulePages
         priorityBox.Children.Add(priorityLabel);
         priorityBox.Children.Add(priority);
         supplementary.Children.Add(Surface(priorityBox, new Thickness(14, 10, 14, 10)));
-        supplementary.Children.Add(Surface(Labeled("备注", note), new(14)));
+        var noteBox = new StackPanel();
+        noteBox.Children.Add(note);
+        var noteTools = new WrapPanel { Margin = new(0, 6, 0, 0) };
+        noteTools.Children.Add(Button("插入图片…", PickNoteImage));
+        noteTools.Children.Add(Text("或 Ctrl+V 粘贴截图", 12, "#8492A6", new(8, 6, 0, 0)));
+        noteBox.Children.Add(noteTools);
+        supplementary.Children.Add(Surface(Labeled("备注", noteBox), new(14)));
         supplementary.Children.Add(Surface(Labeled("参考资料（最多 20 条）", links), new(14)));
         foreach(var pair in new[]{(title,"事件标题"),(start,"开始时间"),(end,"结束时间"),(location,"地点"),(map,"地图链接"),(position,"应聘岗位"),(note,"备注"),(invitation,"会议邀请原文"),(meetingUrl,"入会链接"),(room,"会议号")}){AutomationProperties.SetName(pair.Item1,pair.Item2);pair.Item1.TextChanged+=(_,_)=>MarkDirty();}
         skip.Click+=(_,_)=>MarkDirty();workOnly.Click+=(_,_)=>MarkDirty();SyncWeekend();
@@ -138,6 +147,67 @@ internal sealed partial class SchedulePages
         schedulePanel.VerticalAlignment = VerticalAlignment.Top;
         supplementary.VerticalAlignment = VerticalAlignment.Top;
         fields.Children.Add(new ScheduleEditorColumns(schedulePanel, supplementary, 704, 3, 2, 16));
+
+        void PickNoteImage()
+        {
+            var picker = new OpenFileDialog
+            {
+                Title = "插入备注图片", Filter = "图片|*.png;*.jpg;*.jpeg;*.gif;*.webp", Multiselect = false
+            };
+            if (picker.ShowDialog() != true) return;
+            try { UploadNoteImage(File.ReadAllBytes(picker.FileName)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Status.Text = "无法读取图片：" + error.Message;
+            }
+        }
+
+        void UploadNoteImage(byte[] bytes)
+        {
+            if (bytes.Length > 8 * 1024 * 1024) { Status.Text = "单张备注图片不能超过 8 MB。"; return; }
+            Run(async () =>
+            {
+                try
+                {
+                    Status.Text = "正在上传备注图片…";
+                    var api = Repository.Api ?? throw new ApiFailure(401, "请先登录后插入图片。");
+                    string url = await api.UploadNoteImageAsync(bytes);
+                    int caret = note.CaretIndex;
+                    string prefix = caret > 0 && note.Text[caret - 1] != '\n' ? "\n" : "";
+                    string marker = $"{prefix}![备注图片]({url})\n";
+                    note.Text = note.Text.Insert(caret, marker);
+                    note.CaretIndex = caret + marker.Length;
+                    MarkDirty();
+                    note.Focus();
+                    Status.Text = "已插入备注图片。";
+                }
+                catch (Exception error) when (WorkspaceRepository.Expected(error))
+                {
+                    Status.Text = WorkspaceRepository.Explain(error);
+                }
+            });
+        }
+
+        note.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.V ||
+                System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control ||
+                !System.Windows.Clipboard.ContainsImage()) return;
+            e.Handled = true;
+            try
+            {
+                var image = System.Windows.Clipboard.GetImage() ?? throw new InvalidDataException("剪贴板图片无法读取。");
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                using var buffer = new MemoryStream();
+                encoder.Save(buffer);
+                UploadNoteImage(buffer.ToArray());
+            }
+            catch (Exception error) when (error is InvalidDataException or IOException)
+            {
+                Status.Text = error.Message;
+            }
+        };
 
         void ShowError(string message, Control? target = null)
         {

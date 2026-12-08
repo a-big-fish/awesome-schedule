@@ -262,11 +262,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             }
         }
         timelineScroll.SizeChanged+=(_,_)=>StickyTitles();timelineScroll.ScrollChanged+=(_,_)=>StickyTitles();timelineScroll.Loaded+=(_,_)=>{CenterNow();StickyTitles();};
-        TrackViewportSize(timelineScroll, () =>
-        {
-            timelineScroll.Height = Math.Max(260, Viewport.ActualHeight - 220);
-            CenterNow();
-        });
+        TrackViewportSize(timelineScroll, CenterNow);
         void EnableTimelineDrag(Canvas canvas,Button card,EventData item,DateTime day)
         {
             if(item.RepeatWeekdays.Count>0||item.Id.Contains('~')||item.CompletedAt!=null||item.CancelledAt!=null)return;
@@ -354,8 +350,32 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             card.LostMouseCapture+=(_,_)=>{if(dragging)Cancel();};
         }
 
-        Content.Children.Add(Surface(timelineScroll,new(8)));
+        var timelineSurface = Surface(timelineScroll,new(8));
+        Content.Children.Add(timelineSurface);
         Content.Children.Add(Text("长按后上下拖动改时间、左右拖动调优先级；重复任务请在详情中编辑整个系列。",12,"#8492A6",new(0,8,0,0)));
+        bool fitting = false;
+        void Fit()
+        {
+            if (fitting || Viewport.ViewportHeight <= 0) return;
+            fitting = true;
+            try
+            {
+                double used = 0;
+                foreach (UIElement child in Content.Children)
+                {
+                    if (child == timelineSurface || child is not FrameworkElement element) continue;
+                    used += element.ActualHeight + element.Margin.Top + element.Margin.Bottom;
+                }
+                double surfaceChrome = timelineSurface.Margin.Top + timelineSurface.Margin.Bottom +
+                    timelineSurface.Padding.Top + timelineSurface.Padding.Bottom + 2;
+                timelineScroll.Height = Math.Max(220, Viewport.ViewportHeight - used - surfaceChrome - 4);
+                CenterNow();
+            }
+            finally { fitting = false; }
+        }
+        TrackViewportSize(timelineSurface, Fit);
+        timelineSurface.Loaded += (_, _) => Dispatcher.InvokeAsync(Fit, System.Windows.Threading.DispatcherPriority.Loaded);
+        Dispatcher.InvokeAsync(Fit, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     async Task SetPriorityTimelineAsync(EventData item,int priority)
