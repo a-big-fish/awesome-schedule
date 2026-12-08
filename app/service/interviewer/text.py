@@ -114,6 +114,11 @@ def extract_technologies(text: str | None) -> set[str]:
     return found
 
 
+def canonical_technology(value: str | None) -> str:
+    normalized = str(value or "").casefold()
+    return "golang" if normalized in {"go", "golang"} else normalized
+
+
 def extract_version(text: str | None) -> str | None:
     return detect_version(str(text or ""))
 

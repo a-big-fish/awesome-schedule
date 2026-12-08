@@ -182,7 +182,12 @@ class HeuristicAnswerAnalyzer:
                     source_turn_id=session.current_turn + 1,
                 ))
         missing = [] if completeness >= 0.6 else ["回答较短，缺少背景、做法或结果"]
-        followups = [] if completeness >= 0.8 else ["回答可以继续追问具体做法、指标或边界"]
+        followups = []
+        if completeness < 0.8:
+            if claims:
+                followups = [f"围绕“{claims[0].text[:60]}”追问具体做法、边界和验证方式"]
+            else:
+                followups = ["回答可以继续追问具体做法、指标或边界"]
         return AnswerAnalysis(
             turn_id=session.current_turn + 1,
             response_relevance=min(1.0, 0.3 + overlap),
@@ -201,12 +206,27 @@ class TemplateInterviewer:
 
     async def ask(self, session: InterviewSession, decision: InterviewDecision) -> QuestionDraft:
         topic = decision.target_topic or "简历中的经历"
+        last = session.turn_records[-1].answer_analysis if session.turn_records else None
+        quote = ""
+        if last and last.candidate_claims:
+            quote = last.candidate_claims[0].quote.strip()
+        elif session.turn_records:
+            quote = session.turn_records[-1].candidate_answer.strip()[:80]
+        opportunity = ""
+        if last and last.follow_up_opportunities:
+            opportunity = last.follow_up_opportunities[0]
+        elif last and last.missing_points:
+            opportunity = last.missing_points[0]
+
         if decision.action == "CLARIFY":
-            text = f"我想确认一下：你刚才提到的“{topic}”具体是指哪一部分？能简单展开吗？"
+            text = f"我想确认一下：你刚才提到的“{quote or topic}”具体是指哪一部分？能简单展开吗？"
         elif decision.action == "CHALLENGE":
-            text = f"你刚才说到了“{topic}”，我注意到这里可能缺少依据，能说明一下具体数据和你的个人贡献吗？"
+            text = f"你刚才说到了“{quote or topic}”，这里可能缺少依据，能说明具体数据和你的个人贡献吗？"
         elif decision.action == "GIVE_HINT":
             text = f"可以从原理、实现和边界三个层面想一想“{topic}”。先说说你已经确定的部分。"
+        elif decision.action in {"FOLLOW_UP", "PROBE"} and quote:
+            focus = opportunity or "这个结论怎么验证、边界在哪里"
+            text = f"你刚才提到“{quote[:70]}”。请围绕它具体说明：{focus}？不要泛泛重复背景。"
         elif decision.action in {"FOLLOW_UP", "PROBE"}:
             text = (f"接着刚才的“{topic}”，如果要做深一层，你会怎么处理其中的异常或性能边界？"
                     if decision.category != "project"
@@ -272,7 +292,7 @@ class InterviewPolicyEngine:
                 action=action, category=current.category, target_topic=current.target_topic,
                 target_depth=min(5, current.target_depth + 1),
                 assessment_intent=current.assessment_intent, source_refs=["analyzer:follow_up"],
-                reason="回答仍有可深挖的具体点",
+                reason="回答仍有可深挖的具体点：" + "；".join(analysis.follow_up_opportunities[:2]),
             )
         if analysis.technical_verdict in {"incorrect", "partial"} \
                 and session.persona_config.hint_policy != "none" and budget.hint_count < 1:

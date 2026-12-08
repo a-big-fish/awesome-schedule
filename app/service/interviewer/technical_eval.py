@@ -17,8 +17,8 @@ from app.service.ai_providers.base import AIInterviewProvider
 from app.service.interviewer.evidence import EvidenceResolver
 from app.service.interviewer.llm import LLMUnavailable, collect_json
 from app.service.interviewer.text import (
-    contains_text, coverage, extract_technologies, extract_version,
-    normalize, overlap, sanitize_untrusted,
+    canonical_technology, contains_text, coverage, extract_technologies,
+    extract_version, normalize, overlap, sanitize_untrusted,
 )
 
 
@@ -125,13 +125,14 @@ class TechnicalEvaluator:
         candidates = [card for card in bundle.question_cards
                       if card.verification_status == "VERIFIED"]
         if question.target_topic:
-            topic = question.target_topic.casefold()
+            topic = canonical_technology(question.target_topic)
             candidates = [card for card in candidates
-                          if card.topic.casefold() == topic
-                          or card.technology.casefold() == topic]
+                          if canonical_technology(card.topic) == topic
+                          or canonical_technology(card.technology) == topic]
         elif technologies:
+            canonical = {canonical_technology(item) for item in technologies}
             candidates = [card for card in candidates
-                          if card.technology.casefold() in technologies]
+                          if canonical_technology(card.technology) in canonical]
         return candidates[0] if candidates else None
 
     def _find_evidence(self, question: QuestionDraft,
@@ -142,7 +143,8 @@ class TechnicalEvaluator:
             if item.verification_status != "VERIFIED":
                 continue
             if item.topic == question.target_topic or \
-                    item.technology.casefold() in technologies:
+                    canonical_technology(item.technology) in {
+                        canonical_technology(value) for value in technologies}:
                 return item
         return None
 

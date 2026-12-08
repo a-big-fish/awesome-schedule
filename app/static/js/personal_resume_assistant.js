@@ -277,7 +277,7 @@
     const mockReport = find('[data-mock-report]');
     const mockReset = find('[data-mock-reset]');
     const mockEnd = find('[data-mock-end]');
-    let mockRequest = null, mockSessionId = '', mockDone = false;
+    let mockRequest = null, mockSessionId = '', mockDone = false, mockPendingTurn = null;
     const mockStorageKey = () => 'mockInterviewSession:' + version;
     const optimizeForm = find('[data-optimize-form]');
     const results = find('[data-optimize-results]');
@@ -644,12 +644,43 @@
       const body = element('p', text);
       turn.append(element('strong', label), body);
       mockTurns.append(turn);
-      mockTurns.scrollTop = mockTurns.scrollHeight;
+      scrollMockToBottom();
       return {turn, body};
+    }
+
+    function scrollMockToBottom() {
+      if (!mockTurns) return;
+      mockTurns.scrollTop = mockTurns.scrollHeight;
+    }
+
+    function clearMockPending() {
+      if (!mockPendingTurn) return;
+      mockPendingTurn.turn.remove();
+      mockPendingTurn = null;
+    }
+
+    function addMockPending(text) {
+      clearMockPending();
+      mockPendingTurn = addMockTurn('assistant', '面试官', text);
+      mockPendingTurn.turn.classList.add('is-pending');
+      scrollMockToBottom();
+    }
+
+    function failMockPending(message) {
+      if (!mockPendingTurn) {
+        addMockPending(message);
+        mockPendingTurn.turn.classList.add('is-error');
+        mockPendingTurn = null;
+        return;
+      }
+      mockPendingTurn.body.textContent = message;
+      mockPendingTurn.turn.classList.add('is-error');
+      mockPendingTurn = null;
     }
 
     function showMockQuestion(event) {
       if (!event || !event.question) return;
+      clearMockPending();
       if (event.session_id) {
         mockSessionId = event.session_id;
         localStorage.setItem(mockStorageKey(), mockSessionId);
@@ -659,7 +690,8 @@
       mockAnswerForm.hidden = false;
       addMockTurn('assistant', '面试官', event.question);
       if (event.progress) mockProgress.textContent = mockProgressText(event.progress);
-      mockAnswerInput.focus();
+      mockAnswerInput.focus({preventScroll: true});
+      scrollMockToBottom();
     }
 
     function renderMockReport(report) {
@@ -708,18 +740,22 @@
       if (event.type === 'question') showMockQuestion(event);
       if (event.type === 'progress') {
         if (event.progress) mockProgress.textContent = mockProgressText(event.progress);
-        if (event.message) mockMessage(event.message);
+        if (event.message && event.stage !== 'analyzing') mockMessage(event.message);
       }
       if (event.type === 'end') {
+        clearMockPending();
         mockDone = true;
         mockAnswerForm.hidden = true;
         mockProgress.textContent = mockProgressText(event);
         mockMessage('面试已结束，可以生成报告。');
+        scrollMockToBottom();
       }
       if (event.type === 'report') {
+        clearMockPending();
         mockDone = true;
         mockAnswerForm.hidden = true;
         renderMockReport(event.report);
+        scrollMockToBottom();
       }
     }
 
@@ -731,8 +767,15 @@
       const controller = new AbortController();
       mockRequest = controller;
       const timeout = setTimeout(() => controller.abort(), 120000);
-      mockMessage(action === 'start' ? '正在准备模拟面试…'
-        : action === 'review' ? '正在生成面试报告…' : '正在分析回答…');
+      if (action === 'answer') {
+        mockMessage('');
+        addMockPending('正在分析回答…');
+      } else if (action === 'review') {
+        addMockPending('正在生成面试报告…');
+        mockMessage('');
+      } else {
+        mockMessage('正在准备模拟面试…');
+      }
       try {
         const payload = {version, mode: 'mock_interview', action, ...config};
         if (action === 'answer') {
@@ -746,10 +789,11 @@
           body: JSON.stringify(payload),
         });
         await readEvents(response, mockEvent);
+        clearMockPending();
         mockMessage('');
       } catch (error) {
-        if (error.name !== 'AbortError') mockMessage(error.message, true);
-        else mockMessage('等待超时，请重试。', true);
+        if (error.name !== 'AbortError') failMockPending(error.message);
+        else failMockPending('等待超时，请重试。');
       } finally {
         clearTimeout(timeout);
         if (mockRequest === controller) mockRequest = null;
@@ -787,6 +831,7 @@
       localStorage.removeItem(mockStorageKey());
       mockSessionId = '';
       mockDone = false;
+      mockPendingTurn = null;
       mockTurns.replaceChildren();
       mockReport.replaceChildren();
       mockReport.hidden = true;

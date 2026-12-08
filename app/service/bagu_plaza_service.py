@@ -21,7 +21,7 @@ class BaguPlazaService:
     def list_cards(self, *, q: str = "", technology: str = "", topic: str = "",
                    status: str = "", depth: int | None = None, marked_only: bool = False,
                    page: int = 1, page_size: int = 24) -> tuple[list[dict], int, int]:
-        all_cards = self.cards.all_cards(limit=1000)
+        all_cards = self.cards.all_cards(limit=5000)
         annotation_map = {item.card_id: item for item in self.annotations.list_for_owner(self.owner_id)}
         query = q.strip().casefold()
         items: list[tuple[BaguCard, BaguAnnotation | None]] = []
@@ -65,7 +65,7 @@ class BaguPlazaService:
         return self.annotations.save(annotation)
 
     def filters(self) -> dict:
-        cards = self.cards.all_cards(limit=1000)
+        cards = self.cards.all_cards(limit=5000)
         technologies = sorted({card.technology for card in cards})
         topics = sorted({card.topic for card in cards})
         annotations = self.annotations.list_for_owner(self.owner_id)

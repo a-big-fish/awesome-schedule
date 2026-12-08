@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import uuid
 from zoneinfo import ZoneInfo
 
 from app.mapper.base_bagu_card_mapper import BaseBaguCardMapper
@@ -29,7 +30,13 @@ class BaguCardService:
                         if source not in existing.source_refs:
                             existing.source_refs.append(source)
                     if not existing.manual_edited:
-                        if len(card.reference_answer) >= len(existing.reference_answer):
+                        # A verbose secondary-source answer may be longer than a
+                        # verified card; never replace verified content with DRAFT.
+                        replace_answer = (
+                            existing.verification_status != "VERIFIED"
+                            or card.verification_status == "VERIFIED"
+                        ) and len(card.reference_answer) >= len(existing.reference_answer)
+                        if replace_answer:
                             existing.reference_answer = card.reference_answer
                             existing.answer_points = card.answer_points
                         existing.category = card.category
@@ -74,7 +81,7 @@ class BaguCardService:
         card.updated_at = datetime.now(ZoneInfo("Asia/Shanghai"))
         saved = self.mapper.upsert(card)
         self.mapper.add_review(BaguReviewRecord(
-            review_id=f"{card_id}-{datetime.now().timestamp():.0f}",
+            review_id=f"{card_id}-{uuid.uuid4().hex}",
             card_id=card_id, from_status=previous, to_status=status,
             reason=reason, actor=actor,
         ))

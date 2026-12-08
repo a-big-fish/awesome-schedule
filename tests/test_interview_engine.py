@@ -228,3 +228,48 @@ def test_provider_analyzer_parses_json_and_forces_unverifiable():
     assert analysis.completeness == 0.7
     assert analysis.technical_verdict == "unverifiable"
     assert analysis.candidate_claims[0].quote == "QPS 从 800 提升到 2400"
+
+
+def test_provider_interviewer_prompt_uses_last_answer_specifics():
+    from app.model.interview_engine import (
+        AnswerAnalysis, CandidateClaim, InterviewDecision, InterviewSession,
+        InterviewSetup, QuestionDraft, TurnRecord,
+    )
+    from app.service.interview_engine_provider import ProviderInterviewer
+
+    class CaptureProvider:
+        name = "fake"
+
+        def __init__(self):
+            self.messages = None
+
+        async def stream(self, messages, model_config=None):
+            self.messages = messages
+            yield "你提到 QPS 从 800 提升到 2400，这个数字的测量口径是什么？"
+
+    question = QuestionDraft(question_text="你在订单系统中做了什么？", category="project",
+                             assessment_intent="project_authenticity", target_topic="订单系统")
+    decision = InterviewDecision(action="PROBE", category="project", target_topic="订单系统",
+                                 target_depth=3, assessment_intent="result_validation")
+    analysis = AnswerAnalysis(
+        turn_id=1, completeness=0.5,
+        candidate_claims=[CandidateClaim(claim_id="c1", text="QPS 提升",
+                                         quote="QPS 从 800 提升到 2400", source_turn_id=1)],
+        missing_points=["测量口径"],
+        follow_up_opportunities=["追问 QPS 的测量口径和压测方法"],
+    )
+    session = InterviewSession(
+        session_id="s", owner_id="o", phase="INTERVIEWING",
+        setup=InterviewSetup(company="字节跳动", role="Java 后端"),
+        turn_records=[TurnRecord(turn_id=1, question=question,
+                                 candidate_answer="我负责订单系统，QPS 从 800 提升到 2400",
+                                 answer_analysis=analysis, interview_decision=decision)],
+    )
+    provider = CaptureProvider()
+    draft = asyncio.run(ProviderInterviewer(provider).ask(session, decision))
+    system = provider.messages[0].content
+    user = provider.messages[1].content
+    assert "QPS 从 800 提升到 2400" in user
+    assert "测量口径" in user
+    assert "不得引入" in system
+    assert "QPS" in draft.question_text

@@ -27,7 +27,39 @@ TECHNOLOGY_ALIASES: dict[str, str] = {
     "mybatis": "mybatis", "kafka": "message_queue", "rabbitmq": "message_queue",
     "rocketmq": "message_queue", "mq": "message_queue", "tcp": "network",
     "udp": "network", "http": "network", "https": "network", "dns": "network",
-    "linux": "os", "操作系统": "os", "agent": "agent", "rag": "rag", "llm": "llm",
+    "linux": "linux", "操作系统": "os", "agent": "agent", "rag": "rag", "llm": "llm",
+    "c++": "cpp", "cpp": "cpp", "golang": "golang", "go语言": "golang",
+    "go": "golang",
+    "git": "git", "分布式": "distributed", "系统设计": "system_design",
+    "数据结构": "algorithm", "软件测试": "testing", "测试开发": "testing",
+}
+
+_SECTION_ALIASES: dict[str, tuple[str, str]] = {
+    "mysql": ("database", "mysql"),
+    "redis": ("database", "redis"),
+    "java基础": ("java", "java"),
+    "java集合": ("java", "java"),
+    "java并发编程": ("java", "java_concurrency"),
+    "java虚拟机": ("java", "jvm"),
+    "spring": ("java", "spring"),
+    "mybatis": ("java", "mybatis"),
+    "c++": ("language", "cpp"),
+    "golang": ("language", "golang"),
+    "go": ("language", "golang"),
+    "消息队列": ("middleware", "message_queue"),
+    "计算机网络": ("network", "network"),
+    "操作系统": ("os", "os"),
+    "数据结构与算法": ("algorithm", "algorithm"),
+    "linux命令": ("tools", "linux"),
+    "linux": ("tools", "linux"),
+    "git": ("tools", "git"),
+    "分布式": ("architecture", "distributed"),
+    "系统设计": ("architecture", "system_design"),
+    "业务测试": ("testing", "testing"),
+    "python自动化测试": ("testing", "testing"),
+    "java自动化测试": ("testing", "testing"),
+    "性能测试": ("testing", "testing"),
+    "测试开发": ("testing", "testing"),
 }
 
 TECH_KEYWORDS: list[tuple[re.Pattern[str], str]] = [
@@ -132,7 +164,15 @@ VERSION_RE = re.compile(
 
 
 def section_tags(section: str | None) -> tuple[str, str]:
-    return SECTION_TAGS.get((section or "").strip(), ("general", "general"))
+    raw = (section or "").strip()
+    if raw in SECTION_TAGS:
+        return SECTION_TAGS[raw]
+    normalized = re.sub(r"[\s\u3000·•:：,，。.！!？?/\\|（）()\[\]【】\"'“”‘’\-_]+",
+                        "", raw.casefold())
+    for suffix in ("面试题", "试题", "篇", "命令"):
+        if normalized.endswith(suffix):
+            normalized = normalized[:-len(suffix)]
+    return _SECTION_ALIASES.get(normalized, ("general", "general"))
 
 
 def detect_technology(question: str, section: str | None) -> tuple[str, str]:
@@ -151,9 +191,13 @@ def detect_technology(question: str, section: str | None) -> tuple[str, str]:
     domain = {
         "mysql": "database", "redis": "database",
         "jvm": "java", "java_concurrency": "java", "java": "java",
-        "spring": "java", "mybatis": "java",
+        "spring": "java", "mybatis": "java", "cpp": "language", "golang": "language",
+        "go": "language",
         "message_queue": "middleware", "network": "network",
         "os": "os", "agent": "ai", "rag": "ai", "llm": "ai",
+        "linux": "tools", "git": "tools", "distributed": "architecture",
+        "system_design": "architecture", "algorithm": "algorithm",
+        "testing": "testing",
     }.get(technology, domain)
     return domain, technology
 

@@ -33,12 +33,18 @@ class ProviderAnswerAnalyzer:
             "CHALLENGE/GIVE_HINT/SWITCH_TOPIC/END_INTERVIEW), suggested_topic, "
             "suggested_depth(1-5), technical_verdict, evidence_refs。"
             "没有可靠标准依据时 technical_verdict 必须是 unverifiable。"
+            "follow_up_opportunities 必须具体到候选人回答里的一个对象、数字、动作或假设，"
+            "不能只写“继续深挖/补充细节”；candidate_claims.quote 必须逐字来自回答。"
         )
+        recent = []
+        for record in session.turn_records[-2:]:
+            recent.append({"question": record.question.question_text,
+                           "answer": record.candidate_answer[-500:]})
         user = (
             f"公司：{session.setup.company}\n岗位：{session.setup.role}\n"
             f"当前问题：{question.question_text}\n类别：{question.category}\n"
             f"技术方向：{question.target_topic}\n候选人回答：{answer}\n"
-            f"近期回答：{[record.candidate_answer[-200:] for record in session.turn_records[-2:]]}"
+            f"近期问答：{json.dumps(recent, ensure_ascii=False)}"
         )
         try:
             text = await _collect(self.provider, [
@@ -67,13 +73,35 @@ class ProviderInterviewer:
             "你是面试官。只输出一个核心问题，可带紧密关联的子问；必须承接候选人上一轮回答；"
             "不改变给定 action/category/target_topic；不提前给答案；不虚构候选人的项目、技术栈或数据；"
             "不自行结束面试；不使用任何联网搜索。"
+            "硬性要求：问题中必须明确引用上一轮回答里的至少一个具体对象、数字、动作或假设；"
+            "追问必须针对 missing_points/follow_up_opportunities 中的一点，不能只复述回答或改写语序；"
+            "不得引入上一轮回答、简历项目和当前目标之外的新系统、新角色、新指标或新事实；"
+            "如果上一轮回答已经充分，改问当前目标方向的下一层或新问题，不要硬编故事。"
         )
-        last_answer = session.turn_records[-1].candidate_answer if session.turn_records else "（首题）"
+        recent = []
+        for record in session.turn_records[-3:]:
+            recent.append({"q": record.question.question_text,
+                           "a": record.candidate_answer[-700:]})
+        last = session.turn_records[-1].answer_analysis if session.turn_records else None
+        analysis = {}
+        if last:
+            analysis = {
+                "missing_points": last.missing_points[:4],
+                "follow_up_opportunities": last.follow_up_opportunities[:4],
+                "candidate_claims": [claim.quote[:160] for claim in last.candidate_claims[:4]],
+                "contradictions": last.contradictions[:3],
+                "completeness": last.completeness,
+            }
+        projects = [project.name for project in session.context.projects[:5]]
+        resume_excerpt = "\n".join(session.context.resume_pages.values())[:1800]
         user = (
             f"公司/岗位：{session.setup.company}/{session.setup.role}\n"
             f"决策：{decision.action}；类别：{decision.category}；"
             f"方向：{decision.target_topic}；深度：{decision.target_depth}\n"
-            f"候选人上一轮回答：{last_answer[-1000:]}\n"
+            f"简历项目：{projects}\n"
+            f"简历片段（仅作事实边界）：{resume_excerpt}\n"
+            f"近期问答：{json.dumps(recent, ensure_ascii=False)}\n"
+            f"上一轮分析：{json.dumps(analysis, ensure_ascii=False)}\n"
             f"行为原因：{decision.reason}\n请直接给出问题。"
         )
         try:

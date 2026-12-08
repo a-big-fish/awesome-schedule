@@ -19,3 +19,6 @@ def test_resume_assistant_defaults_to_mock_mode():
     assert "switchMode(mode);" in script
     assert "resume-audit-sample" in script
     assert "[示范改进（仅作参考）]" in script
+    assert "addMockPending('正在分析回答…')" in script
+    assert "scrollMockToBottom" in script
+    assert "event.stage !== 'analyzing'" in script

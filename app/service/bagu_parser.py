@@ -53,6 +53,17 @@ def _answer_points(answer: str) -> list[BaguAnswerPoint]:
             continue
         seen.add(text)
         required = required_count < 2 and len(text) >= 20
+        if len(text) > 1800:
+            for start in range(0, len(text), 1800):
+                chunk = text[start:start + 1800]
+                points.append(BaguAnswerPoint(
+                    point_id=f"p{len(points) + 1}", text=chunk, required=required))
+                required = False
+                if len(points) >= 8:
+                    break
+            if required_count < 2 and required:
+                required_count += 1
+            continue
         if required:
             required_count += 1
         points.append(BaguAnswerPoint(point_id=f"p{len(points) + 1}", text=text,
