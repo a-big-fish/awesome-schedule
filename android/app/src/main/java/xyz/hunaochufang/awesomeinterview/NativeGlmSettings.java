@@ -38,6 +38,16 @@ final class NativeGlmSettings {
                 .edit().putBoolean("parser-cloud", value).apply();
     }
 
+    static boolean usesCloudAsr(Context context) {
+        return context.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
+                .getBoolean("asr-cloud", true);
+    }
+
+    static void setUsesCloudAsr(Context context, boolean value) {
+        context.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
+                .edit().putBoolean("asr-cloud", value).apply();
+    }
+
     /** After one direct-ASR failure, keep using the on-device model for 30 minutes. */
     static boolean personalAsrCooling(Context context, String owner) {
         if (owner == null || owner.isEmpty()) return false;

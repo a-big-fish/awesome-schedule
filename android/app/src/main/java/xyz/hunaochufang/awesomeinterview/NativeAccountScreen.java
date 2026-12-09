@@ -196,16 +196,28 @@ final class NativeAccountScreen {
 
     private void renderGlmArea(LinearLayout area, String owner) {
         area.removeAllViews();
-        addLabel(area, "日程解析 GLM");
-        android.widget.CheckBox cloud = new android.widget.CheckBox(activity);
-        cloud.setText("使用云端 GLM 解析（共享 Key 可能 10 秒以上；关闭时只走本机规则，速度更快）");
-        cloud.setTextSize(13);
-        cloud.setChecked(NativeGlmSettings.usesCloudParser(activity));
-        cloud.setOnCheckedChangeListener((button, checked) -> NativeGlmSettings.setUsesCloudParser(activity, checked));
-        area.addView(cloud);
+        addLabel(area, "语音转文字 ASR");
+        android.widget.CheckBox cloudAsr = new android.widget.CheckBox(activity);
+        cloudAsr.setText("使用云端语音识别（关闭后只用本机 Zipformer）");
+        cloudAsr.setTextSize(13);
+        cloudAsr.setChecked(NativeGlmSettings.usesCloudAsr(activity));
+        cloudAsr.setOnCheckedChangeListener((button, checked) -> NativeGlmSettings.setUsesCloudAsr(activity, checked));
+        area.addView(cloudAsr);
+        addCaption(area, "云端识别：共享 Key 经应用服务器转发；个人 Key 可让录音直连智谱。失败一次后 30 分钟改用本机。");
+
+        addLabel(area, "文字转日程");
+        android.widget.CheckBox cloudParser = new android.widget.CheckBox(activity);
+        cloudParser.setText("使用云端 GLM 解析（共享 Key 可能 10 秒以上）");
+        cloudParser.setTextSize(13);
+        cloudParser.setChecked(NativeGlmSettings.usesCloudParser(activity));
+        cloudParser.setOnCheckedChangeListener((button, checked) -> NativeGlmSettings.setUsesCloudParser(activity, checked));
+        area.addView(cloudParser);
+        addCaption(area, "关闭时走本机 JioNLP 规则，默认且更快；开启后才请求共享/个人 GLM，失败仍回退规则。");
+
         boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
+        addLabel(area, "个人 GLM Key（可选，语音和文字解析共用）");
         addCaption(area, configured ? "状态：已配置 · 优先使用个人 GLM"
-                : "状态：未配置 · 当前使用共享 GLM");
+                : "状态：未配置 · 使用服务端共享 Key");
         if (configured && NativeGlmSettings.personalAsrCooling(activity, owner)) {
             addCaption(area, "个人语音直连刚失败，30 分钟内改用本机 Zipformer；更新 Key 可立即重试。");
         }
@@ -213,8 +225,6 @@ final class NativeAccountScreen {
                 NativeButtons.Role.OUTLINED);
         settings.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, () -> renderGlmArea(area, owner)));
         area.addView(settings, new LinearLayout.LayoutParams(-1, dp(46)));
-        if (NativeGlmSettings.usesPersonalAsr(activity, owner)) addCaption(area, "语音转写 · 直连智谱");
-        addCaption(area, "可使用个人 Key 补充日程解析，并在本机开启智谱语音直连。");
     }
 
     private void addWidgetCard() {

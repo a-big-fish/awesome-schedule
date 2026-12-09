@@ -1188,11 +1188,13 @@ public final class MainActivity extends Activity {
         navigation.setVisibility(View.GONE);
         boolean signedIn = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
         String owner = signedIn ? sessionOwner : null;
-        boolean personal = NativeGlmSettings.usesPersonalAsr(this, owner);
+        boolean cloudAsr = NativeGlmSettings.usesCloudAsr(this);
+        boolean personal = cloudAsr && NativeGlmSettings.usesPersonalAsr(this, owner);
         boolean cooling = personal && NativeGlmSettings.personalAsrCooling(this, owner);
-        voiceForceLocal = cooling;
+        voiceForceLocal = !cloudAsr || cooling;
         voiceGlmOwner = personal && !cooling ? owner : null;
-        voiceCapture.begin(y, cooling ? "个人直连刚失败，先用本机 Zipformer 转写" :
+        voiceCapture.begin(y, !cloudAsr ? "云端语音已关闭，使用本机 Zipformer 转写" :
+                cooling ? "个人直连刚失败，先用本机 Zipformer 转写" :
                 voiceGlmOwner != null ? "松手后在手机上直连智谱，失败时使用本机转写" :
                 signedIn ? "松手后经应用服务器发送至百度云转写，失败时使用本机转写" : "本机转写");
         syncHandler.post(voiceLevelTick);
