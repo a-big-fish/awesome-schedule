@@ -2,7 +2,17 @@
 
 记录 Android 端每次功能、修复和验收所解决的问题、采用的方法和验证方式。按时间倒序维护，新记录追加在最上方。
 
-当前基线：`feat/interviewer-c2`，Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
+当前基线：`feat/Android`，Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
+
+## 2026-12-09 — 远端分支自查与 Android 分支整理
+
+- 关联提交：`3e093ee` 分支整理
+- 解决的问题：远端保留了旧 Android 开发分支 `codex/android-native-pages`，Android 没有固定开发分支。
+- 方法：
+  - 确认 `codex/android-native-pages` 相对当前 Android 头没有独有提交后，删除远端分支。
+  - 创建并推送 `feat/Android` 作为 Android 固定开发分支；旧的本地开发分支只保留在本地。
+  - 不动 `feat/Web`、`main` 和 Windows 分支；Windows 分支由 Windows 维护者创建。
+- 验证：`git ls-remote --heads origin` 只剩 `main`、`feat/Android`、`feat/Web`；Android 端继续只维护本日志和 Android 文档。
 
 ## 2026-12-09 — 拆分 ASR 与文字解析设置
 
@@ -109,5 +119,6 @@
 - 记录至少包含：日期、关联提交或版本、用户问题、关键方法、验证方式和截图/验收目录。
 - 只改 Android 相关文档和本日志；Web、Windows 日志由各自维护者负责。
 - 构建和验收命令见 [android/README.md](../android/README.md)；页面截图放在 `app/acceptance/YYYY-MM-DD/`。
+
 
 
