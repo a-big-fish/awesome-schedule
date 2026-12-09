@@ -1316,7 +1316,8 @@ public final class MainActivity extends Activity {
                 String csrf = currentCsrf(cookie, 8000, trace);
                 if (csrf == null) throw new IllegalStateException("登录已过期");
                 String owner = sessionOwner;
-                boolean configured = OfflineStore.hasPersonalGlmKey(this, owner);
+                boolean cloudParser = NativeGlmSettings.usesCloudParser(this);
+                boolean configured = cloudParser && OfflineStore.hasPersonalGlmKey(this, owner);
                 JSONObject personal = null;
                 if (configured && cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) {
                     long personalStarted = SystemClock.elapsedRealtime();
@@ -1337,7 +1338,7 @@ public final class MainActivity extends Activity {
                 connection.setRequestProperty("X-CSRF-Token", csrf);
                 connection.setRequestProperty("X-Awesome-Client", "android");
                 NativePerformance.attachTrace(connection, trace);
-                if (personal != null) connection.setRequestProperty("X-Awesome-Parser", "rules");
+                if (!cloudParser || personal != null) connection.setRequestProperty("X-Awesome-Parser", "rules");
                 if (fromVoice) connection.setRequestProperty("X-Awesome-Capture", "voice");
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 connection.setConnectTimeout(10000);
@@ -1396,7 +1397,7 @@ public final class MainActivity extends Activity {
                     eventScreen.showInterpreted(form, "快速记录", meta);
                     showEventScreen();
                     if (enhanced) Toast.makeText(this, "已使用本机配置的个人 GLM", Toast.LENGTH_SHORT).show();
-                    else if (!fallback.isEmpty()) showGlmFallback(owner, configured, fallback);
+                    else if (cloudParser && !fallback.isEmpty()) showGlmFallback(owner, configured, fallback);
                     recordCaptureResult(node, "draft_result", started, 200, cookie, trace);
                 });
             } catch (Exception error) {

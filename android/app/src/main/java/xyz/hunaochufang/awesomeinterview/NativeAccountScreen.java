@@ -197,6 +197,12 @@ final class NativeAccountScreen {
     private void renderGlmArea(LinearLayout area, String owner) {
         area.removeAllViews();
         addLabel(area, "日程解析 GLM");
+        android.widget.CheckBox cloud = new android.widget.CheckBox(activity);
+        cloud.setText("使用云端 GLM 解析（共享 Key 可能 10 秒以上；关闭时只走本机规则，速度更快）");
+        cloud.setTextSize(13);
+        cloud.setChecked(NativeGlmSettings.usesCloudParser(activity));
+        cloud.setOnCheckedChangeListener((button, checked) -> NativeGlmSettings.setUsesCloudParser(activity, checked));
+        area.addView(cloud);
         boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
         addCaption(area, configured ? "状态：已配置 · 优先使用个人 GLM"
                 : "状态：未配置 · 当前使用共享 GLM");

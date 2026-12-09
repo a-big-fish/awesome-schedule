@@ -217,6 +217,35 @@ final class NativeEventScreen extends LinearLayout {
         return shape;
     }
 
+    private LinearLayout detailCard() {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(Color.WHITE);
+        shape.setCornerRadius(dp(16));
+        shape.setStroke(dp(1), Color.rgb(219, 231, 236));
+        card.setBackground(shape);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(8);
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    private TextView chip(String value) {
+        TextView chip = text(value, 12, false);
+        chip.setTextColor(Color.rgb(0, 122, 127));
+        chip.setPadding(dp(10), dp(5), dp(10), dp(5));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(Color.rgb(226, 246, 245));
+        shape.setCornerRadius(dp(12));
+        chip.setBackground(shape);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.rightMargin = dp(8);
+        chip.setLayoutParams(params);
+        return chip;
+    }
+
     private TextView text(String value, int size, boolean bold) {
         TextView view = new TextView(getContext());
         view.setText(value);
@@ -860,29 +889,46 @@ final class NativeEventScreen extends LinearLayout {
             controls.addView(more, new LayoutParams(dp(48), dp(48)));
         }
         body.addView(controls, 0);
-        body.addView(NativeScheduleUi.timeCard(getContext(), event));
-        LinearLayout status = new LinearLayout(getContext());
+        View timeCard = NativeScheduleUi.timeCard(getContext(), event);
+        LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(-1, -2);
+        timeParams.topMargin = dp(4);
+        timeParams.bottomMargin = dp(10);
+        body.addView(timeCard, timeParams);
+        LinearLayout status = detailCard();
         status.setGravity(Gravity.CENTER_VERTICAL);
         String state = cancelled ? "已废除" : done ? "已完成" : overdue ? "已到期" : "待完成";
         TextView statusLabel = NativeScheduleUi.text(getContext(), state, 13, NativeScheduleUi.MUTED, true);
         statusLabel.setPadding(dp(4), 0, 0, 0);
         status.addView(statusLabel, new LayoutParams(0, -2, 1));
         if (!cancelled) {
-            Button complete = NativeButtons.make(getContext(), done ? "恢复未完成" : "✓ 标记完成", NativeButtons.Role.TEXT);
+            Button complete = NativeButtons.make(getContext(), done ? "恢复未完成" : "✓ 标记完成",
+                    done ? NativeButtons.Role.OUTLINED : NativeButtons.Role.TONAL);
             complete.setOnClickListener(v -> actions.complete(eventId, !done));
             status.addView(complete);
         }
-        status.setMinimumHeight(dp(48));
+        status.setMinimumHeight(dp(52));
         body.addView(status);
         for (String key : new String[]{"position", "location_text", "note"}) {
             String value = event.optString(key);
             if (!value.isEmpty() && !"null".equals(value)) {
-                addLabel(key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : "备注");
-                body.addView(text(value, 16, false));
+                LinearLayout card = detailCard();
+                addLabel(card, key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : "备注");
+                TextView content = text(value, 16, false);
+                content.setLineSpacing(dp(4), 1f);
+                content.setTextIsSelectable(true);
+                card.addView(content);
+                body.addView(card);
             }
         }
-        if (event.optBoolean("workday_only")) body.addView(text("仅在设定的上班时段显示", 14, false));
-        if (event.optBoolean("skip_weekends")) body.addView(text("跳过周末", 14, false));
+        if (event.optBoolean("workday_only") || event.optBoolean("skip_weekends")) {
+            LinearLayout chips = new LinearLayout(getContext());
+            chips.setOrientation(LinearLayout.HORIZONTAL);
+            if (event.optBoolean("workday_only")) chips.addView(chip("仅上班时段显示"));
+            if (event.optBoolean("skip_weekends")) chips.addView(chip("跳过周末"));
+            LinearLayout.LayoutParams chipRow = new LinearLayout.LayoutParams(-1, -2);
+            chipRow.bottomMargin = dp(10);
+            body.addView(chips, chipRow);
+        }
         addLink("查看地图", NativeWorkspace.value(event, "location_url"));
         String room = NativeWorkspace.value(event, "room_number");
         if (!room.isEmpty()) {addLabel("会议号"); body.addView(text(room, 16, false));}
