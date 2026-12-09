@@ -137,6 +137,13 @@ final class NativeQuickRecord {
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
         subtitleParams.bottomMargin = dp(14);
         sheet.addView(subtitle, subtitleParams);
+        TextView parserMode = text(NativeGlmSettings.usesCloudParser(activity)
+                ? "当前解析：云端 GLM（共享 Key 可能 10 秒以上）"
+                : "当前解析：本机规则（快，可在「我的 → 模型与解析」切换）", 12, false);
+        parserMode.setTextColor(TEAL);
+        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(-1, -2);
+        modeParams.bottomMargin = dp(10);
+        sheet.addView(parserMode, modeParams);
 
         input = new EditText(activity);
         input.setHint("例如：" + SPEECH_EXAMPLE);
