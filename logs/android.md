@@ -2,11 +2,11 @@
 
 记录 Android 端每次功能、修复和验收所解决的问题、采用的方法和验证方式。按时间倒序维护，新记录追加在最上方。
 
-当前基线：`feat/interviewer-c2`，Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1329`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
+当前基线：`feat/interviewer-c2`，Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
 ## 2026-12-09 — 拆分 ASR 与文字解析设置
 
-- 关联提交：本次 Android 设置改动（待提交）
+- 关联提交：`fc16755`
 - 解决的问题：设置里用「日程解析 GLM」统称语音和文字两步，用户无法判断 ASR 是否走云端，也容易把文字解析的共享 GLM 与 `api.do.top` 简历模型混淆。
 - 方法：
   - 「模型与解析」拆成「语音转文字 ASR」和「文字转日程」两个独立区块。
@@ -109,4 +109,5 @@
 - 记录至少包含：日期、关联提交或版本、用户问题、关键方法、验证方式和截图/验收目录。
 - 只改 Android 相关文档和本日志；Web、Windows 日志由各自维护者负责。
 - 构建和验收命令见 [android/README.md](../android/README.md)；页面截图放在 `app/acceptance/YYYY-MM-DD/`。
+
 
