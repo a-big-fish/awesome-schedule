@@ -100,7 +100,7 @@ mockups/                           # 原型 HTML/CSS/JS 与截图
 - 采用的方法、关键实现或解析规则；
 - 验证方式（自动化测试、真机/模拟器验收、截图目录等）。
 
-日志必须放在 `logs/` 并随代码提交，不能放进被 Git 忽略的 `docs/`。各端只维护自己的日志，不要替其他端补写或改写。Android 端文档、验收记录和 `logs/android.md` 由 Android 维护者负责。
+日志必须放在 `logs/` 并随代码提交，不能放进被 Git 忽略的 `docs/`。各端只维护自己的日志，不要替其他端补写或改写。Android 端文档、验收记录和 `logs/android.md` 由 Android 维护者负责。Web 维护者只负责 Web 文档、Web 验收和 `logs/web.md`；Windows、Android 的文档和日志分别由对应维护者负责。
 
 ## 版本管理
 

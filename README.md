@@ -2,7 +2,7 @@
 
 **一个开源的个人日程工作台。** 把工作、学习和求职安排放进同一张日历，记下还没定时间的想法，按优先级处理今天的事。遇到面试，还可以在这里读简历、记录追问和复盘。
 
-[在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [面经广场](https://schedule.hunaochufang.xyz/my-schedule/experiences/plaza) · [下载客户端](https://schedule.hunaochufang.xyz/download) · [提交记录](https://github.com/a-big-fish/awesome-schedule/commits/main/)
+[在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [面经广场](https://schedule.hunaochufang.xyz/my-schedule/experiences/plaza) · [八股广场](https://schedule.hunaochufang.xyz/my-schedule/bagu/plaza) · [下载客户端](https://schedule.hunaochufang.xyz/download) · [提交记录](https://github.com/a-big-fish/awesome-schedule/commits/main/)
 
 Awesome Schedule is an open-source personal calendar. Use the Web app to read and edit without installing a client, leave the Windows calendar visible while you work, and capture new plans by voice on Android.
 
@@ -14,7 +14,7 @@ Awesome Schedule is an open-source personal calendar. Use the Web app to read an
 
 ### Web · 打开浏览器就能查阅和编辑
 
-无需下载安装客户端。临时换一台设备也能打开日历，查看和编辑日程、整理待安排事项、阅读面经。需要调整时间、填写备注或在 PDF 旁修改简历时，网页版提供完整的工作区。 [在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [Web 使用与运维](app/README.md)
+无需下载安装客户端。临时换一台设备也能打开日历，查看和编辑日程、整理待安排事项、阅读面经。需要调整时间、填写备注或在 PDF 旁校对简历时，网页版提供完整的工作区；面试前还可以在八股广场刷题，用模拟面试练习表达。 [在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [Web 使用与运维](app/README.md)
 
 ### Windows · 零打扰的桌面随身日程
 
@@ -44,7 +44,10 @@ Awesome Schedule is an open-source personal calendar. Use the Web app to read an
 
 - **我的面试**　集中查看面试安排、入会链接和当前 PDF 简历，给一场面试关联对应的面经。
 - **面经整理**　可逐题记录、粘贴全文或导入 Markdown、文字层 PDF。保留多级追问、现场回答和复盘答案，支持预览及导出 Markdown 或 PDF。选择公开的记录可在面经广场按公司浏览。
-- **Web 简历助手**　「练一练」围绕上传的简历提问，可参考个人面经里的相关题目。「简历优化」在原文旁给改写建议并定位 PDF 页码，支持自定义模型、最多双模型流式对照和查看分析历史。日程和面经的常用功能无需配置模型。 [模型与运维说明](app/README.md)
+- **八股广场**　按技术方向、知识点和深度筛选标准八股卡片，支持「过关模式」隐藏答案自测和「背题模式」显示答案复习；重要题目可标注重点并写私人笔记。卡片区分已核验/草稿，答案默认模糊，点击后展开。广场支持自动筛选和滚动懒加载，避免一次加载全部题库。
+- **模拟面试**　在「我的面试 → 简历助手」里选择「模拟面试」。面试官围绕简历项目、八股和追问链提问，回答后自动分析缺失点并生成下一题；可查看历史面试、恢复进行中的场次。没有足够可验证技术样本时只给结束和鼓励，不伪造技术正确率或空泛建议。
+- **简历分析**　选择「简历分析」逐条检查技术栈、项目职责、量化证据、句式和篇幅，建议可定位到 PDF 页；空泛项目会给出 `[示范改进（仅作参考）]`，不会把示范写成用户真实经历。分析历史按简历和账号隔离。
+- **自定义模型**　可添加 OpenAI 兼容接口并选择一个或两个模型对照分析；模拟面试和简历分析共用账号模型配置，不把两套业务服务耦合。日程和面经的常用功能无需配置模型。 [模型与运维说明](app/README.md)
 
 ## 下载与更新
 
@@ -61,7 +64,9 @@ Windows 和 Android 在同一仓库维护，各自构建和发布。下载页显
 - **优先级与待安排**　日程可设置 1–20 级优先级，日视图支持长按调整优先级和同级顺序。待安排浮窗可拖动并记住位置，idea 可直接排入日历。
 - **本地读取与后台同步**　Web 日历和待安排从 IndexedDB 读取已有数据，修改先显示，再由队列提交。增加幂等回执、失败退回和断线恢复。数据库暂时不可用时，网页可打开并继续使用已有缓存。Web、服务端和原生客户端用共享样例检查日视图行为。
 - **面试与面经**　面试列表支持搜索、筛选和分页。面经支持多级追问、全文解析、文件导入和 Markdown／PDF 导出，公开面经可按公司浏览。
-- **简历助手**　基于上传的简历练习和改写，建议可定位到原文页。支持添加自定义模型、两个模型并排流式输出，以及回看分析历史。流式回答中途截断时保留已经验证的建议。
+- **八股与模拟面试**　八股广场已接入 1600+ 标准卡片，支持自动筛选、懒加载、过关/背题模式、答案模糊与重点标注。模拟面试接入简历项目、C1/C2 追问链和历史恢复；无可靠技术样本时不生成空报告。
+- **简历分析与示范改进**　简历助手只保留「模拟面试」「简历分析」两个入口。分析建议可定位原文页，空泛项目提供醒目的参考示范，但不冒充用户真实经历；分析历史按简历隔离。
+- **真实模型追问验收**　用合成简历跑完 3 场景 ×10 轮真实模型测试，修复 C2 通用改写覆盖具体追问的问题；最终重复问题 0、严重跑偏 0。 [Web 开发日志](logs/web.md)
 - **Windows 桌面随身日程**　原生悬浮时间表可置顶、调透明度、空闲穿透和临时解锁，支持托盘运行与应用内更新。
 - **Android 快速记录**　支持语音转写、核对文本、预览日程和确认保存。端侧语音识别、加密待同步队列和系统提醒已有验收记录。 [语音验收](app/acceptance/2026-12-03/android-baidu-asr/README.md) · [提醒验收](app/acceptance/2026-12-02/android-reminders-usb/README.md)
 - **性能排查**　增加按页面和客户端区分的请求监测，记录简历助手首条建议的耗时。面经列表在一次查询中读取摘要、题目数和总数。
@@ -71,7 +76,7 @@ Windows 和 Android 在同一仓库维护，各自构建和发布。下载页显
 - **跨设备日程同步**　评估独立资源的增量拉取与删除同步，明确多设备同时修改的处理方式，再逐步移除旧接口。
 - **网页多端适配**　用 Tailwind 整理现有样式，保持视觉一致，并验证桌面、平板和手机布局。
 - **游客日程与面经复习**　允许游客先保存自己的日程，登录后合并；补充逐题 AI 复习和记忆卡片。
-- **模拟面试与复盘**　按企业、岗位和轮次归纳面经中的考察重点和追问方式，附来源和样本；用于简历优化及模拟面试，并补齐会后复盘与评分。
+- **模拟面试复盘评分**　继续补充按企业/岗位的样本分层、复盘评分和长期训练统计；当前已有实时追问、历史恢复和“无可靠样本不生成指标”的结束页。
 - **原生客户端验收**　Android 已验证后台熄屏与断网后的系统提醒，继续覆盖进程终止、设备重启及省电场景。Windows 继续核对旧版迁移、不同显示器和缩放比例下的随身日程，以及正式安装包签名。
 
 ## 自建 Web
