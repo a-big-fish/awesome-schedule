@@ -33,6 +33,7 @@ _OFFSET = re.compile(rf"({_N})\s*(?:个)?(小时|钟头|分钟|天)\s*(?:之)?�
 _DAY_MODE = re.compile(r"全天|整天|全日")
 _NEXT_DAY = re.compile(r"次日|第二天|隔天")
 _SOON = re.compile(r"等(?:一)?会(?:儿)?|过(?:一)?会(?:儿)?|待会(?:儿)?|稍等(?:一)?会(?:儿)?")
+_LONG_RANGE = re.compile(r"(?:这|本)(?:个)?(?:周|星期|礼拜|月)\s*每(?:天|日)(?:都)?")
 _FUZZY_PERIOD = re.compile(rf"(?:{_PERIOD})|傍晚|饭后|下班后|午休后|早些时候")
 _WEEK = re.compile(r"(下下|上上|本|这|下|上)?(?:周|星期|礼拜)([一二三四五六日天])")
 _WEEKDAY = dict(zip("一二三四五六日天", (0, 1, 2, 3, 4, 5, 6, 6)))
@@ -226,6 +227,39 @@ def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config)
     warnings: list[Issue] = []
     anchor = reference.date()
     parts = [_span(match) for match in dates] + [clock.span for clock in clocks]
+    long_range = _LONG_RANGE.search(text)
+    if long_range:
+        if len(clocks) > 2:
+            raise ParseIssue("unsupported", "multiple_events", "一次只能录入一条日程，请分开输入。")
+        if "月" in long_range.group():
+            start_day = anchor.replace(day=1)
+            end_day = (start_day + timedelta(days=32)).replace(day=1)
+        else:
+            start_day = anchor - timedelta(days=anchor.weekday())
+            end_day = start_day + timedelta(days=7)
+        if not clocks:
+            start = _wall(start_day, 0, 0, 0, zone)
+            end = _wall(end_day, 0, 0, 0, zone)
+            all_day = True
+        else:
+            first = clocks[0]
+            hour = _hour(first, config, first.period)
+            if hour == 24:
+                raise ParseIssue("rejected", "invalid_clock", "24:00 只能用于结束边界。")
+            start = _wall(start_day, hour, first.minute, first.second, zone)
+            if len(clocks) == 2:
+                last = clocks[1]
+                last_hour = _hour(last, config, last.period)
+                if last_hour == 24:
+                    raise ParseIssue("rejected", "invalid_clock", "24:00 只能用于结束边界。")
+                end = _wall(end_day - timedelta(days=1), last_hour, last.minute, last.second, zone)
+            else:
+                end = _add_delta(_wall(end_day - timedelta(days=1), hour, first.minute,
+                                       first.second, zone), config.default_duration)
+            all_day = False
+        return TimeResult(start, end, all_day, False,
+                          (_span(long_range), *(clock.span for clock in clocks)), (),
+                          (Issue("long_task", "已按本周/本月多日任务处理。"),))
     if len(dates) > 2 or len(clocks) > 2 or len(offsets) > 1:
         raise ParseIssue("unsupported", "multiple_events", "一次只能录入一条日程，请分开输入。")
     if offsets:

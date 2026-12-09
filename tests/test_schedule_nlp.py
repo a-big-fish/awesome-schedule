@@ -72,6 +72,25 @@ def test_soon_without_a_clock_requests_confirmation():
     assert result.errors[0].code == "vague_time"
 
 
+def test_this_week_every_day_is_a_multi_day_task():
+    result = parse("这周每天都使用claude润色开题报告", datetime.fromisoformat("2026-12-09T10:00:00+08:00"))
+    assert result.status == "success"
+    assert result.data is not None
+    assert result.data.title == "使用claude润色开题报告"
+    assert result.data.start_time.isoformat() == "2026-12-07T00:00:00+08:00"
+    assert result.data.end_time.isoformat() == "2026-12-14T00:00:00+08:00"
+    assert result.data.all_day is True
+    assert "long_task" in {warning.code for warning in result.warnings}
+
+
+def test_this_week_every_day_with_a_time_is_one_long_task():
+    result = parse("这周每天19点到20点开会", datetime.fromisoformat("2026-12-09T10:00:00+08:00"))
+    assert result.status == "success"
+    assert result.data is not None
+    assert result.data.start_time.isoformat() == "2026-12-07T19:00:00+08:00"
+    assert result.data.end_time.isoformat() == "2026-12-13T20:00:00+08:00"
+
+
 @pytest.mark.parametrize("text, code", [
     ("2026年3月8日02:30开会", "invalid_local_clock"),
     ("2026年11月1日01:30开会", "ambiguous_local_clock"),

@@ -12,6 +12,7 @@ from .temporal import JioEntityExtractor, resolve_time
 
 _VAGUE_DATE = re.compile(r"改天|哪天|某一天|有空(?:的时候|时)?|找个时间|到时候|择日")
 _RECURRENCE = re.compile(r"每(?:天|周|星期|礼拜|月|年|隔|个工作日)|每逢|定期")
+_LONG_RANGE = re.compile(r"(?:这|本)(?:个)?(?:周|星期|礼拜|月)\s*每(?:天|日)(?:都)?")
 _NON_CREATE = re.compile(r"^\s*(?:请\s*)?(?:帮我\s*)?(?:删除|修改|取消|查(?:询|看)|改期|推迟|改到|提醒我.{0,8}已有)")
 _ANOTHER = re.compile(r"[，,；;。]\s*(?:然后|之后|接着|另外|再安排)(?=\S)")
 _FILLER = re.compile(r"^\s*(?:(?:请\s*)?帮我\s*(?:安排|添加|记一下)\s*|我(?:们)?\s+(?=\S))"
@@ -82,7 +83,7 @@ def parse(text: str, reference_time: datetime, timezone: str = "Asia/Shanghai",
             raise ParseIssue("incomplete", "missing_text", "请提供日程原文。")
         if _NON_CREATE.search(normalized.text):
             raise ParseIssue("unsupported", "non_create_command", "这里只能录入新日程。")
-        if _RECURRENCE.search(normalized.text):
+        if _RECURRENCE.search(normalized.text) and not _LONG_RANGE.search(normalized.text):
             raise ParseIssue("unsupported", "recurring_event", "暂不支持通过自然语言录入重复日程。")
         if _ANOTHER.search(normalized.text):
             raise ParseIssue("unsupported", "multiple_events", "一次只能录入一条日程，请分开输入。")
