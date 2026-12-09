@@ -630,7 +630,7 @@ final class NativeDashboard extends LinearLayout {
             });
             content.addView(NativeScheduleUi.timeCard(getContext(), event));
             String location = NativeWorkspace.value(event, "location_text");
-            if (!location.isBlank()) {
+            if (!location.trim().isEmpty()) {
                 TextView detail = text(location, 14, INK, false);
                 detail.setMaxLines(2);
                 detail.setEllipsize(android.text.TextUtils.TruncateAt.END);

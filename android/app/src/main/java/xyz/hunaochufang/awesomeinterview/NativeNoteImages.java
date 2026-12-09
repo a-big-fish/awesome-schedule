@@ -58,7 +58,7 @@ final class NativeNoteImages {
     }
 
     private void addText(LinearLayout parent, String value, boolean compact) {
-        if (value.isBlank()) return;
+        if (value.trim().isEmpty()) return;
         TextView text = NativeScheduleUi.text(parent.getContext(), value, compact ? 14 : 16,
                 NativeScheduleUi.INK, false);
         if (compact) {
@@ -121,7 +121,7 @@ final class NativeNoteImages {
             retry.setVisibility(GONE);
             status.setVisibility(VISIBLE);
             image.setVisibility(GONE);
-            if (owner.isEmpty() || cookie == null || cookie.isBlank() || !owner.equals(currentOwner.get())) {
+            if (owner.isEmpty() || cookie == null || cookie.trim().isEmpty() || !owner.equals(currentOwner.get())) {
                 failed("登录后可查看备注图片。");
                 return;
             }
