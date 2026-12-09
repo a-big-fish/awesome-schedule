@@ -117,6 +117,7 @@ uv run python scripts/publish_github.py --release-dir windows/artifacts/velopack
 uv run python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md
 ```
 
+- Tag 按[根治理](../AGENTS.md#迭代发布与产物保留)的 `<端>-v<版本>-<YYYYMMDD>-<NN>` 创建，正式命令显式加 `--tag`（例如 `--tag windows-v1.6.1-20261209-01`），不要使用脚本按版本号生成的默认值。
 - 凭据：优先 `.env` 的 `GITHUB_TOKEN`，否则使用本机 Git Credential Manager 保存的 github.com 凭据；不提交、不打印。
 - EXE 资产名为 `AwesomeSchedule-Windows-<版本>-x64.exe`（Setup.exe 改名），ZIP 由脚本现场打包（`--zip` 可指定已有 ZIP，`--skip-zip` 可跳过）。
 - 脚本会核对安装包 SHA-256 和同名资产大小；大小不同要覆盖时加 `--force`。
