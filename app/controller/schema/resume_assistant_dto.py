@@ -17,7 +17,7 @@ class PracticeTurn(BaseModel):
 class ResumeAssistantInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    version: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+    version: Annotated[str, StringConstraints(max_length=128)] = ""
     action: Literal["start", "answer", "review", "optimize"]
     stream_suggestions: bool = False
     position: ShortText = ""
@@ -35,6 +35,8 @@ class ResumeAssistantInput(BaseModel):
 
     @model_validator(mode="after")
     def validate_model_selection(self):
+        if not self.version and (self.mode != "mock_interview" or self.action == "start"):
+            raise ValueError("缺少简历版本。")
         if self.stream_suggestions and self.model_ids is None:
             raise ValueError("逐条输出需要选择分析模型。")
         if self.model_ids is not None and (

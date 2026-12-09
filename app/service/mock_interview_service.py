@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import logging
 import uuid
-from typing import Any
+from collections.abc import Callable
+from typing import Literal, TypeVar
 
 from app.controller.schema.resume_assistant_dto import MockInterviewConfig
 from app.mapper.base_bagu_card_mapper import BaseBaguCardMapper
@@ -12,11 +15,10 @@ from app.mapper.base_interview_session_mapper import BaseInterviewSessionMapper
 from app.model.bagu_card import BaguCard
 from app.model.company_profile import CompanyProfile
 from app.model.interview_engine import (
-    InterviewContext, InterviewSession, InterviewSetup, PersonaConfig,
-    ProfileTopic, QuestionDraft,
+    InterviewSession, InterviewSetup, InterviewSources,
+    ProfileTopic,
 )
 from app.model.interview_quality import CompanyEvidence, EvidenceBundle, InterviewReport
-from app.model.interview_analysis import ExperienceQuality
 from app.service.ai_providers.base import AIInterviewProvider
 from app.service.company_profile import CompanyProfileService
 from app.service.interview_engine import (
@@ -27,6 +29,20 @@ from app.service.interviewer import InterviewerQualityService, PersonaService
 from app.service.interviewer.text import extract_technologies
 from app.service.resume_assistant_service import ResumeContext
 from starlette.concurrency import run_in_threadpool
+
+logger = logging.getLogger(__name__)
+_Result = TypeVar("_Result")
+_LookupStatus = Literal["loaded", "not_found", "timeout", "error"]
+
+
+async def _lookup(read: Callable[[], _Result], *, timeout: float) -> tuple[_Result | None, _LookupStatus]:
+    try:
+        result = await asyncio.wait_for(run_in_threadpool(read), timeout=timeout)
+    except asyncio.TimeoutError:
+        return None, "timeout"
+    except Exception:
+        return None, "error"
+    return (result, "loaded") if result else (None, "not_found")
 
 
 _CONFIDENCE = {
@@ -64,20 +80,23 @@ class MockInterviewService:
 
     async def start(self, owner_id: str, resume: ResumeContext,
                     config: MockInterviewConfig) -> InterviewSession:
-        try:
-            profile = await asyncio.wait_for(run_in_threadpool(self._profile, config), timeout=3.0)
-        except Exception:
-            profile = None
-        reference_questions: list[dict] = []
-        if config.reference_experiences and profile:
-            try:
-                reference_questions = await asyncio.wait_for(
-                    run_in_threadpool(self._reference_questions, profile), timeout=2.5)
-            except Exception:
-                reference_questions = []
-        topics = self._merge_reference_topics(self._profile_topics(profile), reference_questions)
+        sources = InterviewSources(profile_status="not_requested", experience_status="disabled")
+        profile = None
+        if config.company.strip():
+            profile, sources.profile_status = await _lookup(lambda: self._profile(config), timeout=3.0)
+        profile_topics = self._profile_topics(profile)
+        if profile:
+            sources.profile_scope = getattr(profile, "profile_scope", "")
+            sources.profile_sample_count = profile.sample_count
+            sources.profile_topic_count = len(profile_topics)
+            if not profile.sample_count and not profile_topics:
+                sources.profile_status = "not_found"
+
+        reference_questions = await self._load_experience_directions(config, profile, sources)
+        topics = self._merge_reference_topics(profile_topics, reference_questions)
+        setup = self._setup(config)
         context = InterviewContextBuilder().build(
-            self._setup(config),
+            setup,
             resume_pages=resume.pages,
             profile_topics=topics,
             question_cards=[card.model_dump(mode="json") for card in self._cards()],
@@ -85,13 +104,22 @@ class MockInterviewService:
             profile_confidence=_CONFIDENCE.get(profile.confidence_level, 0.1) if profile else 0.0,
         )
         context.reference_questions = reference_questions
+        context.sources = sources
         context.company_id = profile.company_id if profile else ""
         context.company_name = profile.company_name if profile else config.company
         context.company_confidence = profile.confidence_level if profile else "insufficient"
         context.company_sample_count = profile.sample_count if profile else 0
-        session = await self.engine.start(owner_id, self._setup(config), context)
+        session = await self.engine.start(owner_id, setup, context)
         await self._prepare_current(session)
         self._save(session)
+        logger.info(
+            "Mock interview sources session_key=%s profile=%s scope=%s profile_samples=%d profile_topics=%d "
+            "experience=%s experience_origin=%s experiences=%d questions=%d",
+            self._log_session_key(session), sources.profile_status, sources.profile_scope, sources.profile_sample_count,
+            sources.profile_topic_count, sources.experience_status, sources.experience_origin,
+            sources.experience_count, sources.reference_question_count,
+        )
+        self._log_question(session)
         return session
 
     async def answer(self, owner_id: str, session_id: str, answer: str,
@@ -111,6 +139,7 @@ class MockInterviewService:
         if session.phase == "INTERVIEWING":
             await self._prepare_current(session)
         self._save(session)
+        self._log_question(session)
         return session
 
     async def finish(self, owner_id: str, session_id: str) -> InterviewSession:
@@ -138,6 +167,16 @@ class MockInterviewService:
     def report(self, session: InterviewSession) -> InterviewReport | None:
         return InterviewReport.model_validate(session.report) if session.report else None
 
+    @staticmethod
+    def _log_session_key(session: InterviewSession) -> str:
+        return hashlib.sha256(session.session_id.encode()).hexdigest()[:12]
+
+    def _log_question(self, session: InterviewSession) -> None:
+        if question := session.current_question:
+            logger.info("Mock interview question session_key=%s turn=%d category=%s source=%s",
+                        self._log_session_key(session), session.current_turn + 1,
+                        question.category, question.source_type)
+
     def _save(self, session: InterviewSession) -> None:
         if not self.session_mapper.save(session, expected_version=session.version):
             raise RuntimeError("面试状态已被其他请求更新，请刷新后重试。")
@@ -154,20 +193,17 @@ class MockInterviewService:
         )
 
     def _profile(self, config: MockInterviewConfig) -> CompanyProfile | None:
-        if not self.company_profiles or not config.company.strip():
+        if not self.company_profiles:
             return None
-        try:
-            cached = getattr(self.company_profiles, "get_cached_profile", None)
-            if callable(cached):
-                snapshot = cached(config.company, role=config.role or None,
-                                  round=config.round or None)
-                if snapshot:
-                    return snapshot
-            return self.company_profiles.get_profile(
-                config.company, role=config.role or None, round=config.round or None,
-                allow_degrade=True)
-        except Exception:
-            return None
+        cached = getattr(self.company_profiles, "get_cached_profile", None)
+        if callable(cached):
+            snapshot = cached(config.company, role=config.role or None,
+                              round=config.round or None)
+            if snapshot:
+                return snapshot
+        return self.company_profiles.get_profile(
+            config.company, role=config.role or None, round=config.round or None,
+            allow_degrade=True)
 
     @staticmethod
     def _profile_topics(profile: CompanyProfile | None) -> list[ProfileTopic]:
@@ -183,6 +219,7 @@ class MockInterviewService:
                 confidence=min(1.0, item.independent_experience_count / 5),
                 source_count=item.independent_experience_count,
                 followup_preference=confidence if profile.observed_follow_up_patterns else 0.0,
+                provenance="profile",
             ))
         return topics
 
@@ -192,40 +229,70 @@ class MockInterviewService:
         except Exception:
             return []
 
-    def _reference_questions(self, profile: CompanyProfile) -> list[dict]:
-        if not self.company_profiles:
+    async def _load_experience_directions(self, config: MockInterviewConfig,
+                                          profile: CompanyProfile | None,
+                                          sources: InterviewSources) -> list[dict]:
+        if not config.reference_experiences:
             return []
-        getter = getattr(self.company_profiles, "representative_question_details", None)
-        if not callable(getter):
-            return []
-        try:
-            return list(getter(profile, limit=12))
-        except Exception:
-            return []
+
+        sources.experience_status = "not_found"
+        profile_reader = getattr(self.company_profiles, "representative_question_details", None)
+        plaza_reader = getattr(self.company_profiles, "plaza_reference_directions", None)
+        if profile and callable(profile_reader) and not sources.profile_scope.startswith(("cross_", "generic_")):
+            directions = await self._read_directions(lambda: profile_reader(profile, limit=12), "profile", sources)
+            if directions:
+                return directions
+        if callable(plaza_reader):
+            directions = await self._read_directions(
+                lambda: plaza_reader(config.company, role=config.role, round=config.round),
+                "public_plaza", sources,
+            )
+            if directions:
+                return directions
+        if profile and callable(profile_reader) and sources.profile_scope.startswith(("cross_", "generic_")):
+            return await self._read_directions(lambda: profile_reader(profile, limit=12), "profile", sources)
+        return []
+
+    @staticmethod
+    async def _read_directions(read: Callable[[], list[dict]],
+                               origin: Literal["profile", "public_plaza"],
+                               sources: InterviewSources) -> list[dict]:
+        raw, status = await _lookup(read, timeout=2.5)
+        directions = [
+            {key: question.get(key) for key in ("question_id", "experience_id",
+                                               "technology", "technical_depth")}
+            for question in raw or [] if question.get("technology") not in (None, "", "general")
+        ]
+        if directions:
+            sources.experience_status = "loaded"
+            sources.experience_origin = origin
+            sources.reference_question_count = len(directions)
+            sources.experience_count = len({item["experience_id"] for item in directions if item["experience_id"]})
+        elif status in {"timeout", "error"}:
+            sources.experience_status = status
+        return directions
 
     @staticmethod
     def _merge_reference_topics(topics: list[ProfileTopic],
                                 reference_questions: list[dict]) -> list[ProfileTopic]:
-        """Use B1 representative questions as directional topics, never raw prompt text."""
-        result = list(topics)
-        seen = {(item.technology, item.topic) for item in result}
+        """Use public questions to steer fundamentals without reusing their wording."""
+        result = []
+        seen = set()
         for question in reference_questions:
-            technology = str(question.get("technology") or "").strip()
-            if not technology or technology == "general":
+            technology = str(question["technology"])
+            if technology in seen:
                 continue
-            key = (technology, technology)
-            if key in seen:
-                continue
-            seen.add(key)
-            raw_depth = str(question.get("technical_depth") or "2")
-            match = next((int(char) for char in raw_depth if char.isdigit()), 2)
+            seen.add(technology)
+            raw_depth = str(question.get("technical_depth") or "")
+            depth = {"basic": 2, "intermediate": 3, "advanced": 4}.get(raw_depth, 2)
+            if raw_depth.isascii() and raw_depth.isdecimal():
+                depth = max(1, min(5, int(raw_depth)))
             result.append(ProfileTopic(
-                technology=technology, topic=technology,
-                technical_depth=max(1, min(5, match)),
-                confidence=0.45, source_count=1,
-                followup_preference=0.45,
+                technology=technology, topic=technology, technical_depth=depth,
+                confidence=0.45, source_count=1, provenance="experience",
             ))
-        return result
+        # Retain distinct profile topics in the agenda alongside public references.
+        return result[:2] + topics + result[2:]
 
     def _bundle(self, session: InterviewSession) -> EvidenceBundle:
         cards = []
@@ -241,7 +308,7 @@ class MockInterviewService:
             company.append(CompanyEvidence(
                 company_id=session.context.company_id,
                 company_name=session.context.company_name,
-                profile_scope=session.context.profile_version,
+                profile_scope=session.context.sources.profile_scope or session.context.profile_version,
                 confidence_level=session.context.company_confidence,
                 sample_count=session.context.company_sample_count,
                 analysis_coverage=0.0,
@@ -267,7 +334,7 @@ class MockInterviewService:
         bundle = self._bundle(session)
         decision = session.current_decision
         # Link a verified card for a fundamentals question before validation.
-        if question.category == "fundamentals" and not question.question_card_id:
+        if question.category == "fundamentals" and question.source_type != "experience" and not question.question_card_id:
             card = self._find_card(question, bundle.question_cards)
             if card:
                 question = question.model_copy(update={

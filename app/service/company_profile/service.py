@@ -19,6 +19,7 @@ from app.model.company_profile import (
     ProfileScope, ProfileSnapshot,
 )
 from app.model.interview_experience import InterviewExperience
+from app.service.bagu_taxonomy import detect_technology, estimate_depth
 from app.service.company_profile.aggregation import (
     ProfileExperience, ScopeSpec, build_company_profile, depth_bucket,
     profile_fingerprint, question_topic, select_groups,
@@ -386,15 +387,28 @@ class CompanyProfileService:
         use for interview *direction*; callers should still refresh/rebuild in
         the background when they need authoritative profile statistics.
         """
-        match = self.normalization.resolve(company, register_pending=True)
-        snapshots = self.profile_mapper.list_profiles(match.company_id)
-        if not snapshots:
-            return None
-        compatible = [item for item in snapshots
-                      if item.profile_version == self.config.profile_version]
+        match = self.normalization.resolve(company, register_pending=False)
+        scopes = self._candidates(match, role, round, department, recruitment)
+        order = {
+            (scope.profile_scope, scope.role_family, scope.round_family): index
+            for index, scope in enumerate(scopes) if scope.company_ids
+        }
+        order.setdefault(("company_all", "all", "all"), len(order))
+        order.update({
+            (scope.profile_scope, scope.role_family, scope.round_family): len(scopes) + index
+            for index, scope in enumerate(scopes) if not scope.company_ids
+        })
+        compatible = [item for item in self.profile_mapper.list_profiles(match.company_id)
+                      if item.profile_version == self.config.profile_version
+                      and item.profile.sample_count > 0
+                      and (item.profile_scope, item.role_family, item.round_family) in order]
         if not compatible:
             return None
-        snapshot = max(compatible, key=lambda item: item.generated_at)
+        snapshot = min(
+            compatible,
+            key=lambda item: (order[(item.profile_scope, item.role_family, item.round_family)],
+                              -item.generated_at.timestamp()),
+        )
         profile = snapshot.profile.model_copy(deep=True)
         profile.company_alias = match.matched_alias
         profile.company_name = match.canonical_name
@@ -454,11 +468,24 @@ class CompanyProfileService:
         questions = self.experience_mapper.list_public_questions_bulk(
             profile.source_experience_ids)
         by_id = {question.id: question for items in questions.values() for question in items}
-        profile_experiences = self._load_profile_experiences()
+        selected = [by_id[question_id] for question_id in ids if question_id in by_id]
+        relevant = {question.experience_id for question in selected}
         analysis_by_question = {
             analysis.question_id: analysis
-            for item in profile_experiences for analysis in item.analysis.questions
+            for item in self._cache or () if item.experience.id in relevant
+            for analysis in item.analysis.questions
         }
+        missing = {question.experience_id for question in selected
+                   if question.id not in analysis_by_question}
+        if missing:
+            experiences = [experience for experience_id in sorted(missing)
+                           if (experience := self.experience_mapper.find_public_experience(experience_id))]
+            analyzed = self.analysis_reader.load(experiences, questions)
+            analysis_by_question.update(
+                (question.question_id, question)
+                for record in analyzed.records.values()
+                for question in record.analysis.questions
+            )
         result = []
         for question_id in ids:
             question = by_id.get(question_id)
@@ -476,6 +503,54 @@ class CompanyProfileService:
                 "technical_depth": depth_bucket(analysis.technical_depth) if analysis else None,
             })
         return result
+
+    def plaza_reference_directions(self, company: str, *, role: str | None = None,
+                                   round: str | None = None, limit: int = 12) -> list[dict]:
+        """Read a small public-plaza batch without building a company profile."""
+        if limit <= 0:
+            return []
+        companies = [company.strip()]
+        match = None
+        if companies[0]:
+            match = self.normalization.resolve(company, register_pending=False)
+            if match.canonical_name not in companies:
+                companies.append(match.canonical_name)
+        elif not role:
+            return []
+
+        candidates = {}
+        for name in companies:
+            rows, _ = self.experience_mapper.list_public_batch(
+                name, "newest", 0, 12, q=(role or "") if not name else "")
+            for row in rows:
+                item = row["experience"]
+                if row["question_count"] and item.is_public and (
+                        match is None or self.normalization.resolve(
+                            item.company or "", register_pending=False).company_id == match.company_id):
+                    candidates[item.id] = item
+
+        role_family, round_family = normalize_role_family(role), normalize_round_family(round)
+        ordered = sorted(candidates.values(), key=lambda item: (
+            bool(role and normalize_role_family(item.position) == role_family),
+            bool(round and normalize_round_family(item.interview_round) == round_family),
+            item.interviewed_at or item.updated_at,
+        ), reverse=True)[:6]
+        questions = self.experience_mapper.list_public_questions_bulk([item.id for item in ordered])
+        directions = []
+        seen = set()
+        for item in ordered:
+            for question in questions.get(item.id, ()):
+                _, technology = detect_technology(question.question_text, None)
+                if question.category == "reverse" or technology == "general" or technology in seen:
+                    continue
+                seen.add(technology)
+                directions.append({
+                    "question_id": question.id, "experience_id": item.id, "technology": technology,
+                    "technical_depth": depth_bucket(estimate_depth(question.question_text)),
+                })
+                if len(directions) >= limit:
+                    return directions
+        return directions
 
     def build_planner_context(self, company: str, *, role: str | None = None,
                               round: str | None = None,

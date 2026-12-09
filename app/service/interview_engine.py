@@ -24,6 +24,7 @@ from app.model.interview_engine import (
     ProfileTopic,
     ProjectRef,
     QuestionDraft,
+    QuestionSource,
     TurnRecord,
 )
 
@@ -126,12 +127,8 @@ class InterviewPlanner:
                 technology, name, depth = "general", "基础技术", 2
                 confidence = 0.0
             aspect, intent = knowledge_aspects[index % len(knowledge_aspects)]
-            card = next((card for card in context.question_cards
-                         if card.get("technology") == technology and card.get("topic") == name), None)
-            refs = [f"profile:{technology}/{name}", f"confidence:{confidence:.2f}"]
-            for reference in context.reference_questions:
-                if reference.get("technology") == technology:
-                    refs.append(f"experience:{reference.get('question_id', '')}")
+            provenance = topic.provenance if knowledge_topics else "template"
+            refs = [f"direction:{provenance}", f"confidence:{confidence:.2f}"]
             items.append(AgendaItem(
                 item_id=f"knowledge-{index + 1}", category="fundamentals",
                 target_topic=f"{name}·{aspect}", technology=technology, target_depth=depth,
@@ -140,7 +137,15 @@ class InterviewPlanner:
                 priority=knowledge_target - index,
             ))
 
-        items.sort(key=lambda item: item.priority, reverse=True)
+        projects = iter(items[:project_target])
+        fundamentals = iter(items[project_target:])
+        items = []
+        for slot in range(1, total + 1):
+            # Spread fundamentals across the interview without changing the quota.
+            if slot * knowledge_target // total > (slot - 1) * knowledge_target // total:
+                items.append(next(fundamentals))
+            else:
+                items.append(next(projects))
         max_followups = min(4, max(0, setup.max_followups))
         if context.profile_confidence >= 0.5 and context.profile_topics:
             preference = max((topic.followup_preference for topic in context.profile_topics), default=0)
@@ -205,6 +210,19 @@ class HeuristicAnswerAnalyzer:
         )
 
 
+def planned_question_source(decision: InterviewDecision) -> QuestionSource:
+    """Identify the evidence that set the question direction, independent of generator."""
+    if decision.action not in {"ASK_NEW", "SWITCH_TOPIC"}:
+        return "follow_up"
+    if "direction:experience" in decision.source_refs:
+        return "experience"
+    if "direction:profile" in decision.source_refs:
+        return "profile"
+    if any(ref.startswith("resume:page:") for ref in decision.source_refs):
+        return "resume"
+    return "template"
+
+
 class TemplateInterviewer:
     """Deterministic fallback interviewer; never invents candidate facts."""
 
@@ -244,7 +262,7 @@ class TemplateInterviewer:
             assessment_intent=decision.assessment_intent, target_topic=topic,
             target_depth=decision.target_depth, factual_claims=[],
             evidence_refs=decision.source_refs, question_card_id=decision.question_card_id,
-            source_type="template",
+            source_type=planned_question_source(decision),
         )
 
 
@@ -437,7 +455,9 @@ class InterviewEngine:
         if not session:
             raise LookupError("面试会话不存在")
         session.phase = "FINISHED"
-        session.current_question = None
+        if session.current_question:
+            session.unanswered_question = session.current_question
+            session.current_question = None
         session.updated_at = _now()
         if not self.store.save(session, expected_version=session.version):
             raise SessionConflict("面试状态已被其他请求更新")

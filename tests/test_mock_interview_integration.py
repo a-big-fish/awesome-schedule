@@ -131,6 +131,9 @@ def test_reference_questions_extend_planner_topics_without_raw_experience_prompt
     session = asyncio.run(service.start("owner", resume(), MockInterviewConfig(
         company="腾讯", role="Java 后端", question_budget=4, knowledge_ratio=0.9)))
     assert session.context.reference_questions[0]["question_id"] == "q1"
+    assert session.context.sources.experience_origin == "profile"
+    assert session.current_question.source_type == "experience"
+    assert "question_text" not in session.context.reference_questions[0]
     assert any(topic.technology == "mysql" for topic in session.context.profile_topics)
     assert not any("MySQL 索引覆盖是什么" in str(turn.question.question_text)
                    for turn in session.turn_records)
@@ -188,3 +191,66 @@ async def _collect(response):
     async for chunk in response.body_iterator:
         chunks.append(chunk)
     return "".join(chunks)
+
+
+def test_cold_profile_falls_back_to_public_plaza_and_uses_it_early(caplog, monkeypatch):
+    from app.mapper.memory_company_profile_mapper import MemoryCompanyProfileMapper
+    from app.mapper.memory_interview_experience_mapper import MemoryInterviewExperienceMapper
+    from app.model.interview_experience import InterviewExperience, InterviewQuestion
+    from app.service.company_profile.normalization import CompanyNormalizationService
+    from app.service.company_profile.service import CompanyProfileService
+
+    profile_mapper = MemoryCompanyProfileMapper()
+    notes = MemoryInterviewExperienceMapper()
+    profiles = CompanyProfileService(notes, profile_mapper, CompanyNormalizationService(profile_mapper))
+    notes.save_experience(InterviewExperience(
+        id="public", owner_id="author", company="腾讯", title="合成公开面经",
+        position="后端开发", interview_round="一面", is_public=True,
+    ))
+    notes.save_experience(InterviewExperience(
+        id="private", owner_id="author", company="腾讯", title="合成私有笔记", is_public=False,
+    ))
+    notes.save_question(InterviewQuestion(
+        id="public-question", experience_id="public", category="fundamentals", asked_order=1,
+        question_text="Redis 持久化时怎样取舍 RDB 快照和 AOF？",
+    ), "author")
+    notes.save_question(InterviewQuestion(
+        id="private-question", experience_id="private", category="fundamentals", asked_order=1,
+        question_text="MySQL 隐藏样本",
+    ), "author")
+
+    def unavailable(*args, **kwargs):
+        raise asyncio.TimeoutError
+
+    monkeypatch.setattr(profiles, "get_profile", unavailable)
+    caplog.set_level("INFO", logger="app.service.mock_interview_service")
+    service = MockInterviewService(MemoryInterviewSessionMapper(), MemoryBaguCardMapper(), profiles)
+    session = asyncio.run(service.start("owner", resume(), MockInterviewConfig(
+        company="腾讯", role="后端开发", round="一面", question_budget=20, max_followups=0,
+    )))
+    assert session.context.sources.profile_status == "timeout"
+    assert session.context.sources.experience_status == "loaded"
+    assert session.context.sources.experience_origin == "public_plaza"
+    assert session.context.sources.experience_count == 1
+    assert session.context.sources.reference_question_count == 1
+    assert session.context.reference_questions == [{
+        "question_id": "public-question", "experience_id": "public",
+        "technology": "redis", "technical_depth": "basic",
+    }]
+
+    for index in range(3):
+        session = asyncio.run(service.answer(
+            "owner", session.session_id, "合成候选人的回答", request_id=f"r-{index}"))
+    assert session.current_question.source_type == "experience"
+    assert "redis" in session.current_question.target_topic
+    assert "AOF" not in session.current_question.question_text
+    assert "source=experience" in caplog.text
+    assert "profile=timeout" in caplog.text
+    assert "合成候选人" not in caplog.text
+    assert "腾讯" not in caplog.text
+
+    disabled = asyncio.run(service.start("owner", resume(), MockInterviewConfig(
+        company="腾讯", role="后端开发", reference_experiences=False,
+    )))
+    assert disabled.context.sources.experience_status == "disabled"
+    assert not disabled.context.reference_questions

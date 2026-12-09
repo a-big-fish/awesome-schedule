@@ -166,24 +166,28 @@ def _mock_progress(session) -> dict:
     }
 
 
-def _mock_question_payload(session) -> dict | None:
-    question = session.current_question
+def _mock_question_payload(session, *, unanswered: bool = False) -> dict | None:
+    question = session.unanswered_question if unanswered else session.current_question
     if not question:
         return None
     return {
-        "session_id": session.session_id, "turn_id": session.current_turn,
-        "question": question.question_text, "category": question.category,
+        "session_id": session.session_id,
+        "turn_id": session.current_turn + int(unanswered),
+        "question": question.question_text, "category": question.category, "source": question.source_type,
         "target_topic": question.target_topic, "target_depth": question.target_depth,
         "assessment_intent": question.assessment_intent,
     }
 
 
 def _mock_interview_response(*, mock_service: MockInterviewService, owner_id: str,
-                             payload: ResumeAssistantInput, context: ResumeContext) -> StreamingResponse:
+                             payload: ResumeAssistantInput,
+                             context: ResumeContext | None = None) -> StreamingResponse:
     async def stream() -> AsyncIterator[str]:
         try:
             yield _event("progress", stage="preparing", message="正在准备模拟面试…")
             if payload.action == "start":
+                if context is None:
+                    raise ValueError("开始模拟面试需要当前简历。")
                 session = await mock_service.start(owner_id, context, payload.mock_config)
             elif payload.action == "answer":
                 yield _event("progress", stage="analyzing", message="正在分析回答…")
@@ -193,6 +197,7 @@ def _mock_interview_response(*, mock_service: MockInterviewService, owner_id: st
                 )
             else:
                 session = await mock_service.review(owner_id, payload.session_id or "")
+            yield _event("sources", sources=session.context.sources.model_dump(mode="json"))
             if payload.action == "review":
                 yield _event("report", report=session.report or {})
                 yield _event("progress", stage="done", message="面试报告已生成。", **_mock_progress(session))
@@ -219,9 +224,11 @@ def _mock_interview_response(*, mock_service: MockInterviewService, owner_id: st
 @router.get("/resume/assistant/mock/sessions")
 def mock_interview_history(
     request: Request,
+    response: Response,
     limit: int = 20,
     mock_service: MockInterviewService = Depends(get_mock_interview_service),
 ):
+    response.headers["Cache-Control"] = "no-store"
     sessions = mock_service.history(_owner_id(request), limit=limit)
     items = []
     for session in sessions:
@@ -237,24 +244,34 @@ def mock_interview_history(
             "updated_at": session.updated_at.isoformat(),
             "actual_question_count": report.get("actual_question_count", session.current_turn),
             "has_report": bool(report),
+            "sources": session.context.sources.model_dump(mode="json"),
         })
     return {"sessions": items}
 
 
 @router.get("/resume/assistant/mock/{session_id}")
 def mock_interview_status(
-    session_id: str, request: Request,
-    state: PersonalResumeStateService = Depends(get_personal_resume_state_service),
+    session_id: str, request: Request, response: Response,
     mock_service: MockInterviewService = Depends(get_mock_interview_service),
 ):
+    response.headers["Cache-Control"] = "no-store"
     session = mock_service.get(_owner_id(request), session_id)
     if not session:
         raise HTTPException(404, "面试会话不存在。")
     return {
         "session_id": session.session_id, "phase": session.phase,
         "question": _mock_question_payload(session),
+        "unanswered_question": _mock_question_payload(session, unanswered=True),
         "progress": _mock_progress(session),
         "report": session.report,
+        "sources": session.context.sources.model_dump(mode="json"),
+        "turns": [{
+            "turn_id": record.turn_id,
+            "question": record.question.question_text,
+            "answer": record.candidate_answer,
+            "category": record.question.category,
+            "source": record.question.source_type,
+        } for record in session.turn_records],
     }
 
 
@@ -420,14 +437,14 @@ def resume_review(
     if not current:
         raise HTTPException(404, "请先上传 PDF 简历。")
     if payload.version != current["version"]:
-        raise HTTPException(409, "简历已更换，请同步简历后重试。")
+        raise HTTPException(409, "简历已更换，请刷新简历页后重试。")
     resume = parser.get_resume(current["id"])
     if not resume or resume.owner_id != state.owner_id:
         raise HTTPException(404, "简历不存在。")
     try:
         context = ResumeContext.read(parser, resume)
     except ResumeFileNotFoundError as exc:
-        raise HTTPException(404, "无法读取简历，请同步或重新上传。") from exc
+        raise HTTPException(404, "无法读取简历，请刷新简历页或重新上传。") from exc
     if not context.pages:
         raise HTTPException(422, "这份 PDF 没有可提取的文字，请上传可选中文字的 PDF。")
 
@@ -486,6 +503,12 @@ def resume_assistant(
     review_store: ResumeReviewStore = Depends(get_resume_review_store),
     mock_service: MockInterviewService = Depends(get_mock_interview_service),
 ) -> StreamingResponse:
+    if payload.mode == "mock_interview" and payload.action != "start":
+        release_shared_connection()
+        return _mock_interview_response(
+            mock_service=mock_service, owner_id=_owner_id(request), payload=payload,
+        )
+
     targets = []
     if payload.model_ids is not None:
         for model_id in payload.model_ids:
@@ -514,20 +537,22 @@ def resume_assistant(
     if not current:
         raise HTTPException(404, "请先上传 PDF 简历。")
     if payload.version != current["version"]:
-        raise HTTPException(409, "简历已更换，请同步简历后重试。")
+        raise HTTPException(409, "简历已更换，请刷新简历页后重试。")
     resume = parser.get_resume(current["id"])
     if not resume or resume.owner_id != state.owner_id:
         raise HTTPException(404, "简历不存在。")
 
-    sources = select_experience_questions(
-        experiences, payload.position, payload.focus, resume.candidate_name,
-    ) if payload.reference_experiences and payload.action in {"start", "answer"} else []
+    sources = []
+    if payload.mode != "mock_interview" and payload.reference_experiences and payload.action in {"start", "answer"}:
+        sources = select_experience_questions(
+            experiences, payload.position, payload.focus, resume.candidate_name,
+        )
     release_shared_connection()
     try:
         with measure_phase("resume_context"):
             context = ResumeContext.read(parser, resume)
     except ResumeFileNotFoundError as exc:
-        raise HTTPException(404, "无法读取简历，请同步或重新上传。") from exc
+        raise HTTPException(404, "无法读取简历，请刷新简历页或重新上传。") from exc
     if not context.pages:
         raise HTTPException(422, "这份 PDF 没有可提取的文字，请上传可选中文字的 PDF。")
 

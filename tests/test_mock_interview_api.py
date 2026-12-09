@@ -70,6 +70,7 @@ def test_http_mock_interview_start_answer_review(monkeypatch):
     })
     assert start.status_code == 200
     events = _sse_events(start.text)
+    assert next(item for item in events if item["type"] == "sources")["sources"]["profile_status"] == "not_found"
     question = next(item for item in events if item["type"] == "question")
     session_id = question["session_id"]
     assert question["question"]
@@ -78,9 +79,13 @@ def test_http_mock_interview_start_answer_review(monkeypatch):
     restored = client.get(f"/resume/assistant/mock/{session_id}")
     assert restored.status_code == 200
     assert restored.json()["question"]["question"] == question["question"]
+    assert restored.json()["turns"] == []
+    assert restored.headers["Cache-Control"] == "no-store"
 
+    # A saved mock session has its own resume context and may outlive the active PDF.
+    monkeypatch.setattr(State, "current", lambda self: None)
     answer = client.post("/resume/assistant", json={
-        "version": "v1", "action": "answer", "mode": "mock_interview",
+        "version": "", "action": "answer", "mode": "mock_interview",
         "session_id": session_id, "request_id": "req-http-1",
         "answer": "我负责支付模块，QPS 从 800 提升到 2400",
     })
@@ -97,7 +102,7 @@ def test_http_mock_interview_start_answer_review(monkeypatch):
     assert duplicate.text == answer.text
 
     review = client.post("/resume/assistant", json={
-        "version": "v1", "action": "review", "mode": "mock_interview",
+        "action": "review", "mode": "mock_interview",
         "session_id": session_id,
     })
     assert review.status_code == 200
@@ -106,9 +111,51 @@ def test_http_mock_interview_start_answer_review(monkeypatch):
     assert "reference_answer" not in review.text
     assert "answer_points" not in review.text
 
+    finished = client.get(f"/resume/assistant/mock/{session_id}").json()
+    assert finished["question"] is None
+    assert finished["unanswered_question"]["turn_id"] == 2
+    assert finished["unanswered_question"]["question"] == next(
+        event["question"] for event in _sse_events(answer.text) if event["type"] == "question")
+    assert finished["turns"] == [{
+        "turn_id": 1, "question": question["question"], "category": question["category"],
+        "answer": "我负责支付模块，QPS 从 800 提升到 2400", "source": question["source"],
+    }]
+
     history = client.get("/resume/assistant/mock/sessions")
     assert history.status_code == 200
     sessions = history.json()["sessions"]
     assert any(item["session_id"] == session_id for item in sessions)
     assert all("reference_answer" not in item for item in sessions)
     assert all(item["company"] == "字节跳动" for item in sessions)
+
+
+def test_history_does_not_expose_other_owners_or_unrecorded_legacy_sources():
+    from app.model.interview_engine import InterviewContext, InterviewSession
+
+    mapper = MemoryInterviewSessionMapper()
+    mapper.create(InterviewSession(
+        session_id="old-session", owner_id="owner-1", phase="FINISHED",
+        context=InterviewContext(profile_version="v-old", profile_topics=[]),
+    ))
+    service = MockInterviewService(mapper, MemoryBaguCardMapper())
+    app = FastAPI()
+    app.state.settings = SimpleNamespace(app_mode="public_personal")
+    app.dependency_overrides[get_mock_interview_service] = lambda: service
+
+    @app.middleware("http")
+    async def synthetic_session(request, call_next):
+        request.state.user = SimpleNamespace(id=request.headers["X-Synthetic-Owner"])
+        return await call_next(request)
+
+    app.include_router(controller.router)
+    client = TestClient(app)
+    other_headers = {"X-Synthetic-Owner": "owner-2"}
+    owner_headers = {"X-Synthetic-Owner": "owner-1"}
+    assert client.get("/resume/assistant/mock/old-session", headers=other_headers).status_code == 404
+    assert client.get("/resume/assistant/mock/sessions", headers=other_headers).json() == {"sessions": []}
+
+    data = client.get("/resume/assistant/mock/old-session", headers=owner_headers).json()
+    assert data["sources"]["profile_status"] == "unknown"
+    assert data["sources"]["experience_status"] == "unknown"
+    assert data["unanswered_question"] is None
+    assert data["turns"] == []

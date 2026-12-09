@@ -13,7 +13,9 @@ from typing import Any
 from app.model.ai_interview import AIInterviewMessage, AIModelConfig
 from app.model.interview_engine import AnswerAnalysis, InterviewDecision, InterviewSession, QuestionDraft
 from app.service.ai_providers.base import AIInterviewProvider
-from app.service.interview_engine import HeuristicAnswerAnalyzer, TemplateInterviewer
+from app.service.interview_engine import (
+    HeuristicAnswerAnalyzer, TemplateInterviewer, planned_question_source,
+)
 
 
 class ProviderAnswerAnalyzer:
@@ -94,19 +96,15 @@ class ProviderInterviewer:
             }
         projects = [project.name for project in session.context.projects[:5]]
         resume_excerpt = "\n".join(session.context.resume_pages.values())[:1800]
-        reference_directions = [
-            {"technology": item.get("technology", ""),
-             "question": (item.get("question_text") or "")[:120]}
-            for item in session.context.reference_questions[:6]
-        ]
+        source = planned_question_source(decision)
         user = (
             f"公司/岗位：{session.setup.company}/{session.setup.role}\n"
             f"决策：{decision.action}；类别：{decision.category}；"
             f"方向：{decision.target_topic}；深度：{decision.target_depth}\n"
             f"简历项目：{projects}\n"
             f"简历片段（仅作事实边界）：{resume_excerpt}\n"
-            f"公司面经方向（只作方向参考，不得照抄或当作候选人事实）："
-            f"{json.dumps(reference_directions, ensure_ascii=False)}\n"
+            f"方向依据：{source}。画像或公开面经方向只用于选择技术主题，"
+            "不能作为候选人事实或公司的必考题。\n"
             f"近期问答：{json.dumps(recent, ensure_ascii=False)}\n"
             f"上一轮分析：{json.dumps(analysis, ensure_ascii=False)}\n"
             f"行为原因：{decision.reason}\n请直接给出问题。"
@@ -124,7 +122,7 @@ class ProviderInterviewer:
                 assessment_intent=decision.assessment_intent,
                 target_topic=decision.target_topic, target_depth=decision.target_depth,
                 factual_claims=[], evidence_refs=decision.source_refs,
-                question_card_id=decision.question_card_id, source_type="follow_up",
+                question_card_id=decision.question_card_id, source_type=source,
             )
         except Exception:
             return await self.fallback.ask(session, decision)

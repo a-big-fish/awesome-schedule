@@ -19,6 +19,7 @@ AssessmentIntent = Literal[
     "result_validation", "other",
 ]
 TechnicalVerdict = Literal["correct", "partial", "incorrect", "unverifiable"]
+QuestionSource = Literal["resume", "agenda", "card", "follow_up", "template", "experience", "profile"]
 ValidationStatus = Literal["PASS", "REWRITE", "FALLBACK", "UNVERIFIABLE"]
 
 
@@ -62,6 +63,7 @@ class ProfileTopic(BaseModel):
     confidence: float = Field(default=0.0, ge=0, le=1)
     source_count: int = Field(default=0, ge=0)
     followup_preference: float = Field(default=0.0, ge=0, le=1)
+    provenance: Literal["template", "profile", "experience"] = "template"
 
 
 class ProjectRef(BaseModel):
@@ -70,6 +72,17 @@ class ProjectRef(BaseModel):
     name: str
     source_ref: str = ""
     evidence: str = ""
+
+
+class InterviewSources(BaseModel):
+    profile_status: Literal["unknown", "not_requested", "not_found", "loaded", "timeout", "error"] = "unknown"
+    profile_scope: str = ""
+    profile_sample_count: int = 0
+    profile_topic_count: int = 0
+    experience_status: Literal["unknown", "disabled", "not_found", "loaded", "timeout", "error"] = "unknown"
+    experience_origin: Literal["", "profile", "public_plaza"] = ""
+    experience_count: int = 0
+    reference_question_count: int = 0
 
 
 class InterviewContext(BaseModel):
@@ -87,6 +100,7 @@ class InterviewContext(BaseModel):
     company_name: str = ""
     company_confidence: str = "insufficient"
     company_sample_count: int = 0
+    sources: InterviewSources = Field(default_factory=InterviewSources)
 
     @field_validator("resume_pages", mode="before")
     @classmethod
@@ -191,7 +205,7 @@ class QuestionDraft(BaseModel):
     factual_claims: list[str] = Field(default_factory=list)
     evidence_refs: list[str] = Field(default_factory=list)
     question_card_id: str | None = None
-    source_type: Literal["resume", "agenda", "card", "follow_up", "template"] = "template"
+    source_type: QuestionSource = "template"
 
 
 class ValidationResult(BaseModel):
@@ -230,6 +244,7 @@ class InterviewSession(BaseModel):
     budget: InterviewBudget = Field(default_factory=InterviewBudget)
     current_topic: str = ""
     current_question: QuestionDraft | None = None
+    unanswered_question: QuestionDraft | None = None
     current_decision: InterviewDecision | None = None
     follow_up_count: int = 0
     clarification_count: int = 0
