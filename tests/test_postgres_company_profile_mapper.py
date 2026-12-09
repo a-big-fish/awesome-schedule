@@ -3,20 +3,9 @@
 import uuid
 from datetime import datetime, timezone
 
-import pytest
-
-from app.core.config import Settings
 from app.mapper.postgres_company_profile_mapper import PostgresCompanyProfileMapper
 from app.model.company_profile import CompanyAlias, CompanyEntity, CompanyProfile, ProfileSnapshot
 from app.service.company_profile.names import normalize_company_key
-
-
-@pytest.fixture
-def postgres_settings() -> Settings:
-    settings = Settings(_env_file=".env")
-    if settings.storage_backend not in {"postgres", "rustfs", "minio"}:
-        pytest.skip("PostgreSQL metadata backend is not configured")
-    return settings
 
 
 def test_postgres_company_profile_round_trip(postgres_settings):

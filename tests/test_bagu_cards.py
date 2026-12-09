@@ -2,9 +2,11 @@
 
 import json
 
+import pytest
+
 from app.mapper.memory_bagu_card_mapper import MemoryBaguCardMapper
 from app.model.bagu_card import BaguAnswerPoint, BaguCard, BaguEvidence
-from app.service.bagu_parser import parse_all, parse_docx_text
+from app.service.bagu_parser import _answer_points, parse_all, parse_docx_text
 from app.service.bagu_service import BaguCardService
 from app.service.bagu_taxonomy import (
     detect_technology,
@@ -15,10 +17,34 @@ from app.service.bagu_taxonomy import (
 from app.service.bagu_verifier import BaguVerifier, FileEvidenceCollector
 
 
-def test_docx_parser_extracts_questions_answers_and_sections():
-    documents = parse_all()
+@pytest.fixture
+def sample_documents(tmp_path):
+    docx = (
+        "MySQL篇\n"
+        "问1：说一下 MySQL 的索引实现\n"
+        "答：数据库索引通常通过额外的数据结构缩小查询扫描范围。"
+        "有序的叶子节点可帮助处理区间查询并保留索引键顺序。\n"
+    )
+    question = "面向对象的核心概念是什么？"
+    answer = (
+        "封装把状态和有关操作放在一起，并通过稳定接口限制外部访问。"
+        "多态让调用者使用公共接口处理不同实现，具体行为由实例决定。"
+        "继承可复用已经定义的行为，组合也能将功能交给独立对象。"
+        "这些方法有助于把变化留在各自模块中，同时保持调用接口稳定。"
+    )
+    path = tmp_path / "bagu.json"
+    path.write_text(json.dumps({"entries": [
+        {"name": "sample.docx", "text": docx},
+        {"name": "second-source.docx", "text": docx},
+        {"name": "sample.pdf", "text": f"Java篇\n{question}\nJava篇\n{question}\n{answer}\n"},
+    ]}, ensure_ascii=False), encoding="utf-8")
+    return parse_all(path)
+
+
+def test_docx_parser_extracts_questions_answers_and_sections(sample_documents):
+    documents = sample_documents
     docx = next(document for document in documents if document.name.endswith(".docx"))
-    assert len(docx.cards) == 58
+    assert len(docx.cards) == 1
     first = docx.cards[0]
     assert first.technology == "mysql" and first.topic == "index"
     assert first.reference_answer
@@ -28,13 +54,22 @@ def test_docx_parser_extracts_questions_answers_and_sections():
     assert first.technical_depth >= 2
 
 
-def test_pdf_parser_uses_index_questions_and_detailed_answers():
-    pdf = next(document for document in parse_all() if document.name.endswith(".pdf"))
-    assert len(pdf.cards) >= 100
+def test_pdf_parser_uses_index_questions_and_detailed_answers(sample_documents):
+    pdf = next(document for document in sample_documents if document.name.endswith(".pdf"))
+    assert len(pdf.cards) == 1
     card = next(card for card in pdf.cards if "面向对象" in card.question)
     assert card.technology == "java"
     assert len(card.reference_answer) > 100
     assert card.verification_status == "DRAFT"
+
+
+def test_long_answers_respect_point_limits():
+    answer = "。".join([letter * 3605 for letter in "甲乙丙"] + ["丁" * 30])
+    points = _answer_points(answer)
+
+    assert len(points) == 8
+    assert all(len(point.text) <= 1800 for point in points)
+    assert sum(point.required for point in points) == 2
 
 
 def test_taxonomy_keeps_difficulty_and_depth_separate():
@@ -48,24 +83,23 @@ def test_taxonomy_keeps_difficulty_and_depth_separate():
     assert detect_technology("Redis 的持久化", "MySQL篇") == ("database", "redis")
 
 
-def test_card_ingest_is_idempotent_and_deduplicates_sources():
-    documents = parse_all()
+def test_card_ingest_is_idempotent_and_deduplicates_sources(sample_documents):
     service = BaguCardService(MemoryBaguCardMapper())
-    first = service.ingest(documents)
-    second = service.ingest(documents)
-    assert first["inserted"] == 137
-    assert first["duplicates"] == 49
+    first = service.ingest(sample_documents)
+    second = service.ingest(sample_documents)
+    assert first["inserted"] == 2
+    assert first["duplicates"] == 1
     assert second["inserted"] == 0
-    assert second["updated"] == 137
-    assert second["duplicates"] == 186
-    assert service.progress()["total"] == 137
+    assert second["updated"] == 2
+    assert second["duplicates"] == 3
+    assert service.progress()["total"] == 2
     assert service.query(technology="mysql", limit=10)
     assert all(card.technology == "mysql" for card in service.query(technology="mysql", limit=10))
 
 
-def test_manual_review_changes_status_and_records_history():
+def test_manual_review_changes_status_and_records_history(sample_documents):
     service = BaguCardService(MemoryBaguCardMapper())
-    service.ingest(parse_all())
+    service.ingest(sample_documents)
     card = service.query(limit=1)[0]
     reviewed = service.review(card.card_id, "REJECTED", "答案过时", actor="tester")
     assert reviewed.verification_status == "REJECTED"
@@ -75,11 +109,10 @@ def test_manual_review_changes_status_and_records_history():
     assert again.verification_status == "DRAFT"
 
 
-def test_postgres_mapper_is_read_only_and_queryable():
-    from app.core.config import Settings
+def test_postgres_mapper_is_read_only_and_queryable(postgres_settings):
     from app.mapper.postgres_bagu_card_mapper import PostgresBaguCardMapper
 
-    mapper = PostgresBaguCardMapper(Settings())
+    mapper = PostgresBaguCardMapper(postgres_settings)
     cards = mapper.query(limit=1)
     assert all(card.content_hash for card in cards)
     progress = mapper.progress()

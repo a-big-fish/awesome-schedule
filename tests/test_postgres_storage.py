@@ -1,22 +1,11 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
-import pytest
-
-from app.core.config import Settings
 from app.mapper.postgres_resume_file_storage import PostgresResumeFileStorage
 from app.mapper.postgres_resume_mapper import PostgresResumeMapper
 from app.mapper.postgres_schedule_mapper import PostgresScheduleMapper
 from app.model.meeting_entry import MeetingEntry
 from app.model.resume import Resume, ResumeImage
-
-
-@pytest.fixture
-def postgres_settings() -> Settings:
-    settings = Settings(_env_file=".env")
-    if settings.storage_backend != "postgres":
-        pytest.skip("PostgreSQL storage backend is not configured")
-    return settings
 
 
 def test_postgres_storage_round_trip(postgres_settings):

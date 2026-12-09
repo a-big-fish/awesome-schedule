@@ -203,11 +203,10 @@ def test_session_store_rejects_stale_version():
     assert store.save(session, expected_version=expected) is False
 
 
-def test_postgres_session_mapper_is_read_only():
-    from app.core.config import Settings
+def test_postgres_session_mapper_is_read_only(postgres_settings):
     from app.mapper.postgres_interview_session_mapper import PostgresInterviewSessionMapper
 
-    mapper = PostgresInterviewSessionMapper(Settings())
+    mapper = PostgresInterviewSessionMapper(postgres_settings)
     assert mapper.get("does-not-exist", "owner") is None
 
 

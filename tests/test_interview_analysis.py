@@ -129,10 +129,9 @@ def test_manual_relation_review_survives_reprocessing():
     assert mapper.relations(exp.id, evidence_level="INFERRED")[0].review_status == "approved"
 
 
-def test_postgres_analysis_mapper_is_read_only():
-    from app.core.config import Settings
+def test_postgres_analysis_mapper_is_read_only(postgres_settings):
     from app.mapper.postgres_interview_analysis_mapper import PostgresInterviewAnalysisMapper
 
-    mapper = PostgresInterviewAnalysisMapper(Settings())
+    mapper = PostgresInterviewAnalysisMapper(postgres_settings)
     stats = mapper.stats()
     assert "experiences" in stats and "relations" in stats

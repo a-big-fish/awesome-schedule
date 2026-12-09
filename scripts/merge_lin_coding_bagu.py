@@ -407,4 +407,3 @@ def _write_markdown(path: Path, report: dict) -> None:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
