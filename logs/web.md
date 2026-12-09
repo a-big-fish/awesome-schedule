@@ -177,3 +177,19 @@
 - 验证：
   - `tests/test_schedule_nlp.py` 新增本周每日任务展开用例；
   - 全量测试通过。
+
+## 2026-12-09 · Web 分支整理
+
+- 关联提交：`feat/Web` @ `7984106`
+- 解决的问题：
+  - 远端长期使用开发分支名 `feat/interviewer-c2`，与「main / feat(Android) / feat(Web) / feat(Windows)」的分支约定不一致；
+  - Web 开发提交分散在功能分支上，远端难以区分当前平台分支。
+- 方法：
+  - 将当前集成提交推送到 `feat/Web`；
+  - 删除远端 `feat/interviewer-c2`，保留其本地别名；
+  - 当前 Web 分支跟踪 `origin/feat/Web`；
+  - 未改动 Android / Windows 分支；远端 `codex/android-native-pages` 由 Android 维护者合并到 `feat/Android` 后删除。
+- 验证：
+  - `git ls-remote --heads origin` 当前为 `main`、`feat/Web`、`codex/android-native-pages`；
+  - `feat/Web` 与本地 HEAD 一致，工作区无 Web 未提交改动；
+  - 其他端仍有未提交/未合并分支，待各端维护者处理。
