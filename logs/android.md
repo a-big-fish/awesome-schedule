@@ -2,7 +2,7 @@
 
 记录 Android 端每次功能、修复和验收所解决的问题、采用的方法和验证方式。按时间倒序维护，新记录追加在最上方。
 
-当前基线：`feat/Android`，Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
+主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
 ## 2026-12-09 · 主线整合前 Android 验收
 

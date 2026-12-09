@@ -14,15 +14,15 @@
 
 | 角色 | 默认读取 | 允许写入或执行 | Git 和交付权限 |
 | --- | --- | --- | --- |
-| 主 Agent | 任务所需代码、状态、运行证据 | 授权范围内编排、实现、验收、版本管理 | 管理任务树与合并推送。main 与正式发布须符合用户授权。 |
+| 主 Agent | 任务所需代码、状态、运行证据 | 授权范围内编排、实现、验收、版本管理 | 管理任务树、主线集成与推送。main 与正式发布须符合用户授权。 |
 | Explorer | 契约指定的代码、历史 | 只读调查 | 读取状态和历史。 |
-| Web / Windows / Android Developer | 对应规范、接口与依赖 | 契约的文件、对应本端日志与验收材料 | 仅当明确授权时，可在独立任务分支提交。 |
+| Web / Windows / Android Developer | 对应规范、接口与依赖 | 契约的文件、对应本端日志与验收材料 | 按契约在独立工作树建立临时分支并提交。 |
 | Shared Developer | 公共模块与各消费者契约 | 契约列出的公共路径及共享日志 | 同开发角色。公共接口以主 Agent 已协调的契约为准。 |
 | Reviewer | 代码差异、契约、测试证据 | 只读审查并回传问题 | 读取状态和历史。 |
 | QA | 任务构建与测试入口 | 在隔离环境测试，可写契约指定的证据目录 | 读取状态和历史。 |
 | Release Worker | 平台手册、源码 SHA、制品计划 | 只运行明确授权的构建、暂存或上传步骤 | 版本、正式 Tag 与最终发布验收归主 Agent。 |
 
-Sub-agent 禁止自行切换他人工作树、合并长期分支、推送、打正式 Tag、删分支或调整全局规则。超范围发现回传主 Agent。表内路径和指令是任务约束；技术权限参照宿主能力。
+Sub-agent 禁止自行切换他人工作树、更新 main、推送、打正式 Tag、删分支或调整全局规则。超范围发现回传主 Agent。表内路径和指令是任务约束；技术权限参照宿主能力。
 
 ## 任务契约与回传
 
@@ -45,8 +45,9 @@ resources: [<隔离的数据库、端口、缓存或输出目录>]
 permissions:
   modify_shared_api: false
   modify_global_policy: false
-  commit_task_branch: false
-  merge_long_lived_branch: false
+  create_task_branch: true
+  commit_task_branch: true
+  update_main: false
   push_remote: false
   publish: false
 acceptance: [<测试和实际用户主流程>]
@@ -81,12 +82,12 @@ T2/T3 使用被 Git 忽略的 `docs/tasks/<task-id>/`。按需使用 `plan.md`�
 
 ## Git 集成与治理同步
 
-- 开始前识别实际远端和精确分支名，检查 `git status --short --branch`、`git branch -avv`、`git worktree list`。根据授权同步远端引用，用 `git rev-list --left-right --count <local>...<upstream>` 和 `git log <target>..<source>` 核对分叉和独有提交。若目标本地与远端分叉，保留两侧，由主 Agent 在独立工作树协调范围。
-- 平台任务完成时审阅任务分支，合入对应平台并验证合并结果。冲突逐一核对；测试失败时保留待修结果，公共接口优先检查已发客户端。只有合并和验证完成后才按授权推送，并用 `git ls-remote` 核对远端。工作树清理先确认无用户改动且提交已归档。
-- main 集成收到用户指定的平台和范围后执行。检查最新 main 的本地与远端关系，从核对过的 main SHA 创建集成分支，只集成指定提交。核对祖先带入范围、处理冲突、完成回归后，再按用户授权合入 main 与推送。向需要的平台回流前，核对是否会引入其他平台尚未获准的业务。
-- 公共能力优先让多个消费者引用同一公共提交。确需 `git cherry-pick -x <sha>` 时先核对依赖和内容，在目标验证兼容性并记录源、目标 SHA 和原因。
-- 治理变更预先确保提交仅含治理文件。逐一从目标分支建立临时工作树，在该树选择性应用治理提交。检查局部规约与目标代码，验证文档路径和发布流程；确认差异只含治理后，按授权合入目标。发生冲突先审查本端规则，保留已验证的安全约束，记录版本、各分支同步 SHA 和决定；中止时用 `git cherry-pick --abort` 恢复该次选择性应用。已发布的治理变更可按授权用独立 `git revert` 追溯回退。main 单独等待用户指令。
-- 大小写迁移需单独批准。Windows 文件系统可能使两种写法冲突；当前使用实存 refs。若统一改名，先保存现有 SHA，检查工作树、远端、上游、默认分支、保护规则和自动化引用；保留旧引用直到新引用验证并取得清理授权。
+1. 检查 `git status --short --branch`、`git branch -avv`、`git worktree list`，获取并核对远端 `main`。用 `git rev-list --left-right --count main...origin/main` 比较本地与远端。保存各任务的分支、基线与回传 SHA，遇到分叉先审阅双方独有提交。
+2. 分配任务分支时明确基线、工作树路径和写入范围。可由主 Agent 用 `git worktree add --detach <path> <sha>` 分配独立检出，子 Agent 再在该路径执行 `git switch -c <task-branch>` 并提交。已有任务工作树先检查状态，禁止让两位执行者共享同一分支或索引。
+3. 主 Agent 对回传的提交做范围审查，在临时整合分支按依赖顺序重放。常见形式为 `git rebase --onto <integration-head> <reported-base> <temporary-replay-branch>`。共享祖先只纳入一次。遇到冲突逐个检查局部规范、业务兼容和测试；中止时用 `git rebase --abort` 保护当前检查点。
+4. 在整合结果上跑影响范围所需的回归检查。确认本地与远端的 `main` 都是整合结果的祖先，再由主 Agent 快进本地 `main`。推送前核对远端是否移动；并发更新时同步新提交，重新整合并验证后正常推送。推送成功后用 `git ls-remote --heads origin main` 对比本地 SHA。
+5. 记录实际任务提交、测试、主线提交和同步结果。登记部署与产品发布各自的验收状态。根治理用独立提交合入 main，新任务从最新规则启动。历史平台分支保留既有提交，常规工作不再向这些分支回流。已有发布修复需要独立补丁时，明确来源与回到主线的方式。
+6. 清理前检查任务分支与工作树是否已有提交归档、是否仍有未提交文件或其他执行者。使用可追溯的 revert 回退已推送的改动。
 
 ## 当前 Codex Harness
 

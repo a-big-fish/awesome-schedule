@@ -95,7 +95,7 @@ PowerShell 使用 `Copy-Item .env.example .env`。打开 [本机日程表](http:
 
 ## 开发
 
-`app/` 是 Web 服务、页面和 API，`android/` 与 `windows/` 分别是原生客户端工程。`tests/` 包含 Web、接口和跨端契约测试。
+`main` 是开发和集成主线。`app/` 是 Web 服务、页面和 API，`android/` 与 `windows/` 分别是原生客户端工程。`tests/` 包含 Web、接口和跨端契约测试。开发任务从主线创建临时分支。 [根治理](AGENTS.md) · [模块索引](governance/architecture.md)
 
 ```bash
 uv run pytest -q

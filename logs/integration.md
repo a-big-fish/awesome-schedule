@@ -1,3 +1,11 @@
 # 集成与治理同步日志
 
-实际集成后记录参与分支、源与目标 SHA、冲突处理、回归证据、main 推送及回流情况。治理同步记录版本、治理源 SHA 及各分支的应用 SHA 和结果。工作记录见 [GOV-001](../governance/GOV-001.md)。
+集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
+
+## 2026-12-09 · 三端整合与单一主线
+
+- 源分支按检查顺序为 Web `3e093ee`、Windows `7984106`、Android `39c7179`。三个分支在同一条提交链上，共享本地 `main` 的 `ae7f39f`，整合前远端 `main` 为 `a4996a6`。
+- Web 和 Windows 修正 rebase 到 Android 分支头，得到 `f0f3181` 和 `e38b223`；Android 验收脚本修正为 `e574d5b`。治理版本 1 的 `cb28b68` 在该整合结果上重放为 `4171b08`。以上 rebase 无冲突。
+- 根规范升级为治理版本 2，确立唯一长期开发主线 `main`。旧平台分支保留历史引用，新开发从主线建立临时分支。
+- 整合回归为 Python 585 通过、5 个 PostgreSQL 集成用例按配置跳过；JavaScript 132 通过。Windows x64 Release 构建与 260 项原生检查通过；Android Debug 构建、lint、主机日历检查和独立包名模拟器验收通过。 [Android 验收证据](../app/acceptance/2026-12-09/android-mainline/README.md)
+- 主线按用户授权快进并正常推送。具体远端交付 SHA 以 `git ls-remote --heads origin main` 为准。此次整合未开启线上部署或客户端发版。

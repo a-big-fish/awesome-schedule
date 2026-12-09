@@ -1,6 +1,6 @@
 # Web 与 FastAPI 开发规范
 
-先读 [根治理](../AGENTS.md) 和 [模块索引](../governance/architecture.md)。Web 和 FastAPI 由 `feat/Web` 维护，涉及原生 API 或 Android 项下的验收材料时联系对应端。Web 文档与验收由 Web 维护者更新，任务记录追加到 [Web 开发日志](../logs/web.md)。
+先读 [根治理](../AGENTS.md) 和 [模块索引](../governance/architecture.md)。Web 和 FastAPI 在 `main` 统一维护，涉及原生 API 或 Android 项下的验收材料时联系对应端。Web 文档与验收由 Web 维护者更新，任务记录追加到 [Web 开发日志](../logs/web.md)。
 
 ## 环境与检查
 

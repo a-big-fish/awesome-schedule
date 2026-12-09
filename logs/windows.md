@@ -2,7 +2,7 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
-当前基线：`feat/interviewer-c2`，Windows 1.6.0-preview.54。构建：`.NET 10 Release`；自动检查：`AwesomeInterview.NativeChecks` 257 项通过。详细安装、功能和限制见 [NativeDemo-README](../windows/NativeDemo-README.md)，发布流程见 [WINDOWS-RELEASE](../windows/WINDOWS-RELEASE.md)。
+主线整合前的发布记录：Windows 1.6.0-preview.54。构建：`.NET 10 Release`；自动检查：`AwesomeInterview.NativeChecks` 257 项通过。详细安装、功能和限制见 [NativeDemo-README](../windows/NativeDemo-README.md)，发布流程见 [WINDOWS-RELEASE](../windows/WINDOWS-RELEASE.md)。
 
 ## 2026-12-09 · 主线整合前 Windows 验收
 

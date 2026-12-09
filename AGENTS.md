@@ -1,6 +1,6 @@
 # Awesome Schedule 工程治理
 
-治理版本 `1`。适用范围为整个仓库。
+治理版本 `2`。适用范围为整个仓库。
 
 ## 产品与模块
 
@@ -28,20 +28,20 @@ Awesome Schedule 是个人日程工作台，兼顾求职、简历和面试。Web
 | --- | --- | --- |
 | T0 | 文案、按钮、小配置、明确小缺陷 | 主 Agent 直接执行并验证。 |
 | T1 | 单模块功能或修复 | 明确模块验收，主 Agent 直接执行或委派一名开发执行者。 |
-| T2 | 跨模块、公共 API、语音、同步 | 先识别消费者和依赖、确定接口契约，再分任务和联合验收，记录恢复点。 |
-| T3 | 大型重构、鉴权、数据迁移、发布设施 | 另写实施计划、风险与回退方案，持久化任务并分阶段验收。 |
+| T2 | 跨模块、公共 API、语音、同步 | 先定接口契约，再按依赖委派可独立完成的子任务，主 Agent 联合验收。 |
+| T3 | 大型重构、鉴权、数据迁移、发布设施 | 写实施计划、风险与回退方案，按阶段委派实现与审查，持久化并独立验收。 |
 
-按任务启用 Explorer、Web Developer（含 FastAPI）、Windows Developer、Android Developer、Shared Developer、Reviewer、QA 或 Release Worker。逐个提供任务契约与回传要求。按当前 Harness 和用户授权设置并发上限；默认一个写入执行者。只读调查可并行；写任务并行须使用独立工作树和不重叠的写入范围。公共接口先定契约，依赖串行。检查数据库、端口、`.env`、测试数据、构建输出、版本号和发布目标是否冲突。平台分支集成、版号更新、同一渠道发布串行。隔离或委派能力不足时，由主 Agent 分阶段串行完成并如实注明。见 [编排手册](governance/orchestration.md)。
+按任务启用 Explorer、Web Developer（含 FastAPI）、Windows Developer、Android Developer、Shared Developer、Reviewer、QA 或 Release Worker。逐个提供任务契约与回传要求。按当前 Harness 和用户授权设置并发上限；默认一个写入执行者。只读调查可并行；写任务并行须使用独立工作树和不重叠的写入范围。公共接口先定契约，依赖串行。检查数据库、端口、`.env`、测试数据、构建输出、版本号和发布目标是否冲突。主线集成、版号更新、同一渠道发布串行。隔离或委派能力不足时，由主 Agent 分阶段串行完成并如实注明。见 [编排手册](governance/orchestration.md)。
 
 ## Git 生命周期
 
-- 长期分支为 `main`、`feat/Web`（含服务端）、`feat/Windows`、`feat/Android`。拼写以实际 refs 为准。分支代表发布基线，变更范围由提交历史确认。Shared 按实际消费者协调，无需永久 `feat/shared` 或 `develop`。
-- 单端任务从对应平台分支的确定提交建立任务分支。可使用 `work/<platform>/<task>`、`fix/<platform>/<issue>`、`hotfix/<scope>/<issue>` 或 `integration/<task>`，宿主需要时加 `codex/`。跨端基线按依赖、实发版本和提交历史选择。
-- 委派 Git 写入仅限明确授权的独立任务分支与原子提交。长期分支的同步、审查、合并、推送、Tag 和清理由主 Agent 管理。测试通过后，按交付授权更新平台分支，在合并结果上回归，通过后推送并核对远端 SHA；仅清理已安全归档的临时分支和工作树。
-- `main` 的集成时间、平台范围和推送由用户决定。收到集成指令后核对历史和范围，从与远端核对后的最新 `main` 建临时分支，集成指定提交并回归。通过后合入、按授权推送，向有需要的平台安全回流。详见 [集成与治理同步](governance/orchestration.md#git-集成与治理同步)。
-- 公共变更优先以同一提交供消费者使用。评估源码与发布基线、向后兼容和数据回退，避免引入未授权的业务提交。选择性同步记录源 SHA、目标 SHA 与原因。
-- 提交采用 `<type>(<platform>/<module>): <description>`，仓库级维护可用 `chore(repo): 重构 Agent 治理规范`。每个功能或修复形成可识别的提交，提交前检查 `git status`、`git diff --stat` 和暂存差异。依赖变更说明原因。PR 说明目的、测试和关联需求，UI 附运行截图，解析附合成输入/输出。
-- 根治理由主 Agent 审查并用独立提交管理。同步时按分支检查并只应用治理补丁，记录版本、来源、各目标结果与冲突处理。执行者可提建议，修改全局规范只能由治理任务授权。
+- `main` 是唯一长期开发和集成主线。Web、Server、Windows、Android 和 Shared 的所有权由目录、规范和任务契约约定。旧的 `feat/Web`、`feat/Windows`、`feat/Android` 用于查阅历史，停止作为新任务和发布的默认基线。
+- 主 Agent 从核对过的 `main` SHA 编排任务，负责分配工作树、临时分支名、文件范围及验收条件。子 Agent 在自己的工作树按契约创建 `codex/<scope>-<task>`（或宿主约定名），只在该分支提交当前任务的原子改动，回传基线及实际提交 SHA。只读任务沿用指定基线即可。
+- 主 Agent 按依赖从任务分支整合。使用 `git rebase` 把未发布的任务提交移到当前主线上，在整合结果上验收，再快进 `main`。分支已有公开提交时保留其历史，在临时整合分支处理差异。绝不以强推或破坏性 reset 处理冲突。
+- 主 Agent 独立复核差异、保护其他工作树，在授权范围内更新并推送 `main`，核对远端 SHA。用户指明仅本地交付时停在本地。子 Agent 无权更新 `main`、推送或打正式 Tag。仅清理已安全归档且无人使用的任务分支与工作树。[主线集成步骤](governance/orchestration.md#git-集成与治理同步)
+- 公共变更优先集成为独立提交，评估已发布客户端的向后兼容和数据回退。确需选择性同步时记录源 SHA、目标 SHA 与原因。
+- 提交采用 `<type>(<platform>/<module>): <description>`，仓库级可用 `chore(repo): 更新治理规范`。提交前检查状态、差异范围和暂存内容。依赖变更说明原因；PR 写明目的、测试与关联需求，UI 附实际截图，解析变更附合成输入/输出。
+- 根规范由主 Agent 审核并独立提交。任务开始及 rebase 后读取基线最新的治理规则。执行者可提建议，全局规则变更须列入治理任务范围。
 
 ## 任务恢复、日志与验收
 
@@ -53,4 +53,4 @@ T2/T3 在本地 `docs/tasks/<task-id>/` 按需维护计划、状态、契约、�
 
 ## 独立发布
 
-各端可从对应长期分支中已验收的确定提交发布，`main` 集成遵循用户自己的节奏。主 Agent 执行已授权的交付，管理正式版本及 Tag；Release Worker 仅执行契约指定操作。正式发布使用干净源码工作树，同一版本号只能对应同一源码构建结果。记录平台、版本、构建或部署 SHA、Tag、构建时间、产物、校验值、地址和公网验收结果。Tag 按渠道惯例使用 `web-v<version>`、`windows-v<version>`、`android-v<version>`，现有渠道的具体操作见 [Web 运维](app/AGENTS.md#交付)、[Windows 发布](windows/WINDOWS-RELEASE.md) 与 [Android 发布](android/README.md#应用内更新)。
+各端独立排期，从已通过本端验收的确定 `main` 提交发布。根据任务授权分别推进源码集成、公开部署及安装包发布。主 Agent 执行已授权的交付，管理正式版本及 Tag；Release Worker 仅执行契约指定操作。正式发布使用干净源码工作树，同一版本号只能对应同一源码构建结果。记录平台、版本、构建或部署 SHA、Tag、构建时间、产物、校验值、地址和公网验收结果。Tag 按渠道惯例使用 `web-v<version>`、`windows-v<version>`、`android-v<version>`，现有渠道的具体操作见 [Web 运维](app/AGENTS.md#交付)、[Windows 发布](windows/WINDOWS-RELEASE.md) 与 [Android 发布](android/README.md#应用内更新)。
