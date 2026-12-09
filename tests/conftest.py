@@ -1,4 +1,4 @@
-"""Keep legacy route tests on the local app regardless of deployment .env."""
+"""Keep default route tests on local storage regardless of deployment .env."""
 
 import os
 from pathlib import Path
@@ -8,6 +8,7 @@ from psycopg.conninfo import conninfo_to_dict
 
 
 os.environ["APP_MODE"] = "local"
+os.environ["STORAGE_BACKEND"] = "memory"
 # Test traffic must not land in the deployment's performance database, or the admin
 # dashboard stops describing real use. Automated samples get their own file instead.
 os.environ.setdefault("PERFORMANCE_DB_PATH",
