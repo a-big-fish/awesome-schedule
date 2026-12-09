@@ -93,8 +93,17 @@ $key = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh/awesome_sch
 ## 发布最新版完整包
 
 1. 打包时省略 `-PreviousReleaseDir`，脚本会关闭差异包。在暂存目录的 `release` 下检查 `releases.win.json`，应当只有本次版本的 `Full` 项。用发布公钥验证 `.sig`，按清单核对 `.nupkg` 的大小和 SHA-256，按 `release.json` 核对 EXE 的 SHA-256。
-2. 把最新版 EXE、`*-full.nupkg`、`releases.win.json`、`releases.win.json.sig` 上传到 R2 的 `win/`；把 `release.json`（含 `url`、`size`，以及可选的 `github_file`）放进 `WINDOWS_RELEASE_DIR`。本机 EXE 可保留一版作为“本站直连”兜底，也可以删除、只靠 R2 和 GitHub。
-3. 匿名打开 `/download/windows` 核对版本、主按钮（R2）和备用入口，直接拉取 R2 的清单、签名与完整包再校验一次；按 `release.json` 核对 EXE 的 SHA-256。已有 Velopack 安装版可以直接更新到清单所列的最新版，允许跨过中间版本。下一版发布前可用隔离测试安装验证「下载并重启」，并核对重启后的草稿、待同步记录和随身日程外观。
+2. 在仓库根先用 `scripts/publish_r2.py` 预演，核对目标和产物后执行上传。脚本发布 EXE、完整包、清单和签名，校验公开地址，更新 `data/windows-release/release.json` 的 `url`、`size` 等字段。部署使用自定义 `WINDOWS_RELEASE_DIR` 时，核对站点实际生效的目录。保留本站同名 EXE 时提供直连兜底。
+3. 按下节先预演后发布 GitHub EXE 和兼容 ZIP。上传部分失败时，按脚本提示核对同一版本的原始产物后，可加 `--force` 重传错误资产。
+4. 匿名打开 `/download/windows` 核对版本、签名状态和备用入口，确认 `/download/windows/installer` 302 指向 R2。核对公开 HEAD/Range，再验证更新清单签名、完整包和 EXE 的 SHA-256。已有 Velopack 安装版可以越过中间版本更新；可在隔离测试安装上验证「下载并重启」和已有本地数据。
+
+```powershell
+# $stagingRelease 指向本次打包生成的 release 目录
+uv run python scripts/publish_r2.py --release-dir $stagingRelease --dry-run
+uv run python scripts/publish_r2.py --release-dir $stagingRelease
+```
+
+安装包、`*.nupkg`、`.sig`、生成的 `release.json` 和签名私钥均保留在本地暂存或部署目录。更新清单的 RSA 签名与安装 EXE 的 Authenticode 状态分别检查；未完成 Authenticode 签名时，清单使用 `signing.status=pending`，完成并验证后用 `-SigningStatus signed` 写入状态。
 
 ## 发布 GitHub 资产（EXE + ZIP）
 
@@ -102,10 +111,10 @@ $key = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.ssh/awesome_sch
 
 ```powershell
 # 预演：打印 tag、两个资产的计划和新 release.json
-python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md --dry-run
+uv run python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md --dry-run
 
 # 正式：创建/复用 Release、上传 EXE + ZIP、写发布说明、更新 release.json 的 github_file
-python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md
+uv run python scripts/publish_github.py --release-dir windows/artifacts/velopack-1.6.0-preview.36/release --notes ./release-notes.md
 ```
 
 - 凭据：优先 `.env` 的 `GITHUB_TOKEN`，否则使用本机 Git Credential Manager 保存的 github.com 凭据；不提交、不打印。

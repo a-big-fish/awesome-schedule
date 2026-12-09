@@ -1,138 +1,56 @@
-# AGENTS.md
+# Awesome Schedule 工程治理
 
-## 项目概述
+治理版本 `1`。适用范围为整个仓库。
 
-本仓库是个人日程工作台 Awesome Schedule。Web 提供免安装的查阅和编辑入口，Windows 原生客户端侧重低干扰的桌面随身日程，Android 原生客户端侧重语音快记、日程草稿与本地优先。对外产品介绍见 [三端愿景](README.md#三端愿景)。
+## 产品与模块
 
-FastAPI 部署提供个人「我的日程」和本地企业「会议日程」，两者共享会议邀请解析核心，各自使用独立路由、业务模型和日程存储。企业应用支持密集面试排期和每周工作/休息时段配置，旧会议详情保留简历与 AI 面试辅助。
+Awesome Schedule 是个人日程工作台，兼顾求职、简历和面试。Web 提供免安装的完整工作区，Windows 提供低干扰桌面日程，Android 提供语音快记和本地优先的移动日程。三端在同一 Monorepo 中维护，共用 FastAPI 账号与业务服务，并可独立开发、验收和发布。服务端还提供本地企业会议日程，两类日程各自存储并共用邀请解析。详见 [三端愿景](README.md#三端愿景) 和 [模块索引及跨端契约](governance/architecture.md)。
 
-当前范围：
+## 主 Agent 与指令加载
 
-- FastAPI + Jinja2 提供 SSR 页面和 JSON API。
-- PyMuPDF 负责 PDF 文本、元数据和图片提取。
-- Pydantic v2 负责模型和请求校验。
-- 存储后端由 `.env` 的 `STORAGE_BACKEND` 选择 Memory、PostgreSQL、RustFS 或 MinIO；Memory 后端重启后元数据丢失。AI 模型 Provider 也通过 `.env` 配置。
-- 上传简历包含个人信息，严禁提交到 Git 或复制进测试。
+主 Agent 统一理解需求、分析影响、制定技术方案、拆分和调度任务、管理依赖及工作区，负责 Git、公共接口、兼容性、审查、测试、版本、发布和最终交付。主 Agent 须查验实际差异和验收证据，独立判断交付状态。
 
-## 常用命令
+开始任务先读本文件，按涉及路径加载局部规范。跨目录工作读取所有对应规范，发布加读实际平台手册。主 Agent 委派时列出应读文档，由执行者确认加载。不同 Harness 对嵌套指令的发现方式有差异。
 
-使用 uv 管理 Python 环境和依赖：
+信息优先级依次为当前用户明确指令、生效的全局与局部规则、源码与 Git/运行证据、已确认架构决策、当前任务状态、历史日志、Agent 记忆。涉及当前实现和发布状态以实证为准。只加载当前需求相关材料。
 
-```bash
-# 同步依赖
-uv sync
+## 安全、权限与修改边界
 
-# 启动本地开发服务
-uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8291
+- 保护真实用户数据、候选人简历、音频、Cookie、Token、签名材料、密钥与 `.env`，禁止提交或在日志、截图、输出中泄露。新增或更改配置项同步维护 `.env.example`，只用安全占位值。运行数据、缓存与构建产物留在本机。
+- 自动化测试须隔离数据库和对象存储，使用合成数据及 mock transport 或静态 AI Provider。严禁在自动化测试中请求真实远程 AI Provider。数据脚本的预演、正式写入和发布上传分别按授权执行。
+- 保护其他任务与用户的改动。新增范围、公共 API、持久化协议、版本号或发布策略变更由主 Agent 协调并纳入任务授权。执行者越界发现只上报。
+- 禁止伪造结果、绕过验收、擅自覆盖文件、执行未经授权的破坏性 Git 操作、修改正式发布版本或推送 `main`。每次 Git 写入先确认位置、分支、基线、暂存内容及任务范围。
+- `docs/` 是 Git 忽略的本地文档及任务目录。禁止用 `git add -f` 提交。可共享的治理规则、正式架构决策和验收结论放在 `governance/`、`logs/` 或对应模块手册。
 
-# 运行完整测试
-uv run pytest -q
-```
+## 任务编排与隔离
 
-Python 版本要求见 `pyproject.toml`；当前项目至少支持 Python 3.10。修改依赖时必须同时更新 `pyproject.toml` 和 `uv.lock`。
+| 级别 | 范围 | 必需流程 |
+| --- | --- | --- |
+| T0 | 文案、按钮、小配置、明确小缺陷 | 主 Agent 直接执行并验证。 |
+| T1 | 单模块功能或修复 | 明确模块验收，主 Agent 直接执行或委派一名开发执行者。 |
+| T2 | 跨模块、公共 API、语音、同步 | 先识别消费者和依赖、确定接口契约，再分任务和联合验收，记录恢复点。 |
+| T3 | 大型重构、鉴权、数据迁移、发布设施 | 另写实施计划、风险与回退方案，持久化任务并分阶段验收。 |
 
-## 目录结构
+按任务启用 Explorer、Web Developer（含 FastAPI）、Windows Developer、Android Developer、Shared Developer、Reviewer、QA 或 Release Worker。逐个提供任务契约与回传要求。按当前 Harness 和用户授权设置并发上限；默认一个写入执行者。只读调查可并行；写任务并行须使用独立工作树和不重叠的写入范围。公共接口先定契约，依赖串行。检查数据库、端口、`.env`、测试数据、构建输出、版本号和发布目标是否冲突。平台分支集成、版号更新、同一渠道发布串行。隔离或委派能力不足时，由主 Agent 分阶段串行完成并如实注明。见 [编排手册](governance/orchestration.md)。
 
-```text
-app/
-├─ main.py                         # FastAPI 应用入口和页面路由注册
-├─ controller/                     # HTTP 页面和 API 控制器
-│  └─ schema/                      # DTO（请求）与 VO（响应）
-├─ service/                        # 业务规则、会议/简历解析、照片筛选、AI 辅助入口
-├─ mapper/                         # 元数据 Mapper 与简历文件存储抽象/实现
-├─ model/                          # 领域模型和枚举
-├─ core/                           # 依赖注入、异常、配置
-├─ templates/                      # Jinja2 页面
-└─ static/                         # CSS / JS
-interviewschedule/
-└─ utils/                          # 跨层通用工具（时间转换等）
-tests/                             # 自动化测试
-test/                              # PyMuPDF 探索脚本和素材，不要作为生产代码入口
-docs/                              # 本地 PRD、规划、启动与架构文档；Git 忽略
-data/                              # 运行期简历、图片和本地数据；已忽略，不提交
-mockups/                           # 原型 HTML/CSS/JS 与截图
-```
+## Git 生命周期
 
-## 分层规则
+- 长期分支为 `main`、`feat/Web`（含服务端）、`feat/Windows`、`feat/Android`。拼写以实际 refs 为准。分支代表发布基线，变更范围由提交历史确认。Shared 按实际消费者协调，无需永久 `feat/shared` 或 `develop`。
+- 单端任务从对应平台分支的确定提交建立任务分支。可使用 `work/<platform>/<task>`、`fix/<platform>/<issue>`、`hotfix/<scope>/<issue>` 或 `integration/<task>`，宿主需要时加 `codex/`。跨端基线按依赖、实发版本和提交历史选择。
+- 委派 Git 写入仅限明确授权的独立任务分支与原子提交。长期分支的同步、审查、合并、推送、Tag 和清理由主 Agent 管理。测试通过后，按交付授权更新平台分支，在合并结果上回归，通过后推送并核对远端 SHA；仅清理已安全归档的临时分支和工作树。
+- `main` 的集成时间、平台范围和推送由用户决定。收到集成指令后核对历史和范围，从与远端核对后的最新 `main` 建临时分支，集成指定提交并回归。通过后合入、按授权推送，向有需要的平台安全回流。详见 [集成与治理同步](governance/orchestration.md#git-集成与治理同步)。
+- 公共变更优先以同一提交供消费者使用。评估源码与发布基线、向后兼容和数据回退，避免引入未授权的业务提交。选择性同步记录源 SHA、目标 SHA 与原因。
+- 提交采用 `<type>(<platform>/<module>): <description>`，仓库级维护可用 `chore(repo): 重构 Agent 治理规范`。每个功能或修复形成可识别的提交，提交前检查 `git status`、`git diff --stat` 和暂存差异。依赖变更说明原因。PR 说明目的、测试和关联需求，UI 附运行截图，解析附合成输入/输出。
+- 根治理由主 Agent 审查并用独立提交管理。同步时按分支检查并只应用治理补丁，记录版本、来源、各目标结果与冲突处理。执行者可提建议，修改全局规范只能由治理任务授权。
 
-- Controller 只处理 HTTP 输入输出、校验和响应结构，不写业务规则。
-- Service 承担业务编排和领域规则，不直接依赖 FastAPI 的 `Request` 对象。
-- Mapper 与 `ResumeFileStorage` 封装存储边界；新增存储实现时不要让 Service 直接操作数据库或对象存储细节。
-- `controller/schema/*_dto.py` 用于外部请求进入应用；`*_vo.py` 用于页面或客户端响应。
-- 领域模型位于 `app/model/`，必要时使用 Pydantic 校验时间区间和状态。
-- 时间处理必须保留时区信息，默认使用 `Asia/Shanghai`。
-- 通用时间工具放在 `interviewschedule/utils/`；`app/core/time_utils.py` 仅作为兼容导出。
+## 任务恢复、日志与验收
 
-## 编码风格
+T2/T3 在本地 `docs/tasks/<task-id>/` 按需维护计划、状态、契约、决策和验收。主 Agent 单写状态，在阶段切换时记录基线、依赖、分支/工作树、已完成事项、实测、风险、下一步及发布状态。恢复先读状态，再用 Git、现存差异和测试证据重新确认检查点。[状态模板](governance/orchestration.md#任务状态与恢复)
 
-- 使用 4 空格缩进，遵循 PEP 8。
-- 模块、函数、变量使用 `snake_case`；类使用 `PascalCase`；常量使用 `UPPER_SNAKE_CASE`。
-- 文件名使用英文；测试文件命名为 `test_<module>.py`。
-- 公共接口添加类型注解和简短 docstring。
-- 新页面路由放在 `page_controller.py`；JSON API 按 `schedule_controller.py` 或 `resume_controller.py`、`ai_interview_controller.py` 的既有分组放置。
-- 前端资源放在 `app/static/`；不要把生产交互逻辑放在 `mockups/` 中。
+每个功能、修复或重要验收在同次变更提交 [Web](logs/web.md)、[Windows](logs/windows.md) 或 [Android](logs/android.md) 对应日志。各端维护者维护本端文档、日志和验收记录。共享变更记入 [共享日志](logs/shared.md)，跨端、main 集成和治理同步记入 [集成日志](logs/integration.md)。记录日期、任务、变更及实现、检查命令与结果、影响端、关联提交/版本和已知问题。长期契约、架构、数据一致性或发布策略的决策可单独写 ADR，标明生效依据和替代关系。
 
-## 测试要求
+执行者按局部规范完成相关编译、测试、运行验证、UI 验收和修改范围检查。主 Agent 独立核对需求、范围、架构、逻辑、客户端兼容性、回归、日志及发布资格，高风险时可另行审查。编译、功能验证、跨端验收、合并、远端同步、本地安装、正式发布、公网验收、main 集成分别记录。环境受限写明未验证项及影响。交付报告给出需求、模块、关键决定、实测、各端状态、分支和 SHA、发布证据及剩余事项。
 
-- 修改代码后运行 `uv run pytest -q`。
-- 自动化测试产生的简历文件写入 `data/test-runtime/`（已被 `.gitignore` 覆盖），不要写进配置的对象存储（`rustfs`/`minio`）或 `data/resumes`；性能样本同样写入独立的 `.performance-tests.sqlite3`。两处隔离都由 `tests/conftest.py` 统一提供。
-- 会议邀请解析必须覆盖腾讯会议等平台、时间格式、时区、缺失会议号或链接的错误分支。
-- 简历解析测试使用临时目录或 fixture 生成的小型 PDF，不要提交真实候选人简历。
-- API 测试使用 FastAPI `TestClient`，需要时用依赖注入替换 Service、Mapper 或文件存储，避免污染全局状态。
-- 涉及时间表 UI、上传简历、详情页、PDF 预览或 AI 对话时，先运行服务手动验证主流程。
-- AI Provider 测试使用 mock transport 或静态 Provider，不能在测试中请求真实远程模型。
-- 每轮 Android 开发结束后，用设备或模拟器运行 APK，在 `app/acceptance/YYYY-MM-DD/` 保存本轮页面的真实截图、`manifest.json` 和验收说明；合成示例数据须明确标注，不得以示意图冒充运行截图，也不得包含真实用户资料。
-- 不要提交 `.env`；新增配置时同步更新 `.env.example`。
-- `docs/` 是本地文档目录，已加入 `.gitignore`；更新文档时保留在本地，不用 `git add -f` 强制提交。
+## 独立发布
 
-## 重要规则：三端开发日志
-
-三端分别维护一份可提交的开发日志，路径固定为：
-
-- `logs/android.md`
-- `logs/web.md`
-- `logs/windows.md`
-
-每完成一个功能点、修复或重要验收，负责该端的维护者必须在对应日志中补一条记录，至少包含：
-
-- 日期与关联提交/版本；
-- 解决的功能点或用户问题；
-- 采用的方法、关键实现或解析规则；
-- 验证方式（自动化测试、真机/模拟器验收、截图目录等）。
-
-日志必须放在 `logs/` 并随代码提交，不能放进被 Git 忽略的 `docs/`。各端只维护自己的日志，不要替其他端补写或改写。Android 端文档、验收记录和 `logs/android.md` 由 Android 维护者负责。Web 维护者只负责 Web 文档、Web 验收和 `logs/web.md`；Windows、Android 的文档和日志分别由对应维护者负责。
-
-## 版本管理
-
-- 每个独立功能或修复单独提交，提交信息使用简洁祈使句，例如：
-  - `feat: add meeting parser`
-  - `fix: normalize naive meeting time`
-  - `test: cover resume parser errors`
-- 提交前检查 `git status` 和 `git diff --stat`，不要提交 `.venv/`、`__pycache__/`、`data/`、真实简历或可识别个人身份的数据。
-- 依赖变更需包含 `pyproject.toml` 和 `uv.lock`，并在提交说明中说明原因。
-- PR 应说明目的、测试方式、关联需求或 issue；UI 变更附截图，解析规则变更附输入/输出示例。
-
-### Windows 版本发布
-
-Windows 客户端按三层分发：Cloudflare R2（主）、本站直连（兜底）、GitHub Release（EXE 默认、ZIP 兼容；镜像，页面标注需代理）。每次版本更新都必须使用仓库内的脚本，不手工拼接上传步骤：
-
-1. `windows/scripts/Package-Velopack.ps1` 打包并签名，显式传入 `-FeedUrl 'https://cfr2.hunaochufang.xyz/win/'` 与 `-PublicDownloadUrl 'https://cfr2.hunaochufang.xyz/win/<exe>'`；
-2. `python scripts/publish_r2.py --release-dir <staging>/release --dry-run` 预演校验；
-3. `python scripts/publish_r2.py --release-dir <staging>/release` 上传 R2、写入 `data/windows-release/release.json` 的 `url`/`size`、校验公开地址；
-4. `python scripts/publish_github.py --release-dir <staging>/release --notes <release-notes.md>`：自动创建或复用 `windows-v<version>` Release，上传 EXE 和 ZIP，把两个 SHA-256 写进发布说明，并把 `github_file` 写入 `release.json`；先加 `--dry-run` 预演。GitHub 上传不再需要手工操作。
-
-GitHub 凭据优先取 `.env` 的 `GITHUB_TOKEN`；没有时使用本机 Git Credential Manager 为 github.com 保存的凭据。token 不提交、不打印；`--force` 用于覆盖同名但大小不同的旧资产。
-
-约束：
-
-- `R2_*` 只写在本机 `.env`；安装包、`*.nupkg`、`.sig` 和 `release.json` 不提交。
-- 发布前必须跑 `--dry-run`，发布后核对 `/download/windows`、`/installer` 302、公开 HEAD/Range 与 SHA-256。
-- 更换更新源时，把新版本的 `releases.win.json`、`.sig`、`*-full.nupkg` 同时放进旧发布目录和 R2，保证旧客户端能先升级。
-- 未签名版本必须在 `release.json` 写 `signing.status=pending`（`Package-Velopack.ps1` 默认），下载页会显示签名说明；签名完成后传 `-SigningStatus signed` 或改为 `signed`，说明自动隐藏，应用「关于与版本」显示实际签名状态。
-- 完整流程见 `windows/WINDOWS-RELEASE.md`；部分上传失败可用 `--force` 覆盖重传。
-
-### Android 版本发布
-
-- Android 的小修复和小功能继续逐轮本地构建与安装验收。自上次发布起累计三个验收通过的小改动再提升公开版本号，并将 ARM64 APK 与更新清单发布到与 Windows 相同的 Cloudflare R2。用户明确要求当次发布时，验收后直接发布。独立包名的模拟器验收 APK 仅用于本地测试。
-- 使用 `uv run python scripts/publish_android_r2.py --apk <APK> --build-tools <SDK版本目录>` 先本地暂存，再加 `--publish` 上传。保持续发包的签名证书一致并提升版本号。
-- 发布完成后读取公网 `/android/latest-arm64-v8a.json`，核对版本号、文件名与 APK 的 SHA-256。APK、发布清单及签名密钥保留在发布目录，按仓库规则不提交。
+各端可从对应长期分支中已验收的确定提交发布，`main` 集成遵循用户自己的节奏。主 Agent 执行已授权的交付，管理正式版本及 Tag；Release Worker 仅执行契约指定操作。正式发布使用干净源码工作树，同一版本号只能对应同一源码构建结果。记录平台、版本、构建或部署 SHA、Tag、构建时间、产物、校验值、地址和公网验收结果。Tag 按渠道惯例使用 `web-v<version>`、`windows-v<version>`、`android-v<version>`，现有渠道的具体操作见 [Web 运维](app/AGENTS.md#交付)、[Windows 发布](windows/WINDOWS-RELEASE.md) 与 [Android 发布](android/README.md#应用内更新)。

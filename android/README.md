@@ -69,6 +69,8 @@ uv run python scripts/publish_android_r2.py --apk <已签名的APK> --build-tool
 
 发布命令可重复传入 `--release-note "本次改动"`，最多六条。客户端发现新版本时会在「我的 → 关于」展示这些说明。暂存与上传使用同一组说明，确保检查过的清单与发布内容一致。
 
+正式渠道发布 ARM64 APK。上传后匿名读取公网 `/android/latest-arm64-v8a.json`，核对版本号、文件名、签名指纹和 SHA-256；取公开 APK 验证文件与哈希。APK、生成的清单和签名材料存放在本地发布环境。独立包名的模拟器验收 APK 仅用于本机测试。发布次数约定见 [Android 规范](AGENTS.md)。
+
 ## Web 服务
 
 Android 客户端连接自建 Web 服务，沿用同一账号。Web 简历助手可在站点「我的面试」使用，其模型设置和运行说明见 [Web 使用与运维](../app/README.md)。
