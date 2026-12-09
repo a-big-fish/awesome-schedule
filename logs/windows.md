@@ -1,0 +1,156 @@
+# Windows 开发日志
+
+记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
+
+当前基线：`feat/interviewer-c2`，Windows 1.6.0-preview.54。构建：`.NET 10 Release`；自动检查：`AwesomeInterview.NativeChecks` 257 项通过。详细安装、功能和限制见 [NativeDemo-README](NativeDemo-README.md)，发布流程见 [WINDOWS-RELEASE](WINDOWS-RELEASE.md)。
+
+## 2026-12-09 — Preview 54：日程弹窗始终相对主窗口居中
+
+- 关联提交：`dad9f5d`
+- 用户问题：从随身日程打开详情时，弹窗以随身日程小窗为拥有者，位置偏到桌面角落；从详情继续编辑时弹窗继续偏移。
+- 方法：
+  - `ScheduleDetail.ShowEventDetail` 的 owner 选择改为“主窗口可见就用主窗口，否则才用 fallback provider（随身日程）”；
+  - `ScheduleDialog` 保留 `WindowStartupLocation=CenterOwner`，不再用会改写窗口位置的 `NativeWindowPlacement`；
+  - 编辑窗口继续用 `SizeToContent=Height`，表单按内容铺满，避免固定 760 高度留下空白。
+- 验证：Release 构建通过；NativeChecks 257 项通过；升级后在主窗口和随身日程两处打开详情/编辑人工检查居中与尺寸。
+
+## 2026-12-08 — Preview 53：新点子浮窗改为下拉面板
+
+- 关联提交：`37ef40d`（并含 `975a99a` 的弹窗/图片基线）
+- 用户问题：点击新点子直接跳转太突兀；拖动结束后会误触发跳转；希望先看到部分待安排点子。
+- 方法：
+  - `IdeaBubble` 增加 `Popup`，点击展开最近 3 条未安排点子，每条提供「安排时间」「修改」；
+  - 面板底部提供「查看全部新点子」「新增」，通过回调接入 `SchedulePages.ShowIdeas/ShowEditor/EditIdea`；
+  - 拖动判断在释放鼠标捕获前保存 `wasDragging`，避免 `LostMouseCapture` 先把拖动标记清零导致误判为点击；
+  - 键盘 Enter/Space 与鼠标点击共用展开逻辑。
+- 验证：Release 构建；手工测试拖动后不跳转、点击展开、面板按钮进入对应页面/弹窗；NativeChecks 257 项通过。
+
+## 2026-12-08 — Preview 52：恢复原生弹窗、备注图片本地缓存
+
+- 关联提交：`975a99a`
+- 用户问题：自绘无边框弹窗标题栏难看且不居中；备注图片重新打开时仍走服务端，偶发加载失败；需要粘贴后立即看到图片。
+- 方法：
+  - 回退 `ScheduleDialog` 到原生标题栏，保留居中；编辑窗口 `SizeToContent=Height`，内容铺满；
+  - 新增 `NoteImageDiskCache`，缓存目录位于可配置数据根目录的 `note-images-cache`；
+  - 本端上传成功后立即写缓存；其他端图片首次下载后写入缓存，后续直接读本地；
+  - 编辑备注粘贴后增加缩略图；移除「插入图片…」按钮，只保留 Ctrl+V；
+  - 检查时通过 `CacheNoteImages` 关闭 NativeChecks 的真实缓存，避免测试污染。
+- 验证：Release 构建；NativeChecks 257 项通过；本地粘贴图片、关闭重开详情验证缓存命中。
+
+## 2026-12-08 — Preview 51：移除上下翻屏、加入八股入口、备注插图
+
+- 关联提交：`6757b6f`、`c3960b2`（相关基线）
+- 用户问题：
+  - 面经广场底部的「上一屏/下一屏」多余；
+  - Web 已有八股广场，Windows 侧边栏没有入口；
+  - 备注不能插图，图片插入后预览/保存体验差；
+  - 日视图底部提示被截断。
+- 方法：
+  - 删除 `MainWindow.BuildWorkspace` 的 paging StackPanel 及 `ScrollChanged` 可见性逻辑；
+  - 侧栏增加「八股广场」，当前打开 Web `/my-schedule/bagu/plaza`；原生页面待服务端补 mobile API 后再做；
+  - 备注支持图片文件/剪贴板；后续 Preview 52 改为仅粘贴并本地缓存；
+  - 日视图按 `Viewport.ViewportHeight` 和实际 chrome 高度重新计算时间表高度，底部提示纳入布局计算。
+- 验证：Release 构建；面经广场不再显示翻屏按钮；日视图一般窗口下无页面级滚动；NativeChecks 257 项通过。
+
+## 2026-12-08 — Preview 50：备注图片上传与日视图自适应
+
+- 关联提交：`c3960b2`
+- 用户问题：添加日程的备注无法插图；图片只能在服务端看到；日视图高度固定导致底部文字被遮挡。
+- 方法：
+  - `NativeApi.UploadNoteImageAsync` 以原始字节 POST `/my-schedule/note-images`，返回相对路径后插入 `![备注图片](...)`；
+  - 编辑器用 `PngBitmapEncoder` 编码剪贴板图片，限制 8 MB；
+  - 详情页 `ScheduleNoteImages.Parts` 解析 marker，`LoadNoteImageAsync` 显示并可点击放大；
+  - 时间表高度由实际可用高度计算，不再使用固定 `ActualHeight-220`。
+- 验证：Release 构建；NativeChecks 257 项；真实账号粘贴截图、保存、重开详情核对图片。
+
+## 2026-12-08 — Preview 49：存储行为（数据目录与安装目录）
+
+- 关联提交：`b71b17d`
+- 用户问题：希望新安装可选安装目录；已安装用户也能更换安装位置；希望数据可单独存储；设置新增分类名必须为「存储行为」。
+- 方法：
+  - 新增 `AppPaths`：账号缓存、日志、桌面设置统一走可配置数据根；数据根指针保存在固定 bootstrap 目录的 `data-root.txt`；
+  - 设置「存储行为」显示安装目录/数据目录，支持打开数据目录、迁移并自动重启；旧桌面设置从 `AwesomeInterviewNativeDemo` 迁移到新根；
+  - 安装目录更换下载当前版本 MSI，退出后以 `INSTALLDIR` 重新安装并由 helper 重启；安装失败回退原目录；
+  - 下载页把「自选安装位置（MSI）」作为主入口，EXE 作为快速安装；
+  - 数据迁移前 `FlushSyncAsync` + `SavePreferences`，复制后写指针，启动 helper 等待单实例互斥释放再重启。
+- 验证：Release 构建；NativeChecks 257 项；数据目录迁移与重启手工验证；安装目录更换依赖 MSI/系统权限，仍需真机完整重装验收。
+
+## 2026-12-08 — Preview 48：新点子浮窗脱离日历区域并恢复点击
+
+- 关联提交：`523301e`、`ee3db7e`
+- 用户问题：新点子浮窗只能在日历内容区拖动；点击偶发无反应；详情空地点/空备注仍显示「未填写」。
+- 方法：
+  - 将 `IdeaBubble` 重新挂到主 shell 的根 Grid，`Grid.ColumnSpan=2`、`ZIndex=30`，拖动坐标相对根布局；
+  - 只有移动超过 4px 才捕获鼠标，按下时重置点击抑制；
+  - 后续 Preview 53 进一步改为直接处理 `PreviewMouseLeftButtonUp`，不再依赖 Button.Click；
+  - `ScheduleDetail` 仅在有地点/会议号/备注时显示对应区块。
+- 验证：Release 构建；浮窗跨侧栏/顶部拖动；普通点击与拖动后下一次点击均可打开；NativeChecks 通过。
+
+## 2026-12-07 — Preview 47：双栏详情/编辑与空字段隐藏
+
+- 关联提交：`19e68f1`、`1704e35`、`b439e0a`
+- 用户问题：详情/编辑表单单列过长，窗口内需要滚动；空地点、空备注、空会议号仍占位；单实例/托盘恢复不稳定。
+- 方法：
+  - `ScheduleDialogLayout` 改为摘要 `*`、操作 250 的两栏；编辑窗口 1140×760，字段拆到 `ScheduleEditorColumns`；
+  - 空字段不创建对应行；编辑表单动作区固定顶部；
+  - `ScheduleDialog` 引入 Viewbox/最小布局宽度，窄窗等比缩放；
+  - `App.xaml.cs` 用 `Local\AwesomeSchedule.NativeDemo` Mutex + `RegisterWindowMessage` 广播激活，第二次启动退出并激活已有窗口；
+  - 托盘点击恢复主窗口，窗口状态保留。
+- 验证：Release 构建；双栏详情/编辑截图检查；空备注不再显示「未填写」；单实例双击启动验证；NativeChecks 通过。
+
+## 2026-12-04 — Preview 44–46：弹窗布局、单实例与同步性能
+
+- 关联提交：`b439e0a`、`3057b6e`、`719c891`、`ef61409`
+- 解决：日程详情/编辑双栏、单实例、客户端延迟指标与同步往返过多。
+- 方法：
+  - `ScheduleDialogLayout` 两栏布局 + `Viewbox` 缩放；
+  - `WorkspaceRepository` 合并/压缩同步请求，减少 payload 与重复 revalidation；
+  - `WindowsDiagnostics` 记录客户端耗时、失败样本和丢弃计数；性能采样上报前保留失败批次。
+- 验证：Release 构建；NativeChecks 覆盖同步/诊断；本地构建预览未作为公开版本发布。
+
+## 2026-12-03 — Preview 39–41：优先级、拖拽与备注图片放大
+
+- 关联提交：`b358bff`、`cd45bdd`、`0c20bc4`、`af02f36`、`e86575c`
+- 解决：日程需要优先级和拖动调整时间；备注图片需要点击放大；安装器需要可选目录。
+- 方法：
+  - 优先级 1–20，OKLCH 配色与 Web 对齐；日历卡片长按上下拖动改时间、左右拖动调优先级；
+  - 备注图片点击打开 `ScheduleNoteImageViewer`，支持加载原始分辨率；
+  - 标题/时间/优先级分行，空地点/备注隐藏；
+  - `vpk pack --msi` 生成带安装目录选择页的 MSI；下载页提供 MSI 入口；
+  - 修复 `Package-Velopack.ps1` 多数组 splat 导致 `vpk` 参数错误。
+- 验证：Release 构建；Web/Windows note marker 兼容测试；真实账号详情图片查看；MSI 安装目录页面人工确认；NativeChecks 通过。
+
+## 2026-11-30 — Preview 34–36：Velopack 自动更新与 R2/GitHub 分发
+
+- 关联提交：`911456c`、`5842d24`、`aefddc3`、`7610a78`、`708e577`
+- 解决：需要从 ZIP 预览版升级为可自动更新的 Windows 客户端，并让安装包可从 R2/GitHub 下载。
+- 方法：
+  - 引入 Velopack 1.2.161，打包 Setup.exe、nupkg、releases.win.json 与签名文件；
+  - 本地 RSA 密钥签名 full update；启动时后台检查，失败 2 分钟重试，成功后 30 分钟复查；
+  - 侧栏/设置红点提示更新，支持后台下载、保存本机数据、重启安装；
+  - `publish_r2.py` 上传 R2 并写入 `release.json`；`publish_github.py` 创建/复用 `windows-v<version>` Release 并上传 EXE/ZIP；
+  - 嵌入应用图标，修复 Setup 图标缺失。
+- 验证：Preview 34–37 本地/公开更新链路；R2 与旧更新目录同时保留 nupkg/sig；`/installer` 302 与 SHA-256 校验；下载页检查。
+
+## 2026-11-27 — Preview 33：五分钟后台上同步与品牌更新
+
+- 关联提交：`c4a7d78`、`d7ca200`、`50ff51e`、`c178a40`
+- 解决：托盘运行时数据不更新；品牌从 Awesome Interview 迁移到 Awesome Schedule。
+- 方法：
+  - 每 5 分钟尝试拉取账号快照，仓库忙时延后，断网继续读缓存；
+  - 后台同步保留编辑内容与日历滚动；
+  - 品牌、图标、窗口标题和安装包名称统一为 Awesome Schedule。
+- 验证：Release 构建；真实账号缓存读取；托盘后台同步；NativeChecks 通过。
+
+## 2026-11-26 — Preview 28–30：随身日程轮廓与解锁玻璃
+
+- 关联提交：`c0a4274`、`c6b19b2`、`718850b`、`b612960`、`7bd8219`
+- 解决：磨砂卡片轮廓不完整、解锁按钮与标题栏玻璃不统一；日历过小、空白点击穿透状态不一致。
+- 方法：补全四边圆角描边；解锁按钮铺满单层边框玻璃；调整日历可用宽度与 24 小时内部滚动；当前时间居中，手动滚动不被抢回；全轴显示与穿透状态机细化。
+- 验证：WPF 测试窗口与截图检查；NativeChecks；真实桌面/多 DPI 组合仍待补充验收。
+
+## 维护要求
+
+- 每个功能点/修复/重要验收完成后在上方追加一条，不要等版本发布才补。
+- 关联提交、版本号、问题、方法、验证四类信息必须齐全；实现细节写到后续维护者能复现。
+- 运行 `windows/.tools/dotnet/dotnet.exe run --project windows/AwesomeInterview.NativeChecks` 与 Release 构建；真机无法自动化的部分明确标注“待人工验收”。

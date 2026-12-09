@@ -1,14 +1,28 @@
-# Awesome Schedule Windows 1.6.0-W Preview 33
+# Awesome Schedule Windows 1.6.0-preview.54
 
-本文记录 Preview 33 的安装与验收。当前 Windows 随身日程的定位、下载和迁移说明见 [Windows README](README.md)。
+本文记录 Windows 原生客户端的当前安装、数据位置、主要能力与验收范围。产品定位和下载入口见 [Windows README](README.md)，逐项开发记录见 [Windows 开发日志](../logs/windows.md)，历史版本见 [NativeDemo-HISTORY](NativeDemo-HISTORY.md)。
 
-Windows 10/11 x64、WPF / .NET 10 原生追赶预览。面试、简历、面经录入与导出流程已接通，完整追赶PRD的全部发布门禁尚未通过。
+Windows 10/11 x64、WPF / .NET 10 原生客户端。日程、优先级、桌面随身日程、面经、面试与简历主流程已接通；更新通过 Velopack 分发到 R2、旧更新目录和 GitHub Release。
 
-## 安装
+## 安装与更新
 
-解压 `AwesomeSchedule-NativeDemo-1.6.0-W-preview33-win-x64.zip`，先退出旧版（包括托盘），运行 `Install.cmd`；也可直接运行 `app/AwesomeInterview.NativeDemo.exe`。用户级、未签名、自包含x64包，无需预装.NET。本轮没有自动执行安装、升级或卸载。
+下载页主按钮是 **自选安装位置（MSI）**：在 MSI 安装确认页点击 **Change install folder…** 选择目录；次按钮是默认目录的 **快速安装（EXE）**。安装包使用当前用户级 Velopack，不要求预装 .NET，尚未完成代码签名。
 
-使用现有账号在应用内登录。可主动勾选「在此电脑记住密码」。保存的凭据由 Windows 当前用户 DPAPI 加密，重登绑定原服务器与账号。退出登录会清除已保存凭据和账号缓存，也可在登录页单独清除密码。会话、快照、私人草稿、简历页和提醒账本同样加密保存。卸载保留 `%LOCALAPPDATA%/AwesomeInterviewNative` 与 `%LOCALAPPDATA%/AwesomeInterviewNativeDemo` 中的数据和桌面偏好。
+已安装用户可在「设置与版本 → 存储行为」查看安装目录，点击「重新安装到其他目录…」下载当前版本 MSI、退出并重装到新目录，完成后自动重启；安装程序未识别目录时回退原位置。数据目录可在同一页更换：应用会把账号缓存、同步队列、日志、桌面设置和备注图片缓存复制到新目录，写入指针后自动重启，旧目录保留。
+
+应用启动后立即后台检查更新，成功后每 30 分钟复查，失败 2 分钟重试；侧栏「设置与版本」和设置分类显示红点。下载完成后保存本机数据并重启安装。旧 ZIP 预览版请先通过托盘完全退出，再使用同一 Windows 账号运行新安装器；会话、快照、草稿、提醒账本和随身日程样式沿用旧数据。
+
+使用现有账号登录。可勾选「在此电脑记住密码」；凭据由 Windows 当前用户 DPAPI 加密。退出登录会清除已保存凭据和账号缓存，也可在登录页单独清除密码。卸载保留数据目录，便于重装恢复。
+
+## 近期主要改动（Preview 47–54）
+
+- **存储行为**：安装目录展示/重装更换；数据目录自定义、迁移、自动重启；数据根指针保存在固定 bootstrap 目录，备注图片缓存跟随数据根迁移。
+- **备注图片**：编辑器只保留 `Ctrl+V` 粘贴截图，上传后立即插入 marker 并显示缩略图；本端上传写本地 `note-images-cache`，其他端图片首次下载后缓存，详情优先本地读取，可点击放大。
+- **新点子浮窗**：点击展开最近 3 条未安排点子，可「安排时间」「修改」，底部进入全部/新增；拖动不再误触发跳转；浮窗可拖到主窗口任意位置。
+- **日程详情/编辑**：详情双栏、编辑双栏；空地点/空备注/空会议号不占位；编辑窗口原生标题栏、按内容自动高度并相对主窗口居中；从随身日程打开也居中。
+- **日历**：移除「上一屏/下一屏」；日视图按可用高度自适应，底部提示不再截断；优先级 OKLCH 配色，长按拖动改时间、左右拖动调优先级。
+- **入口**：侧边栏新增「八股广场」，当前打开 Web 版；原生页面待服务端 mobile API。
+- **单实例/桌面**：重复启动激活已有窗口；托盘恢复、窗口状态保留、随身日程样式与透明度沿用。
 
 ## 随身日程样式
 
@@ -57,9 +71,9 @@ PDF当前由服务端PyMuPDF生成有界PNG页，WPF原生展示并加密缓存�
 
 ## 验证与构建
 
-Windows 原生检查 200 项通过，Python 测试 273 项通过、1 项跳过。合成纹理用例覆盖浅底深字与深底浅字的遮挡、平整背景撤去衬底、边缘渐隐及背景反算。手动切换与短时悬停仍沿用既有穿透状态机；WPF 测试窗口验证了矩形窗口的穿透、悬停恢复、提示环以及移出时恢复穿透，也覆盖日程四边描边和同卡片的标题与时间。Preview 26 验证了时间表上下与右侧空白的窗口穿透、滚动后的悬停判定、任务区唤醒与手动解锁。Preview 28 验证了滚动时的全轴显示和回中的中间滚动位置。Preview 29 验证了穿透与外框显示互相独立、解锁后恢复缩放以及解锁按钮的单层玻璃。WPF 构建通过，保留既有 WinForms 高 DPI 清单分析告警。WPF 测试窗口验证了解锁、前台通知触发采样、当前时间无底色、宽窗横线淡出及文字下方的磨砂。Preview 15 验证了窗口工作区与四边四角缩放。Preview 12 验证了预设保存、空闲延时和解锁布局。凭据测试使用模拟 HTTP 响应。随身日程离屏布局及系统滚轮钩子的注册和释放已在 Preview 4 验证。真实桌面壁纸、多显示器和混合 DPI 组合仍待验收。
+Windows NativeChecks 257 项通过；Python 测试以当次仓库结果为准。合成纹理用例覆盖浅底深字与深底浅字的遮挡、平整背景撤去衬底、边缘渐隐及背景反算。手动切换与短时悬停仍沿用既有穿透状态机；WPF 测试窗口验证了矩形窗口的穿透、悬停恢复、提示环以及移出时恢复穿透，也覆盖日程四边描边和同卡片的标题与时间。Preview 26 验证了时间表上下与右侧空白的窗口穿透、滚动后的悬停判定、任务区唤醒与手动解锁。Preview 28 验证了滚动时的全轴显示和回中的中间滚动位置。Preview 29 验证了穿透与外框显示互相独立、解锁后恢复缩放以及解锁按钮的单层玻璃。WPF 构建通过，保留既有 WinForms 高 DPI 清单分析告警。WPF 测试窗口验证了解锁、前台通知触发采样、当前时间无底色、宽窗横线淡出及文字下方的磨砂。Preview 15 验证了窗口工作区与四边四角缩放。Preview 12 验证了预设保存、空闲延时和解锁布局。凭据测试使用模拟 HTTP 响应。随身日程离屏布局及系统滚轮钩子的注册和释放已在 Preview 4 验证。真实桌面壁纸、多显示器和混合 DPI 组合仍待验收。
 
-使用 `windows/scripts/Package-Native.ps1 -Version 1.6.0-W-preview33` 从已提交的原生源码生成自包含ZIP、提交标识和SHA256。测试命令：`windows/.tools/dotnet/dotnet.exe run --project windows/AwesomeInterview.NativeChecks`。
+使用 `windows/scripts/Package-Velopack.ps1 -Version <version> -FeedUrl https://cfr2.hunaochufang.xyz/win/` 打包并发布，完整步骤见 [WINDOWS-RELEASE](WINDOWS-RELEASE.md)。测试命令：`windows/.tools/dotnet/dotnet.exe run --project windows/AwesomeInterview.NativeChecks`。
 
 验收记录：`windows/acceptance/2026-11-21/README.md`；历史版本：`windows/NativeDemo-HISTORY.md`。
 
