@@ -8,6 +8,7 @@ namespace AwesomeInterview.NativeDemo.Data;
 
 public sealed partial class NativeApi
 {
+    static readonly NoteImageDiskCache diskNoteImages = new();
     ScheduleNoteImageCache noteImages = new();
     internal bool CacheNoteImages { get; set; } = true;
     volatile bool disposed;
@@ -19,10 +20,10 @@ public sealed partial class NativeApi
         var owner = Session?.UserId ?? throw new ApiFailure(401, "请先登录后查看备注图片。");
         return noteImages.GetAsync(path, async () =>
         {
-            if (CacheNoteImages && NoteImageDiskCache.TryRead(path, out var cached))
-                return await Task.Run(() => ScheduleNoteImages.Decode(cached, format)).ConfigureAwait(false);
             if (disposed || Session?.UserId != owner)
                 throw new ApiFailure(401, "请重新打开日程详情。");
+            if (CacheNoteImages && diskNoteImages.TryRead(Server.AbsoluteUri, owner, path, out var cached))
+                return await Task.Run(() => ScheduleNoteImages.Decode(cached, format)).ConfigureAwait(false);
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var cancellation = timeout.Token;
@@ -50,7 +51,9 @@ public sealed partial class NativeApi
             try
             {
                 var result = await Task.Run(() => ScheduleNoteImages.Decode(bytes, format), cancellation).ConfigureAwait(false);
-                if (CacheNoteImages) NoteImageDiskCache.Write(path, bytes);
+                if (disposed || Session?.UserId != owner)
+                    throw new ApiFailure(401, "请重新打开日程详情。");
+                CacheNoteImage(owner, path, bytes);
                 decode.Complete();
                 return result;
             }
@@ -58,9 +61,10 @@ public sealed partial class NativeApi
         });
     }
 
-    void CacheNoteImage(string url, byte[] bytes)
+    void CacheNoteImage(string owner, string url, byte[] bytes)
     {
-        if (CacheNoteImages) NoteImageDiskCache.Write(url, bytes);
+        if (CacheNoteImages && !disposed && Session?.UserId == owner)
+            diskNoteImages.Write(Server.AbsoluteUri, owner, url, bytes);
     }
 
     void ClearNoteImages()

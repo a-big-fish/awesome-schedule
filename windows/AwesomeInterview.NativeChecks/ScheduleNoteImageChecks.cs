@@ -26,6 +26,25 @@ internal static class ScheduleNoteImageChecks
         var paths = fixtures.ToDictionary(pair => pair.Key, pair =>
             "/my-schedule/note-images/" + Convert.ToHexStringLower(SHA256.HashData(pair.Value)) + "." + pair.Key);
         var webpPath = paths["webp"];
+        var cacheDirectory = Directory.CreateTempSubdirectory("schedule-note-cache-");
+        try
+        {
+            var cache = new NoteImageDiskCache(cacheDirectory.FullName);
+            var bytes = fixtures["webp"];
+            cache.Write("https://fixture.test/", "first", webpPath, bytes);
+            check(cache.TryRead("https://fixture.test/", "first", webpPath, out var cached) &&
+                cached.SequenceEqual(bytes), "note image disk cache is reusable by the original account");
+            check(!cache.TryRead("https://fixture.test/", "second", webpPath, out _) &&
+                !cache.TryRead("https://other.test/", "first", webpPath, out _),
+                "note image disk cache is independent of other accounts and servers");
+            check(!File.ReadAllBytes(cacheDirectory.GetFiles("*.bin").Single().FullName).SequenceEqual(bytes),
+                "cached note images are encrypted at rest");
+        }
+        finally
+        {
+            foreach (var file in cacheDirectory.GetFiles()) file.Delete();
+            cacheDirectory.Delete();
+        }
         var marker = "![备注图片](" + webpPath + ")";
         var note = "图片前\n" + marker + "图片后";
         check(ScheduleNoteImages.Parts(note).SequenceEqual(new ScheduleNoteImages.Part[]

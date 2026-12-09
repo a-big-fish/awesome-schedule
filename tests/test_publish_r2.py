@@ -130,8 +130,12 @@ def test_manifest_preserves_the_pending_signing_status():
     assert manifest["signing"] == {"status": "pending"}
 
 
-def test_dry_run_prints_the_plan_and_writes_nothing(tmp_path, capsys):
+def test_dry_run_prints_the_plan_and_writes_nothing(tmp_path, capsys, monkeypatch):
     _staging(tmp_path)
+    live = tmp_path / "local-release"
+    live.mkdir()
+    (live / "release.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(publish, "LOCAL_RELEASE_DIR", live)
     env = tmp_path / "test.env"
     env.write_text("R2_PUBLIC_BASE_URL=https://cfr2.example.test\n", encoding="utf-8")
     before = (publish.LOCAL_RELEASE_DIR / "release.json").read_bytes()

@@ -17,7 +17,8 @@ public sealed partial class NativeApi
         using var content = new ByteArrayContent(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         using var request = new HttpRequestMessage(HttpMethod.Post, "my-schedule/note-images") { Content = content };
-        request.Headers.Add("X-CSRF-Token", Session?.CsrfToken ?? throw new ApiFailure(401, "请先登录。"));
+        var session = Session ?? throw new ApiFailure(401, "请先登录。");
+        request.Headers.Add("X-CSRF-Token", session.CsrfToken);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation)
             .ConfigureAwait(false);
@@ -25,7 +26,7 @@ public sealed partial class NativeApi
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false));
         string? url = payload.RootElement.TryGetProperty("url", out var value) ? value.GetString() : null;
         if (string.IsNullOrWhiteSpace(url)) throw new InvalidDataException("服务没有返回图片地址。");
-        CacheNoteImage(url, bytes);
+        CacheNoteImage(session.UserId, url, bytes);
         return url;
     }
 }

@@ -5,36 +5,47 @@ using System.Text;
 
 namespace AwesomeInterview.NativeDemo.Data;
 
-// Cache note images under the configurable data root. Local uploads are written
-// immediately; images from other devices are downloaded once and then reused.
-internal static class NoteImageDiskCache
+internal sealed class NoteImageDiskCache(string? cacheRoot = null)
 {
-    static string Folder => Path.Combine(AppPaths.Root, "note-images-cache");
-    static string PathFor(string url) => Path.Combine(Folder,
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url))) + ".bin");
+    string Folder => cacheRoot ?? Path.Combine(AppPaths.Root, "note-images-cache");
+    static byte[] Key(string server, string owner, string url) =>
+        SHA256.HashData(Encoding.UTF8.GetBytes(server + "\n" + owner + "\n" + url));
+    string PathFor(byte[] key) => Path.Combine(Folder, Convert.ToHexString(key) + ".bin");
 
-    internal static bool TryRead(string url, out byte[] bytes)
+    internal bool TryRead(string server, string owner, string url, out byte[] bytes)
     {
+        var key = Key(server, owner, url);
         try
         {
-            string path = PathFor(url);
-            if (File.Exists(path)) { bytes = File.ReadAllBytes(path); return bytes.Length > 0; }
+            bytes = ProtectedData.Unprotect(File.ReadAllBytes(PathFor(key)), key,
+                DataProtectionScope.CurrentUser);
+            return bytes.Length > 0;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        bytes = Array.Empty<byte>();
-        return false;
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            bytes = Array.Empty<byte>();
+            return false;
+        }
     }
 
-    internal static void Write(string url, byte[] bytes)
+    internal void Write(string server, string owner, string url, byte[] bytes)
     {
+        var key = Key(server, owner, url);
+        string path = PathFor(key);
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             Directory.CreateDirectory(Folder);
-            string path = PathFor(url);
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            File.WriteAllBytes(temp, bytes);
-            File.Move(temp, path, true);
+            try
+            {
+                File.WriteAllBytes(temp, ProtectedData.Protect(bytes, key, DataProtectionScope.CurrentUser));
+                File.Move(temp, path, true);
+            }
+            finally
+            {
+                File.Delete(temp);
+            }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException) { }
     }
 }

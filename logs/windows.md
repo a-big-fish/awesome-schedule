@@ -2,7 +2,13 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
-当前基线：`feat/interviewer-c2`，Windows 1.6.0-preview.54。构建：`.NET 10 Release`；自动检查：`AwesomeInterview.NativeChecks` 257 项通过。详细安装、功能和限制见 [NativeDemo-README](NativeDemo-README.md)，发布流程见 [WINDOWS-RELEASE](WINDOWS-RELEASE.md)。
+当前基线：`feat/interviewer-c2`，Windows 1.6.0-preview.54。构建：`.NET 10 Release`；自动检查：`AwesomeInterview.NativeChecks` 257 项通过。详细安装、功能和限制见 [NativeDemo-README](../windows/NativeDemo-README.md)，发布流程见 [WINDOWS-RELEASE](../windows/WINDOWS-RELEASE.md)。
+
+## 2026-12-09 · 主线整合前 Windows 验收
+
+- 备注图片磁盘缓存按服务器及账号隔离，用 Windows DPAPI 加密。旧缓存由后续获准访问的下载重新生成。下载期间切换账号时丢弃未完成的结果。
+- Windows R2 预演测试使用临时清单，与本机发布目录隔离。开发日志的 Windows 手册链接已修正。
+- .NET 10 x64 Release 构建通过，NativeChecks 260 项通过，下载与 R2 测试 20 项通过。未进行真实账号或签名安装包验收。
 
 ## 2026-12-09 — Preview 54：日程弹窗始终相对主窗口居中
 
