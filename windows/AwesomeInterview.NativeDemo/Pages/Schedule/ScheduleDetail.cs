@@ -37,7 +37,7 @@ internal sealed partial class SchedulePages
     internal void ShowEventDetail(EventData item, Window? fallbackOwner = null)
     {
         var opening = WindowsDiagnostics.Measure("event", "dialog_render", Repository.Api);
-        var owner = fallbackOwner ?? (Owner.IsVisible ? Owner : null);
+        var owner = Owner.IsVisible ? Owner : fallbackOwner;
         var dialog = ScheduleDialog("日程详情", owner, 1060, 700, 640, 420);
         var summary = new StackPanel();
         var status = item.CancelledAt != null ? " · 已废除" : item.CompletedAt != null ? " · 已完成" : "";
