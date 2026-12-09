@@ -43,6 +43,36 @@ internal static class ScheduleNoteImages
         return path[(path.LastIndexOf('.') + 1)..];
     }
 
+    internal static byte[] EncodeClipboard(BitmapSource image)
+    {
+        int width = image.PixelWidth, height = image.PixelHeight;
+        if ((long)width * height is <= 0 or > 24_000_000)
+            throw new InvalidDataException("备注图片尺寸无效。");
+        if (image.Format == PixelFormats.Bgra32 || image.Format == PixelFormats.Pbgra32)
+        {
+            int stride = width * 4;
+            byte[] pixels = new byte[stride * height];
+            image.CopyPixels(pixels, stride, 0);
+            bool opaque = false, varyingColor = false;
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                if (pixels[i + 3] != 0)
+                {
+                    opaque = true;
+                    break;
+                }
+                varyingColor |= pixels[i] != pixels[0] || pixels[i + 1] != pixels[1] || pixels[i + 2] != pixels[2];
+            }
+            if (!opaque && varyingColor)
+                image = BitmapSource.Create(width, height, image.DpiX, image.DpiY, PixelFormats.Bgr32, null, pixels, stride);
+        }
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var output = new MemoryStream();
+        encoder.Save(output);
+        return output.ToArray();
+    }
+
     internal static ScheduleNoteImage Decode(byte[] bytes, string format, int maxSide = 1440)
     {
         using var data = SKData.CreateCopy(bytes);

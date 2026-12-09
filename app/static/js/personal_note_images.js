@@ -33,8 +33,32 @@
     image.alt = '备注图片';
     image.draggable = false;
     if (lazy) image.loading = 'lazy';
+    const retry = document.createElement('span');
+    retry.className = 'personal-note-image-retry';
+    retry.textContent = '图片加载失败，点击重试';
+    retry.hidden = true;
+    image.addEventListener('error', () => {
+      image.hidden = true;
+      retry.hidden = false;
+      delete button.dataset.noteImageOpen;
+      button.removeAttribute('aria-haspopup');
+      button.setAttribute('aria-label', '重新加载备注图片');
+    });
+    image.addEventListener('load', () => {
+      image.hidden = false;
+      retry.hidden = true;
+      button.dataset.noteImageOpen = '';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.setAttribute('aria-label', '放大备注图片');
+    });
+    button.addEventListener('click', () => {
+      if (retry.hidden) return;
+      image.loading = 'eager';
+      image.removeAttribute('src');
+      image.src = src;
+    });
+    button.append(image, retry);
     image.src = src;
-    button.append(image);
     return button;
   }
 
@@ -137,7 +161,8 @@
       const timer = setTimeout(() => this.request.abort('timeout'), 45_000);
       try {
         this.url = await uploadPicture(this.file, this.request.signal);
-        // Keep the decoded preview while editing. The saved block uses the private URL.
+        // Display the persisted bytes so repaired clipboard PNGs are visible while editing.
+        this.figure.querySelector('img').src = this.url;
         this.file = null;
         delete this.figure.dataset.noteState;
         this.status.textContent = '';

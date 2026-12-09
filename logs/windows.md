@@ -4,6 +4,11 @@
 
 主线整合前的发布记录：Windows 1.6.0-preview.54。构建：`.NET 10 Release`；自动检查：`AwesomeInterview.NativeChecks` 257 项通过。详细安装、功能和限制见 [NativeDemo-README](../windows/NativeDemo-README.md)，发布流程见 [WINDOWS-RELEASE](../windows/WINDOWS-RELEASE.md)。
 
+## 2026-12-09 · 备注图片剪贴板透明度修复
+
+- 修复 RGB 有内容但透明度全为零的剪贴板位图，保留有效透明度。上传缓存只写与服务器图片地址摘要一致的本地字节。
+- .NET x64 Release 构建成功，NativeChecks 262 项通过，包含缺失透明度和部分透明度的回归。
+
 ## 2026-12-09 · 主线整合前 Windows 验收
 
 - 备注图片磁盘缓存按服务器及账号隔离，用 Windows DPAPI 加密。旧缓存由后续获准访问的下载重新生成。下载期间切换账号时丢弃未完成的结果。

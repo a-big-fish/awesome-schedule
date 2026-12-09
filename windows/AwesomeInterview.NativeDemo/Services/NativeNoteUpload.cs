@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,7 +27,12 @@ public sealed partial class NativeApi
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false));
         string? url = payload.RootElement.TryGetProperty("url", out var value) ? value.GetString() : null;
         if (string.IsNullOrWhiteSpace(url)) throw new InvalidDataException("服务没有返回图片地址。");
-        CacheNoteImage(session.UserId, url, bytes);
+        string extension;
+        try { extension = ScheduleNoteImages.Format(url); }
+        catch (ArgumentException ex) { throw new InvalidDataException("服务返回的图片地址无效。", ex); }
+        var digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
+        if (url.EndsWith($"/{digest}.{extension}", StringComparison.Ordinal))
+            CacheNoteImage(session.UserId, url, bytes);
         return url;
     }
 }

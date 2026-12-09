@@ -201,11 +201,7 @@ internal sealed partial class SchedulePages
             try
             {
                 var image = System.Windows.Clipboard.GetImage() ?? throw new InvalidDataException("剪贴板图片无法读取。");
-                var encoder = new PngBitmapEncoder();
-                encoder.Frames.Add(BitmapFrame.Create(image));
-                using var buffer = new MemoryStream();
-                encoder.Save(buffer);
-                UploadNoteImage(buffer.ToArray());
+                UploadNoteImage(ScheduleNoteImages.EncodeClipboard(image));
             }
             catch (Exception error) when (error is InvalidDataException or IOException)
             {

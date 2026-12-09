@@ -5,6 +5,8 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using AwesomeInterview.NativeDemo.Data;
 using SkiaSharp;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 internal static class ScheduleNoteImageChecks
 {
@@ -25,6 +27,18 @@ internal static class ScheduleNoteImageChecks
         };
         var paths = fixtures.ToDictionary(pair => pair.Key, pair =>
             "/my-schedule/note-images/" + Convert.ToHexStringLower(SHA256.HashData(pair.Value)) + "." + pair.Key);
+        var discardedAlpha = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null,
+            new byte[] { 0, 0, 255, 0, 255, 0, 0, 0 }, 8);
+        var restored = ScheduleNoteImages.Decode(ScheduleNoteImages.EncodeClipboard(discardedAlpha), "png").Preview;
+        var colors = new byte[8];
+        restored.CopyPixels(colors, 8, 0);
+        check(colors[2] == 255 && colors[3] == 255 && colors[4] == 255 && colors[7] == 255,
+            "clipboard PNG recovers varying RGB when all alpha bytes are zero");
+
+        var partialAlpha = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null,
+            new byte[] { 0, 0, 255, 0, 255, 0, 0, 96 }, 8);
+        ScheduleNoteImages.Decode(ScheduleNoteImages.EncodeClipboard(partialAlpha), "png").Preview.CopyPixels(colors, 8, 0);
+        check(colors[3] == 0 && colors[7] == 96, "clipboard PNG preserves partial transparency");
         var webpPath = paths["webp"];
         var cacheDirectory = Directory.CreateTempSubdirectory("schedule-note-cache-");
         try

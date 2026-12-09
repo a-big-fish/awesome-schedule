@@ -1,3 +1,4 @@
+import hashlib
 from io import BytesIO
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -8,6 +9,7 @@ from app.core.dependencies import get_resume_file_storage
 from app.mapper.s3_compatible_resume_file_storage import RustFSResumeFileStorage
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
+from app.service.personal_note_image_service import restore_invisible_png, save_note_image
 from tests.test_public_multiuser import _login, _public_fixture
 from tests.test_s3_compatible_resume_file_storage import FakeS3Client
 
@@ -67,3 +69,28 @@ def test_calendar_note_image_is_private_and_sync_keeps_its_position(tmp_path):
         detail = owner.get(f"/my-schedule/events/{event_id}")
         edit = owner.get(f"/my-schedule/events/{event_id}/edit")
         assert note in detail.text and note in edit.text
+
+
+def test_note_upload_recovers_color_when_clipboard_lost_all_alpha():
+    def encode(colors):
+        image = Image.new("RGBA", (2, 1))
+        image.putdata(colors)
+        content = BytesIO()
+        image.save(content, format="PNG")
+        return content.getvalue()
+
+    transparent_rgb = encode([(255, 0, 0, 0), (0, 0, 255, 0)])
+    bucket = FakeS3Client()
+    storage = RustFSResumeFileStorage(client=bucket, ensure_bucket=False)
+    name = save_note_image(storage, "fixture-owner", transparent_rgb)
+    (stored, metadata), = bucket.objects.values()
+    assert metadata["ContentType"] == "image/png"
+    assert name == hashlib.sha256(stored).hexdigest() + ".png"
+    with Image.open(BytesIO(stored)) as image:
+        assert list(image.convert("RGBA").getdata()) == [(255, 0, 0, 255), (0, 0, 255, 255)]
+
+    for original in [
+        encode([(255, 0, 0, 0), (0, 0, 255, 96)]),
+        encode([(0, 0, 0, 0), (0, 0, 0, 0)]),
+    ]:
+        assert restore_invisible_png(original) == original

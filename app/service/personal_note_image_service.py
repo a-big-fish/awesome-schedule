@@ -20,6 +20,19 @@ def _object_key(owner_id: str, image_name: str) -> str:
     return f"{user_storage_root(owner_id)}/schedule-notes/{image_name}"
 
 
+def restore_invisible_png(content: bytes) -> bytes:
+    """Recover varying RGB data in a PNG whose clipboard alpha was entirely zero."""
+    with Image.open(BytesIO(content), formats=("PNG",)) as image:
+        if image.mode != "RGBA":
+            return content
+        red, green, blue, alpha = image.getextrema()
+        if alpha[1] or all(low == high for low, high in (red, green, blue)):
+            return content
+        output = BytesIO()
+        image.convert("RGB").save(output, format="PNG")
+        return output.getvalue()
+
+
 def save_note_image(storage: ResumeFileStorage, owner_id: str, content: bytes) -> str:
     """Inspect the actual image format and store it under the current account."""
     try:
@@ -28,6 +41,10 @@ def save_note_image(storage: ResumeFileStorage, owner_id: str, content: bytes) -
                 raise ValueError("图片尺寸过大，请缩小后再粘贴。")
             extension = image.format.lower()
             image.verify()
+            if extension == "png":
+                content = restore_invisible_png(content)
+                if len(content) > MAX_NOTE_IMAGE_BYTES:
+                    raise ValueError("修复后的图片超过 8 MB，请缩小后再粘贴。")
     except Image.DecompressionBombError as exc:
         raise ValueError("图片尺寸过大，请缩小后再粘贴。") from exc
     except (OSError, SyntaxError) as exc:
