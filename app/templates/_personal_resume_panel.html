@@ -3,12 +3,14 @@
   <div class="resume-panel-toolbar">
     <h2>我的简历</h2>
     <div class="resume-panel-actions">
-      <button type="button" class="btn secondary small" data-resume-sync>同步简历</button>
-      <button type="button" class="btn secondary small" data-resume-assistant-toggle
-              aria-expanded="false" aria-controls="resume-assistant" hidden>简历助手</button>
+      <button type="button" class="btn resume-assistant-switch" data-resume-assistant-toggle
+              aria-expanded="false" aria-controls="resume-assistant" hidden>打开简历助手</button>
     </div>
   </div>
-  <p class="resume-cache-status" data-resume-status role="status" aria-live="polite">正在读取简历…</p>
+  <div class="resume-cache-summary">
+    <p class="resume-cache-status" data-resume-status role="status">正在读取简历…</p>
+    <button type="button" class="btn secondary small" data-resume-sync hidden>重试</button>
+  </div>
   <p class="resume-cache-name" data-resume-name></p>
   <form action="/my-schedule/resume" method="post" enctype="multipart/form-data" data-cached-resume-upload class="resume-replace-form">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">{% endif %}
@@ -23,5 +25,5 @@
   <div class="own-resume-a4" data-resume-viewer hidden><iframe class="own-resume-frame" title="我的简历 PDF 原件" data-resume-frame></iframe></div>
   <p class="resume-cache-status" data-resume-fallback hidden>此浏览器不支持内嵌 PDF，请点击“打开 PDF”查看原件。</p>
   <div class="own-resume-upload" data-resume-empty><p>可选择或拖入本地 PDF 简历，最大 20 MB。</p></div>
-  <noscript><p>请启用 JavaScript 以加载和同步简历。</p></noscript>
+  <noscript><p>请启用 JavaScript 以加载简历。</p></noscript>
 </aside>

@@ -1,6 +1,6 @@
 (() => {
   const limit = 20 * 1024 * 1024;
-  let memory = null, stop = () => {}, database, cacheEpoch = 0;
+  let memory = null, stop = () => {}, refresh = () => {}, database, cacheEpoch = 0;
   const stateCache = new Map(), statePending = new Map(), stateTtl = 30 * 1000;
   function openDatabase() {
     if (!database) database = new Promise((resolve, reject) => {
@@ -93,6 +93,7 @@
     // as usual, while callbacks from this disposed panel must never redirect it.
     stop = () => {
       active = false;
+      refresh = () => {};
       controller?.abort();
       if (uploadRequest) { uploadRequest.abort(); endUpload(); file.value = ''; }
       hide();
@@ -153,7 +154,6 @@
       if (!active || busy) return;
       busy = true;
       button.disabled = true;
-      button.textContent = '同步中…';
       await restored;
       if (!active) return;
       status.textContent = entry ? '已显示缓存简历，正在检查更新…' : '正在获取简历…';
@@ -162,6 +162,7 @@
       try {
         const state = await fetchState(force);
         if (!active) return;
+        button.hidden = true;
         if (state.cache_scope !== scope) {
           hide();
           active = false;
@@ -179,7 +180,7 @@
         if (!current || typeof current.id !== 'string' || typeof current.version !== 'string'
             || typeof current.file_name !== 'string') throw Error('state');
         // Derive the owner-checked same-origin URL; never trust arbitrary returned URLs.
-        if (force || !entry || current.version !== entry.version || current.id !== entry.id) {
+        if (!entry || current.version !== entry.version || current.id !== entry.id) {
           const pdf = await request(`/resumes/${encodeURIComponent(current.id)}/pdf`, 'application/pdf');
           const blob = await pdf.blob();
           if (!active) return;
@@ -191,11 +192,14 @@
         }
         status.textContent = `已同步 ${new Date().toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}`;
       } catch {
-        if (active) status.textContent = entry ? '同步失败，正在显示缓存简历；可点击同步重试。' : '简历加载失败，请点击同步重试。';
+        if (active) {
+          button.hidden = false;
+          status.textContent = entry ? '同步失败，正在显示缓存简历。' : '简历加载失败。';
+        }
       } finally {
         clearTimeout(timeout);
         busy = false;
-        if (active) { button.disabled = false; button.textContent = '同步简历'; }
+        if (active) button.disabled = false;
       }
     }
     button.addEventListener('click', () => sync(true));
@@ -307,8 +311,16 @@
       event.preventDefault(); panel.classList.remove('is-resume-dragging');
       if (event.dataTransfer?.files?.length) { file.files = event.dataTransfer.files; upload(); }
     });
+    refresh = (force = false) => {
+      const cachedState = stateCache.get(scope);
+      if (force || !cachedState || Date.now() - cachedState.at >= stateTtl || !button.hidden) void sync(force);
+    };
     sync();
   }
+  addEventListener('online', () => refresh(true));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+  });
   document.addEventListener('personal:navigated', init);
   document.addEventListener('submit', event => {
     if (event.target.matches('form[action="/auth/logout"]')) { stop(); void forget(); }

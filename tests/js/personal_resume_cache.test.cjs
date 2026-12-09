@@ -103,7 +103,7 @@ function browser({scope = 'session-a', records = new Map(), storage = true, inli
   };
 }
 
-test('cache persists the PDF; unchanged version skips download; manual sync forces it', async () => {
+test('cache persists PDF; display and retry reuse unchanged PDF after metadata check', async () => {
   const app = browser();
   await app.ready();
   assert.match(app.node('frame').src, /^blob:/);
@@ -113,7 +113,8 @@ test('cache persists the PDF; unchanged version skips download; manual sync forc
   assert.equal(app.calls.filter(call => call.url.endsWith('/pdf')).length, 1);
   assert.match(app.node('status').textContent, /已同步/);
   await app.sync();
-  assert.equal(app.calls.filter(call => call.url.endsWith('/pdf')).length, 2);
+  assert.equal(app.calls.filter(call => call.url.endsWith('/pdf')).length, 1);
+  assert.equal(app.node('sync').hidden, true);
   app.stop();
   assert.ok(app.revoked.length >= 2);
 });
@@ -135,6 +136,7 @@ test('offline retains old preview; a new version replaces it after successful do
   app.offline(true); await app.sync();
   assert.equal(app.node('frame').src, old);
   assert.match(app.node('status').textContent, /同步失败.*缓存/);
+  assert.equal(app.node('sync').hidden, false);
   app.offline(false); app.state({id: 'r2', version: 'r2:v1', file_name: 'new.pdf'});
   await app.sync();
   assert.notEqual(app.node('frame').src, old);

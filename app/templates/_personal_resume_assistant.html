@@ -75,11 +75,18 @@
       <p class="muted-text" data-mock-history-status role="status">完成一次模拟面试后，记录会保存在这里。</p>
     </details>
     <div class="resume-assistant-conversation" data-mock-session hidden>
+      <section class="mock-source-summary" data-mock-sources aria-labelledby="mock-source-heading" hidden>
+        <h3 id="mock-source-heading">本场出题依据</h3>
+        <ul data-mock-source-list></ul>
+      </section>
       <div class="resume-assistant-session-bar">
         <p data-mock-progress role="status"></p>
         <button class="btn secondary small" type="button" data-mock-reset>重新开始</button>
       </div>
-      <ol class="resume-assistant-turns" data-mock-turns aria-label="模拟面试对话"></ol>
+      <section aria-labelledby="mock-dialogue-heading">
+        <h3 id="mock-dialogue-heading" class="mock-dialogue-heading" tabindex="-1">面试对话</h3>
+        <ol class="resume-assistant-turns" data-mock-turns aria-labelledby="mock-dialogue-heading"></ol>
+      </section>
       <form class="resume-assistant-form" data-mock-answer>
         <label>你的回答 <textarea class="textarea" name="answer" rows="4" maxlength="3000" required></textarea></label>
         <div class="resume-assistant-submit">

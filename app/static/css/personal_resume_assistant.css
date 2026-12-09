@@ -5,6 +5,35 @@
   gap: 8px;
 }
 
+.resume-panel-actions .resume-assistant-switch {
+  min-height: 44px;
+  padding-inline: clamp(14px, 2vw, 24px);
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.resume-assistant-switch[aria-expanded="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.resume-assistant-switch:focus-visible,
+.resume-audit-history-list button:focus-visible {
+  outline: 2px solid var(--primary-dark);
+  outline-offset: 3px;
+}
+
+.resume-cache-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.resume-cache-summary [hidden] { display: none; }
+
 .my-interview-layout > .resume-assistant {
   display: flex;
   flex: 1.75 1 0;
@@ -96,6 +125,31 @@
   background: #f4f6fb;
   border: 1px solid var(--border);
   border-radius: 12px;
+}
+
+.mock-source-summary {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+}
+
+.mock-source-summary h3, .mock-dialogue-heading {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.mock-source-summary ul {
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--muted);
+}
+
+.resume-assistant-turns .mock-turn-source {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .resume-assistant-turns li[data-role="user"] {
