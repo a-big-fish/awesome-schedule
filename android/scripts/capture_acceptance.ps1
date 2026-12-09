@@ -1,17 +1,30 @@
 param(
     [string]$Serial = 'emulator-5554',
-    [string]$Round = ''
+    [string]$Round = '',
+    [string]$Apk = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
-$apk = Join-Path $repoRoot 'android\app\build\outputs\apk\debug\app-debug.apk'
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+$adb = Join-Path $sdk 'platform-tools\adb.exe'
+$aapt = Join-Path $sdk 'build-tools\36.0.0\aapt.exe'
+if (-not $Apk) { $Apk = Join-Path $repoRoot 'android\app\build\outputs\apk\debug\app-debug.apk' }
 if (-not (Test-Path -LiteralPath $adb)) { throw '找不到 Android SDK 的 adb.exe' }
-if (-not (Test-Path -LiteralPath $apk)) { throw '请先构建 Android debug APK' }
+if (-not (Test-Path -LiteralPath $aapt)) { throw '找不到 Android Build Tools 36.0.0 的 aapt.exe' }
+if (-not (Test-Path -LiteralPath $Apk -PathType Leaf)) { throw '请先构建 Android debug APK' }
+$apkPath = (Resolve-Path -LiteralPath $Apk).Path
+$badging = & $aapt dump badging $apkPath
+$metadata = [regex]::Match(($badging -join [Environment]::NewLine),
+    "(?m)^package: name='([^']+)' versionCode='(\d+)' versionName='([^']*)'")
+if ($LASTEXITCODE -ne 0 -or -not $metadata.Success -or $badging -notcontains 'application-debuggable') {
+    throw '无法读取 APK 元数据，或所选 APK 不是调试包'
+}
+$applicationId = $metadata.Groups[1].Value
+$activity = "$applicationId/xyz.hunaochufang.awesomeinterview.MainActivity"
 
 $deviceState = (& $adb -s $Serial get-state 2>$null)
-if ($LASTEXITCODE -ne 0 -or $deviceState.Trim() -ne 'device') {
+if ($LASTEXITCODE -ne 0 -or [string]$deviceState -ne 'device') {
     throw "设备 $Serial 未连接或尚未开机"
 }
 if ($Serial.StartsWith('emulator-')) {
@@ -28,7 +41,7 @@ if ($Round) {
 }
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
 
-& $adb -s $Serial install -r $apk | Out-Null
+& $adb -s $Serial install -r $apkPath | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'APK 安装失败' }
 
 $screens = @(
@@ -60,8 +73,8 @@ if ($Round -in @('web-sync-v1-1', 'native-calendar-v1-2', 'skill-redesign')) {
     $screens += @{ Mode = 'dashboard-next-day'; Name = '09-next-day-overnight-event.png' }
 }
 foreach ($screen in $screens) {
-    & $adb -s $Serial shell am force-stop xyz.hunaochufang.awesomeinterview | Out-Null
-    & $adb -s $Serial shell am start -n 'xyz.hunaochufang.awesomeinterview/.MainActivity' --es acceptance_screen $screen.Mode | Out-Null
+    & $adb -s $Serial shell am force-stop $applicationId | Out-Null
+    & $adb -s $Serial shell am start -n $activity --es acceptance_screen $screen.Mode | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "无法打开验收页面：$($screen.Mode)" }
     Start-Sleep -Seconds 5
     & $adb -s $Serial shell screencap -p /sdcard/Download/awesome-acceptance.png | Out-Null
@@ -76,8 +89,8 @@ if ($Round -eq 'skill-redesign') {
     try {
         & $adb -s $Serial shell wm density 480 | Out-Null
         & $adb -s $Serial shell settings put system font_scale 1.3 | Out-Null
-        & $adb -s $Serial shell am force-stop xyz.hunaochufang.awesomeinterview | Out-Null
-        & $adb -s $Serial shell am start -n 'xyz.hunaochufang.awesomeinterview/.MainActivity' --es acceptance_screen event | Out-Null
+        & $adb -s $Serial shell am force-stop $applicationId | Out-Null
+        & $adb -s $Serial shell am start -n $activity --es acceptance_screen event | Out-Null
         Start-Sleep -Seconds 5
         & $adb -s $Serial shell screencap -p /sdcard/Download/awesome-acceptance.png | Out-Null
         & $adb -s $Serial pull /sdcard/Download/awesome-acceptance.png (Join-Path $destination '10-narrow-large-font.png') | Out-Null
@@ -102,9 +115,11 @@ if ($Round -eq 'skill-redesign') {
 
 $manifest = [ordered]@{
     captured_at_china = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $chinaZone).ToString('yyyy-MM-dd HH:mm:ss')
-    app_version = '1.0.0-alpha3'
+    app_version = $metadata.Groups[3].Value
+    version_code = [int]$metadata.Groups[2].Value
+    application_id = $applicationId
     device = $Serial
-    apk = 'android/app/build/outputs/apk/debug/app-debug.apk'
+    apk = Split-Path -Leaf $apkPath
     data = '本地合成示例；不包含真实用户数据'
     screens = @($screens | ForEach-Object { $_.Name })
     additional_checks = $(if ($Round -eq 'skill-redesign') { @('10-narrow-large-font.png', '11-narrow-keyboard.png') } else { @() })

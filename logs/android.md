@@ -4,6 +4,11 @@
 
 当前基线：`feat/Android`，Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-09 · 主线整合前 Android 验收
+
+- 截图脚本按实际 APK 的应用 ID 启动调试页面，按包内元数据记录版本；可选用独立包名的模拟器验收包。
+- assembleDebug、lintDebug、主机日历布局检查及模拟器共享日历契约通过。Android 相关服务端用例 104 项通过。已核对五张合成数据截图。 [模拟器验收](../app/acceptance/2026-12-09/android-mainline/README.md)
+
 ## 2026-12-09 — 远端分支自查与 Android 分支整理
 
 - 关联提交：`3e093ee` 分支整理
@@ -119,6 +124,3 @@
 - 记录至少包含：日期、关联提交或版本、用户问题、关键方法、验证方式和截图/验收目录。
 - 只改 Android 相关文档和本日志；Web、Windows 日志由各自维护者负责。
 - 构建和验收命令见 [android/README.md](../android/README.md)；页面截图放在 `app/acceptance/YYYY-MM-DD/`。
-
-
-

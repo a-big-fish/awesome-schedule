@@ -1,0 +1,17 @@
+{
+  "captured_at_china": "2026-12-09 15:10:57",
+  "app_version": "1.4.0-alpha4.412-e38b223.20261209150752",
+  "version_code": 1412,
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "device": "emulator-5580",
+  "apk": "app-debug.apk",
+  "data": "本地合成示例；不包含真实用户数据",
+  "screens": [
+    "01-native-event-top.png",
+    "02-native-event-reminders.png",
+    "03-native-export-page-1.png",
+    "04-native-export-page-2.png",
+    "05-native-export-settings.png"
+  ],
+  "additional_checks": null
+}
