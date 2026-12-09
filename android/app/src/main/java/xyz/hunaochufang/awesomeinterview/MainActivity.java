@@ -92,6 +92,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ExecutorService localWrites = Executors.newSingleThreadExecutor();
     private final ExecutorService voiceNetwork = Executors.newSingleThreadExecutor();
+    private NativeNoteImages noteImages;
     private final Object nativeStateLock = new Object();
     private final NativePerformance performance = new NativePerformance(ORIGIN);
     private TextView offline;
@@ -237,7 +238,8 @@ public final class MainActivity extends Activity {
         FrameLayout content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         CookieManager.getInstance().setAcceptCookie(true);
-        dashboard = new NativeDashboard(this, new NativeDashboard.Actions() {
+        noteImages = new NativeNoteImages(this, ORIGIN, () -> NativeWorkspace.value(currentSnapshot, "user_id"));
+        dashboard = new NativeDashboard(this, noteImages, new NativeDashboard.Actions() {
             @Override public void createTodo(LocalDate date) { promptCreateTodo(date); }
             @Override public void completeTodo(String id, boolean completed) { writeTodo("completion", id, null, null, completed); }
             @Override public void openIdeas() { showIdeas(false); }
@@ -257,7 +259,7 @@ public final class MainActivity extends Activity {
         });
         dashboard.setVisibility(View.GONE);
         content.addView(dashboard, new FrameLayout.LayoutParams(-1, -1));
-        eventScreen = new NativeEventScreen(this, new NativeEventScreen.Actions() {
+        eventScreen = new NativeEventScreen(this, noteImages, new NativeEventScreen.Actions() {
             @Override public void openSeries(String id) { showEventFromSnapshot(id); }
             @Override public void save(String id, JSONObject payload) { writeEvent(id, payload); }
             @Override public void parse(String rawText) { parseInvitation(rawText); }
@@ -3127,6 +3129,7 @@ public final class MainActivity extends Activity {
         executor.shutdown();
         localWrites.shutdown();
         voiceNetwork.shutdownNow();
+        if (noteImages != null) noteImages.close();
         super.onDestroy();
     }
 

@@ -51,6 +51,8 @@ python scripts/prepare_asr.py
 
 语音引擎使用 [sherpa-onnx 2.0.3](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3)，识别使用 [中英混合流式 Zipformer small](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/online-transducer/zipformer-transducer-models.html#sherpa-onnx-streaming-zipformer-small-bilingual-zh-en-2023-02-16-bilingual-chinese-english)。引擎和[原始模型](https://huggingface.co/csukuangfj/k2fsa-zipformer-bilingual-zh-en-t)采用 Apache-2.0 许可。ONNX Runtime 采用 MIT 许可。
 
+备注图片与文字按原顺序显示在日历快速预览和日程详情。联网登录后自动读取，失败时可以点击「重试加载图片」。编辑日程时保留备注中的图片标记。可从仓库根运行 `python android/tests/note_image_fixture.py --fail-first`，使用独立验收包和本地合成账号测试图片加载及重试。
+
 每轮 Android 开发的页面截图保存在仓库根目录的 `app/acceptance/YYYY-MM-DD/`；采集方式与截图范围见 [验收说明](../app/acceptance/README.md)。
 
 ## 应用内更新

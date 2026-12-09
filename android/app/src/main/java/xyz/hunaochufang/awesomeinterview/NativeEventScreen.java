@@ -46,6 +46,7 @@ final class NativeEventScreen extends LinearLayout {
     private static final String[] REMINDER_LABELS =
             {"开始时", "提前 10 分钟", "提前 30 分钟", "提前 1 小时", "提前 3 小时", "提前 1 天"};
     private final Actions actions;
+    private final NativeNoteImages noteImages;
     private final ScrollView scroll;
     private final LinearLayout body;
     private final FrameLayout editorArea;
@@ -66,8 +67,9 @@ final class NativeEventScreen extends LinearLayout {
     private String interpretationSource;
     private View reminderControl;
 
-    NativeEventScreen(Context context, Actions actions) {
+    NativeEventScreen(Context context, NativeNoteImages noteImages, Actions actions) {
         super(context);
+        this.noteImages = noteImages;
         this.actions = actions;
         setOrientation(VERTICAL);
         setBackgroundColor(Color.rgb(248, 251, 252));
@@ -913,10 +915,14 @@ final class NativeEventScreen extends LinearLayout {
             if (!value.isEmpty() && !"null".equals(value)) {
                 LinearLayout card = detailCard();
                 addLabel(card, key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : "备注");
-                TextView content = text(value, 16, false);
-                content.setLineSpacing(dp(4), 1f);
-                content.setTextIsSelectable(true);
-                card.addView(content);
+                if (key.equals("note")) {
+                    noteImages.render(card, value, false);
+                } else {
+                    TextView content = text(value, 16, false);
+                    content.setLineSpacing(dp(4), 1f);
+                    content.setTextIsSelectable(true);
+                    card.addView(content);
+                }
                 body.addView(card);
             }
         }

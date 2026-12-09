@@ -169,7 +169,7 @@ final class NativeScheduleUi {
         return result;
     }
 
-    private static int dp(Context context, int value) {
+    static int dp(Context context, int value) {
         return Math.round(value * context.getResources().getDisplayMetrics().density);
     }
 }

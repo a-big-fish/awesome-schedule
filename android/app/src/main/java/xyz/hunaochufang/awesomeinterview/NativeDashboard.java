@@ -2,6 +2,7 @@ package xyz.hunaochufang.awesomeinterview;
 
 import android.animation.ValueAnimator;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.annotation.SuppressLint;
@@ -59,6 +60,8 @@ final class NativeDashboard extends LinearLayout {
             java.time.temporal.WeekFields.SUNDAY_START;
     private static final ZoneId ZONE = CalendarProjection.DISPLAY_ZONE;
     private final Actions actions;
+    private final NativeNoteImages noteImages;
+    private Dialog eventPreview;
     private final LinearLayout calendarHeader;
     private final LinearLayout periodHeader;
     private TextView dateHeading;
@@ -98,8 +101,9 @@ final class NativeDashboard extends LinearLayout {
     private int hiddenHour = -1;
     private LocalDate timelineToday = LocalDate.now(ZONE);
 
-    NativeDashboard(Context context, Actions actions) {
+    NativeDashboard(Context context, NativeNoteImages noteImages, Actions actions) {
         super(context);
+        this.noteImages = noteImages;
         this.actions = actions;
         setOrientation(VERTICAL);
         setBackgroundColor(Color.rgb(248, 251, 252));
@@ -152,6 +156,8 @@ final class NativeDashboard extends LinearLayout {
     boolean showingCalendar() { return calendar; }
 
     private void setSnapshot(JSONObject value, Runnable login) {
+        if (eventPreview != null && (value == null || !NativeWorkspace.value(snapshot, "user_id")
+                .equals(NativeWorkspace.value(value, "user_id")))) eventPreview.dismiss();
         snapshot = value;
         demoLogin = login;
         segmentsByDay.clear();
@@ -618,16 +624,20 @@ final class NativeDashboard extends LinearLayout {
 
     private void previewEvent(JSONObject event) {
         NativeScheduleUi.sheet(getContext(), event.optString("title"), (dialog, content) -> {
+            eventPreview = dialog;
+            dialog.setOnDismissListener(ignored -> {
+                if (eventPreview == dialog) eventPreview = null;
+            });
             content.addView(NativeScheduleUi.timeCard(getContext(), event));
-            for (String field : new String[]{"location_text", "note"}) {
-                String value = NativeWorkspace.value(event, field);
-                if (value.isEmpty()) continue;
-                TextView detail = text(value, 14, INK, false);
-                detail.setMaxLines(field.equals("note") ? 4 : 2);
+            String location = NativeWorkspace.value(event, "location_text");
+            if (!location.isBlank()) {
+                TextView detail = text(location, 14, INK, false);
+                detail.setMaxLines(2);
                 detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 detail.setPadding(dp(4), dp(8), dp(4), 0);
                 content.addView(detail);
             }
+            noteImages.render(content, NativeWorkspace.value(event, "note"), true);
             if (!showingDemo()) {
                 TextView details = NativeButtons.make(getContext(), "查看日程详情 ›", NativeButtons.Role.TONAL);
                 LayoutParams slot = new LayoutParams(-1, dp(48));
