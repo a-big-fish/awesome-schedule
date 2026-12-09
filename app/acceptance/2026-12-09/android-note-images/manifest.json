@@ -1,0 +1,41 @@
+{
+  "date_china": "2026-12-09",
+  "device": "emulator-5580",
+  "platform": "Android 10 API 29 x86_64",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "builds": [
+    {
+      "version_name": "1.4.0-alpha4.416-6cb6921.20261209193307",
+      "version_code": 1416,
+      "android_source_commit": "6c10de5"
+    },
+    {
+      "version_name": "1.4.0-alpha4.418-e3f8d13.20261209194046",
+      "version_code": 1418,
+      "android_source_commit": "e3f8d13"
+    }
+  ],
+  "data": "合成账号、日程、文字和图片。运行环境为回环测试服务。",
+  "screens": [
+    {
+      "name": "01-preview-error.png",
+      "version_code": 1416
+    },
+    {
+      "name": "02-preview-retried.png",
+      "version_code": 1416
+    },
+    {
+      "name": "03-detail.png",
+      "version_code": 1416
+    },
+    {
+      "name": "04-edit-retains-marker.png",
+      "version_code": 1416
+    },
+    {
+      "name": "05-final-detail.png",
+      "version_code": 1418
+    }
+  ]
+}

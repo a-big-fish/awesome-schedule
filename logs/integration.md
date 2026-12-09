@@ -2,6 +2,12 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-09 · 面试工作区与三端备注图片
+
+- 服务端、Web、Windows 和 Android 的任务提交已重放到当时的本地主线 `9c47996`，沿用既有平台 API。面试历史和来源诊断字段保持兼容旧会话。已完成 Web 和 Android 合成数据现场验收。
+- Python 588 通过，5 例独立 PostgreSQL 测试因配置跳过。JavaScript 132 通过。Windows x64 Release 及 262 项原生检查通过。Android 两轮 Debug 构建、lint 和模拟器验证通过。 [Android 截图与版本](../app/acceptance/2026-12-09/android-note-images/README.md)
+- 现有日程的一张不可见 PNG 已逐项修复并回读，题库 6 张草稿补答已复查。配套的部署和正式安装包按交付授权处理；同步通知仍为 [设计提案](../governance/sync-notifications.md)。
+
 ## 2026-12-09 · 迭代发布与产物保留规则
 
 - 发布节奏改为每项已验收的具体改动完成即发布该端，不再累计三个改动；Windows、Android 版本号按端独立递增，去掉 `preview`、`alpha` 等预发布后缀。
