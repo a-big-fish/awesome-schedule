@@ -520,7 +520,7 @@ def test_personal_interview_resume_keeps_full_page_view_but_loads_pdf_independen
             assert 'class="own-resume-a4"' in page.text
             assert 'class="resume-replace-form"' in page.text
             assert 'data-resume-file hidden' in page.text
-            assert 'data-resume-cache' in page.text and '同步简历' in page.text
+            assert 'data-resume-cache' in page.text and '打开简历助手' in page.text
             assert '/resumes/' + saved.id + '/pdf' not in page.text
     finally:
         app.dependency_overrides.pop(get_personal_schedule_service, None)

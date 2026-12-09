@@ -49,7 +49,7 @@ def test_workspace_is_independent_of_file_storage_and_reads_events_once(tmp_path
         _login(client, user.email, "shell-test")
         page = client.get("/my-schedule/interviews")
         assert page.status_code == 200 and 'data-resume-cache' in page.text
-        assert "同步简历" in page.text and '/resumes/' not in page.text
+        assert "打开简历助手" in page.text and '/resumes/' not in page.text
         assert events.list_all.call_count == 1
         # Resume state also avoids object storage.
         assert client.get("/my-schedule/resume/current").json()["resume"] is None
