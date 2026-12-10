@@ -19,7 +19,7 @@ test('calendar dependency distinguishes a rejected idea from one waiting to sync
   assert.match(waiting.waiting, /等待关联事项同步/);
   assert.equal(await app.api.flushForIdea('accepted'), null);
 });
-function browser({records=new Map([['u',{schema_version:1,user_id:'u',confirmed_ideas:[],outbox:[],ideas:[],shell:'synthetic'}]]),owner='u',hidden=true,fetchResponse}={}){
+function browser({records=new Map([['u',{schema_version:1,user_id:'u',confirmed_ideas:[],outbox:[],ideas:[],shell:'synthetic'}]]),owner='u',hidden=true,online=false,syncEngine=queue.SyncEngine,fetchResponse}={}){
  const events={},timers=new Map();let timerId=0,broken=false,fetches=0;
  const indexedDB={open(){if(broken)throw Error('storage disabled');const request={};queueMicrotask(()=>{
   request.result={close(){},transaction(_,mode){
@@ -34,8 +34,8 @@ function browser({records=new Map([['u',{schema_version:1,user_id:'u',confirmed_
  });return request;}};
  const document={hidden,querySelector:selector=>selector==='meta[name="calendar-user"]'?{content:owner}:null,
   addEventListener:(type,fn)=>(events[type]||=[]).push(fn),dispatchEvent(){}};
- const context={window:{awesomeInterviewIdeaModel:model,awesomeInterviewCalendarOutbox:queue,addEventListener(){}},document,
-  indexedDB,structuredClone,AbortController,crypto:globalThis.crypto,navigator:{onLine:false},URL,Date,
+ const context={window:{awesomeInterviewIdeaModel:model,awesomeInterviewCalendarOutbox:{...queue, SyncEngine:syncEngine},addEventListener(){}},document,
+  indexedDB,structuredClone,AbortController,crypto:globalThis.crypto,navigator:{onLine:online},URL,Date,
   location:{pathname:'/my-schedule/experiences/plaza',href:'https://test.local/my-schedule/experiences/plaza'},
   Event:class{constructor(type){this.type=type;}},
   setTimeout(fn){timers.set(++timerId,fn);return timerId;},clearTimeout(id){timers.delete(id);},
@@ -79,4 +79,24 @@ test('another account cannot hydrate the previous account snapshot; logout delet
  const other=browser({owner:'v',records:first.records});await other.ready();assert.equal(other.api.snapshot(),null);
  for(const fn of first.events.submit)fn({target:{action:'https://test.local/auth/logout',method:'POST'}});
  await tick();await tick();assert.equal(first.records.has('u'),false);
+});
+
+test('a live revision reads past the cooldown and projects remote ideas under durable local edits', async () => {
+  const draft = {id:'local-operation', state:'pending', command:{idea_id:'local', action:'create',
+    title:'local draft', note:'', reference_links:[]}, created_at:'2026-12-09T02:00:00Z'};
+  const records = new Map([['u', {schema_version:1, user_id:'u', confirmed_ideas:[], outbox:[draft]}]]);
+  const remote = {id:'remote', title:'added on Android', status:'pending', note:'', reference_links:[],
+    created_at:'2026-12-09T01:00:00Z', updated_at:'2026-12-09T01:00:00Z'};
+  const fetchResponse = {status:200, ok:true, json:async () => ({
+    schema_version:1, user_id:'u', ideas:[remote], scheduled:{},
+  })};
+  class InactiveSyncEngine extends queue.SyncEngine {wake() {}}
+  const app = browser({records, fetchResponse, hidden:false, online:true, syncEngine:InactiveSyncEngine});
+  await app.ready();
+  assert.equal(app.fetches, 0);
+  assert.equal(await app.api.refreshFromNotification(), true);
+  assert.equal(await app.api.refreshFromNotification(), true);
+  assert.equal(app.fetches, 2);
+  assert.deepEqual(app.api.snapshot().ideas.map(item => item.id), ['remote', 'local']);
+  assert.deepEqual(app.records.get('u').outbox, [draft]);
 });

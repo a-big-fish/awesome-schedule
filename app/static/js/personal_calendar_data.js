@@ -30,9 +30,10 @@
     });
   }
   // One record contains confirmed data, projected UI data AND the outbox: one atomic commit.
-  function updateState(change) {
+  function updateState(change, {duringPull = false} = {}) {
     if(stopped)return Promise.reject(Error('登录状态已结束'));
-    generation++;controller?.abort();pending=null;
+    generation++;
+    if (!duringPull) {controller?.abort();pending=null;}
     return new Promise((resolve,reject)=>{
       let db,tx,finished=false;
       const finish=error=>{if(finished)return;finished=true;clearTimeout(timer);db?.close();error?reject(error):resolve(snapshot)};
@@ -84,26 +85,35 @@
   async function ensure(force=false) {
     await hydrate();if(stopped)return null;
     settings();if(snapshot?.outbox?.length||!force&&fresh(snapshot))return snapshot;
+    await pull();
+    return snapshot;
+  }
+  function pull() {
     if(pending)return pending;
     const version=generation,requestController=new AbortController();controller=requestController;
     const timeout=setTimeout(()=>requestController.abort(),12000);
-    const task=(async()=>{
+    const task=Promise.resolve().then(async()=>{
       try{
         const response=await fetch('/my-schedule/calendar-data?format=json',{credentials:'same-origin',cache:'no-store',signal:requestController.signal,headers:{Accept:'application/json'}});
-        if(response.status===401||response.status===403||new URL(response.url).pathname.startsWith('/auth/')){forget();document.dispatchEvent(new Event('awesome-interview:session-expired'));return null}
-        if(!response.ok){database?.report(response, await response.json().catch(()=>null));return snapshot}
+        if(response.status===401||response.status===403||new URL(response.url).pathname.startsWith('/auth/')){
+          document.dispatchEvent(new Event('awesome-interview:session-expired'));return false;
+        }
+        if(!response.ok){database?.report(response, await response.json().catch(()=>null));return false}
         const data=await response.json();
         database?.report(response, data);
-        if(stopped||version!==generation)return snapshot;
-        if(data.schema_version!==1||data.user_id!==scope||!Array.isArray(data.events))return null;
+        if(stopped||version!==generation||data.schema_version!==1||data.user_id!==scope||!Array.isArray(data.events))return false;
         const {shell, form_shell, ...resource} = data;
         const next={...resource,fetched_at:Date.now(),device_id:deviceId};
         snapshot ||= next;
-        try{await updateState(old=>({...next,confirmed_events:data.events,outbox:old.outbox||[]}))}
-        catch{snapshot=outbox.rebase({...next,confirmed_events:data.events,outbox:snapshot.outbox||[]})}
-        return snapshot;
-      }catch{return snapshot}finally{clearTimeout(timeout);if(pending===task)pending=null}
-    })();pending=task;return task;
+        const writeVersion = generation + 1;
+        try{await updateState(old=>({...next,confirmed_events:data.events,outbox:old.outbox||[]}), {duringPull:true})}
+        catch{
+          if(stopped||writeVersion!==generation)return false;
+          snapshot=outbox.rebase({...next,confirmed_events:data.events,outbox:snapshot.outbox||[]});
+        }
+        return !stopped && writeVersion === generation;
+      }catch{return false}finally{clearTimeout(timeout);if(pending===task)pending=null}
+    });pending=task;return task;
   }
   let lastRefresh = -Infinity;
   async function refresh() {
@@ -115,8 +125,28 @@
       await window.awesomeInterviewCalendarChanged?.();
     }
   }
+  let notificationRepaintPending = false;
+  function repaintNotification() {
+    notificationRepaintPending = document.hidden || !!document.querySelector('dialog[open]');
+    if (!notificationRepaintPending) void window.awesomeInterviewRefreshCalendar?.();
+  }
+  document.addEventListener('close', () => {
+    if (notificationRepaintPending && !stopped) repaintNotification();
+  }, true);
+  async function refreshFromNotification() {
+    await hydrate();
+    // An existing read may have started before the server committed this revision.
+    if (pending) await pending;
+    if (stopped || document.hidden || navigator.onLine === false) return false;
+    lastRefresh = Date.now();
+    if (!(await pull())) return false;
+    changed(false);
+    repaintNotification();
+    return true;
+  }
   function forget(broadcast=true) {
     generation++;stopped=true;snapshot=null;controller?.abort();pending=null;engine.stop();
+    document.dispatchEvent(new Event('personal:calendar-session-ended'));
     void stored('clear').catch(()=>{});if(broadcast)channel?.postMessage({type:'logout'});
   }
   async function applyMutation(result,broadcast=true) {
@@ -532,7 +562,7 @@
       });
     }
   }
-  window.awesomeInterviewCalendarData={page,newPage,ensure,refresh,applyMutation,handlesMutation,forget,queueForm,queuePriority,showQueued,eventPage,reflectLocalRow,formValues,snapshot:()=>snapshot};
+  window.awesomeInterviewCalendarData={page,newPage,ensure,refresh,refreshFromNotification,applyMutation,handlesMutation,forget,queueForm,queuePriority,showQueued,eventPage,reflectLocalRow,formValues,snapshot:()=>snapshot};
   document.addEventListener('personal:database-restored',()=>{
     lastRefresh=-Infinity;
     engine.wake(0);
@@ -542,6 +572,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {hiddenSince = Date.now(); return;}
     if (hiddenSince !== null && Date.now() - hiddenSince >= 60000 && location.pathname === '/my-schedule') void refresh();
+    if (notificationRepaintPending && !stopped) repaintNotification();
     hiddenSince = null;
   });
   window.addEventListener('online', () => {if (location.pathname === '/my-schedule') void refresh();});

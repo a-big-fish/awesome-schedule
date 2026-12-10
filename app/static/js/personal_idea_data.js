@@ -62,30 +62,40 @@
   async function refresh() {
     await hydrate();
     if (stopped || document.hidden || state?.outbox?.length) return state;
+    if (pending || Date.now() - lastPull >= 60000) await pull();
+    return state;
+  }
+  async function refreshFromNotification() {
+    await hydrate();
+    // Read again if this revision arrived after the current request started.
+    if (pending) await pending;
+    if (stopped || document.hidden || navigator.onLine === false) return false;
+    return pull();
+  }
+  function pull() {
     if (pending) return pending;
-    if (Date.now() - lastPull < 60000) return state;
     lastPull = Date.now(); const version = revision;
-    pending = (async () => {
+    pending = Promise.resolve().then(async () => {
       const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 12000);
       try {
         const response = await fetch('/my-schedule/ideas-data?format=json', {credentials:'same-origin', cache:'no-store',
           headers:{Accept:'application/json'}, signal:controller.signal});
         if ([401,403].includes(response.status) || response.redirected) {
-          document.dispatchEvent(new Event('awesome-interview:session-expired')); return state;
+          document.dispatchEvent(new Event('awesome-interview:session-expired')); return false;
         }
-        if (!response.ok) {database?.report(response, await response.json().catch(()=>null)); return state;}
+        if (!response.ok) {database?.report(response, await response.json().catch(()=>null)); return false;}
         const data = await response.json();
         database?.report(response, data);
         if (stopped || revision !== version || data.user_id !== scope || data.schema_version !== 1 ||
-            !Array.isArray(data.ideas)) return state;
+            !Array.isArray(data.ideas)) return false;
         const {shell, arrange_shell, ...resource} = data;
-        await transaction(old => old?.outbox?.length ? old : {...resource,
-          confirmed_ideas:data.ideas, outbox:[], fetched_at:Date.now()});
+        await transaction(old => ({...resource, confirmed_ideas:data.ideas,
+          outbox:old?.outbox || [], fetched_at:Date.now()}));
         changed(false);
-      } catch { /* Keep durable local data on network failure. */ }
+        return !stopped;
+      } catch { return false; }
       finally {clearTimeout(timeout); pending = null;}
-      return state;
-    })();
+    });
     return pending;
   }
   const engine = new queue.SyncEngine({read:() => transaction(), update:transaction,
@@ -302,7 +312,7 @@
   document.addEventListener('personal:calendar-mutated',()=>{void projectArranged();});
   document.addEventListener('visibilitychange', () => {if (!document.hidden) {void refresh(); engine.wake(0);}});
   window.addEventListener('online', () => {lastPull=0; engine.wake(0); void refresh();});
-  window.awesomeInterviewIdeaData={ensure,refresh,page,enqueue,flushForIdea,saveForm,
+  window.awesomeInterviewIdeaData={ensure,refresh,refreshFromNotification,page,enqueue,flushForIdea,saveForm,
     snapshot:() => state, hasPending:() => !!state?.outbox?.length};
   void start();
 })();
