@@ -19,6 +19,16 @@
         "06-rotation-portrait.png",
         "07-logged-out.png"
       ]
+    },
+    {
+      "device": "Redmi 13C 5G / Android 13 / USB",
+      "application_id": "xyz.hunaochufang.awesomeinterview",
+      "version_code": 1331,
+      "version_name": "1.4.1",
+      "apk_sha256": "1b2bed21722351cd89a58cd0ac440910d41f9d27f9db824278321f839d2cad68",
+      "files": [
+        "08-release-1.4.1-about.png"
+      ]
     }
   ]
 }
