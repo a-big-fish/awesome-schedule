@@ -130,6 +130,11 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean snapshotRefreshPending = new AtomicBoolean();
     private final AtomicBoolean fullNativeRefresh = new AtomicBoolean();
     private final AtomicBoolean resumePendingNow = new AtomicBoolean();
+    private record CalendarRevision(String cookie, String value) {}
+    private volatile CalendarRevision notifiedCalendarRevision;
+    private volatile CalendarRevision appliedCalendarRevision;
+    private CalendarRevision retriedCalendarRevision;
+    private boolean calendarForeground;
     private boolean offlineUnlockOffered;
     private boolean offlineVisible;
     private String pendingEventId;
@@ -633,6 +638,7 @@ public final class MainActivity extends Activity {
                             resumePendingNow.set(true);
                             syncSnapshot(true);
                             startBackgroundSync();
+                            startForegroundCalendar();
                         });
                     } else {
                         String message = reply.optString("detail", "请求完成");
@@ -1635,7 +1641,7 @@ public final class MainActivity extends Activity {
             JSONObject current = currentSnapshot;
             if (current == null || !owner.equals(current.optString("user_id"))) return false;
             JSONObject op = NativeOutbox.next(current);
-            if (op == null) return current.getJSONArray("outbox").length() == 0;
+            if (op == null) return true;
             long delay = op.optLong("next_attempt") - System.currentTimeMillis();
             if (!restart && delay > 0) {scheduleNativeRetry(delay); return false;}
             String operation = op.getString("id");
@@ -1719,13 +1725,55 @@ public final class MainActivity extends Activity {
     }
 
     private final android.os.Handler syncHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final NativeCalendarEvents calendarEvents =
+            new NativeCalendarEvents(ORIGIN, syncHandler, this::calendarRevisionReceived);
     private final Runnable retryNative = () -> { if (!isDestroyed()) pushNativeChanges(); };
+
+    private void startForegroundCalendar() {
+        if (!calendarForeground || isFinishing() || isDestroyed()) return;
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        CalendarRevision latest = notifiedCalendarRevision;
+        if (latest != null && !latest.cookie().equals(cookie)) {
+            notifiedCalendarRevision = null;
+            appliedCalendarRevision = null;
+            retriedCalendarRevision = null;
+        }
+        if (hasSessionCookie(cookie)) calendarEvents.start(cookie);
+        else calendarEvents.stop();
+    }
+
+    private void calendarRevisionReceived(String cookie, String value) {
+        if (isFinishing() || isDestroyed() || !cookie.equals(CookieManager.getInstance().getCookie(ORIGIN)))
+            return;
+        CalendarRevision revision = new CalendarRevision(cookie, value);
+        notifiedCalendarRevision = revision;
+        if (!revision.equals(appliedCalendarRevision)) syncSnapshot(true);
+    }
+
+    private void retryCalendarRefresh(CalendarRevision revision) {
+        if (!calendarForeground || revision.equals(retriedCalendarRevision) || !calendarRefreshPending(revision)) return;
+        retriedCalendarRevision = revision;
+        syncHandler.postDelayed(() -> {
+            if (calendarForeground && calendarRefreshPending(revision)
+                    && revision.cookie().equals(CookieManager.getInstance().getCookie(ORIGIN))) syncSnapshot(true);
+        }, 3_000);
+    }
+
+    private boolean calendarRefreshPending(CalendarRevision revision) {
+        return revision.equals(notifiedCalendarRevision) && !revision.equals(appliedCalendarRevision);
+    }
 
     private void pushNativeChanges() {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (!hasSessionCookie(cookie)) return;
         executor.execute(() -> {
-            try {flushNative(cookie, NativePerformance.traceId());}
+            try {
+                if (flushNative(cookie, NativePerformance.traceId())) {
+                    CalendarRevision revision = notifiedCalendarRevision;
+                    if (revision != null && cookie.equals(revision.cookie()) && calendarRefreshPending(revision))
+                        syncSnapshot(true);
+                }
+            }
             catch (NativeSessionExpired error) {runOnUiThread(this::expireSession);}
             catch (Exception error) {scheduleNativeRetry(30_000);}
         });
@@ -1737,7 +1785,16 @@ public final class MainActivity extends Activity {
             return;
         }
         SyncBridge.set(() -> {
-            if (!isFinishing() && !isDestroyed()) syncSnapshot(true);
+            if (isFinishing() || isDestroyed()) return;
+            CalendarRevision latest = notifiedCalendarRevision;
+            if (!calendarEvents.isLive() || latest == null || !latest.equals(appliedCalendarRevision)
+                    || fullNativeRefresh.get() || !latest.cookie().equals(CookieManager.getInstance().getCookie(ORIGIN))) {
+                syncSnapshot(true);
+                return;
+            }
+            JSONObject snapshot = currentSnapshot;
+            JSONArray outbox = snapshot == null ? null : snapshot.optJSONArray("outbox");
+            if (outbox != null && outbox.length() > 0) pushNativeChanges();
         });
         SyncJobService.schedule(this);
     }
@@ -1875,6 +1932,8 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        calendarForeground = false;
+        calendarEvents.stop();
         if (experienceHub != null) experienceHub.flushDraft();
         if (appUpdate != null) appUpdate.setForeground(false);
         if (addVoiceButton != null) addVoiceButton.cancelGesture();
@@ -2094,6 +2153,7 @@ public final class MainActivity extends Activity {
             int metricStatus = 0;
             String trace = NativePerformance.traceId();
             String node = "mobile";
+            CalendarRevision revision = null;
             try {
                 if (currentSnapshot == null && OfflineStore.prefs(this).contains("user_id")) {
                     JSONObject session = readNativeJson("/api/mobile/v1/session", cookie, trace);
@@ -2118,6 +2178,8 @@ public final class MainActivity extends Activity {
                 }
                 if (!flushNative(cookie, trace)) return;
                 JSONObject base = currentSnapshot;
+                revision = notifiedCalendarRevision;
+                if (revision != null && !cookie.equals(revision.cookie())) revision = null;
                 boolean full = base == null || fullNativeRefresh.getAndSet(false);
                 String resource = full ? "snapshot" : "calendar";
                 node = full ? "mobile" : "calendar";
@@ -2155,11 +2217,19 @@ public final class MainActivity extends Activity {
                     for (String key : new String[]{"events", "todos", "ideas", "profile"}) snapshot.put(key, response.get(key));
                     snapshot.put("is_admin", response.optBoolean("is_admin"));
                 }
-                if (full && base != null && base.optString("user_id").equals(snapshot.optString("user_id")) &&
-                        base.has("experience_cache")) snapshot.put("experience_cache", base.get("experience_cache"));
                 snapshot.remove("confirmed_events");
                 snapshot.remove("confirmed_ideas");
                 snapshot.remove("confirmed_todos");
+                if (base != null && base.optString("user_id").equals(snapshot.optString("user_id"))) {
+                    if (full && base.has("experience_cache"))
+                        snapshot.put("experience_cache", base.get("experience_cache"));
+                    // Retain commands and reapply any writes queued between flushing and taking the base snapshot.
+                    JSONArray outbox = base.optJSONArray("outbox");
+                    if (outbox != null && outbox.length() > 0) {
+                        snapshot.put("outbox", new JSONArray(outbox.toString()));
+                        NativeOutbox.project(snapshot);
+                    }
+                }
                 snapshot.put("calendar_server_time", response.getString("server_time"));
                 String previousOwner = OfflineStore.prefs(this).getString("user_id", null);
                 if (previousOwner != null && !previousOwner.equals(snapshot.getString("user_id"))) {
@@ -2167,9 +2237,15 @@ public final class MainActivity extends Activity {
                     sessionCsrf = null;
                 }
                 synchronized (nativeStateLock) {
-                    if (currentSnapshot != base) return;
+                    if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return;
+                    if (currentSnapshot != base) {
+                        if (revision != null) snapshotRefreshPending.set(true);
+                        return;
+                    }
                     OfflineStore.save(this, snapshot);
                     currentSnapshot = snapshot;
+                    // Only a calendar read started after this notification can cover its revision.
+                    if (revision != null) appliedCalendarRevision = revision;
                 }
                 if (full && sessionCsrf == null) {
                     // The optional timing upload waits for a verified session on its own execution path.
@@ -2238,6 +2314,10 @@ public final class MainActivity extends Activity {
                 if (cookie.equals(sessionCookie)) performance.flush(cookie, sessionCsrf);
                 snapshotSyncQueued.set(false);
                 if (snapshotRefreshPending.getAndSet(false)) syncSnapshot(true);
+                else if (revision != null && calendarRefreshPending(revision)) {
+                    CalendarRevision failedRevision = revision;
+                    runOnUiThread(() -> retryCalendarRefresh(failedRevision));
+                }
             }
         });
     }
@@ -2287,6 +2367,10 @@ public final class MainActivity extends Activity {
         stopBackgroundSync();
         syncHandler.removeCallbacks(retryNative);
         runOnUiThread(() -> {
+            calendarEvents.stop();
+            notifiedCalendarRevision = null;
+            appliedCalendarRevision = null;
+            retriedCalendarRevision = null;
             clearAccountDisplay();
             CookieManager.getInstance().removeAllCookies(null);
         });
@@ -3117,6 +3201,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        calendarEvents.close();
         if (appUpdate != null) appUpdate.close();
         cancelVoiceInput();
         if (localSpeech != null) localSpeech.close();
@@ -3135,12 +3220,14 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        calendarForeground = true;
         if (appUpdate != null) appUpdate.setForeground(true);
         if (!initialHomePending && currentSnapshot != null) {
             resumePendingNow.set(true);
             syncSnapshot(false);
         }
         startBackgroundSync();
+        startForegroundCalendar();
     }
 
     private boolean openLauncherEntry(Intent intent) {
