@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -27,6 +28,8 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
     readonly DispatcherTimer dayTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     static readonly TimeSpan AutomaticSyncInterval = TimeSpan.FromMinutes(5);
     readonly DispatcherTimer automaticSyncTimer = new(DispatcherPriority.Background) { Interval = AutomaticSyncInterval };
+    NativeApi? calendarSubscriptionOwner;
+    CancellationTokenSource? calendarSubscription;
     DateTime portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date;
     bool exiting;
     string PreferencesPath => preferencesPath ?? AppPaths.DesktopSettings;
@@ -87,7 +90,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
                 shell.Hide();
             }
         };
-        shell.Closed += (_, _) => { exiting = true; dayTimer.Stop(); automaticSyncTimer.Stop(); portable?.Close(); tray?.Dispose(); System.Windows.Application.Current.Shutdown(); };
+        shell.Closed += (_, _) => { exiting = true; UpdateCalendarSubscription(); dayTimer.Stop(); automaticSyncTimer.Stop(); portable?.Close(); tray?.Dispose(); System.Windows.Application.Current.Shutdown(); };
         dayTimer.Tick += (_, _) => {
             if (shell.PreparingUpdate) return;
             if (portableDay != AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date) { portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date; RefreshPortable(); if (shell.Route == PageRoute.Today && !shell.FormDirty) schedule.ShowTasks(false); }
@@ -113,6 +116,35 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             shell.Run(repository.SynchronizeInBackgroundAsync);
         };
         automaticSyncTimer.Start();
+    }
+
+    internal void UpdateCalendarSubscription()
+    {
+        var owner = exiting || shell.PreparingUpdate ? null : shell.Repository.CalendarSubscriptionApi;
+        if (owner == calendarSubscriptionOwner) return;
+        calendarSubscription?.Cancel();
+        calendarSubscriptionOwner = owner;
+        calendarSubscription = null;
+        if (owner == null) return;
+
+        var lifetime = new CancellationTokenSource();
+        calendarSubscription = lifetime;
+        var live = new CalendarLiveSync(shell.Repository, owner, () =>
+            portable is { IsVisible: true, WindowState: not WindowState.Minimized } ||
+            shell is { IsVisible: true, WindowState: not WindowState.Minimized });
+        shell.Run(async () =>
+        {
+            try { await live.RunAsync(lifetime.Token); }
+            finally
+            {
+                if (calendarSubscription == lifetime)
+                {
+                    calendarSubscription = null;
+                    calendarSubscriptionOwner = null;
+                }
+                lifetime.Dispose();
+            }
+        });
     }
 
     internal void ExitForUpdate()

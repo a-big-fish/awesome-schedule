@@ -19,6 +19,7 @@ public sealed partial class WorkspaceRepository : IDisposable
     Exception? queuePersistenceError;
     bool cachePersistenceFailed;
     bool outboxUnavailable;
+    bool signingOut;
     SavedConnection? identity;
     int epoch;
     SyncOutbox outbox = new() { UserId = "" };
@@ -31,6 +32,16 @@ public sealed partial class WorkspaceRepository : IDisposable
     public bool Busy { get; private set; }
     public bool SyncBusy { get; private set; }
     internal bool BackgroundRefresh { get; private set; }
+    internal NativeApi? CalendarSubscriptionApi
+    {
+        get
+        {
+            if (signingOut || RequiresSignIn || Current == null || Api is not { } api) return null;
+            // A restored cookie can reconnect as soon as networking returns. The canonical read
+            // checks the cookie's owner before it can replace any cached projection.
+            return (api.Session?.UserId ?? identity?.UserId) == Current.UserId ? api : null;
+        }
+    }
     public string Message { get; private set; } = "登录后查看你的日程与面经。";
     public event Action? Changed;
     public WorkspaceRepository(AccountCache? cache = null, Func<string,NativeApi>? apiFactory = null)
@@ -278,50 +289,76 @@ public sealed partial class WorkspaceRepository : IDisposable
     internal Task SynchronizeInBackgroundAsync() => Current == null || RequiresSignIn || Busy || SyncBusy
         ? Task.CompletedTask : RefreshAsync(full: true, background: true);
 
-    async Task RefreshAsync(bool full, bool background = false)
+    internal async Task<bool> RevalidateCalendarAsync(NativeApi owner, CancellationToken cancellation)
     {
-        if(Api == null || !await syncGate.WaitAsync(0)) return;
+        var refreshed = await RefreshAsync(full: false, background: true, owner, cancellation);
+        if (refreshed && !cancellation.IsCancellationRequested && CalendarSubscriptionApi == owner &&
+            outbox.Items.Any(item => item.State == SyncStates.Pending &&
+                item.NextAttempt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
+            await SyncNowAsync();
+        return refreshed;
+    }
+
+    async Task<bool> RefreshAsync(bool full, bool background = false, NativeApi? expectedApi = null,
+        CancellationToken cancellation = default)
+    {
+        if (expectedApi == null && (Api == null || !await syncGate.WaitAsync(0, cancellation))) return false;
+        if (expectedApi != null)
+        {
+            // Keep an invalidation queued during account changes and durable outbox activity.
+            await syncGate.WaitAsync(cancellation);
+            if (CalendarSubscriptionApi != expectedApi || cancellation.IsCancellationRequested)
+            {
+                syncGate.Release();
+                return false;
+            }
+        }
         var sync = WindowsDiagnostics.Measure("windows_sync",
-            background ? "sync_background" : full ? "sync_manual" : "sync_calendar", Api);
+            full ? (background ? "sync_background" : "sync_manual") : "sync_calendar", Api);
         Busy=true; BackgroundRefresh=background;
         try {
             Changed?.Invoke();
-            if (Api.Session == null) await Api.ConnectAsync();
-            if((Current?.UserId ?? identity?.UserId) is string owner && owner != Api.Session!.UserId)
+            var api = Api!;
+            if (api.Session == null) await api.ConnectAsync(cancellation);
+            if((Current?.UserId ?? identity?.UserId) is string owner && owner != api.Session!.UserId)
                 throw new ApiFailure(401,"会话账号已变化，请重新登录。");
             if (full || Current == null)
             {
-                var snapshot = Current == null ? await Api.SnapshotAsync() : await Api.RefreshSnapshotAsync();
+                var snapshot = Current == null ? await api.SnapshotAsync(cancellation) : await api.RefreshSnapshotAsync(cancellation);
+                cancellation.ThrowIfCancellationRequested();
                 if (snapshot == null)
                 {
                     Online = true;
                     RequiresSignIn = false;
                     Message = $"已检查更新 · {CalendarProjection.Now:HH:mm} · 当前数据已是最新";
                     sync.Complete(304);
-                    return;
+                    return true;
                 }
                 Current = snapshot;
             }
             else {
-                var state=await Api.GetAsync<CalendarState>("api/mobile/v1/calendar");
-                if (!string.IsNullOrEmpty(state.UserId) && state.UserId != Api.Session!.UserId)
+                var state=await api.GetAsync<CalendarState>("api/mobile/v1/calendar", cancellation);
+                cancellation.ThrowIfCancellationRequested();
+                if (!string.IsNullOrEmpty(state.UserId) && state.UserId != api.Session!.UserId)
                     throw new ApiFailure(401, "会话账号已变化，请重新登录。");
                 // ServerTime tracks the full snapshot's freshness, including experiences.
                 // A calendar-only refresh must not extend the lifetime of untouched notes.
                 var next=Current with { SchemaVersion=state.SchemaVersion, UserId=state.UserId,
                     Events=state.Events, Todos=state.Todos, Ideas=state.Ideas, Profile=state.Profile };
-                next.Validate(Api.Session!.UserId);
-                Api.UpdateAdminCapability(state.IsAdmin);
+                next.Validate(api.Session!.UserId);
+                api.UpdateAdminCapability(state.IsAdmin);
                 // The validator describes the prior full response, not this mix of full and partial data.
-                Api.InvalidateSnapshotRevision();
+                api.InvalidateSnapshotRevision();
                 Current=next;
             }
             confirmedIdeas = Current.Ideas.ToList(); confirmedEvents = Current.Events.ToList(); RebuildProjection();
             Online=true; RequiresSignIn=false; Message=$"已同步 · {CalendarProjection.Now:HH:mm} · {Current.Events.Count} 条日程 / {Current.Experiences.Count} 份面经"+
                 (outbox.Items.Count > 0 ? $" · {outbox.Items.Count} 项待同步" : ""); QueuePersist();
             sync.Complete();
+            return true;
         }
-        catch(Exception error) when(Expected(error)) { sync.Fail(error); OnConnectionFailure(error); }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return false; }
+        catch (Exception error) when (Expected(error)) { sync.Fail(error); OnConnectionFailure(error); return false; }
         finally
         {
             Busy=false; syncGate.Release();
@@ -779,8 +816,9 @@ public sealed partial class WorkspaceRepository : IDisposable
     public async Task LogoutAsync()
     {
         await syncGate.WaitAsync();Busy=true;
+        signingOut = true;
         var server=Api?.Server.AbsoluteUri ?? identity?.Server;var owner=identity?.UserId ?? Current?.UserId;
-        try { if(Api!=null)await Api.LogoutAsync(); }
+        try { Changed?.Invoke(); if(Api!=null)await Api.LogoutAsync(); }
         finally {
             await FlushCacheAsync();++epoch;
             try
@@ -788,7 +826,7 @@ public sealed partial class WorkspaceRepository : IDisposable
                 try { cache.ForgetLogin(); }
                 finally { if(server!=null&&owner!=null)cache.Forget(server,owner);else cache.ForgetConnection(); }
             }
-            finally {Api?.Dispose();Api=null;Current=null;identity=null;Online=false;RequiresSignIn=false;Busy=false;
+            finally {Api?.Dispose();Api=null;Current=null;identity=null;Online=false;RequiresSignIn=false;Busy=false;signingOut=false;
                 outbox=new SyncOutbox{UserId=""};confirmedIdeas=new();
                 Message="已退出，账号缓存与待同步队列已清除。";syncGate.Release();Changed?.Invoke();}
         }

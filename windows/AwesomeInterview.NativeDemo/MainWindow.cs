@@ -328,6 +328,7 @@ public sealed partial class MainWindow : Window
 
         var preparation = WindowsDiagnostics.Measure("windows_update", "update_prepare", Repository.Api);
         PreparingUpdate = true;
+        desktop.UpdateCalendarSubscription();
         IsEnabled = false;
         try
         {
@@ -356,6 +357,7 @@ public sealed partial class MainWindow : Window
         finally
         {
             PreparingUpdate = false;
+            desktop.UpdateCalendarSubscription();
             IsEnabled = true;
         }
     }
@@ -384,6 +386,7 @@ public sealed partial class MainWindow : Window
         }
 
         SendStartupTiming();
+        desktop.UpdateCalendarSubscription();
         bool isAdmin = Repository.Online && Repository.Api?.Session?.IsAdmin == true;
         adminNav.Visibility = isAdmin ? Visibility.Visible : Visibility.Collapsed;
         if (Route == PageRoute.Admin && !isAdmin)
