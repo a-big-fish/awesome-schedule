@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-10",
+  "scenario": "合成备注图片通过隔离的 FastAPI、PostgreSQL 和账户图片访问接口",
+  "data": "合成",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "captures": [
+    {
+      "device": "Android 10 x86_64 emulator",
+      "version_code": 1424,
+      "version_name": "1.4.0-alpha4.424-b5f7be9.20261210093614",
+      "apk_sha256": "86836c3eac1a11641c27286de0ca95e889ecd7b35aeafddcfeda7f05f024f87",
+      "files": ["01-emulator-preview.png", "02-emulator-detail.png"]
+    },
+    {
+      "device": "Redmi 13C 5G / Android 13 / USB",
+      "version_code": 1428,
+      "version_name": "1.4.0-alpha4.428-2aa6d24.20261210094646",
+      "apk_sha256": "997db46a6e5dbd77f90918296b377eaed2e228257db35ae33f25964855098639",
+      "files": ["03-usb-preview.png", "04-usb-detail.png"]
+    }
+  ]
+}

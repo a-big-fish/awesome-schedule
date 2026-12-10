@@ -2,6 +2,11 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-10 · 日程编辑修复联验
+
+- 将 Web 分支 `7a35175` 重放到同步主线。合成数据验收重叠提示、备注区光标、跨段选区、异步图片乱序和窄屏。最终全量检查为 Python 597 项、Node 141 项通过。
+- Android 现装旧版本与当前源码做过 USB 比对。通过隔离服务上传和同步的 PNG 已在 Android 预览和详情验收。 [图片验收](../app/acceptance/2026-12-10/android-note-image-real-backend/README.md)
+
 ## 2026-12-10 · 三端日程实时同步
 
 - 按服务端、Web、Windows、Android 顺序，将 `c01b589`、`4206027`、`2b16387` 和 `f308d2a` 整合到基线 `b5f7be9`。旧同步端点、出站队列和写入回执继续使用。 [契约与上线回退](../governance/sync-notifications.md)

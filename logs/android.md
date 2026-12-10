@@ -4,6 +4,11 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-10 · USB 真机备注图片
+
+- USB 读取的 Redmi 13C 5G 现装包为 `1.4.0-alpha7.1330`，其中没有备注图片渲染组件。另行安装从 `2aa6d24` 构建、带独立包名的验收版。
+- 使用隔离 FastAPI、PostgreSQL 和合成账号上传图片并保存日程。真机和模拟器的预览及详情均显示图片。真机构建 `assembleDebug` 和 `lintDebug` 通过。 [验收记录](../app/acceptance/2026-12-10/android-note-image-real-backend/README.md)
+
 ## 2026-12-10 · 前台日历变更通知
 
 - 前台登录后订阅同源日历通知，用现有快照接口补齐变更。成功保存后记下版本，重连时跳过已应用的版本。退出前台时关闭连接，后台继续由 JobScheduler 补偿。连接健康时，Job 跳过重复读取并保留待提交操作的重试。
