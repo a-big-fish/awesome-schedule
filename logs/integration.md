@@ -2,6 +2,12 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-10 · 三端日程实时同步
+
+- 按服务端、Web、Windows、Android 顺序，将 `c01b589`、`4206027`、`2b16387` 和 `f308d2a` 整合到基线 `b5f7be9`。旧同步端点、出站队列和写入回执继续使用。 [契约与上线回退](../governance/sync-notifications.md)
+- 隔离 PostgreSQL 上全量 Python 测试 596 通过，Node 139 通过。Windows .NET Release 构建通过，原生检查 272 项通过。Android Debug 构建、lint 和模拟器验收通过。 [Android 模拟器记录](../app/acceptance/2026-12-10/android-live-sync/README.md)
+- 合成 Android 出站命令通过真实 HTTP 和隔离 PostgreSQL 写入。Windows 主窗隐藏、随身日程打开时，新日程于 HTTP 200 后约 318 毫秒出现在随身日程。另用真实 Edge 验证无手动刷新更新日程表，约 404 毫秒。
+
 ## 2026-12-09 · 面试工作区与三端备注图片
 
 - 服务端、Web、Windows 和 Android 的任务提交已重放到当时的本地主线 `9c47996`，沿用既有平台 API。面试历史和来源诊断字段保持兼容旧会话。已完成 Web 和 Android 合成数据现场验收。
