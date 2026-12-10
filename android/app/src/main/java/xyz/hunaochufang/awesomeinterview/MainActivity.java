@@ -5,7 +5,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
-import android.app.KeyguardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -554,8 +553,10 @@ public final class MainActivity extends Activity {
         if (BuildConfig.DEBUG && showAcceptanceFixture(getIntent().getStringExtra("acceptance_screen"))) return;
         initialHomePending = false;
         executor.execute(() -> LauncherEntries.publish(getApplicationContext()));
-        if (!openLauncherEntry(getIntent())) showNative(true);
+        boolean openedEntry = openLauncherEntry(getIntent());
+        if (!openedEntry) showNative(true);
         if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) syncSnapshot(true);
+        else if (!openedEntry && OfflineStore.hasData(this)) displayOffline();
     }
 
     private void showNativeAuth(String mode) {
@@ -800,7 +801,12 @@ public final class MainActivity extends Activity {
             } catch (Exception error) {
                 android.util.Log.e("NativeOutboxContract", "FAIL: durable outbox contract", error);
                 return false;
-            } finally {OfflineStore.clear(files);}
+            } finally {
+                try {OfflineStore.clear(files);}
+                catch (RuntimeException error) {
+                    android.util.Log.w("NativeOutboxContract", "Could not clear the fixture cache", error);
+                }
+            }
         }
         if ("calendar-now".equals(screen) || "calendar-deadline".equals(screen)) {
             try {
@@ -1020,6 +1026,7 @@ public final class MainActivity extends Activity {
     }
 
     private void selectTab(int index) {
+        if (isDestroyed()) return;
         hideGlmNotice();
         if (exportScreen.getVisibility() == View.VISIBLE) leaveExport();
         activeTab = index;
@@ -1625,8 +1632,12 @@ public final class MainActivity extends Activity {
                     .setPositiveButton("清除旧缓存", (view, button) -> {
                         clearAccountDisplay();
                         executor.execute(() -> {
-                            ReminderScheduler.cancelAll(this);
-                            OfflineStore.clear(this);
+                            try {
+                                ReminderScheduler.cancelAll(this);
+                                OfflineStore.clear(this);
+                            } catch (RuntimeException error) {
+                                android.util.Log.w("MainActivity", "Could not clear the local cache", error);
+                            }
                             syncSnapshot(true);
                         });
                     }).show());
@@ -2136,6 +2147,7 @@ public final class MainActivity extends Activity {
     }
 
     private void syncSnapshot(boolean force) {
+        if (isDestroyed()) return;
         long now = System.currentTimeMillis();
         if (!force && now - lastSyncAttempt < 30_000 &&
                 (currentSnapshot == null || currentSnapshot.optJSONArray("outbox") == null ||
@@ -2168,8 +2180,12 @@ public final class MainActivity extends Activity {
                             runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("上一个账号仍有未同步修改")
                                     .setNegativeButton("切换回原账号", (view, button) -> showNativeAuth("login"))
                                     .setPositiveButton("清除旧缓存", (view, button) -> executor.execute(() -> {
-                                        ReminderScheduler.cancelAll(this);
-                                        OfflineStore.clear(this);
+                                        try {
+                                            ReminderScheduler.cancelAll(this);
+                                            OfflineStore.clear(this);
+                                        } catch (RuntimeException error) {
+                                            android.util.Log.w("MainActivity", "Could not clear the local cache", error);
+                                        }
                                         syncSnapshot(true);
                                     })).show());
                             return;
@@ -2346,12 +2362,15 @@ public final class MainActivity extends Activity {
                 .setPositiveButton("退出", (confirmation, button) -> nativeLogout()).show();
     }
 
-    /** An expired cookie is a sign-out, never an offline/unsynced state. */
+    /** An expired cookie keeps the local snapshot readable; only the session state is dropped. */
     private void expireSession() {
         if (isFinishing() || isDestroyed()) return;
-        stopBackgroundSync();
-        syncHandler.removeCallbacks(retryNative);
-        signOutLocal();
+        clearSessionState();
+        if (OfflineStore.hasData(this)) {
+            displayOffline();
+            Toast.makeText(this, "登录已过期，正在离线查看；重新登录后可同步", Toast.LENGTH_LONG).show();
+            return;
+        }
         syncHandler.postDelayed(this::showLoggedOutAccount, 120);
         Toast.makeText(this, "登录已过期，请重新登录", Toast.LENGTH_LONG).show();
     }
@@ -2363,7 +2382,14 @@ public final class MainActivity extends Activity {
         showAccountScreen();
     }
 
+    /** A user-initiated sign-out also discards the local cache. */
     private void signOutLocal() {
+        clearSessionState();
+        clearLocalData();
+    }
+
+    /** Drops the session, the in-memory snapshot and the cookies, but keeps the local cache. */
+    private void clearSessionState() {
         stopBackgroundSync();
         syncHandler.removeCallbacks(retryNative);
         runOnUiThread(() -> {
@@ -2373,10 +2399,18 @@ public final class MainActivity extends Activity {
             retriedCalendarRevision = null;
             clearAccountDisplay();
             CookieManager.getInstance().removeAllCookies(null);
+            CookieManager.getInstance().flush();
         });
+    }
+
+    private void clearLocalData() {
         executor.execute(() -> {
-            ReminderScheduler.cancelAll(this);
-            OfflineStore.clear(this);
+            try {
+                ReminderScheduler.cancelAll(this);
+                OfflineStore.clear(this);
+            } catch (RuntimeException error) {
+                android.util.Log.w("MainActivity", "Could not clear the local cache", error);
+            }
         });
     }
 
@@ -2407,16 +2441,9 @@ public final class MainActivity extends Activity {
         navigation.setVisibility(View.GONE);
     }
 
+    /** Offline content is readable without any device-credential prompt. */
     private void offerOffline() {
-        runOnUiThread(() -> {
-            KeyguardManager guard = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
-            if (!guard.isDeviceSecure()) {
-                showOfflineMessage("无法连接服务器。本机未设置锁屏，离线内容暂不可查看。");
-                return;
-            }
-            Intent unlock = guard.createConfirmDeviceCredentialIntent("查看离线内容", "请验证设备身份");
-            if (unlock != null) startActivityForResult(unlock, UNLOCK_REQUEST);
-        });
+        runOnUiThread(this::displayOffline);
     }
 
     private void displayOffline() {
@@ -2450,7 +2477,8 @@ public final class MainActivity extends Activity {
         if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
             offlineUnlockOffered = false;
             syncSnapshot(true);
-        } else showLoggedOutAccount();
+        } else if (OfflineStore.hasData(this)) displayOffline();
+        else showLoggedOutAccount();
     }
 
     private void showNativeExport(String id) {
@@ -3206,7 +3234,8 @@ public final class MainActivity extends Activity {
         cancelVoiceInput();
         if (localSpeech != null) localSpeech.close();
         stopBackgroundSync();
-        syncHandler.removeCallbacks(retryNative);
+        SyncBridge.clear();
+        syncHandler.removeCallbacksAndMessages(null);
         workspace.close();
         resume.close();
         performance.close();

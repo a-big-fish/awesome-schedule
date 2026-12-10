@@ -71,6 +71,15 @@ final class OfflineStore {
         return snapshot;
     }
 
+    /** True when this device holds a snapshot for the last signed-in account. Never throws. */
+    static boolean hasData(Context context) {
+        try {
+            return file(context).isFile() && prefs(context).contains("user_id");
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
     static void clear(Context context) {
         File cached = file(context);
         if (cached.exists() && !cached.delete()) throw new IllegalStateException("无法清除本地缓存");

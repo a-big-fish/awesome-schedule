@@ -4,6 +4,19 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-10 · 离线优先：会话过期保留缓存、离线查看免锁屏
+
+- 解决的问题：服务端返回 401 时 `expireSession()` 走 `signOutLocal()`，把本机日程物理删除并清 Cookie，用户被踢回「我的 → 尚未登录」，离线日程再也看不到；断网时 `offerOffline()` 要求 `KeyguardManager.isDeviceSecure()`，没设锁屏的设备直接显示「本机未设置锁屏，离线内容暂不可查看」；冷启动只有存在 `schedule_session` Cookie 才同步，否则渲染示例日历，从不主动读本机缓存。
+- 方法：
+  - `signOutLocal()` 拆成 `clearSessionState()`（停同步、清 retry 回调、清内存快照与账号显示、`removeAllCookies` 后 `flush()`）和 `clearLocalData()`（`ReminderScheduler.cancelAll` + `OfflineStore.clear`，整体 try/catch 并 `Log.w`）。用户主动退出登录仍两者都做。
+  - `expireSession()` 只调 `clearSessionState()`；`OfflineStore.hasData(this)` 为真时 `displayOffline()` 并提示「登录已过期，正在离线查看；重新登录后可同步」，否则回到登录态。
+  - `offerOffline()` 去掉锁屏检查与 `createConfirmDeviceCredentialIntent`，直接 `displayOffline()`；`UNLOCK_REQUEST` 回调保留但不再依赖。
+  - `onCreate` 与 `retryConnection()` 在没有会话时优先读本机缓存，其次才回落到示例日历或登录页。
+  - `OfflineStore.hasData(Context)` 只判断快照文件与 `user_id`，不抛异常。
+  - 闪退加固：新增 `CrashLog`（未捕获异常写 `files/crash-<yyyyMMdd-HHmmss>.txt` 后交回原处理器）与 `AwesomeApplication`；`onDestroy` 补 `removeCallbacksAndMessages(null)` 与 `SyncBridge.clear()`；`syncSnapshot`/`selectTab` 入口加 `isDestroyed()` 判断；`OfflineStore.clear` 调用点全部包 try/catch；`NativeExportScreen` 捕获 `OutOfMemoryError` 并把预览位图高度限制在 4096px；`ReminderReceiver.onReceive` 整体 try/catch；`LocalSpeechRecognizer.close()` 幂等且提交前判断池状态；`NativeCalendarEvents` 加 `closed` 标志，`start/stop/reconnect` 在关闭后直接返回。
+- 验证：`assembleDebug -PusbFixture=true`、`lintDebug -PusbFixture=true` 通过（lint 仅既有告警）。Redmi 13C 5G 真机装 `versionCode 1432` 验收包，配合 `127.0.0.1:8878` 合成夹具验证：登录后生成 `private_snapshot.bin`；夹具切 `expired` 返回 401 后仍显示离线日历、快照文件仍在、无锁屏提示；清掉会话后冷启动直接显示离线日历；旋转 3 次、退出登录均无闪退，`adb logcat -b crash -d` 无 FATAL；`am crash` 主动触发崩溃确认 `CrashLog` 落盘且原处理器仍输出 FATAL。 [验收记录](../app/acceptance/2026-12-10/android-offline-first/README.md)
+- 已知限制：仅用合成夹具验证，未接真实服务端与真实账号；PDF 导出 OOM 上限、提醒广播兜底、语音识别重复关闭等加固项只经编译与代码审查，未构造实际触发路径；多账号切换与待同步队列上行未回归。
+
 ## 2026-12-10 · USB 真机备注图片
 
 - USB 读取的 Redmi 13C 5G 现装包为 `1.4.0-alpha7.1330`，其中没有备注图片渲染组件。另行安装从 `2aa6d24` 构建、带独立包名的验收版。

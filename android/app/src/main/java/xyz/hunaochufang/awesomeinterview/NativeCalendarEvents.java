@@ -26,6 +26,7 @@ final class NativeCalendarEvents {
     private final BiConsumer<String, String> onRevision;
     // A socket can be disconnected off the main thread, including while the reader is blocked.
     private final ExecutorService network = Executors.newCachedThreadPool();
+    private volatile boolean closed;
     private Subscription active;
 
     NativeCalendarEvents(String origin, Handler handler, BiConsumer<String, String> onRevision) {
@@ -35,6 +36,7 @@ final class NativeCalendarEvents {
     }
 
     void start(String cookie) {
+        if (closed || network.isShutdown()) return;
         if (active != null && active.cookie.equals(cookie)) return;
         stop();
         active = new Subscription(cookie);
@@ -52,11 +54,19 @@ final class NativeCalendarEvents {
         handler.removeCallbacks(previous.reconnect);
         previous.stopped = true;
         HttpURLConnection request = previous.connection;
-        if (request != null) network.execute(request::disconnect);
+        if (request != null && !network.isShutdown()) {
+            try {
+                network.execute(request::disconnect);
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                // The pool is already closed; the socket dies with the process.
+            }
+        }
     }
 
     void close() {
+        if (closed) return;
         stop();
+        closed = true;
         network.shutdown();
     }
 
@@ -70,7 +80,14 @@ final class NativeCalendarEvents {
 
         Subscription(String cookie) {
             this.cookie = cookie;
-            reconnect = () -> network.execute(() -> read(this));
+            reconnect = () -> {
+                if (closed || network.isShutdown()) return;
+                try {
+                    network.execute(() -> read(this));
+                } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                    // A closed pool simply stops reconnecting.
+                }
+            };
         }
     }
 

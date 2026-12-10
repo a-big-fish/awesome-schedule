@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-10",
+  "scenario": "离线优先：会话过期保留本机缓存、离线查看不要求锁屏、冷启动读取本机缓存，并加固闪退路径",
+  "data": "合成",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "captures": [
+    {
+      "device": "Redmi 13C 5G / Android 13 / USB",
+      "version_code": 1432,
+      "version_name": "1.4.0-alpha4.432-fd807f4.20261210123304",
+      "apk_sha256": "5f6e2f9642ad17bce94f89e5a5aab9f5e88f8db4772c904c6ecb2de17c2ed95f",
+      "files": [
+        "00-cold-start-no-cache.png",
+        "01-logged-in-calendar.png",
+        "02-expired-session-offline.png",
+        "03-expired-session-cached-event.png",
+        "04-cold-start-no-cookie-offline.png",
+        "05-rotation-landscape.png",
+        "06-rotation-portrait.png",
+        "07-logged-out.png"
+      ]
+    }
+  ]
+}

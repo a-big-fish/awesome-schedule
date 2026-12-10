@@ -15,6 +15,15 @@ public final class ReminderReceiver extends BroadcastReceiver {
     private static final String CHANNEL = "schedule_reminders";
 
     @Override public void onReceive(Context context, Intent intent) {
+        try {
+            deliver(context, intent);
+        } catch (RuntimeException error) {
+            // A reminder that cannot be shown must not crash the process.
+            android.util.Log.w("ReminderReceiver", "Could not show the schedule reminder", error);
+        }
+    }
+
+    private void deliver(Context context, Intent intent) {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) return;
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);

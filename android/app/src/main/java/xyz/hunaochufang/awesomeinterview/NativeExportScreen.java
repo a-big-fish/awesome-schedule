@@ -22,6 +22,9 @@ import java.io.IOException;
 
 /** Renders one export PDF page at a time, sized for phone review and image sharing. */
 final class NativeExportScreen extends LinearLayout {
+    /** Long pages are scaled down instead of allocating a bitmap that cannot be displayed. */
+    private static final int MAX_PAGE_HEIGHT = 4096;
+
     interface Actions {
         void refresh();
         void savePage();
@@ -190,6 +193,9 @@ final class NativeExportScreen extends LinearLayout {
         } catch (IOException | RuntimeException error) {
             close();
             throw error;
+        } catch (OutOfMemoryError error) {
+            close();
+            throw new IOException("导出文件过大，无法预览", error);
         }
     }
 
@@ -200,6 +206,11 @@ final class NativeExportScreen extends LinearLayout {
         try {
             int width = Math.min(2400, Math.max(1200, page.getWidth() * 2));
             int height = Math.round((float) page.getHeight() * width / page.getWidth());
+            if (height > MAX_PAGE_HEIGHT) {
+                // A very long page would allocate an unusable bitmap; scale it down instead.
+                width = Math.max(1, Math.round((float) width * MAX_PAGE_HEIGHT / height));
+                height = MAX_PAGE_HEIGHT;
+            }
             Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             bitmap.eraseColor(Color.WHITE);
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);

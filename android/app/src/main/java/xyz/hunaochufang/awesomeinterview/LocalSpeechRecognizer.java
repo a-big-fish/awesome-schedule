@@ -23,6 +23,7 @@ final class LocalSpeechRecognizer {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             task -> new Thread(task, "voice-asr"));
     private OnlineRecognizer recognizer;
+    private volatile boolean closed;
 
     record PhaseTimes(long modelInitNs, long streamDecodeNs, long finalDecodeNs) {}
     record Result(String text, String error, PhaseTimes phases) {}
@@ -51,61 +52,79 @@ final class LocalSpeechRecognizer {
     }
 
     void close() {
-        worker.execute(() -> {
-            if (recognizer != null) {
-                recognizer.release();
-                recognizer = null;
+        if (closed) return;
+        closed = true;
+        if (!worker.isShutdown()) {
+            try {
+                worker.execute(() -> {
+                    if (recognizer != null) {
+                        recognizer.release();
+                        recognizer = null;
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                // The pool already stopped; the native engine is released with the process.
             }
-        });
+        }
         worker.shutdown();
     }
 
     void transcribe(byte[] pcm, BooleanSupplier cancelled, Consumer<Result> complete) {
-        worker.execute(() -> {
-            if (cancelled.getAsBoolean()) return;
-            OnlineStream stream = null;
-            long initialized = 0, decoded = 0, finalized = 0;
-            String text = "", error = null;
-            try {
-                if (recognizer == null) {
-                    long started = SystemClock.elapsedRealtimeNanos();
-                    try { engine(); }
-                    finally { initialized = SystemClock.elapsedRealtimeNanos() - started; }
-                }
-                long decoding = SystemClock.elapsedRealtimeNanos();
-                try {
-                    stream = recognizer.createStream("");
-                    int chunk = PcmRecorder.RATE / 10;
-                    for (int offset = 0; offset < pcm.length && !cancelled.getAsBoolean(); offset += chunk * 2) {
-                        float[] samples = new float[Math.min(chunk, (pcm.length - offset) / 2)];
-                        for (int i = 0; i < samples.length; i++) {
-                            int index = offset + i * 2;
-                            samples[i] = (short) ((pcm[index] & 0xff) | (pcm[index + 1] << 8)) / 32768f;
-                        }
-                        stream.acceptWaveform(samples, PcmRecorder.RATE);
-                        decodeAvailable(stream, cancelled);
-                    }
-                } finally {
-                    decoded = SystemClock.elapsedRealtimeNanos() - decoding;
-                }
-                if (cancelled.getAsBoolean()) return;
-                long tail = SystemClock.elapsedRealtimeNanos();
-                try {
-                    stream.acceptWaveform(new float[PcmRecorder.RATE / 2], PcmRecorder.RATE);
-                    stream.inputFinished();
-                    decodeAvailable(stream, cancelled);
-                    if (!cancelled.getAsBoolean()) text = recognizer.getResult(stream).getText().trim();
-                } finally {
-                    finalized = SystemClock.elapsedRealtimeNanos() - tail;
-                }
-            } catch (RuntimeException | LinkageError failure) {
-                Log.w(TAG, "Local speech decoding failed", failure);
-                error = "本机语音识别暂不可用，请重试或改用键盘。";
-            } finally {
-                if (stream != null) stream.release();
+        if (closed) {
+            complete.accept(new Result("", "本机语音识别已关闭，请重试。", new PhaseTimes(0, 0, 0)));
+            return;
+        }
+        try {
+            worker.execute(() -> decode(pcm, cancelled, complete));
+        } catch (java.util.concurrent.RejectedExecutionException error) {
+            complete.accept(new Result("", "本机语音识别已关闭，请重试。", new PhaseTimes(0, 0, 0)));
+        }
+    }
+
+    private void decode(byte[] pcm, BooleanSupplier cancelled, Consumer<Result> complete) {
+        if (cancelled.getAsBoolean()) return;
+        OnlineStream stream = null;
+        long initialized = 0, decoded = 0, finalized = 0;
+        String text = "", error = null;
+        try {
+            if (recognizer == null) {
+                long started = SystemClock.elapsedRealtimeNanos();
+                try { engine(); }
+                finally { initialized = SystemClock.elapsedRealtimeNanos() - started; }
             }
-            if (!cancelled.getAsBoolean()) complete.accept(new Result(text, error, new PhaseTimes(initialized, decoded, finalized)));
-        });
+            long decoding = SystemClock.elapsedRealtimeNanos();
+            try {
+                stream = recognizer.createStream("");
+                int chunk = PcmRecorder.RATE / 10;
+                for (int offset = 0; offset < pcm.length && !cancelled.getAsBoolean(); offset += chunk * 2) {
+                    float[] samples = new float[Math.min(chunk, (pcm.length - offset) / 2)];
+                    for (int i = 0; i < samples.length; i++) {
+                        int index = offset + i * 2;
+                        samples[i] = (short) ((pcm[index] & 0xff) | (pcm[index + 1] << 8)) / 32768f;
+                    }
+                    stream.acceptWaveform(samples, PcmRecorder.RATE);
+                    decodeAvailable(stream, cancelled);
+                }
+            } finally {
+                decoded = SystemClock.elapsedRealtimeNanos() - decoding;
+            }
+            if (cancelled.getAsBoolean()) return;
+            long tail = SystemClock.elapsedRealtimeNanos();
+            try {
+                stream.acceptWaveform(new float[PcmRecorder.RATE / 2], PcmRecorder.RATE);
+                stream.inputFinished();
+                decodeAvailable(stream, cancelled);
+                if (!cancelled.getAsBoolean()) text = recognizer.getResult(stream).getText().trim();
+            } finally {
+                finalized = SystemClock.elapsedRealtimeNanos() - tail;
+            }
+        } catch (RuntimeException | LinkageError failure) {
+            Log.w(TAG, "Local speech decoding failed", failure);
+            error = "本机语音识别暂不可用，请重试或改用键盘。";
+        } finally {
+            if (stream != null) stream.release();
+        }
+        if (!cancelled.getAsBoolean()) complete.accept(new Result(text, error, new PhaseTimes(initialized, decoded, finalized)));
     }
 
     private void decodeAvailable(OnlineStream stream, BooleanSupplier cancelled) {
