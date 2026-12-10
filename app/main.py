@@ -47,6 +47,7 @@ from app.mapper.postgres_auth_mapper import PostgresAuthMapper
 from app.service.android_release_service import AndroidReleaseFeed
 from app.service.auth_service import AuthService
 from app.service.baidu_speech_service import BaiduSpeechService
+from app.service.calendar_change_service import CalendarChangeService
 from app.service.sensevoice_speech_service import SenseVoiceSpeechService, SpeechRecognitionService
 from app.service.performance_service import PerformanceService
 from app.service.reference_title_service import ReferenceTitleService
@@ -91,16 +92,22 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
     sensevoice_speech = SenseVoiceSpeechService(settings)
     speech = SpeechRecognitionService(settings, baidu_speech, sensevoice_speech)
     application_logs = ApplicationLogs(settings.log_dir, settings.log_max_bytes, settings.log_backup_count)
+    calendar_changes = (CalendarChangeService(settings)
+                        if deployment and public and settings.calendar_sync_notifications else None)
 
     @asynccontextmanager
     async def lifespan(_application):
         application_logs.start()
         warmup = (asyncio.create_task(_warm_metadata_in_background())
                   if deployment and settings.storage_backend in PERSISTENT_STORAGE else None)
+        calendar_listener = asyncio.create_task(calendar_changes.run()) if calendar_changes else None
         performance.start()
         try:
             yield
         finally:
+            if calendar_listener is not None:
+                calendar_changes.stop()
+                await calendar_listener
             if warmup is not None:
                 await warmup
             performance.stop()
@@ -120,6 +127,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
     )
     application.state.settings = settings
     application.state.performance = performance
+    application.state.calendar_changes = calendar_changes
     application.state.reference_titles = reference_titles
     application.state.android_release_feed = AndroidReleaseFeed()
     application.state.baidu_speech = baidu_speech

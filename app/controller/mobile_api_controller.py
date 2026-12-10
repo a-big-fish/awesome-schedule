@@ -11,7 +11,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from app.controller.schema.event_interpret_dto import EventInterpretRequest
@@ -24,6 +24,7 @@ from app.core.exceptions import MeetingParseError
 from app.model.personal_event import PersonalEventType
 from app.model.personal_event import ReferenceLink
 from app.service.baidu_speech_service import SpeechRecognitionError
+from app.service.calendar_change_service import CalendarChangeService
 from app.core.performance import measure_phase, request_timings
 from app.core.postgres_pool import release_shared_connection
 from app.service.event_text_parser import EventInterpretService, LocalScheduleError
@@ -36,6 +37,31 @@ from app.service.personal_idea_service import PersonalIdeaService
 
 
 router = APIRouter(prefix="/api/mobile/v1", tags=["mobile"])
+
+
+def _calendar_changes(request: Request) -> CalendarChangeService:
+    service = request.app.state.calendar_changes
+    if service is None:
+        raise HTTPException(status_code=404, detail="日程变更通知未启用")
+    return service
+
+
+@router.get("/sync/version")
+def sync_version(request: Request, service: CalendarChangeService = Depends(_calendar_changes)) -> JSONResponse:
+    """Read the calendar revision used by clients when the stream is unavailable."""
+    if not service.schema_ready:
+        raise HTTPException(status_code=503, detail="日程变更通知服务暂不可用", headers={"Retry-After": "5"})
+    return JSONResponse({"revision": str(service.version(request.state.user.id))})
+
+
+@router.get("/sync/events")
+async def sync_events(request: Request, service: CalendarChangeService = Depends(_calendar_changes)) -> StreamingResponse:
+    """Send only the signed-in account's calendar revision, without any calendar content."""
+    if not service.listening:
+        raise HTTPException(status_code=503, detail="日程变更通知服务暂不可用", headers={"Retry-After": "5"})
+    release_shared_connection()
+    return StreamingResponse(service.events(request.state.user.id), media_type="text/event-stream",
+                             headers={"X-Accel-Buffering": "no"})
 
 
 class NativeEventInput(BaseModel):
