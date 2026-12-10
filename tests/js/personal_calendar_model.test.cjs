@@ -118,3 +118,27 @@ test('week and month remain Monday-first across year boundaries; titles are esca
   assert.ok(model.dayHTML(ctx).includes('&lt;img'));
   assert.equal(model.scheduledCount('2026-11-09','2026-11-15',[0,1,2,3,4]),5);
 });
+
+
+test('conflict preview ignores completed or cancelled events and checks the actual repeat day', () => {
+  const completion = '2026-11-16T09:00:00+08:00';
+  const series = event({id:'series', end_at:'2026-11-09T10:00:00+08:00', repeat_weekdays:[0],
+    repeat_completions:{'2026-11-16':completion}, repeat_closed_on:'2026-11-30'});
+  const events = [
+    series,
+    event({id:'done', completed_at:completion}),
+    event({id:'cancelled', cancelled_at:completion}),
+    event({id:'pending', start_at:'2026-11-23T08:00:00+08:00', end_at:'2026-11-23T09:00:00+08:00'}),
+    event({id:'weekends-only', start_at:'2026-11-14T08:00:00+08:00', end_at:'2026-11-14T10:00:00+08:00',
+      repeat_weekdays:[5]}),
+  ];
+  const conflicts = (start, end, skip_weekends = false, ownId) => model.conflictingEvents(events,
+    {start_at:start + ':00+08:00', end_at:end + ':00+08:00', skip_weekends}, ownId).map(item => item.id);
+
+  assert.deepEqual(conflicts('2026-11-16T08:00', '2026-11-16T09:00'), []);
+  assert.deepEqual(conflicts('2026-11-23T08:00', '2026-11-23T09:00'), ['series', 'pending']);
+  assert.deepEqual(conflicts('2026-11-23T08:00', '2026-11-23T09:00', false, 'series'), ['pending']);
+  assert.deepEqual(conflicts('2026-11-23T10:00', '2026-11-23T11:00'), []);
+  assert.deepEqual(conflicts('2026-11-30T08:00', '2026-11-30T09:00'), []);
+  assert.deepEqual(conflicts('2026-11-13T08:00', '2026-11-16T08:00', true), []);
+});

@@ -59,8 +59,7 @@ class PersonalScheduleService:
     def repeat_occurrence(event: PersonalEvent, day: date) -> PersonalEvent | None:
         zone = ZoneInfo(event.timezone)
         start, end = event.start_at.astimezone(zone), event.end_at.astimezone(zone)
-        if (not event.repeat_weekdays or day.weekday() not in event.repeat_weekdays or day < start.date()
-                or (event.repeat_closed_on and day.isoformat() >= event.repeat_closed_on)):
+        if not PersonalScheduleService._repeats_on(event, day, start.date()):
             return None
         today = datetime.now(zone).date()
         streak = missed = 0
@@ -94,25 +93,58 @@ class PersonalScheduleService:
             event for event in self.list_events()
             if event.id != proposed.id
             and event.cancelled_at is None
-            and proposed.start_at < event.end_at
-            and proposed.end_at > event.start_at
-            and self._shares_active_day(proposed, event)
+            and self._overlaps_active_occurrence(proposed, event)
         ]
 
     @staticmethod
-    def _shares_active_day(first: PersonalEvent, second: PersonalEvent) -> bool:
-        if not first.skip_weekends and not second.skip_weekends:
+    def _repeats_on(event: PersonalEvent, day: date, first: date) -> bool:
+        return (day >= first and day.weekday() in event.repeat_weekdays
+                and (not event.repeat_closed_on or day.isoformat() < event.repeat_closed_on))
+
+    def _overlaps_active_occurrence(self, proposed: PersonalEvent, event: PersonalEvent) -> bool:
+        if not event.repeat_weekdays:
+            return event.completed_at is None and self._ranges_overlap(
+                proposed, event.start_at, event.end_at, event.skip_weekends,
+            )
+
+        zone = ZoneInfo(event.timezone)
+        start, end = event.start_at.astimezone(zone), event.end_at.astimezone(zone)
+        first = max(start.date(), proposed.start_at.astimezone(zone).date())
+        last = proposed.end_at.astimezone(zone).date()
+
+        # Check actual occurrences within the submitted time window without calculating streaks.
+        for weekday in event.repeat_weekdays:
+            if proposed.skip_weekends and event.timezone == "Asia/Shanghai" and weekday >= 5:
+                continue
+            offset = (weekday - first.weekday()) % 7
+            for days in range(offset, (last - first).days + 1, 7):
+                day = first + timedelta(days=days)
+                if event.repeat_closed_on and day.isoformat() >= event.repeat_closed_on:
+                    break
+                if day.isoformat() in event.repeat_completions:
+                    continue
+                if self._ranges_overlap(proposed, datetime.combine(day, start.time(), zone),
+                                        datetime.combine(day, end.time(), zone)):
+                    return True
+        return False
+
+    @staticmethod
+    def _ranges_overlap(proposed: PersonalEvent, start: datetime, end: datetime,
+                        skip_weekends: bool = False) -> bool:
+        start, end = max(proposed.start_at, start), min(proposed.end_at, end)
+        if start >= end:
+            return False
+        if not proposed.skip_weekends and not skip_weekends:
             return True
         zone = ZoneInfo("Asia/Shanghai")
-        start = max(first.start_at, second.start_at).astimezone(zone)
-        end = min(first.end_at, second.end_at).astimezone(zone)
+        start, end = start.astimezone(zone), end.astimezone(zone)
         day = start.date()
-        for offset in range(7):
-            candidate = day + timedelta(days=offset)
-            if datetime.combine(candidate, datetime.min.time(), zone) >= end:
-                break
-            if candidate.weekday() < 5:
+        while datetime.combine(day, datetime.min.time(), zone) < end:
+            if day.weekday() < 5:
                 return True
+            if day >= end.date():
+                return False
+            day += timedelta(days=1)
         return False
 
     def save_event(self, event: PersonalEvent, confirm_overlap: bool = False) -> PersonalEvent:

@@ -194,7 +194,7 @@
     }
   }
 
-  function pastePictures(event, editor, holder, files, status) {
+  function pastePictures(event, editor, holder, files, status, focusAfterPaste) {
     const images = [...(event.clipboardData?.files || [])].filter(file => file.type.startsWith('image/'));
     if (!images.length) return;
     event.preventDefault();
@@ -204,7 +204,7 @@
     status.textContent = accepted.length < images.length ? '单张备注图片须小于或等于 8 MB，且不能为空。' : '';
     if (!accepted.length) return;
 
-    const {blocks, caret} = editor;
+    const {blocks} = editor;
     const selection = document.getSelection();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
     const first = paragraphElement(range?.startContainer);
@@ -232,10 +232,12 @@
       }
     }
     for (const file of accepted) insertImage(file);
-    if (trailing || blocks.getBlockByIndex(index)?.name !== 'paragraph') {
-      blocks.insert('paragraph', paragraph(trailing).data, undefined, index, false);
-    }
-    caret.setToBlock(index, 'start');
+    const next = blocks.getBlockByIndex(index);
+    const existing = !trailing && next?.name === 'paragraph' && next.holder.querySelector('.ce-paragraph');
+    // Mark the target as Editor.js's active block without invoking its window-scrolling caret API.
+    const target = blocks.insert('paragraph', existing ? {text: existing.innerHTML} : paragraph(trailing).data,
+      undefined, index, true, !!existing, existing ? next.id : undefined);
+    focusAfterPaste(target.holder.querySelector('.ce-paragraph'));
     holder.dispatchEvent(new Event('input', {bubbles: true}));
 
     function paragraphElement(node) {
@@ -249,6 +251,44 @@
       blocks.insert('image', {uploadId}, undefined, index, false, replace);
       index++;
     }
+  }
+
+  function pasteCaretTracker(holder) {
+    let target = null, frame = null;
+    const reveal = () => {
+      if (!target || frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        const selection = document.getSelection();
+        if (target !== document.activeElement || !selection?.isCollapsed ||
+            !target?.contains(selection.anchorNode) || !selection.rangeCount) {
+          target = null;
+          return;
+        }
+        const caret = selection.getRangeAt(0).getBoundingClientRect();
+        const paragraph = target.getBoundingClientRect();
+        const bounds = holder.getBoundingClientRect();
+        // Empty Editor.js paragraphs do not always provide a collapsed range rectangle.
+        const top = caret.height ? caret.top : paragraph.top;
+        const bottom = caret.height ? caret.bottom : paragraph.bottom;
+        const visibleTop = bounds.top + holder.clientTop;
+        const visibleBottom = visibleTop + holder.clientHeight;
+        if (top < visibleTop) holder.scrollTop += top - visibleTop;
+        else if (bottom > visibleBottom) holder.scrollTop += bottom - visibleBottom;
+      });
+    };
+    // Both the local preview and the uploaded image can change block heights.
+    holder.addEventListener('load', reveal, true);
+    for (const type of ['pointerdown', 'wheel', 'beforeinput']) {
+      holder.addEventListener(type, () => {target = null;}, {passive: true, capture: true});
+    }
+    return paragraph => {
+      if (!paragraph) return;
+      target = paragraph;
+      paragraph.focus({preventScroll: true});
+      document.getSelection()?.collapse(paragraph, 0);
+      reveal();
+    };
   }
 
   function focusNoteFromBlankClick(event, editor, holder) {
@@ -313,7 +353,8 @@
       help.hidden = false;
       textarea.hidden = true;
       holder.addEventListener('click', event => focusNoteFromBlankClick(event, editor, holder), true);
-      holder.addEventListener('paste', event => pastePictures(event, editor, holder, files, status), true);
+      const focusAfterPaste = pasteCaretTracker(holder);
+      holder.addEventListener('paste', event => pastePictures(event, editor, holder, files, status, focusAfterPaste), true);
       holder.addEventListener('drop', event => event.preventDefault(), true);
       holder.addEventListener('focusin', event => {
         if (event.target.matches('.ce-paragraph')) event.target.setAttribute('aria-label', '备注段落');

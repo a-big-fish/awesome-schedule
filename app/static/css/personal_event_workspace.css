@@ -177,6 +177,11 @@
   border-radius: 8px;
   background: #fff;
 }
+.personal-workspace-notes .personal-note-editor {
+  max-height: max(200px, 48dvh);
+  overflow-y: auto;
+  overflow-anchor: none;
+}
 .personal-workspace-notes .input { resize: vertical; }
 
 .personal-workspace-refs { margin-top: 2px; }

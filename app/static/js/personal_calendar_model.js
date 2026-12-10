@@ -29,6 +29,53 @@
     // ZoneInfo's fold=0 chooses the earlier fall-back occurrence and pre-gap offset.
     return exact.length?Math.min(...exact):Math.max(...candidates);
   }
+  function repeatsOn(event, day, first) {
+    return day >= first && (!event.repeat_closed_on || day < event.repeat_closed_on)
+      && event.repeat_weekdays.includes(weekday(day));
+  }
+  function rangesOverlap(proposed, start, end, skipWeekends = false) {
+    start = Math.max(proposed.start, start);
+    end = Math.min(proposed.end, end);
+    if (start >= end) return false;
+    if (!proposed.skipWeekends && !skipWeekends) return true;
+    const first = parts(start).day;
+    for (let offset = 0; offset < 7; offset++) {
+      const day = shift(first, offset);
+      if (wallMs(day, 0) >= end) break;
+      if (weekday(day) < 5) return true;
+    }
+    return false;
+  }
+  function conflictingEvents(events, proposed, eventId) {
+    const window = {start: Date.parse(proposed.start_at), end: Date.parse(proposed.end_at),
+      skipWeekends: proposed.skip_weekends};
+    return events.filter(event => event.id !== eventId && !event.cancelled_at && activeOverlap(window, event));
+  }
+  function activeOverlap(proposed, event) {
+    const start = Date.parse(event.start_at), end = Date.parse(event.end_at);
+    if (!event.repeat_weekdays?.length) {
+      return !event.completed_at && rangesOverlap(proposed, start, end, event.skip_weekends);
+    }
+
+    const zone = event.timezone || ZONE, from = parts(start, zone), to = parts(end, zone);
+    const windowStart = parts(proposed.start, zone).day, last = parts(proposed.end, zone).day;
+    const first = windowStart > from.day ? windowStart : from.day;
+    const span = (Date.parse(last + 'T00:00:00Z') - Date.parse(first + 'T00:00:00Z')) / DAY;
+    const firstWeekday = weekday(first);
+    const startRemainder = ((start % 60000) + 60000) % 60000;
+    const endRemainder = ((end % 60000) + 60000) % 60000;
+    for (const dayOfWeek of event.repeat_weekdays) {
+      if (proposed.skipWeekends && zone === ZONE && dayOfWeek >= 5) continue;
+      for (let offset = (dayOfWeek - firstWeekday + 7) % 7; offset <= span; offset += 7) {
+        const day = shift(first, offset);
+        if (event.repeat_closed_on && day >= event.repeat_closed_on) break;
+        if (event.repeat_completions?.[day]) continue;
+        if (rangesOverlap(proposed, wallMs(day, from.minutes, zone) + startRemainder,
+          wallMs(day, to.minutes, zone) + endRemainder)) return true;
+      }
+    }
+    return false;
+  }
   function scheduledCount(first,last,days) {
     if(last<first)return 0;
     const count=Math.round((Date.parse(last+'T00:00:00Z')-Date.parse(first+'T00:00:00Z'))/DAY)+1;
@@ -70,7 +117,7 @@
       if(!source.repeat_weekdays?.length){expanded.push({...source,start:Date.parse(source.start_at),end:Date.parse(source.end_at)});continue;}
       const zone=source.timezone||ZONE,a=parts(Date.parse(source.start_at),zone),b=parts(Date.parse(source.end_at),zone);
       for(const day of needed) {
-        if(day<a.day||source.repeat_closed_on&&day>=source.repeat_closed_on||!source.repeat_weekdays.includes(weekday(day)))continue;
+        if (!repeatsOn(source, day, a.day)) continue;
         expanded.push({...source,id:`${source.id}~${day}`,start:wallMs(day,a.minutes,zone),end:wallMs(day,b.minutes,zone),
           completed_at:source.repeat_completions?.[day]||null,...repeatStats(source,day,now)});
       }
@@ -188,6 +235,6 @@
     page.body.append(root);
     return page;
   }
-  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber};
+  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else window.awesomeInterviewCalendarModel=api;
 })();

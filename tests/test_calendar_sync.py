@@ -274,3 +274,42 @@ def test_postgres_receipt_and_event_share_one_commit_and_rollback_together():
     def must_not_reapply(_):
         raise AssertionError('receipt lost across mapper instances')
     assert mapper().execute_sync_once('owner','operation','hash',must_not_reapply) == {'event_id':event.id}
+
+
+def test_sync_overlap_filters_completed_and_cancelled_occurrences(tmp_path):
+    app, users, _, events, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="overlap@example.com", password_hash=hash_password("password"), email_verified=True)
+    users.create_user(user)
+    zone = ZoneInfo("Asia/Shanghai")
+
+    def time(day, hour):
+        return datetime(2026, 11, day, hour, tzinfo=zone)
+
+    events.save(PersonalEvent(owner_id=user.id, title="已完成事项", type="personal",
+                              start_at=time(16, 8), end_at=time(16, 10), completed_at=time(16, 9)))
+    events.save(PersonalEvent(owner_id=user.id, title="已废除事项", type="personal",
+                              start_at=time(16, 8), end_at=time(16, 10), cancelled_at=time(16, 9)))
+    events.save(PersonalEvent(owner_id=user.id, title="每周复习", type="personal",
+                              start_at=time(9, 8), end_at=time(9, 10), repeat_weekdays=[0],
+                              repeat_completions={"2026-11-16": time(16, 9)}, repeat_closed_on="2026-11-30"))
+    events.save(PersonalEvent(owner_id=user.id, title="尚未完成", type="personal",
+                              start_at=time(23, 8), end_at=time(23, 9)))
+
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = {"X-CSRF-Token": _login(client, user.email, "password")}
+
+        def create(day, start=8, end=9):
+            operation = str(uuid4())
+            event_id = str(uuid5(NAMESPACE_URL, f"calendar:{user.id}:{operation}"))
+            return client.post(f"/my-schedule/calendar-sync/{operation}", headers=headers, json={
+                "action": "create", "event_id": event_id,
+                "event": {"title": "新增事项", "type": "personal",
+                          "start_at": time(day, start).isoformat(), "end_at": time(day, end).isoformat()},
+            })
+
+        assert create(16).status_code == 200
+        pending = create(23)
+        assert pending.status_code == 409
+        assert set(pending.json()["conflicts"]) == {"每周复习", "尚未完成"}
+        assert create(23, 10, 11).status_code == 200  # Adjacent to the open occurrence.
+        assert create(30).status_code == 200  # No occurrence from the closed date.

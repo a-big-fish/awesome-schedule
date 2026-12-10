@@ -320,9 +320,7 @@
         command.event.source_idea_id = recovery.command.event.source_idea_id;
         if (!command.event.source_idea_id) command.event_id = await outbox.eventId(`calendar:${scope}:${id}`);
       }
-      const proposed=command.event;
-      const conflicts=snapshot.events.filter(e=>e.id!==command.event_id&&!e.cancelled_at&&Date.parse(e.start_at)<Date.parse(proposed.end_at)&&Date.parse(e.end_at)>Date.parse(proposed.start_at)&&
-        (!(e.skip_weekends||proposed.skip_weekends)||(()=>{const start=model.parts(Math.max(Date.parse(e.start_at),Date.parse(proposed.start_at))).day,end=Math.min(Date.parse(e.end_at),Date.parse(proposed.end_at));for(let n=0;n<7;n++){const d=model.shift(start,n);if(model.wallMs(d,0)>=end)break;if(model.weekday(d)<5)return true}return false})()));
+      const conflicts = model.conflictingEvents(snapshot.events, command.event, command.event_id);
       if(!await confirmOverlap(conflicts.map(e=>e.title)))return null;
       command.confirm_overlap=conflicts.length>0||get('confirm_overlap')==='true';
     }
