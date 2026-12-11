@@ -73,7 +73,8 @@ class MemoryBaguCardMapper(BaseBaguCardMapper):
         needle = q.casefold()
         selected = []
         marked = set(marked_ids or [])
-        for card in cards:
+        for stored_card in cards:
+            card = self._plaza_card(stored_card) if seed is not None else stored_card
             if technology and card.technology != technology:
                 continue
             if topic and card.topic != topic:

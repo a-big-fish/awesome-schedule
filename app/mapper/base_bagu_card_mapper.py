@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 from hashlib import md5
 
 from app.model.bagu_card import BaguCard, BaguReviewRecord
+from app.service.bagu_taxonomy import LEGACY_TAXONOMY_TOPICS, repair_card_taxonomy
 
 
 class BaseBaguCardMapper(ABC):
@@ -53,7 +54,8 @@ class BaseBaguCardMapper(ABC):
         needle = q.casefold()
         selected = []
         marked = set(marked_ids or [])
-        for card in cards:
+        for stored_card in cards:
+            card = self._plaza_card(stored_card) if seed is not None else stored_card
             if technology and card.technology != technology:
                 continue
             if topic and card.topic != topic:
@@ -73,6 +75,14 @@ class BaseBaguCardMapper(ABC):
             selected.append(card)
         self._sort_plaza(selected, seed)
         return selected[offset:offset + limit], len(selected)
+
+    def _plaza_card(self, card: BaguCard) -> BaguCard:
+        if card.topic not in LEGACY_TAXONOMY_TOPICS:
+            return card
+        source_review_only = card.manual_edited and {
+            review.actor for review in self.reviews(card.card_id)
+        } == {"user_provided_source"}
+        return repair_card_taxonomy(card, source_review_only=source_review_only)
 
     @staticmethod
     def _sort_plaza(cards: list[BaguCard], seed: int | None) -> None:

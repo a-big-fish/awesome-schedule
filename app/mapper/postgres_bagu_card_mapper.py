@@ -3,6 +3,7 @@
 import json
 import time
 from datetime import datetime
+from threading import Lock
 from typing import Any, Callable
 
 import psycopg
@@ -13,6 +14,10 @@ from app.core.performance import timed_postgres_connect
 from app.core.postgres import ensure_postgres_database
 from app.mapper.base_bagu_card_mapper import BaseBaguCardMapper
 from app.model.bagu_card import BaguCard, BaguReviewRecord
+from app.service.bagu_taxonomy import LEGACY_TAXONOMY_TOPICS, repair_legacy_taxonomy, section_tags
+
+
+_TAXONOMY_CACHE_SECONDS = 60
 
 
 class PostgresBaguCardMapper(BaseBaguCardMapper):
@@ -22,6 +27,8 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
         self._connection_factory = connection_factory or self._default_connection
         self._facets_cache = None
         self._facets_at = 0.0
+        self._taxonomy_lock = Lock()
+        self._taxonomy_cache: tuple[float, dict[str, dict]] | None = None
         if self.settings:
             ensure_postgres_database(self.settings)
         self.ensure_schema()
@@ -120,6 +127,8 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
                  card.created_at, card.updated_at),
             ).fetchone()
             connection.commit()
+        with self._taxonomy_lock:
+            self._taxonomy_cache = None
         return BaguCard.model_validate(row["payload"]) if row else (existing or card)
 
     def get(self, card_id: str) -> BaguCard | None:
@@ -201,6 +210,8 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
                  review.reason, review.actor, review.created_at),
             )
             connection.commit()
+        with self._taxonomy_lock:
+            self._taxonomy_cache = None
 
     def reviews(self, card_id: str) -> list[BaguReviewRecord]:
         with self._connect() as connection:
@@ -214,41 +225,84 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
     def all_cards(self, limit: int = 500) -> list[BaguCard]:
         return self.query(limit=limit)
 
+    def _plaza_taxonomy_overrides(self) -> dict[str, dict]:
+        """Read only legacy classification candidates and never their answers."""
+        with self._taxonomy_lock:
+            if self._taxonomy_cache and time.monotonic() - self._taxonomy_cache[0] < _TAXONOMY_CACHE_SECONDS:
+                return self._taxonomy_cache[1]
+            with self._connect() as connection:
+                candidates = connection.execute(
+                    """
+                    SELECT c.id, c.domain, c.technology, c.topic, c.subtopic, c.manual_edited,
+                        c.payload->>'question' AS question,
+                        ARRAY(SELECT ref->>'section'
+                              FROM jsonb_array_elements(c.payload->'source_refs') AS ref) AS sections,
+                        CASE WHEN c.manual_edited THEN
+                            EXISTS (SELECT 1 FROM bagu_card_reviews r
+                                    WHERE r.card_id=c.id AND r.actor='user_provided_source')
+                            AND NOT EXISTS (SELECT 1 FROM bagu_card_reviews r
+                                            WHERE r.card_id=c.id AND r.actor<>'user_provided_source')
+                        ELSE FALSE END AS source_review_only
+                    FROM bagu_cards c
+                    WHERE c.topic = ANY(%s) AND COALESCE(c.subtopic, '') = ''
+                    """,
+                    (sorted(LEGACY_TAXONOMY_TOPICS),),
+                ).fetchall()
+            overrides = {}
+            for row in candidates:
+                labels = row["domain"], row["technology"], row["topic"], row["subtopic"]
+                section = next((value for value in row["sections"] if section_tags(value)[1] != "general"), None)
+                repaired = repair_legacy_taxonomy(
+                    row["question"], *labels, section=section,
+                    manual_edited=row["manual_edited"], source_review_only=row["source_review_only"],
+                )
+                if repaired != labels:
+                    overrides[row["id"]] = dict(zip(("domain", "technology", "topic", "subtopic"), repaired))
+            self._taxonomy_cache = time.monotonic(), overrides
+            return overrides
+
     def search_page(self, *, q="", technology="", topic="", status="", depth=None,
                     marked_ids=None, limit=24, offset=0, seed=None):
-        clauses, values = [], []
-        if technology:
-            clauses.append("technology = %s")
-            values.append(technology)
-        if topic:
-            clauses.append("topic = %s")
-            values.append(topic)
+        if marked_ids is not None and not marked_ids:
+            return [], 0
+        overrides = self._plaza_taxonomy_overrides() if seed is not None else {}
+        source = "bagu_cards c"
+        values = []
+        if overrides:
+            source += (" LEFT JOIN unnest(%s::text[], %s::text[], %s::text[]) AS labels(id, technology, topic)"
+                       " ON labels.id = c.id")
+            values = [list(overrides), [item["technology"] for item in overrides.values()],
+                      [item["topic"] for item in overrides.values()]]
+        clauses = []
+        for column, value in (("technology", technology), ("topic", topic)):
+            if value:
+                label = f"COALESCE(labels.{column}, c.{column})" if overrides else f"c.{column}"
+                clauses.append(f"{label} = %s")
+                values.append(value)
         if status:
-            clauses.append("verification_status = %s")
+            clauses.append("c.verification_status = %s")
             values.append(status)
         else:
-            clauses.append("verification_status <> 'REJECTED'")
+            clauses.append("c.verification_status <> 'REJECTED'")
         if depth is not None:
-            clauses.append("technical_depth = %s")
+            clauses.append("c.technical_depth = %s")
             values.append(depth)
         if marked_ids is not None:
-            if not marked_ids:
-                return [], 0
-            clauses.append("id = ANY(%s)")
+            clauses.append("c.id = ANY(%s)")
             values.append(list(marked_ids))
         if q:
-            clauses.append("(payload->>'question' ILIKE %s OR payload->>'reference_answer' ILIKE %s)")
+            clauses.append("(c.payload->>'question' ILIKE %s OR c.payload->>'reference_answer' ILIKE %s)")
             needle = f"%{q}%"
             values.extend([needle, needle])
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        order = "technology, technical_depth, id"
+        order = "c.technology, c.technical_depth, c.id"
         order_values = []
         if seed is not None:
-            order = 'md5(%s::text || \':\' || id) COLLATE "C", id COLLATE "C"'
+            order = "md5(%s::text || ':' || c.id) COLLATE \"C\", c.id COLLATE \"C\""
             order_values.append(seed)
         with self._connect() as connection:
             rows = connection.execute(
-                f"SELECT payload, count(*) OVER() AS total FROM bagu_cards {where} "
+                f"SELECT c.id, c.payload, count(*) OVER() AS total FROM {source} {where} "
                 f"ORDER BY {order} LIMIT %s OFFSET %s",
                 [*values, *order_values, limit, offset],
             ).fetchall()
@@ -256,9 +310,15 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
                 total = int(rows[0]["total"])
             else:
                 total = int(connection.execute(
-                    f"SELECT count(*) AS n FROM bagu_cards {where}", values
+                    f"SELECT count(*) AS n FROM {source} {where}", values
                 ).fetchone()["n"])
-        return [BaguCard.model_validate(row["payload"]) for row in rows], total
+        cards = []
+        for row in rows:
+            card = BaguCard.model_validate(row["payload"])
+            if (labels := overrides.get(row["id"])):
+                card = card.model_copy(update=labels)
+            cards.append(card)
+        return cards, total
 
     def facets(self):
         if self._facets_cache is not None and time.monotonic() - self._facets_at < 60:

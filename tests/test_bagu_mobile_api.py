@@ -18,7 +18,7 @@ from app.mapper.memory_bagu_review_mapper import MemoryBaguReviewMapper
 from app.model.auth import AuthUser
 from app.model.bagu_annotation import BaguAnnotation
 from app.service.bagu_plaza_service import BaguPlazaService
-from app.model.bagu_card import BaguAnswerPoint, BaguCard
+from app.model.bagu_card import BaguAnswerPoint, BaguCard, BaguReviewRecord, BaguSourceRef
 from app.service.auth_service import hash_password
 from test_public_multiuser import _login, _public_fixture
 
@@ -32,6 +32,24 @@ def _card(card_id, question, technology="mysql", topic="index", status="VERIFIED
         answer_points=[BaguAnswerPoint(point_id="p1", text="答案点", required=True)],
         common_mistakes=["只背结论"], follow_up_topics=["B+ 树与 B 树的区别"],
     )
+
+
+def _legacy_cards(cards):
+    tree = _card("tree", "红黑树和 AVL 树有什么区别？", "algorithm", "algorithm")
+    tree.manual_edited = True
+    cards.upsert(tree)
+    cards.add_review(BaguReviewRecord(
+        review_id="source-tree", card_id="tree", from_status="DRAFT", to_status="VERIFIED",
+        actor="user_provided_source",
+    ))
+    cpp = _card("cpp", "shared_ptr的原理是什么？", "cpp", "language_basics")
+    cards.upsert(cpp)
+    mysql_tree = _card("mysql-tree", "B+树的特点有哪些？")
+    mysql_tree.source_refs = [
+        BaguSourceRef(file="synthetic", section="旧目录", char_start=0, char_end=1),
+        BaguSourceRef(file="synthetic", section="MySQL篇", char_start=0, char_end=1),
+    ]
+    cards.upsert(mysql_tree)
 
 
 def _bagu_fixture(tmp_path):
@@ -226,6 +244,26 @@ def test_seed_keeps_exact_offsets_and_filters_in_one_order(tmp_path):
             assert client.get("/api/mobile/v1/bagu/plaza", params={"seed": invalid}).status_code == 422
 
 
+def test_seeded_mobile_taxonomy_filters_projected_tags_before_paging(tmp_path):
+    app, users, cards, *_ = _bagu_fixture(tmp_path)
+    _legacy_cards(cards)
+    user = _user(users, "bagu-taxonomy")
+    route = "/api/mobile/v1/bagu/plaza"
+    with TestClient(app, base_url="https://testserver") as client:
+        _session(client, user)
+        projected = client.get(route, params={
+            "seed": 5, "technology": "algorithm", "topic": "data_structure",
+        }).json()
+        assert projected["total"] == 1
+        assert [(row["card_id"], row["topic"]) for row in projected["cards"]] == [("tree", "data_structure")]
+        assert projected["cards"][0]["reference_answer"] == cards.get("tree").reference_answer
+        assert client.get(route, params={"seed": 5, "technology": "cpp", "topic": "memory_management"}).json()[
+            "cards"][0]["card_id"] == "cpp"
+        legacy = client.get(route, params={"technology": "algorithm", "topic": "algorithm"}).json()
+        assert legacy["cards"][0]["topic"] == "algorithm"
+        assert cards.get("tree").topic == "algorithm"
+
+
 def test_batch_favorites_requires_csrf_preserves_note_and_replays_final_state(tmp_path):
     app, users, _, annotations, _ = _bagu_fixture(tmp_path)
     user = _user(users, "bagu-favorites")
@@ -301,6 +339,24 @@ def test_postgres_seed_and_favorites_match_memory_and_batch_rolls_back(postgres_
             assert [card.card_id for card in page] == [card.card_id for card in expected]
             assert total == expected_total == 5
             assert cards.search_page(technology="mysql", offset=80, seed=43) == ([], 5)
+
+            for store in (cards, memory):
+                _legacy_cards(store)
+                tree_page, tree_total = store.search_page(
+                    technology="algorithm", topic="data_structure", seed=43,
+                )
+                assert tree_total == 1 and tree_page[0].card_id == "tree"
+                cpp_page, _ = store.search_page(technology="cpp", topic="memory_management", seed=43)
+                assert cpp_page[0].card_id == "cpp"
+                sql_trees, _ = store.search_page(technology="mysql", topic="index", q="B+树", seed=43)
+                assert sql_trees[0].card_id == "mysql-tree"
+
+                store.add_review(BaguReviewRecord(
+                    review_id="manual-tree", card_id="tree", from_status="VERIFIED",
+                    to_status="VERIFIED", actor="synthetic-reviewer",
+                ))
+                assert store.search_page(topic="data_structure", seed=43) == ([], 0)
+                assert store.search_page(technology="algorithm", topic="algorithm", seed=43)[1] == 1
 
             service = BaguPlazaService(cards, annotations, "owner")
             initial = annotations.save(BaguAnnotation(owner_id="owner", card_id="c1",
