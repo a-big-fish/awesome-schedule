@@ -25,6 +25,17 @@ Android 是 Awesome Schedule 的随身记录端。外出时可以按住说出一
 
 默认构建版本号包含提交信息和构建时间，可在「我的 → 关于」查看。发布时可用 `-PversionCode` 和 `-PversionName` 指定版本。
 
+## 八股广场（记忆卡片）
+
+面经页顶部导航的「逛八股广场」是一问一答的记忆卡片：
+
+- 正面显示分类、难度、技术栈、收藏状态和进度（第 N / 总数）；轻点卡片翻到反面。
+- 反面按顺序显示答案要点（区分必答与补充）、参考答案、常见错误、追问方向和个人笔记，内容可滚动，底部「‹ 回到问题」翻回正面。
+- 底部「上一张 / 下一张」翻卡；「收藏」写回 `annotation`；「记住了 / 没记住」提交 `good / again` 复习评级，成功后显示「已复习 N 次 · 下次复习 … · 间隔 N 天」。这些字段来自 `POST /api/mobile/v1/bagu/{card_id}/review`，先原样展示，为后续接艾宾浩斯遗忘曲线排期预留。
+- 筛选行按技术栈（`technology`）和关键词（`q`）重新加载；空结果、加载失败和重试都有对应界面。
+
+调试验收包在接口返回空列表、且没有筛选条件时，会用打包进 assets 的 `tests/fixtures/bagu_cards_v1.json` 第一张合成卡兜底，并在卡片上方标注「本机合成卡片 · 仅用于界面验收」。这份资源只随 debug 构建打包，正式包遇到空列表直接显示空状态。合成夹具 `android/tests/ui_refresh_fixture.py` 用 `--bagu cards|empty|error` 切换八股数据，分别验证正常列表、空列表兜底和失败重试。
+
 ## 桌面快捷方式与日程组件
 
 - 首次打开 App 后，长按桌面图标可直达「今天日程」「新建日程」和「面经广场」。系统启动器决定展示位置和可显示的数量。
@@ -55,7 +66,7 @@ python scripts/prepare_asr.py
 
 备注图片与文字按原顺序显示在日历快速预览和日程详情。联网登录后自动读取，失败时可以点击「重试加载图片」。编辑日程时保留备注中的图片标记。可从仓库根运行 `python android/tests/note_image_fixture.py --fail-first`，使用独立验收包和本地合成账号测试图片加载及重试。
 
-每轮 Android 开发的页面截图保存在仓库根目录的 `app/acceptance/YYYY-MM-DD/`；采集方式与截图范围见 [验收说明](../app/acceptance/README.md)。
+每轮 Android 开发的页面截图保存在仓库根目录的 `app/acceptance/YYYY-MM-DD/`；采集方式与截图范围见 [验收说明](../app/acceptance/README.md)。八股广场的记忆卡片验收记录见 [2026-12-11 八股广场](../app/acceptance/2026-12-11/android-bagu-plaza/README.md)。
 
 ## 应用内更新
 

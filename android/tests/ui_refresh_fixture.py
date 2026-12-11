@@ -2,12 +2,17 @@
 
 Unlike the note-image fixture this one also answers the calendar sync endpoints, so a
 dragged timeline card can be verified end to end: optimistic outbox, POST, receipt and
-the refreshed snapshot. Every record is synthetic.
+the refreshed snapshot. It also serves the 八股广场 endpoints so memory cards, marking
+and the review round trip can be checked on a device. Every record is synthetic.
 
 Run it on a spare host port and point the device at it, for example:
 
     python android/tests/ui_refresh_fixture.py --port 8879
     adb reverse tcp:8878 tcp:8879
+
+``--bagu empty`` makes the plaza return no cards (the client then falls back to its
+bundled sample card in debug builds) and ``--bagu error`` makes it fail so the retry
+state can be checked.
 """
 
 import argparse
@@ -79,6 +84,63 @@ def event(event_id, title, kind, start, minutes, priority, **extra):
     return record
 
 
+def bagu_card(card_id, question, technology, topic, difficulty, points, reference, mistakes, follow_ups):
+    """One synthetic 八股 card in the shape the mobile plaza API returns."""
+    return {
+        "card_id": card_id,
+        "question": question,
+        "category": "fundamentals",
+        "technology": technology,
+        "topic": topic,
+        "difficulty": difficulty,
+        "answer_points": [
+            {"point_id": f"{card_id}-p{number}", "text": text, "required": required,
+             "status": "supported"}
+            for number, (text, required) in enumerate(points, start=1)
+        ],
+        "reference_answer": reference,
+        "common_mistakes": mistakes,
+        "follow_up_topics": follow_ups,
+        "marked": False,
+        "note": "",
+    }
+
+
+BAGU_CARDS = [
+    bagu_card(
+        "synthetic-bagu-mysql-index",
+        "MySQL InnoDB 为什么用 B+ 树而不是哈希索引？",
+        "mysql",
+        "index",
+        "hard",
+        [
+            ("InnoDB 的索引是 B-tree 结构，叶子页按主键顺序存放记录", True),
+            ("叶子页之间用双向链表相连，适合范围查询和排序", True),
+            ("哈希索引只能等值查询，不支持范围扫描", False),
+        ],
+        "合成参考答案：B+ 树把数据都放在叶子页，非叶子页只存键，树更矮，范围查询可以顺序读叶子链表。",
+        ["说成 B 树叶子页存数据", "忽略回表成本"],
+        ["覆盖索引", "最左前缀", "回表"],
+    ),
+    bagu_card(
+        "synthetic-bagu-redis-persist",
+        "Redis 的 RDB 和 AOF 应该怎么选？",
+        "redis",
+        "persistence",
+        "medium",
+        [
+            ("RDB 是快照，文件小、恢复快，但可能丢最后一次快照之后的数据", True),
+            ("AOF 记录写命令，丢数据少，但文件更大、恢复更慢", True),
+        ],
+        "合成参考答案：允许丢少量数据时用 RDB，要求更稳时开 AOF 并配合 rewrite；生产上常见两者同时开启。",
+        ["以为 AOF 一定不丢数据", "忘记 fsync 策略影响"],
+        ["AOF 重写", "主从复制"],
+    ),
+]
+
+BAGU_MODE = "cards"
+
+
 def initial_state():
     today = datetime.now(ZONE).replace(hour=0, minute=0, second=0, microsecond=0)
     return {
@@ -121,6 +183,37 @@ def initial_state():
 class Fixture:
     def __init__(self):
         self.state = initial_state()
+        self.bagu_annotations = {}
+        self.bagu_reviews = {}
+
+    def bagu_cards(self):
+        """Synthetic cards with the annotations applied so far."""
+        cards = []
+        for card in BAGU_CARDS:
+            item = json.loads(json.dumps(card))
+            annotation = self.bagu_annotations.get(item["card_id"])
+            if annotation is not None:
+                item["marked"] = annotation["marked"]
+                item["note"] = annotation["note"]
+            cards.append(item)
+        return cards
+
+    def annotate(self, card_id, marked, note):
+        annotation = {"marked": marked, "note": note, "updated_at": datetime.now(ZONE).isoformat()}
+        self.bagu_annotations[card_id] = annotation
+        return annotation
+
+    def review(self, card_id, rating):
+        count = self.bagu_reviews.get(card_id, 0) + 1
+        self.bagu_reviews[card_id] = count
+        interval = {"again": 1, "hard": 2, "good": 4, "easy": 7}.get(rating, 4)
+        return {
+            "schema_version": 1,
+            "review_count": count,
+            "next_review_at": (datetime.now(ZONE) + timedelta(days=interval)).isoformat(),
+            "ease": 2.5,
+            "interval_days": interval,
+        }
 
     def apply(self, command):
         """Apply one sync command to the synthetic state and return the receipt."""
@@ -187,10 +280,31 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"user_id": OWNER, "csrf_token": CSRF, "is_admin": False})
         elif path == "/api/mobile/v1/experiences":
             self.send(200, {"items": [], "total": 0, "page": 1, "pages": 1})
+        elif path == "/api/mobile/v1/bagu/plaza":
+            self.send_bagu_plaza()
         elif path == IMAGE_PATH:
             self.send(200, IMAGE, mime="image/png")
         else:
             self.send(404, {})
+
+    def send_bagu_plaza(self):
+        if BAGU_MODE == "error":
+            self.send(503, {"detail": "合成错误：用于验收失败重试"})
+            return
+        if BAGU_MODE == "empty":
+            self.send(200, {"schema_version": 1, "cards": [], "total": 0, "marked_count": 0})
+            return
+        query = parse_qs(urlsplit(self.path).query)
+        keyword = (query.get("q") or [""])[0].strip().lower()
+        technology = (query.get("technology") or [""])[0].strip().lower()
+        cards = [
+            card for card in FIXTURE.bagu_cards()
+            if (not technology or card["technology"] == technology)
+            and (not keyword or keyword in card["question"].lower()
+                 or keyword in card["reference_answer"].lower())
+        ]
+        self.send(200, {"schema_version": 1, "cards": cards, "total": len(cards),
+                        "marked_count": sum(1 for card in cards if card["marked"])})
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", "0"))
@@ -208,6 +322,16 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {})
         elif not self.authorized():
             self.send(401, {})
+        elif "/bagu/" in path and path.endswith("/annotation"):
+            payload = json.loads(body or b"{}")
+            card_id = path.split("/bagu/", 1)[1].rsplit("/annotation", 1)[0]
+            annotation = FIXTURE.annotate(card_id, bool(payload.get("marked")),
+                                          str(payload.get("note", "")))
+            self.send(200, {"schema_version": 1, "annotation": annotation})
+        elif "/bagu/" in path and path.endswith("/review"):
+            payload = json.loads(body or b"{}")
+            card_id = path.split("/bagu/", 1)[1].rsplit("/review", 1)[0]
+            self.send(200, FIXTURE.review(card_id, str(payload.get("rating", "good"))))
         elif "/calendar-sync/" in path:
             command = json.loads(body or b"{}")
             command["operation_id"] = path.rsplit("/", 1)[-1]
@@ -232,11 +356,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    global BAGU_MODE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8879)
+    parser.add_argument("--bagu", choices=("cards", "empty", "error"), default="cards",
+                        help="八股广场数据：cards 正常返回、empty 返回空列表、error 返回 503")
     arguments = parser.parse_args()
+    BAGU_MODE = arguments.bagu
     with ThreadingHTTPServer(("127.0.0.1", arguments.port), Handler) as server:
-        print(f"Android UI refresh fixture on 127.0.0.1:{arguments.port}", flush=True)
+        print(f"Android UI refresh fixture on 127.0.0.1:{arguments.port} (bagu={BAGU_MODE})",
+              flush=True)
         server.serve_forever()
 
 

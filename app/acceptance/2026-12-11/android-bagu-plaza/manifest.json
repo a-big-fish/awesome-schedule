@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-11",
+  "scenario": "原生八股广场：面经页顶部导航新增「逛八股广场」，记忆卡片正反面、收藏、记住了/没记住、上一张/下一张、技术栈与关键词筛选、空状态与失败重试",
+  "data": "合成",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "captures": [
+    {
+      "device": "Redmi 13C 5G / Android 13 / USB",
+      "note": "改动前的上一版验收包，只有 3 项导航",
+      "version_code": 1441,
+      "version_name": "1.4.0-alpha4.441-c45a1a5.20261211170824",
+      "files": [
+        "00-before-experience-nav.png"
+      ]
+    },
+    {
+      "device": "Redmi 13C 5G / Android 13 / USB",
+      "note": "本轮改动，1.0 倍与 1.3 倍系统字体",
+      "version_code": 1444,
+      "version_name": "1.4.0-alpha4.444-27968e3.20261211175853",
+      "apk_sha256": "6a2b1ed710677d9277010694ac5281da136dcef024b694b66a441070fadacf58",
+      "files": [
+        "01-experience-nav.png",
+        "02-bagu-front.png",
+        "03-bagu-answer.png",
+        "03b-bagu-answer-scrolled.png",
+        "04-bagu-marked.png",
+        "05-bagu-reviewed.png",
+        "06-bagu-next.png",
+        "07-bagu-filter-technology.png",
+        "08-bagu-empty-filtered.png",
+        "09-bagu-keyword-hit.png",
+        "10-bagu-fallback-card.png",
+        "11-bagu-error.png",
+        "12-bagu-retry-ok.png",
+        "13-bagu-font-1.3-nav.png",
+        "13b-bagu-font-1.3-nav-scrolled.png",
+        "14-bagu-font-1.3-front.png",
+        "15-bagu-font-1.3-answer.png",
+        "16-bagu-back-flip.png",
+        "17-bagu-back-plaza.png"
+      ]
+    }
+  ]
+}

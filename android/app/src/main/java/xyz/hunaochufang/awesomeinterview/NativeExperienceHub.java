@@ -18,6 +18,7 @@ import android.widget.ArrayAdapter;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
@@ -38,15 +39,19 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
-/** Public feed and a device-only quick note editor. */
+/** Public feed, device-only quick note editor and the 八股广场 memory cards. */
 final class NativeExperienceHub extends LinearLayout {
     interface Actions {
         void list(String path, Consumer<JSONObject> success, Consumer<String> failure);
         void publish(JSONObject note, Consumer<String> completion);
         void own();
+        void baguList(String path, Consumer<JSONObject> success, Consumer<String> failure);
+        void baguWrite(String method, String path, JSONObject body, Consumer<JSONObject> success,
+                       Consumer<String> failure);
+        void screenChanged();
     }
 
-    private enum Screen { PLAZA, EDITOR, DRAFTS, DETAIL }
+    private enum Screen { PLAZA, BAGU, EDITOR, DRAFTS, DETAIL }
     private static final int INK = Color.rgb(23, 41, 61);
     private static final int MUTED = Color.rgb(71, 93, 108);
     private static final int PAPER = Color.rgb(248, 251, 252);
@@ -61,6 +66,8 @@ final class NativeExperienceHub extends LinearLayout {
     private final Actions actions;
     private final Executor writer;
     private final LinearLayout navigation, body;
+    private final HorizontalScrollView navScroll;
+    private final NativeBaguPlaza bagu;
     private final LinearLayout plazaView;
     private final ListView feed;
     private final TextView footer;
@@ -89,12 +96,27 @@ final class NativeExperienceHub extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(PAPER);
         navigation = new LinearLayout(activity);
-        navigation.setBackgroundColor(Color.WHITE);
-        navigation.setPadding(dp(12), dp(4), dp(12), dp(4));
-        addView(navigation, new LayoutParams(-1, -2));
+        navigation.setGravity(Gravity.CENTER_HORIZONTAL);
+        navigation.setPadding(dp(10), dp(4), dp(10), dp(4));
+        navScroll = new HorizontalScrollView(activity);
+        navScroll.setHorizontalScrollBarEnabled(false);
+        navScroll.setFillViewport(true);
+        navScroll.setBackgroundColor(Color.WHITE);
+        navScroll.addView(navigation);
+        addView(navScroll, new LayoutParams(-1, -2));
         body = new LinearLayout(activity);
         body.setOrientation(VERTICAL);
         addView(body, new LayoutParams(-1, 0, 1));
+
+        bagu = new NativeBaguPlaza(activity, new NativeBaguPlaza.Actions() {
+            @Override public void list(String path, Consumer<JSONObject> success, Consumer<String> failure) {
+                actions.baguList(path, success, failure);
+            }
+            @Override public void write(String method, String path, JSONObject body,
+                                        Consumer<JSONObject> success, Consumer<String> failure) {
+                actions.baguWrite(method, path, body, success, failure);
+            }
+        });
 
         plazaView = new LinearLayout(activity);
         plazaView.setOrientation(VERTICAL);
@@ -155,6 +177,7 @@ final class NativeExperienceHub extends LinearLayout {
         userScrolled = false;
         draftId = null;
         dirty = false;
+        bagu.setOwner(account);
         openPlaza(false);
         if (owner.isEmpty()) return;
         String requested = owner;
@@ -183,6 +206,9 @@ final class NativeExperienceHub extends LinearLayout {
     void newNote() { openEditor(null); }
     boolean isEditing() { return screen == Screen.EDITOR && getVisibility() == VISIBLE; }
 
+    /** 八股广场自己占满底部操作区，浮动语音入口要让位。 */
+    boolean showsBagu() { return screen == Screen.BAGU && getVisibility() == VISIBLE; }
+
     void leave() {
         flushDraft();
         hideKeyboard();
@@ -190,6 +216,10 @@ final class NativeExperienceHub extends LinearLayout {
 
     boolean goBack() {
         if (screen == Screen.PLAZA) return false;
+        if (screen == Screen.BAGU) {
+            if (!bagu.goBack()) openPlaza(false);
+            return true;
+        }
         if (screen == Screen.DETAIL) detailBack.run();
         else if (screen == Screen.EDITOR) openDrafts();
         else openPlaza(false);
@@ -199,29 +229,46 @@ final class NativeExperienceHub extends LinearLayout {
     private void show(Screen page, View view) {
         leave();
         screen = page;
-        navigation.setVisibility(page == Screen.DETAIL ? GONE : VISIBLE);
+        navScroll.setVisibility(page == Screen.DETAIL ? GONE : VISIBLE);
         if (page != Screen.DETAIL) {
             detailGeneration++;
             detailBack = null;
         }
         navigation.removeAllViews();
-        String[] names = {"逛面经广场", "新建面经", "草稿箱"};
-        Screen[] screens = {Screen.PLAZA, Screen.EDITOR, Screen.DRAFTS};
+        String[] names = {"逛面经广场", "逛八股广场", "新建面经", "草稿箱"};
+        Screen[] screens = {Screen.PLAZA, Screen.BAGU, Screen.EDITOR, Screen.DRAFTS};
         for (int i = 0; i < screens.length; i++) {
             Screen target = screens[i];
             boolean active = page == target;
             Button entry = button(names[i], active ? NativeButtons.Role.TONAL : NativeButtons.Role.TEXT);
             entry.setSelected(active);
+            entry.setPadding(dp(8), 0, dp(8), 0);
             entry.setOnClickListener(v -> {
                 if (target == Screen.PLAZA) openPlaza(false);
+                else if (target == Screen.BAGU) openBagu();
                 else if (target == Screen.DRAFTS) openDrafts();
                 else if (screen != Screen.EDITOR) openEditor(null);
             });
-            navigation.addView(entry, new LayoutParams(0, dp(48), i == 0 ? 1.25f : 1f));
+            LayoutParams slot = new LayoutParams(-2, dp(48));
+            slot.leftMargin = i == 0 ? 0 : dp(2);
+            navigation.addView(entry, slot);
+            if (active) navScroll.post(() -> reveal(entry));
         }
         if (body.getChildCount() == 1 && body.getChildAt(0) == view) return;
         body.removeAllViews();
         body.addView(view, new LayoutParams(-1, -1));
+        actions.screenChanged();
+    }
+
+    /** 只在这一项被挤出可视区时才横向滚动，避免小屏上把前一个标签切掉。 */
+    private void reveal(View entry) {
+        int viewport = navScroll.getWidth();
+        if (viewport <= 0) return;
+        int scroll = navScroll.getScrollX();
+        int target = scroll;
+        if (entry.getRight() > scroll + viewport - dp(8)) target = entry.getRight() - viewport + dp(8);
+        else if (entry.getLeft() < scroll + dp(8)) target = entry.getLeft() - dp(8);
+        if (target != scroll) navScroll.smoothScrollTo(Math.max(0, target), 0);
     }
 
     void openDetail(String path, Runnable edit, Runnable back) {
@@ -251,6 +298,11 @@ final class NativeExperienceHub extends LinearLayout {
             feed.setSelection(0);
         }
         feed.post(this::startFeed);
+    }
+
+    private void openBagu() {
+        show(Screen.BAGU, bagu);
+        bagu.open();
     }
 
     private void buildFilters() {

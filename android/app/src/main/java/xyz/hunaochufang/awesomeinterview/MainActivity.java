@@ -323,6 +323,19 @@ public final class MainActivity extends Activity {
                 showExperienceList();
                 experienceList.reload();
             }
+            @Override public void baguList(String path, java.util.function.Consumer<JSONObject> success,
+                                           java.util.function.Consumer<String> failure) {
+                loadBaguPage(path, success, failure);
+            }
+            @Override public void baguWrite(String method, String path, JSONObject body,
+                                            java.util.function.Consumer<JSONObject> success,
+                                            java.util.function.Consumer<String> failure) {
+                baguRequest(method, path, body, success, failure);
+            }
+            @Override public void screenChanged() {
+                if (isDestroyed() || experienceHub == null) return;
+                updateVoiceFab();
+            }
         }, localWrites);
         experienceHub.setVisibility(View.GONE);
         content.addView(experienceHub, new FrameLayout.LayoutParams(-1, -1));
@@ -1019,7 +1032,7 @@ public final class MainActivity extends Activity {
         boolean elsewhere = dashboard.getVisibility() == View.VISIBLE
                 || eventScreen.getVisibility() == View.VISIBLE
                 || exportScreen.getVisibility() == View.VISIBLE
-                || offlineVisible || authScreen.showing();
+                || offlineVisible || authScreen.showing() || experienceHub.showsBagu();
         voiceFab.setVisibility((account || experiences) && !elsewhere ? View.VISIBLE : View.GONE);
     }
 
@@ -2832,6 +2845,25 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void loadBaguPage(String path, java.util.function.Consumer<JSONObject> success,
+                              java.util.function.Consumer<String> failure) {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        if (!hasSessionCookie(cookie)) { failure.accept("登录后可逛八股广场"); return; }
+        executor.execute(() -> {
+            try {
+                JSONObject page = readNativeJson(path, cookie);
+                runOnUiThread(() -> {
+                    if (cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) success.accept(page);
+                    else failure.accept("登录状态已变更");
+                });
+            } catch (NativeSessionExpired error) {
+                runOnUiThread(() -> failure.accept("登录已过期，请重新登录"));
+            } catch (Exception error) {
+                runOnUiThread(() -> failure.accept("暂时无法加载"));
+            }
+        });
+    }
+
     private void loadExperiencePage(String query, String visibility, String order, int page) {
         int generation = ++experienceGeneration;
         String path = new Uri.Builder().path("/api/mobile/v1/experiences")
@@ -2917,7 +2949,20 @@ public final class MainActivity extends Activity {
     private void workspaceRequest(String method, String path, Object body,
                                   java.util.function.Consumer<JSONObject> received,
                                   java.util.function.Consumer<String> failed) {
-        if (workspaceBusy) return;
+        workspaceRequest(method, path, body, received, failed, true);
+    }
+
+    /** 八股广场的收藏和复习不占用面经的 workspaceBusy 闸门，可以连续点。 */
+    private void baguRequest(String method, String path, Object body,
+                             java.util.function.Consumer<JSONObject> received,
+                             java.util.function.Consumer<String> failed) {
+        workspaceRequest(method, path, body, received, failed, false);
+    }
+
+    private void workspaceRequest(String method, String path, Object body,
+                                  java.util.function.Consumer<JSONObject> received,
+                                  java.util.function.Consumer<String> failed, boolean gated) {
+        if (gated && workspaceBusy) return;
         boolean ownDetail = "GET".equals(method) && path.startsWith(NativeWorkspace.API + "/experiences/");
         JSONObject cached = ownDetail ? cachedExperience(path) : null;
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
@@ -2928,8 +2973,8 @@ public final class MainActivity extends Activity {
             return;
         }
         String owner = NativeWorkspace.value(currentSnapshot, "user_id");
-        workspaceBusy = true;
-        int generation = ++workspaceGeneration;
+        if (gated) workspaceBusy = true;
+        int generation = gated ? ++workspaceGeneration : 0;
         android.app.ProgressDialog upload = body instanceof Uri ? new android.app.ProgressDialog(this) : null;
         if (upload != null) {
             upload.setTitle(path.endsWith("/resume") ? "上传简历" : "解析面经文件");
@@ -2999,8 +3044,8 @@ public final class MainActivity extends Activity {
                 if (ownDetail) cacheExperience(owner, path, result);
                 runOnUiThread(() -> {
                     if (upload != null) upload.dismiss();
-                    if (generation != workspaceGeneration) return;
-                    workspaceBusy = false;
+                    if (gated && generation != workspaceGeneration) return;
+                    if (gated) workspaceBusy = false;
                     if (path.startsWith(BASE + "/admin/") && !administrator) return;
                     if (cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) received.accept(result);
                     else if (failed != null) failed.accept("登录状态已变更，请重新登录");
@@ -3008,16 +3053,16 @@ public final class MainActivity extends Activity {
             } catch (NativeSessionExpired error) {
                 runOnUiThread(() -> {
                     if (upload != null) upload.dismiss();
-                    if (generation != workspaceGeneration) return;
-                    workspaceBusy = false;
-                    if (failed != null) failed.accept("登录已过期，请重新登录后再发布");
+                    if (gated && generation != workspaceGeneration) return;
+                    if (gated) workspaceBusy = false;
+                    if (failed != null) failed.accept("登录已过期，请重新登录");
                     else expireSession();
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> {
                     if (upload != null) upload.dismiss();
-                    if (generation != workspaceGeneration) return;
-                    workspaceBusy = false;
+                    if (gated && generation != workspaceGeneration) return;
+                    if (gated) workspaceBusy = false;
                     if (cached != null && error instanceof java.io.IOException &&
                             cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) {
                         received.accept(cached);
