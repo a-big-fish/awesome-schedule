@@ -81,6 +81,7 @@ final class OfflineStore {
     }
 
     static void clear(Context context) {
+        NativeBaguStore.clearCache(context, prefs(context).getString("user_id", ""));
         File cached = file(context);
         if (cached.exists() && !cached.delete()) throw new IllegalStateException("无法清除本地缓存");
         clearResume(context);
@@ -94,6 +95,27 @@ final class OfflineStore {
 
     static byte[] loadResume(Context context) throws Exception {
         return loadEncrypted(new File(context.getFilesDir(), RESUME_FILE));
+    }
+
+    private static File baguFile(Context context, String owner, boolean queue) {
+        String id = java.util.UUID.fromString(owner).toString();
+        return new File(context.getNoBackupFilesDir(), (queue ? "bagu-favorites-" : "bagu-cache-") + id + ".bin");
+    }
+
+    static JSONObject loadBagu(Context context, String owner, boolean queue) throws Exception {
+        File stored = baguFile(context, owner, queue);
+        return !stored.isFile() ? new JSONObject()
+                : new JSONObject(new String(loadEncrypted(stored), StandardCharsets.UTF_8));
+    }
+
+    static void saveBagu(Context context, String owner, boolean queue, JSONObject state) throws Exception {
+        File stored = baguFile(context, owner, queue);
+        if (queue && state.length() == 0) Files.deleteIfExists(stored.toPath());
+        else saveEncrypted(stored, state.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    static void clearBaguCache(Context context, String owner) throws java.io.IOException {
+        if (!owner.isEmpty()) Files.deleteIfExists(baguFile(context, owner, false).toPath());
     }
 
     private static File personalGlmFile(Context context, String owner) {

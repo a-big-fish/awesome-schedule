@@ -38,8 +38,7 @@ import java.util.function.Consumer;
  * 八股广场：一问一答的记忆卡片。
  *
  * <p>正面是问题和标签，轻点翻到反面看答案要点、参考答案、常见错误和追问方向。收藏与
- * 「记住了 / 没记住」都写回服务端；复习结果里的 review_count 与 next_review_at 先原样展示，
- * 为后续按艾宾浩斯遗忘曲线排期预留。
+ * 「记住了 / 没记住」写回服务端，收藏意图先保存在本机。
  */
 final class NativeBaguPlaza extends LinearLayout {
     interface Actions {
@@ -47,6 +46,8 @@ final class NativeBaguPlaza extends LinearLayout {
 
         void write(String method, String path, JSONObject body, Consumer<JSONObject> success,
                    Consumer<String> failure);
+
+        void favorite(String owner, JSONObject card, boolean marked, Consumer<Boolean> completion);
     }
 
     private static final int INK = 0xff17293d;
@@ -64,6 +65,7 @@ final class NativeBaguPlaza extends LinearLayout {
     private final Actions actions;
     private LinearLayout chips;
     private EditText search;
+    private Button browseTab, favoritesTab;
     private final TextView banner, reviewHint;
     private final FrameLayout cardArea;
     private final FrameLayout card;
@@ -71,11 +73,14 @@ final class NativeBaguPlaza extends LinearLayout {
     private final LinearLayout pagerRow, reviewRow;
     private final Button previous, next, again, good;
     private final ArrayList<JSONObject> cards = new ArrayList<>();
+    private final ArrayList<JSONObject> rawCards = new ArrayList<>();
     private final LinkedHashSet<String> technologies = new LinkedHashSet<>();
     private final java.util.HashMap<String, JSONObject> reviews = new java.util.HashMap<>();
     private String owner = "", technology = "", query = "", statusMessage = "";
-    private int index, total, markedCount, generation;
+    private int index, nextOffset, seed, generation;
     private boolean loading, loadingMore, failed, fallback, showingBack, flipping, marking, reviewing;
+    private boolean visible, favoritesOnly, fresh, hasMore, moreFailed;
+    private NativeBaguStore.Local local = new NativeBaguStore.Local(null, new JSONObject(), new JSONObject());
 
     NativeBaguPlaza(Context context, Actions actions) {
         super(context);
@@ -149,166 +154,245 @@ final class NativeBaguPlaza extends LinearLayout {
         render(false);
     }
 
-    /** 进入八股广场时调用；已经加载过就保留当前卡片和筛选。 */
+    /** A fresh visit gets a new shuffle; query and page requests share its seed. */
     void open() {
-        if (cards.isEmpty() && !loading && !failed) load(0, false);
+        visible = true;
+        seed = java.util.concurrent.ThreadLocalRandom.current().nextInt() & Integer.MAX_VALUE;
+        favoritesOnly = false;
+        query = technology = "";
+        search.setText("");
+        load(0, false);
+    }
+
+    void close() {
+        visible = false;
+        generation++;
+        card.animate().cancel();
+        flipping = false;
+        reviewing = false;
     }
 
     void setOwner(String account) {
         if (owner.equals(account)) return;
+        close();
         owner = account;
-        generation++;
+        rawCards.clear();
         cards.clear();
         technologies.clear();
         reviews.clear();
-        index = 0;
-        total = 0;
-        markedCount = 0;
-        technology = "";
-        query = "";
-        loading = false;
-        loadingMore = false;
-        failed = false;
-        fallback = false;
-        showingBack = false;
-        flipping = false;
-        marking = false;
-        reviewing = false;
-        statusMessage = "";
+        index = nextOffset = 0;
+        technology = query = statusMessage = "";
+        loading = loadingMore = failed = moreFailed = false;
+        fallback = showingBack = marking = false;
+        favoritesOnly = false;
+        local = NativeBaguStore.read(getContext(), owner, "");
         search.setText("");
         banner.setVisibility(GONE);
-        card.setRotationY(0f);
+        render(false);
+    }
+
+    void refreshFavorites(String account, boolean received) {
+        if (!visible || !owner.equals(account)) return;
+        local = NativeBaguStore.read(getContext(), owner, deckKey());
+        if (received && favoritesOnly && !loading && !loadingMore) {
+            load(0, false);
+            return;
+        }
+        rebuildCards();
         render(false);
     }
 
     /** 返回 true 表示这次返回只用来看正面，不再交给上层。 */
     boolean goBack() {
-        if (!showingBack) return false;
-        flip(false);
+        if (showingBack) {
+            flip(false);
+            return true;
+        }
+        if (!favoritesOnly) return false;
+        selectFavorites(false);
         return true;
     }
 
     // ---------------------------------------------------------------- 数据
 
+    private String deckKey() {
+        return new JSONArray().put(favoritesOnly).put(technology).put(query).toString();
+    }
+
     private void load(int offset, boolean append) {
-        if (!append) {
+        final String key = deckKey();
+        reviewing = false;
+        if (append) {
+            loadingMore = true;
+            moreFailed = false;
+        } else {
             loading = true;
             failed = false;
+            moreFailed = false;
+            fresh = false;
+            hasMore = true;
+            fallback = false;
             statusMessage = "";
-        } else {
-            loadingMore = true;
+            nextOffset = 0;
+            rawCards.clear();
+            index = 0;
+            local = NativeBaguStore.read(getContext(), owner, key);
+            JSONObject cached = local.page();
+            if (cached != null) rawCards.addAll(pageCards(cached.optJSONArray("cards")));
+            rebuildCards();
         }
         int request = ++generation;
-        String path = new Uri.Builder().path(NativeWorkspace.API + "/bagu/plaza")
+        Uri.Builder uri = new Uri.Builder().path(NativeWorkspace.API + "/bagu/plaza")
                 .appendQueryParameter("q", query)
                 .appendQueryParameter("technology", technology)
                 .appendQueryParameter("limit", Integer.toString(PAGE))
                 .appendQueryParameter("offset", Integer.toString(offset))
-                .build().toString();
-        if (!append) render(false);
-        actions.list(path, page -> {
-            if (request != generation) return;
-            loading = false;
-            loadingMore = false;
-            ArrayList<JSONObject> received = new ArrayList<>();
+                .appendQueryParameter("seed", Integer.toString(seed));
+        if (favoritesOnly) uri.appendQueryParameter("marked_only", "true");
+        render(!append);
+        actions.list(uri.build().toString(), page -> {
+            if (request != generation || !visible) return;
+            loading = loadingMore = false;
+            fresh = true;
             JSONArray list = page.optJSONArray("cards");
-            for (int i = 0; list != null && i < list.length(); i++) {
-                JSONObject item = list.optJSONObject(i);
-                if (item != null) received.add(item);
-            }
+            ArrayList<JSONObject> received = pageCards(list);
+            int rawLength = list == null ? 0 : list.length();
+            nextOffset = offset + rawLength;
+            hasMore = rawLength > 0 && page.optBoolean("has_more", nextOffset < page.optInt("total"));
+            String currentId = currentId();
             if (!append) {
-                cards.clear();
+                rawCards.clear();
                 index = 0;
             }
-            if (received.isEmpty() && !append) {
-                JSONObject local = hasFilter() ? null : localCard();
-                fallback = local != null;
-                if (local != null) cards.add(local);
-                banner.setVisibility(fallback ? VISIBLE : GONE);
-            } else {
-                cards.addAll(received);
-                fallback = false;
-                banner.setVisibility(GONE);
-            }
+            LinkedHashSet<String> ids = new LinkedHashSet<>();
+            for (JSONObject item : rawCards) ids.add(item.optString("card_id"));
             for (JSONObject item : received) {
+                if (ids.add(item.optString("card_id"))) rawCards.add(item);
                 String name = item.optString("technology");
                 if (!name.isEmpty()) technologies.add(name);
             }
-            total = Math.max(page.optInt("total"), cards.size());
-            markedCount = Math.max(0, page.optInt("marked_count", markedCount));
-            if (append && !received.isEmpty()) index = Math.min(index + 1, cards.size() - 1);
-            render(!append);
-        }, message -> {
-            if (request != generation) return;
-            loading = false;
-            loadingMore = false;
-            if (append) {
-                toast(message);
-                return;
+            if (rawCards.isEmpty() && !favoritesOnly && !hasFilter()) {
+                JSONObject sample = localCard();
+                fallback = sample != null;
+                if (sample != null) rawCards.add(sample);
             }
-            failed = true;
-            statusMessage = message;
-            if (!cards.isEmpty()) toast(message + "，已保留当前卡片");
+            if (!fallback) {
+                try { NativeBaguStore.savePage(getContext(), owner, key, rawCards, received); }
+                catch (Exception ignored) { }
+                local = NativeBaguStore.read(getContext(), owner, key);
+            }
+            rebuildCards();
+            if (append) {
+                int previous = positionOf(currentId);
+                if (previous >= 0 && previous + 1 < cards.size()) index = previous + 1;
+            }
+            render(true);
+        }, message -> {
+            if (request != generation || !visible) return;
+            loading = loadingMore = false;
+            if (append) moreFailed = true;
+            else {
+                failed = true;
+                statusMessage = message;
+            }
             render(false);
         });
     }
 
+    private static ArrayList<JSONObject> pageCards(JSONArray list) {
+        ArrayList<JSONObject> result = new ArrayList<>();
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject item = list.optJSONObject(i);
+            if (item != null && !item.optString("card_id").isEmpty()) result.add(item);
+        }
+        return result;
+    }
+
+    private void rebuildCards() {
+        String selected = currentId();
+        cards.clear();
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (JSONObject item : rawCards) {
+            if ((!favoritesOnly || local.marked(item)) && ids.add(item.optString("card_id"))) cards.add(item);
+        }
+        if (favoritesOnly) {
+            for (JSONObject item : NativeBaguStore.localFavorites(local, !fresh)) {
+                if (matches(item) && ids.add(item.optString("card_id"))) cards.add(item);
+            }
+        }
+        int previous = positionOf(selected);
+        index = previous >= 0 ? previous : Math.min(index, Math.max(0, cards.size() - 1));
+    }
+
+    private boolean matches(JSONObject item) {
+        if (!technology.isEmpty() && !technology.equals(item.optString("technology"))) return false;
+        if (query.isEmpty()) return true;
+        String searchable = item.optString("question") + " " + item.optString("technology") + " "
+                + item.optString("topic") + " " + item.optString("subtopic");
+        return searchable.toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
+    }
+
+    private String currentId() {
+        JSONObject item = current();
+        return item == null ? "" : item.optString("card_id");
+    }
+
+    private int positionOf(String id) {
+        for (int i = 0; i < cards.size(); i++) if (id.equals(cards.get(i).optString("card_id"))) return i;
+        return -1;
+    }
+
     private void step(int delta) {
-        if (cards.isEmpty()) return;
         int target = index + delta;
-        if (target < 0) {
-            toast("已经是第一张");
+        if (target >= 0 && target < cards.size()) {
+            index = target;
+            render(true);
             return;
         }
-        if (target >= cards.size()) {
-            if (cards.size() < total && !loadingMore) load(cards.size(), true);
-            else toast("已经是最后一张");
-            return;
-        }
-        index = target;
-        render(true);
+        if (delta < 0 || loading || loadingMore) return;
+        if (!fresh) load(0, false);
+        else if (hasMore) load(nextOffset, true);
     }
 
     private void toggleMark() {
         JSONObject item = current();
-        if (item == null || marking) return;
-        String cardId = item.optString("card_id");
-        boolean marked = !item.optBoolean("marked");
+        if (item == null || marking || fallback || owner.isEmpty()) return;
+        String account = owner;
+        boolean marked = !local.marked(item);
         marking = true;
-        actions.write("POST", NativeWorkspace.API + "/bagu/" + Uri.encode(cardId) + "/annotation",
-                NativeWorkspace.object("marked", marked, "note", item.optString("note")),
-                result -> {
-                    marking = false;
-                    try {
-                        item.put("marked", marked);
-                    } catch (org.json.JSONException error) {
-                        return;
-                    }
-                    markedCount = Math.max(0, markedCount + (marked ? 1 : -1));
-                    toast(marked ? "已收藏，可在复习时优先看" : "已取消收藏");
-                    render(false);
-                },
-                message -> {
-                    marking = false;
-                    toast(message);
-                });
+        render(false);
+        actions.favorite(account, item, marked, saved -> {
+            if (!owner.equals(account)) return;
+            marking = false;
+            if (!visible) return;
+            if (saved) {
+                refreshFavorites(account, false);
+                toast(marked ? "已收藏" : "已取消收藏");
+            } else {
+                render(false);
+                toast("无法在本机保存收藏，请重试");
+            }
+        });
     }
 
     private void submitReview(String rating) {
         JSONObject item = current();
-        if (item == null || reviewing) return;
+        if (item == null || reviewing || fallback) return;
         reviewing = true;
         setReviewEnabled(false);
         String cardId = item.optString("card_id");
+        int request = generation;
         actions.write("POST", NativeWorkspace.API + "/bagu/" + Uri.encode(cardId) + "/review",
                 NativeWorkspace.object("rating", rating), result -> {
+                    if (request != generation || !visible) return;
                     reviewing = false;
                     setReviewEnabled(true);
                     reviews.put(cardId, result);
                     updateReviewHint();
-                    flip(false);
+                    if (cardId.equals(currentId())) flip(false);
                     toast("已记录 · " + nextReview(result));
                 }, message -> {
+                    if (request != generation || !visible) return;
                     reviewing = false;
                     setReviewEnabled(true);
                     toast(message);
@@ -340,25 +424,37 @@ final class NativeBaguPlaza extends LinearLayout {
         pagerRow.setVisibility(has ? VISIBLE : GONE);
         reviewRow.setVisibility(has ? VISIBLE : GONE);
         reviewHint.setVisibility(has && reviews.containsKey(item.optString("card_id")) ? VISIBLE : GONE);
+        banner.setVisibility(fallback || has && !fresh ? VISIBLE : GONE);
+        banner.setText(fallback ? "本机合成卡片 · 仅用于界面验收"
+                : loading ? "本机缓存 · 正在更新" : "正在查看本机缓存");
         updateChips();
         if (!has) {
             renderStatus();
             return;
         }
-        if (toFront) showingBack = false;
+        if (toFront) {
+            card.animate().cancel();
+            flipping = false;
+            showingBack = false;
+        }
         card.setRotationY(0f);
         front.setVisibility(showingBack ? GONE : VISIBLE);
         back.setVisibility(showingBack ? VISIBLE : GONE);
         renderFront(item);
         renderBack(item);
         updateReviewHint();
+        setReviewEnabled(!reviewing && !fallback);
         previous.setEnabled(index > 0);
-        next.setEnabled(index + 1 < cards.size() || cards.size() < total);
+        boolean atEnd = index + 1 >= cards.size();
+        next.setEnabled(!loadingMore && (!atEnd || (!loading && (!fresh || hasMore))));
+        next.setText(loadingMore ? "正在加载下一批…" : !atEnd ? "下一张 ›"
+                : loading ? "正在更新…" : moreFailed || !fresh ? "重试加载"
+                : hasMore ? "下一张 ›" : "最后一张");
     }
 
     private void renderStatus() {
         status.removeAllViews();
-        if (loading) {
+        if (loading || loadingMore) {
             ProgressBar spinner = new ProgressBar(getContext(), null, android.R.attr.progressBarStyleSmall);
             spinner.setIndeterminate(true);
             status.addView(spinner, new LayoutParams(dp(28), dp(28)));
@@ -379,10 +475,18 @@ final class NativeBaguPlaza extends LinearLayout {
             status.addView(retry, slot);
             return;
         }
-        TextView title = text(hasFilter() ? "没有符合条件的卡片" : "八股广场暂时还没有卡片", 16, INK, true);
+        if (fresh && hasMore) {
+            Button loadMore = button(moreFailed ? "重试加载" : "加载下一批", NativeButtons.Role.TONAL);
+            loadMore.setOnClickListener(view -> load(nextOffset, true));
+            status.addView(loadMore);
+            return;
+        }
+        TextView title = text(favoritesOnly ? "还没有收藏卡片" :
+                hasFilter() ? "没有符合条件的卡片" : "八股广场暂时还没有卡片", 16, INK, true);
         title.setGravity(Gravity.CENTER);
         status.addView(title);
-        TextView hint = text(hasFilter() ? "换个技术栈或关键词试试" : "先记录面经，或者稍后再来看看", 13, MUTED, false);
+        TextView hint = text(hasFilter() ? "换个技术栈或关键词试试"
+                : favoritesOnly ? "浏览时点收藏，即可在这里复习" : "先记录面经，或者稍后再来看看", 13, MUTED, false);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, dp(6), 0, 0);
         status.addView(hint);
@@ -399,18 +503,16 @@ final class NativeBaguPlaza extends LinearLayout {
         front.removeAllViews();
         LinearLayout header = new LinearLayout(getContext());
         header.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout tags = new LinearLayout(getContext());
-        tags.setGravity(Gravity.CENTER_VERTICAL);
-        tags.addView(pill(categoryLabel(item.optString("category")), TEAL, TONAL));
-        String difficulty = difficultyLabel(item.optString("difficulty"));
-        if (!difficulty.isEmpty()) tags.addView(pill(difficulty, MUTED, PALE));
-        String technology = pretty(item.optString("technology"));
-        if (!technology.isEmpty()) tags.addView(pill(technology, MUTED, PALE));
-        header.addView(tags, new LayoutParams(0, -2, 1));
+        TextView taxonomy = text(taxonomy(item), 14, TEAL, true);
+        taxonomy.setMaxLines(2);
+        taxonomy.setEllipsize(TextUtils.TruncateAt.END);
+        taxonomy.setPadding(0, 0, dp(8), 0);
+        header.addView(taxonomy, new LayoutParams(0, -2, 1));
         header.addView(markButton(item));
         front.addView(header);
 
-        TextView line = text(progressText(), 13, MUTED, false);
+        String difficulty = difficultyLabel(item.optString("difficulty"));
+        TextView line = text(progressText() + (difficulty.isEmpty() ? "" : " · 难度 " + difficulty), 12, MUTED, false);
         line.setPadding(0, dp(10), 0, 0);
         front.addView(line);
 
@@ -531,10 +633,11 @@ final class NativeBaguPlaza extends LinearLayout {
     }
 
     private Button markButton(JSONObject item) {
-        boolean marked = item.optBoolean("marked");
+        boolean marked = local.marked(item);
         Button mark = button(marked ? "已收藏" : "收藏",
                 marked ? NativeButtons.Role.TONAL : NativeButtons.Role.OUTLINED);
         mark.setOnClickListener(view -> toggleMark());
+        mark.setEnabled(!marking && !fallback && !owner.isEmpty());
         return mark;
     }
 
@@ -554,9 +657,7 @@ final class NativeBaguPlaza extends LinearLayout {
     }
 
     private String progressText() {
-        String value = "第 " + (index + 1) + " / " + Math.max(cards.size(), 1) + " 张";
-        if (markedCount > 0) value += " · 已收藏 " + markedCount;
-        return value;
+        return "第 " + (index + 1) + " 张" + (fresh && !hasMore ? " / 共 " + cards.size() + " 张" : "");
     }
 
     private void setReviewEnabled(boolean enabled) {
@@ -589,6 +690,17 @@ final class NativeBaguPlaza extends LinearLayout {
         bar.setBackgroundColor(WHITE);
         bar.setPadding(dp(16), dp(8), dp(16), dp(6));
 
+        LinearLayout modes = new LinearLayout(getContext());
+        browseTab = button("浏览题卡", NativeButtons.Role.TONAL);
+        favoritesTab = button("我的收藏", NativeButtons.Role.OUTLINED);
+        browseTab.setOnClickListener(view -> selectFavorites(false));
+        favoritesTab.setOnClickListener(view -> selectFavorites(true));
+        modes.addView(browseTab, new LayoutParams(0, dp(48), 1));
+        LayoutParams tabGap = new LayoutParams(0, dp(48), 1);
+        tabGap.leftMargin = dp(8);
+        modes.addView(favoritesTab, tabGap);
+        bar.addView(modes);
+
         LinearLayout row = new LinearLayout(getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
         search = new EditText(getContext());
@@ -616,7 +728,9 @@ final class NativeBaguPlaza extends LinearLayout {
         LayoutParams slot = new LayoutParams(-2, dp(48));
         slot.leftMargin = dp(8);
         row.addView(apply, slot);
-        bar.addView(row);
+        LayoutParams searchSlot = new LayoutParams(-1, -2);
+        searchSlot.topMargin = dp(8);
+        bar.addView(row, searchSlot);
 
         HorizontalScrollView scroll = new HorizontalScrollView(getContext());
         scroll.setHorizontalScrollBarEnabled(false);
@@ -636,6 +750,15 @@ final class NativeBaguPlaza extends LinearLayout {
         load(0, false);
     }
 
+    private void selectFavorites(boolean selected) {
+        if (favoritesOnly == selected) return;
+        favoritesOnly = selected;
+        query = technology = "";
+        search.setText("");
+        hideKeyboard();
+        load(0, false);
+    }
+
     private void clearFilters() {
         query = "";
         technology = "";
@@ -650,6 +773,10 @@ final class NativeBaguPlaza extends LinearLayout {
 
     private void updateChips() {
         if (chips == null) return;
+        NativeButtons.style(browseTab, favoritesOnly ? NativeButtons.Role.OUTLINED : NativeButtons.Role.TONAL);
+        NativeButtons.style(favoritesTab, favoritesOnly ? NativeButtons.Role.TONAL : NativeButtons.Role.OUTLINED);
+        browseTab.setSelected(!favoritesOnly);
+        favoritesTab.setSelected(favoritesOnly);
         chips.removeAllViews();
         addChip("全部", technology.isEmpty(), "");
         for (String name : technologies) addChip(pretty(name), name.equals(technology), name);
@@ -702,14 +829,25 @@ final class NativeBaguPlaza extends LinearLayout {
         return index >= 0 && index < cards.size() ? cards.get(index) : null;
     }
 
-    private static String categoryLabel(String value) {
-        return switch (value) {
+    private static String taxonomy(JSONObject card) {
+        LinkedHashSet<String> labels = new LinkedHashSet<>();
+        for (String key : new String[]{"technology", "topic", "subtopic", "domain"}) {
+            String label = pretty(card.optString(key + "_label", card.optString(key)));
+            if (!label.isEmpty()) labels.add(label);
+        }
+        String category = switch (card.optString("category")) {
             case "project" -> "项目";
             case "algorithm" -> "算法";
             case "other" -> "其他";
             case "reverse" -> "反问";
             default -> "八股";
         };
+        if (labels.stream().anyMatch(label -> !"八股".equals(label) && !"算法".equals(label))) {
+            labels.remove("八股");
+            labels.remove("算法");
+        }
+        if (labels.isEmpty()) labels.add(category);
+        return String.join(" · ", labels);
     }
 
     private static String difficultyLabel(String value) {
@@ -724,11 +862,26 @@ final class NativeBaguPlaza extends LinearLayout {
     private static String pretty(String value) {
         if (value == null) return "";
         String name = value.trim();
-        if (name.isEmpty()) return "";
+        if (name.isEmpty() || name.equals("null")) return "";
         return switch (name.toLowerCase(Locale.ROOT)) {
             case "mysql" -> "MySQL";
             case "redis" -> "Redis";
             case "java" -> "Java";
+            case "cpp", "c++" -> "C++";
+            case "golang" -> "Go";
+            case "algorithm", "algorithms" -> "算法";
+            case "bagu", "knowledge" -> "八股";
+            case "data_structure", "data_structures", "data-structure" -> "数据结构";
+            case "language" -> "编程语言";
+            case "language_basics" -> "语言基础";
+            case "java_tricks", "java_tips" -> "Java 技巧";
+            case "cpp_tricks", "cpp_tips" -> "C++ 技巧";
+            case "memory_management" -> "内存管理";
+            case "templates" -> "模板";
+            case "concurrency" -> "并发";
+            case "standard_library" -> "标准库";
+            case "database" -> "数据库";
+            case "middleware" -> "中间件";
             case "jvm" -> "JVM";
             case "spring" -> "Spring";
             case "kafka" -> "Kafka";
@@ -752,19 +905,6 @@ final class NativeBaguPlaza extends LinearLayout {
         row.addView(text(title, 15, INK, true), new LayoutParams(0, -2, 1));
         if (!extra.isEmpty()) row.addView(text(extra, 12, MUTED, false));
         return row;
-    }
-
-    private TextView pill(String label, int color, int fill) {
-        TextView view = text(label, 12, color, true);
-        view.setMaxLines(1);
-        view.setEllipsize(TextUtils.TruncateAt.END);
-        view.setMaxWidth(dp(96));
-        view.setBackground(rounded(fill, 8));
-        view.setPadding(dp(8), dp(3), dp(8), dp(3));
-        LayoutParams slot = new LayoutParams(-2, -2);
-        slot.rightMargin = dp(6);
-        view.setLayoutParams(slot);
-        return view;
     }
 
     private GradientDrawable surface() {

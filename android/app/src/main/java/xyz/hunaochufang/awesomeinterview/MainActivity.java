@@ -130,6 +130,8 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean snapshotRefreshPending = new AtomicBoolean();
     private final AtomicBoolean fullNativeRefresh = new AtomicBoolean();
     private final AtomicBoolean resumePendingNow = new AtomicBoolean();
+    private final AtomicBoolean baguSyncQueued = new AtomicBoolean();
+    private final AtomicBoolean baguSyncPending = new AtomicBoolean();
     private record CalendarRevision(String cookie, String value) {}
     private volatile CalendarRevision notifiedCalendarRevision;
     private volatile CalendarRevision appliedCalendarRevision;
@@ -331,6 +333,10 @@ public final class MainActivity extends Activity {
                                             java.util.function.Consumer<JSONObject> success,
                                             java.util.function.Consumer<String> failure) {
                 baguRequest(method, path, body, success, failure);
+            }
+            @Override public void baguFavorite(String owner, JSONObject card, boolean marked,
+                                               java.util.function.Consumer<Boolean> complete) {
+                saveBaguFavorite(owner, card, marked, complete);
             }
             @Override public void screenChanged() {
                 if (isDestroyed() || experienceHub == null) return;
@@ -1903,6 +1909,7 @@ public final class MainActivity extends Activity {
         }
         SyncBridge.set(() -> {
             if (isFinishing() || isDestroyed()) return;
+            flushBaguFavorites();
             CalendarRevision latest = notifiedCalendarRevision;
             if (!calendarEvents.isLive() || latest == null || !latest.equals(appliedCalendarRevision)
                     || fullNativeRefresh.get() || !latest.cookie().equals(CookieManager.getInstance().getCookie(ORIGIN))) {
@@ -2032,6 +2039,7 @@ public final class MainActivity extends Activity {
                 if (!isDestroyed()) {
                     resumePendingNow.set(true);
                     syncSnapshot(true);
+                    flushBaguFavorites();
                 }
             });
         }
@@ -2382,6 +2390,7 @@ public final class MainActivity extends Activity {
                     if (offlineVisible) showNative(true);
                     if (experienceHub.getVisibility() == View.VISIBLE)
                         experienceHub.setOwner(snapshot.optString("user_id"));
+                    flushBaguFavorites();
                     if (experienceList != null && experienceList.getVisibility() == View.VISIBLE)
                         experienceList.setSnapshot(snapshot);
                     if (pendingEventId != null) {
@@ -2498,6 +2507,7 @@ public final class MainActivity extends Activity {
     private void clearSessionState() {
         stopBackgroundSync();
         syncHandler.removeCallbacks(retryNative);
+        syncHandler.removeCallbacks(retryBaguFavorites);
         runOnUiThread(() -> {
             calendarEvents.stop();
             notifiedCalendarRevision = null;
@@ -2848,12 +2858,17 @@ public final class MainActivity extends Activity {
     private void loadBaguPage(String path, java.util.function.Consumer<JSONObject> success,
                               java.util.function.Consumer<String> failure) {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
-        if (!hasSessionCookie(cookie)) { failure.accept("登录后可逛八股广场"); return; }
+        String owner = NativeWorkspace.value(currentSnapshot, "user_id");
+        if (!hasSessionCookie(cookie) || owner.isEmpty()) { failure.accept("登录后可更新八股广场"); return; }
         executor.execute(() -> {
             try {
+                if (currentCsrf(cookie) == null || !owner.equals(sessionOwner)) {
+                    runOnUiThread(() -> failure.accept("登录状态已变更"));
+                    return;
+                }
                 JSONObject page = readNativeJson(path, cookie);
                 runOnUiThread(() -> {
-                    if (cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) success.accept(page);
+                    if (baguSessionCurrent(cookie, owner)) success.accept(page);
                     else failure.accept("登录状态已变更");
                 });
             } catch (NativeSessionExpired error) {
@@ -2862,6 +2877,94 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> failure.accept("暂时无法加载"));
             }
         });
+    }
+
+    private final Runnable retryBaguFavorites = this::flushBaguFavorites;
+
+    private void saveBaguFavorite(String owner, JSONObject card, boolean marked,
+                                  java.util.function.Consumer<Boolean> complete) {
+        localWrites.execute(() -> {
+            boolean saved = false;
+            try {
+                if (owner.equals(NativeWorkspace.value(currentSnapshot, "user_id"))) {
+                    NativeBaguStore.setFavorite(this, owner, card, marked);
+                    saved = true;
+                }
+            } catch (Exception ignored) { }
+            boolean persisted = saved;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                complete.accept(persisted);
+                if (persisted) {
+                    syncHandler.removeCallbacks(retryBaguFavorites);
+                    syncHandler.postDelayed(retryBaguFavorites, 650);
+                }
+            });
+        });
+    }
+
+    private boolean baguSessionCurrent(String cookie, String owner) {
+        return cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))
+                && owner.equals(NativeWorkspace.value(currentSnapshot, "user_id"));
+    }
+
+    private void flushBaguFavorites() {
+        if (isFinishing() || isDestroyed()) return;
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        String owner = NativeWorkspace.value(currentSnapshot, "user_id");
+        if (!hasSessionCookie(cookie) || owner.isEmpty()) return;
+        if (!baguSyncQueued.compareAndSet(false, true)) {
+            baguSyncPending.set(true);
+            return;
+        }
+        executor.execute(() -> {
+            boolean changed = false;
+            try {
+                JSONArray batch = NativeBaguStore.batch(this, owner);
+                if (batch.length() == 0 || !baguSessionCurrent(cookie, owner)) return;
+                String csrf = currentCsrf(cookie);
+                if (csrf == null || !owner.equals(sessionOwner)) return;
+                while (batch.length() > 0 && baguSessionCurrent(cookie, owner)) {
+                    JSONObject reply = sendBaguFavorites(cookie, csrf, batch);
+                    if (reply == null || !baguSessionCurrent(cookie, owner)) break;
+                    if (!NativeBaguStore.acknowledge(this, owner, batch, reply)) break;
+                    changed = true;
+                    batch = NativeBaguStore.batch(this, owner);
+                }
+            } catch (Exception ignored) {
+                // The same target values remain queued for the next reconnect or background check.
+            } finally {
+                baguSyncQueued.set(false);
+                if (changed) runOnUiThread(() -> {
+                    if (!isDestroyed() && baguSessionCurrent(cookie, owner)) experienceHub.refreshBaguFavorites(owner);
+                });
+                if (baguSyncPending.getAndSet(false)) syncHandler.post(retryBaguFavorites);
+            }
+        });
+    }
+
+    private JSONObject sendBaguFavorites(String cookie, String csrf, JSONArray batch) throws Exception {
+        HttpURLConnection request = (HttpURLConnection) new URL(
+                ORIGIN + NativeWorkspace.API + "/bagu/favorites/sync").openConnection();
+        try {
+            request.setRequestMethod("POST");
+            request.setRequestProperty("Cookie", cookie);
+            request.setRequestProperty("X-CSRF-Token", csrf);
+            request.setRequestProperty("X-Awesome-Client", "android");
+            request.setRequestProperty("Accept", "application/json");
+            request.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            request.setInstanceFollowRedirects(false);
+            request.setConnectTimeout(8000);
+            request.setReadTimeout(12000);
+            request.setDoOutput(true);
+            byte[] body = new JSONObject().put("changes", NativeBaguStore.wireBatch(batch)).toString()
+                    .getBytes(StandardCharsets.UTF_8);
+            try (OutputStream out = request.getOutputStream()) { out.write(body); }
+            return request.getResponseCode() == HttpURLConnection.HTTP_OK
+                    ? new JSONObject(readResponse(request.getInputStream())) : null;
+        } finally {
+            request.disconnect();
+        }
     }
 
     private void loadExperiencePage(String query, String visibility, String order, int page) {
@@ -3409,6 +3512,7 @@ public final class MainActivity extends Activity {
         }
         startBackgroundSync();
         startForegroundCalendar();
+        flushBaguFavorites();
     }
 
     private boolean openLauncherEntry(Intent intent) {

@@ -48,6 +48,7 @@ final class NativeExperienceHub extends LinearLayout {
         void baguList(String path, Consumer<JSONObject> success, Consumer<String> failure);
         void baguWrite(String method, String path, JSONObject body, Consumer<JSONObject> success,
                        Consumer<String> failure);
+        void baguFavorite(String owner, JSONObject card, boolean marked, Consumer<Boolean> complete);
         void screenChanged();
     }
 
@@ -115,6 +116,9 @@ final class NativeExperienceHub extends LinearLayout {
             @Override public void write(String method, String path, JSONObject body,
                                         Consumer<JSONObject> success, Consumer<String> failure) {
                 actions.baguWrite(method, path, body, success, failure);
+            }
+            @Override public void favorite(String owner, JSONObject card, boolean marked, Consumer<Boolean> complete) {
+                actions.baguFavorite(owner, card, marked, complete);
             }
         });
 
@@ -210,6 +214,7 @@ final class NativeExperienceHub extends LinearLayout {
     boolean showsBagu() { return screen == Screen.BAGU && getVisibility() == VISIBLE; }
 
     void leave() {
+        if (screen == Screen.BAGU) bagu.close();
         flushDraft();
         hideKeyboard();
     }
@@ -303,6 +308,10 @@ final class NativeExperienceHub extends LinearLayout {
     private void openBagu() {
         show(Screen.BAGU, bagu);
         bagu.open();
+    }
+
+    void refreshBaguFavorites(String account) {
+        bagu.refreshFavorites(account, true);
     }
 
     private void buildFilters() {
