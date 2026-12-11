@@ -1,0 +1,19 @@
+{
+  "date_china": "2026-12-11",
+  "device": "emulator-5580",
+  "platform": "Android 10 API 29 x86_64",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "version_name": "1.4.0-alpha4.447-1348203.20261211205530",
+  "version_code": 1447,
+  "apk_sha256": "684eeda69dbc52d450bfa47f8648700f293822da6f6d4933a832dddb4cfe0d94",
+  "source_base": "1348203",
+  "android_source_changes_committed_as": "3e1c6329df09b47a7e575ba215b483f4abe44a7f",
+  "data": "回环合成服务、合成账号、合成卡片、合成笔记。",
+  "screens": [
+    "01-browser.png",
+    "02-loading.png",
+    "03-favorites.png",
+    "04-offline.png",
+    "05-answer-preserved.png"
+  ]
+}
