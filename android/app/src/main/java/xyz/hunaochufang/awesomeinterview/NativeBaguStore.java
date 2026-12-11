@@ -9,8 +9,10 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /** Owner-scoped card cache and durable favorite intents. The two files have independent lifetimes. */
 final class NativeBaguStore {
@@ -20,6 +22,9 @@ final class NativeBaguStore {
     private static final int MAX_CACHE_CHARS = 900_000;
     private static final int MAX_PENDING = 1_000;
     static final int BATCH = 50;
+
+    record PageRequest(String owner, String key, List<JSONObject> previous, BooleanSupplier current) {}
+    record PageResult(JSONObject response, List<JSONObject> cards, Local local) {}
 
     record Local(JSONObject page, JSONObject marks, JSONObject pending) {
         boolean marked(JSONObject card) {
@@ -44,8 +49,30 @@ final class NativeBaguStore {
         catch (Exception error) { android.util.Log.w("NativeBaguStore", "Cannot clear card cache", error); }
     }
 
-    static synchronized void savePage(Context context, String owner, String deckKey,
-                                      List<JSONObject> cards, List<JSONObject> fresh) throws Exception {
+    static PageResult cachePage(Context context, PageRequest request, JSONObject page) {
+        List<JSONObject> fresh = cards(page.optJSONArray("cards"));
+        List<JSONObject> combined = new ArrayList<>(request.previous());
+        LinkedHashSet<String> ids = new LinkedHashSet<>();
+        for (JSONObject card : combined) ids.add(card.optString("card_id"));
+        for (JSONObject card : fresh) if (ids.add(card.optString("card_id"))) combined.add(card);
+        if (request.current().getAsBoolean()) {
+            try { savePage(context, request.owner(), request.key(), combined, fresh); }
+            catch (Exception ignored) { }
+        }
+        return new PageResult(page, fresh, read(context, request.owner(), request.key()));
+    }
+
+    static ArrayList<JSONObject> cards(JSONArray list) {
+        ArrayList<JSONObject> result = new ArrayList<>();
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject item = list.optJSONObject(i);
+            if (item != null && !item.optString("card_id").isEmpty()) result.add(item);
+        }
+        return result;
+    }
+
+    private static synchronized void savePage(Context context, String owner, String deckKey,
+                                              List<JSONObject> cards, List<JSONObject> fresh) throws Exception {
         if (owner.isEmpty()) return;
         JSONObject cache = load(context, owner, false);
         JSONObject decks = object(cache, "decks");

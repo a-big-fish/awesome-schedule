@@ -325,9 +325,10 @@ public final class MainActivity extends Activity {
                 showExperienceList();
                 experienceList.reload();
             }
-            @Override public void baguList(String path, java.util.function.Consumer<JSONObject> success,
+            @Override public void baguList(String path, NativeBaguStore.PageRequest request,
+                                           java.util.function.Consumer<NativeBaguStore.PageResult> success,
                                            java.util.function.Consumer<String> failure) {
-                loadBaguPage(path, success, failure);
+                loadBaguPage(path, request, success, failure);
             }
             @Override public void baguWrite(String method, String path, JSONObject body,
                                             java.util.function.Consumer<JSONObject> success,
@@ -2855,20 +2856,27 @@ public final class MainActivity extends Activity {
         });
     }
 
-    private void loadBaguPage(String path, java.util.function.Consumer<JSONObject> success,
+    private void loadBaguPage(String path, NativeBaguStore.PageRequest request,
+                              java.util.function.Consumer<NativeBaguStore.PageResult> success,
                               java.util.function.Consumer<String> failure) {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
-        String owner = NativeWorkspace.value(currentSnapshot, "user_id");
-        if (!hasSessionCookie(cookie) || owner.isEmpty()) { failure.accept("登录后可更新八股广场"); return; }
+        String owner = request.owner();
+        if (!hasSessionCookie(cookie) || owner.isEmpty() || !baguSessionCurrent(cookie, owner)) {
+            failure.accept("登录后可更新八股广场");
+            return;
+        }
         executor.execute(() -> {
             try {
+                if (!request.current().getAsBoolean() || !baguSessionCurrent(cookie, owner)) return;
                 if (currentCsrf(cookie) == null || !owner.equals(sessionOwner)) {
                     runOnUiThread(() -> failure.accept("登录状态已变更"));
                     return;
                 }
                 JSONObject page = readNativeJson(path, cookie);
+                if (!request.current().getAsBoolean() || !baguSessionCurrent(cookie, owner)) return;
+                NativeBaguStore.PageResult cached = NativeBaguStore.cachePage(this, request, page);
                 runOnUiThread(() -> {
-                    if (baguSessionCurrent(cookie, owner)) success.accept(page);
+                    if (baguSessionCurrent(cookie, owner)) success.accept(cached);
                     else failure.accept("登录状态已变更");
                 });
             } catch (NativeSessionExpired error) {

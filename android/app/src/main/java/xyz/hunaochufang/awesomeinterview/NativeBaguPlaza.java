@@ -30,7 +30,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -42,7 +44,8 @@ import java.util.function.Consumer;
  */
 final class NativeBaguPlaza extends LinearLayout {
     interface Actions {
-        void list(String path, Consumer<JSONObject> success, Consumer<String> failure);
+        void list(String path, NativeBaguStore.PageRequest request, Consumer<NativeBaguStore.PageResult> success,
+                  Consumer<String> failure);
 
         void write(String method, String path, JSONObject body, Consumer<JSONObject> success,
                    Consumer<String> failure);
@@ -76,10 +79,13 @@ final class NativeBaguPlaza extends LinearLayout {
     private final ArrayList<JSONObject> rawCards = new ArrayList<>();
     private final LinkedHashSet<String> technologies = new LinkedHashSet<>();
     private final java.util.HashMap<String, JSONObject> reviews = new java.util.HashMap<>();
-    private String owner = "", technology = "", query = "", statusMessage = "";
-    private int index, nextOffset, seed, generation;
+    private volatile String owner = "";
+    private String technology = "", query = "", statusMessage = "";
+    private int index, nextOffset, seed, favoriteVersion;
+    private volatile int generation;
     private boolean loading, loadingMore, failed, fallback, showingBack, flipping, marking, reviewing;
-    private boolean visible, favoritesOnly, fresh, hasMore, moreFailed;
+    private volatile boolean visible;
+    private boolean favoritesOnly, fresh, hasMore, moreFailed, cacheInteracted, flipTarget;
     private NativeBaguStore.Local local = new NativeBaguStore.Local(null, new JSONObject(), new JSONObject());
 
     NativeBaguPlaza(Context context, Actions actions) {
@@ -193,6 +199,7 @@ final class NativeBaguPlaza extends LinearLayout {
 
     void refreshFavorites(String account, boolean received) {
         if (!visible || !owner.equals(account)) return;
+        favoriteVersion++;
         local = NativeBaguStore.read(getContext(), owner, deckKey());
         if (received && favoritesOnly && !loading && !loadingMore) {
             load(0, false);
@@ -232,16 +239,23 @@ final class NativeBaguPlaza extends LinearLayout {
             fresh = false;
             hasMore = true;
             fallback = false;
+            cacheInteracted = false;
             statusMessage = "";
             nextOffset = 0;
             rawCards.clear();
             index = 0;
             local = NativeBaguStore.read(getContext(), owner, key);
             JSONObject cached = local.page();
-            if (cached != null) rawCards.addAll(pageCards(cached.optJSONArray("cards")));
+            if (cached != null) rawCards.addAll(NativeBaguStore.cards(cached.optJSONArray("cards")));
             rebuildCards();
         }
         int request = ++generation;
+        int favoriteAtRequest = favoriteVersion;
+        String account = owner;
+        String anchor = currentId();
+        NativeBaguStore.PageRequest cacheRequest = new NativeBaguStore.PageRequest(
+                account, key, append ? new ArrayList<>(rawCards) : Collections.emptyList(),
+                () -> visible && request == generation && owner.equals(account));
         Uri.Builder uri = new Uri.Builder().path(NativeWorkspace.API + "/bagu/plaza")
                 .appendQueryParameter("q", query)
                 .appendQueryParameter("technology", technology)
@@ -250,20 +264,27 @@ final class NativeBaguPlaza extends LinearLayout {
                 .appendQueryParameter("seed", Integer.toString(seed));
         if (favoritesOnly) uri.appendQueryParameter("marked_only", "true");
         render(!append);
-        actions.list(uri.build().toString(), page -> {
+        actions.list(uri.build().toString(), cacheRequest, result -> {
             if (request != generation || !visible) return;
             loading = loadingMore = false;
             fresh = true;
+            JSONObject page = result.response();
             JSONArray list = page.optJSONArray("cards");
-            ArrayList<JSONObject> received = pageCards(list);
+            List<JSONObject> received = result.cards();
             int rawLength = list == null ? 0 : list.length();
             nextOffset = offset + rawLength;
             hasMore = rawLength > 0 && page.optBoolean("has_more", nextOffset < page.optInt("total"));
             String currentId = currentId();
+            boolean preserve = !append && cacheInteracted && current() != null;
+            JSONObject retained = preserve ? current() : null;
             if (!append) {
                 rawCards.clear();
-                index = 0;
+                if (!preserve) {
+                    cards.clear();
+                    index = 0;
+                }
             }
+            if (favoriteAtRequest == favoriteVersion) local = result.local();
             LinkedHashSet<String> ids = new LinkedHashSet<>();
             for (JSONObject item : rawCards) ids.add(item.optString("card_id"));
             for (JSONObject item : received) {
@@ -271,22 +292,28 @@ final class NativeBaguPlaza extends LinearLayout {
                 String name = item.optString("technology");
                 if (!name.isEmpty()) technologies.add(name);
             }
+            if (retained != null && !ids.contains(currentId) && (!favoritesOnly || local.marked(retained)))
+                rawCards.add(Math.min(index, rawCards.size()), retained);
             if (rawCards.isEmpty() && !favoritesOnly && !hasFilter()) {
                 JSONObject sample = localCard();
                 fallback = sample != null;
                 if (sample != null) rawCards.add(sample);
             }
-            if (!fallback) {
-                try { NativeBaguStore.savePage(getContext(), owner, key, rawCards, received); }
-                catch (Exception ignored) { }
-                local = NativeBaguStore.read(getContext(), owner, key);
+            if (preserve && flipping) {
+                card.animate().cancel();
+                flipping = false;
+                showingBack = flipTarget;
             }
             rebuildCards();
-            if (append) {
+            boolean advanced = false;
+            if (append && anchor.equals(currentId)) {
                 int previous = positionOf(currentId);
-                if (previous >= 0 && previous + 1 < cards.size()) index = previous + 1;
+                if (previous >= 0 && previous + 1 < cards.size()) {
+                    index = previous + 1;
+                    advanced = true;
+                }
             }
-            render(true);
+            render(!preserve && (!append || advanced));
         }, message -> {
             if (request != generation || !visible) return;
             loading = loadingMore = false;
@@ -297,15 +324,6 @@ final class NativeBaguPlaza extends LinearLayout {
             }
             render(false);
         });
-    }
-
-    private static ArrayList<JSONObject> pageCards(JSONArray list) {
-        ArrayList<JSONObject> result = new ArrayList<>();
-        for (int i = 0; list != null && i < list.length(); i++) {
-            JSONObject item = list.optJSONObject(i);
-            if (item != null && !item.optString("card_id").isEmpty()) result.add(item);
-        }
-        return result;
     }
 
     private void rebuildCards() {
@@ -345,6 +363,7 @@ final class NativeBaguPlaza extends LinearLayout {
     private void step(int delta) {
         int target = index + delta;
         if (target >= 0 && target < cards.size()) {
+            if (!fresh && loading) cacheInteracted = true;
             index = target;
             render(true);
             return;
@@ -667,6 +686,8 @@ final class NativeBaguPlaza extends LinearLayout {
 
     private void flip(boolean toBack) {
         if (flipping || showingBack == toBack) return;
+        if (!fresh && loading) cacheInteracted = true;
+        flipTarget = toBack;
         flipping = true;
         float half = 90f;
         card.animate().rotationY(showingBack ? -half : half).setDuration(130)

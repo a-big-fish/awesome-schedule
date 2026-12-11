@@ -45,7 +45,8 @@ final class NativeExperienceHub extends LinearLayout {
         void list(String path, Consumer<JSONObject> success, Consumer<String> failure);
         void publish(JSONObject note, Consumer<String> completion);
         void own();
-        void baguList(String path, Consumer<JSONObject> success, Consumer<String> failure);
+        void baguList(String path, NativeBaguStore.PageRequest request,
+                      Consumer<NativeBaguStore.PageResult> success, Consumer<String> failure);
         void baguWrite(String method, String path, JSONObject body, Consumer<JSONObject> success,
                        Consumer<String> failure);
         void baguFavorite(String owner, JSONObject card, boolean marked, Consumer<Boolean> complete);
@@ -110,8 +111,9 @@ final class NativeExperienceHub extends LinearLayout {
         addView(body, new LayoutParams(-1, 0, 1));
 
         bagu = new NativeBaguPlaza(activity, new NativeBaguPlaza.Actions() {
-            @Override public void list(String path, Consumer<JSONObject> success, Consumer<String> failure) {
-                actions.baguList(path, success, failure);
+            @Override public void list(String path, NativeBaguStore.PageRequest request,
+                                       Consumer<NativeBaguStore.PageResult> success, Consumer<String> failure) {
+                actions.baguList(path, request, success, failure);
             }
             @Override public void write(String method, String path, JSONObject body,
                                         Consumer<JSONObject> success, Consumer<String> failure) {
