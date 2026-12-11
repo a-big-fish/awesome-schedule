@@ -174,13 +174,31 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 : $"{CalendarProjection.DisplayTime(item.StartAt):HH:mm}–{CalendarProjection.DisplayTime(item.EndAt):HH:mm}";
             var card = CalendarEntry(item, item.Title, 15, timeLabel: timeLabel);
             card.FontFamily = FontFamily;
-            card.Padding = new(10, 2, 10, 2);
+            card.Padding = new(12, 5, 12, 5);
             card.MinHeight = 0;
-            if (card.Content is StackPanel stack && stack.Children[0] is TextBlock title)
+            if (card.Content is StackPanel stack)
             {
-                title.MaxWidth = double.PositiveInfinity;
-                title.LineHeight = 18;
-                title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+                // Day cards read from their start time: the title sits at the top of the block
+                // instead of floating in the middle of a ten hour event.
+                stack.VerticalAlignment = VerticalAlignment.Top;
+                stack.HorizontalAlignment = HorizontalAlignment.Stretch;
+                if (stack.Children[0] is TextBlock title)
+                {
+                    title.FontSize = 14;
+                    title.FontWeight = FontWeights.SemiBold;
+                    title.TextAlignment = TextAlignment.Left;
+                    title.TextWrapping = TextWrapping.Wrap;
+                    title.MaxWidth = double.PositiveInfinity;
+                    title.LineHeight = 19;
+                    title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+                }
+                foreach (var meta in stack.Children.OfType<TextBlock>().Skip(1))
+                {
+                    meta.FontSize = 11;
+                    meta.TextAlignment = TextAlignment.Left;
+                    meta.MaxWidth = double.PositiveInfinity;
+                    meta.Margin = new(0, 2, 0, 0);
+                }
             }
             canvas.Children.Add(card);
             cards.Add((card, position));
@@ -273,6 +291,9 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
 
         void UpdateVisibleLabels()
         {
+            // A card taller than the viewport keeps its title pinned just below the top edge,
+            // so a ten hour block still says what it is while you scroll through it.
+            const double StickyInset = 8;
             foreach (var (card, _) in cards)
             {
                 if (!double.IsFinite(card.Height) || !double.IsFinite(Canvas.GetTop(card))) continue;
@@ -280,18 +301,18 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 var title = (TextBlock)stack.Children[0];
                 double innerHeight = Math.Max(0, card.Height - card.Padding.Top - card.Padding.Bottom);
                 double top = Canvas.GetTop(card) + card.Padding.Top;
-                double shownFrom = Math.Clamp(timelineScroll.VerticalOffset - top, 0, innerHeight);
+                double shownFrom = Math.Clamp(timelineScroll.VerticalOffset - top + StickyInset, 0, innerHeight);
                 double shownTo = Math.Clamp(timelineScroll.VerticalOffset + timelineScroll.ViewportHeight - top,
                     shownFrom, innerHeight);
                 double shown = shownTo - shownFrom;
                 bool showTime = shown >= 36;
-                bool showPriority = shown >= 54;
+                bool showPriority = shown >= 53;
                 stack.Margin = new(0, shownFrom, 0, innerHeight - shownTo);
                 stack.Children[1].Visibility = showTime ? Visibility.Visible : Visibility.Collapsed;
                 stack.Children[2].Visibility = showPriority ? Visibility.Visible : Visibility.Collapsed;
-                double titleHeight = shown - (showTime ? 15 : 0) - (showPriority ? 14 : 0);
-                title.TextWrapping = titleHeight >= 36 ? TextWrapping.Wrap : TextWrapping.NoWrap;
-                title.MaxHeight = Math.Max(18, Math.Floor(titleHeight / 18) * 18);
+                double titleHeight = shown - (showTime ? 17 : 0) - (showPriority ? 17 : 0);
+                title.TextWrapping = titleHeight >= 38 ? TextWrapping.Wrap : TextWrapping.NoWrap;
+                title.MaxHeight = Math.Max(19, Math.Floor(titleHeight / 19) * 19);
             }
         }
 

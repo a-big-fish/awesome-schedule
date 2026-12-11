@@ -22,7 +22,7 @@ internal sealed class IdeaBubble : Grid
     readonly TextBlock count;
     readonly Popup popup = new()
     {
-        Placement = PlacementMode.Top, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade
+        Placement = PlacementMode.Custom, StaysOpen = false, AllowsTransparency = true, PopupAnimation = PopupAnimation.Fade
     };
     readonly Action openAll;
     readonly Action<IdeaData> edit;
@@ -76,7 +76,12 @@ internal sealed class IdeaBubble : Grid
         Children.Add(badge);
 
         popup.PlacementTarget = button;
+        popup.CustomPopupPlacementCallback = PlaceInsideWindow;
         IsVisibleChanged += (_, _) => { if (!IsVisible) popup.IsOpen = false; };
+        // The hover tip would otherwise sit on top of the panel it just opened.
+        var tipContent = button.ToolTip;
+        popup.Opened += (_, _) => button.ToolTip = null;
+        popup.Closed += (_, _) => button.ToolTip = tipContent;
         Point? dragOrigin = null;
         Point bubbleOrigin = default;
         bool dragging = false;
@@ -138,6 +143,22 @@ internal sealed class IdeaBubble : Grid
         if (popup.IsOpen) { popup.IsOpen = false; return; }
         BuildPopup();
         popup.IsOpen = true;
+    }
+
+    // The button starts in the bottom right corner, where a screen-clamped popup would hang
+    // over the window edge. Place the panel against the window instead of the desktop.
+    CustomPopupPlacement[] PlaceInsideWindow(Size popupSize, Size targetSize, Point offset)
+    {
+        const double Gap = 8, Margin = 12;
+        var window = Window.GetWindow(this);
+        if (window is not { ActualWidth: > 0, ActualHeight: > 0 })
+            return [new CustomPopupPlacement(new Point(0, -popupSize.Height - Gap), PopupPrimaryAxis.None)];
+        var origin = TranslatePoint(new Point(0, 0), window);
+        double left = Math.Clamp(origin.X, Margin, Math.Max(Margin, window.ActualWidth - popupSize.Width - Margin));
+        double top = origin.Y - popupSize.Height - Gap;
+        if (top < Margin) top = origin.Y + targetSize.Height + Gap;
+        top = Math.Clamp(top, Margin, Math.Max(Margin, window.ActualHeight - popupSize.Height - Margin));
+        return [new CustomPopupPlacement(new Point(left - origin.X, top - origin.Y), PopupPrimaryAxis.None)];
     }
 
     void BuildPopup()
