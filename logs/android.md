@@ -4,6 +4,18 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-11 · 界面刷新：全屏登录页、去顶栏、浮动语音、行式开关
+
+- 解决的问题：登录是一个只有两个输入框的小弹窗，没有记住账号密码；顶部「Awesome Schedule」横条占掉一整行，配置入口藏在「更多」里；只有日历主屏有语音入口，面经和我的页要记日程得先切回日历；「我的」是一堆按钮，开关类配置和跳转项混在一起。
+- 方法：
+  - 新增 `NativeAuthScreen`：整页登录（品牌行、30sp 标题与副标题、带可见标签的账号/密码框、大号主按钮、注册与忘记密码、底部协议说明），登录/注册/找回/重置四种模式共用一页，左上角返回箭头，打开时隐藏底部导航与语音入口。
+  - 新增 `NativeCredentialStore`：勾选「记住账号密码」后用现有 AndroidKeyStore AES-GCM 加密写入 `noBackupFilesDir/login-<账号 SHA-256>.bin`，`SharedPreferences` 只存账号名；保存时删除其它账号的文件，不勾选登录即清除。`OfflineStore` 增加 `saveEncryptedFile/loadEncryptedFile` 复用同一把 Keystore 密钥。登录仍走原 `authForm("/auth/login", ...)` 表单流程，服务端契约未改。
+  - 删除 `onCreate` 里的顶栏（品牌、麦克风、更多菜单），「更多」的入口并入「我的 → 日历与入口」与「同步」两组；状态栏颜色随页面切换；「日程表」标签在日历页再点一次回到今天，替代原品牌按钮。
+  - `NativeVoiceButton` 增加 `(area, capture, keyPrefix, defaultX, defaultY)` 构造，面经与我的页新增一个默认左下、可拖动、按 `voice_fab_x/voice_fab_y` 持久化的 52dp 浮动按钮，点击开快速记录、按住走同一套 `NativeVoiceCapture`，录音时隐藏按钮与底部导航。
+  - `NativeAccountScreen` 重写为分组卡片：个人资料、提醒、模型与解析、日历与入口、同步、关于、账号；可开关项（日程提醒、云端语音识别、云端 GLM 解析）用右侧 Switch，跳转项用右侧箭头，行间 1dp 内缩分隔线。`ReminderScheduler` 新增全局 `enabled/setEnabled`（独立 `reminder-options` 偏好，清缓存不重置），关闭时 `cancelAll` 且不再排期。
+- 验证：`assembleDebug -PusbFixture=true`、`lintDebug -PusbFixture=true` 通过（lint 48 条告警均为既有类型，新增文件无新增告警）。Redmi 13C 5G 真机装 `versionCode 1437` 验收包，配合 `127.0.0.1:8878` 合成夹具：登录后生成 91 字节 `login-*.bin` 且偏好只含账号名；退出后重开登录页自动填入并勾选，取消勾选再登录后文件与记录被删除；日历无顶栏且不被状态栏遮挡；面经与我的页浮动按钮默认左下、拖动后写入 `voice_fab_x=0.846/voice_fab_y=0.615` 并在切页与重启后保持，按住出现录音浮层；「我的」开关切换写入 `reminder-options.xml` 并提示；1.3 倍字体下登录页与「我的」可滚动不裁切。最终源码构建 `versionCode 1438` 已装机复验启动与日历。 [验收记录](../app/acceptance/2026-12-11/android-ui-refresh/README.md)
+- 已知限制：只连合成夹具，未验证真实服务端的注册、找回密码与重置密码邮件流程；多账号交替登录时旧密码文件的清理、关闭提醒后系统闹钟全部取消均只经代码审查；未在平板或横屏复验新登录页与「我的」。
+
 ## 2026-12-10 · 发布 1.4.1
 
 - 关联提交 `68c91f7`，Tag `android-v1.4.1-20261210-01`。版本 `1.4.1`、`versionCode 1331`，ARM64，沿用渠道 debug 证书。

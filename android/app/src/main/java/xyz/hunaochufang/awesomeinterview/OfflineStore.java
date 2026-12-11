@@ -159,6 +159,15 @@ final class OfflineStore {
         saveEncrypted(destination, value.toString().getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Reuses the same Keystore key for other device-only secrets, such as a remembered password. */
+    static void saveEncryptedFile(File destination, byte[] content) throws Exception {
+        saveEncrypted(destination, content);
+    }
+
+    static byte[] loadEncryptedFile(File source) throws Exception {
+        return loadEncrypted(source);
+    }
+
     private static void saveEncrypted(File destination, byte[] content) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());

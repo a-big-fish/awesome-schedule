@@ -1,17 +1,19 @@
 package xyz.hunaochufang.awesomeinterview;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -21,7 +23,7 @@ import org.json.JSONObject;
 import java.time.LocalTime;
 import java.util.function.Consumer;
 
-/** Full-page "My" surface: profile, sync, model settings, account and version. */
+/** Full-page "My" surface: profile, switches, sync, account and version. */
 final class NativeAccountScreen {
     interface Actions {
         void saveProfile(String nickname, String start, String end, Consumer<JSONObject> saved);
@@ -32,7 +34,21 @@ final class NativeAccountScreen {
         void addWidget();
         void login();
         void logout();
+        void calendarOptions();
+        void weekTodos();
+        void quickRecord();
+        void interviews();
+        void deviceStatus();
+        void admin();
+        void reminderChanged(boolean enabled);
+        void notificationPermission();
     }
+
+    private static final int INK = Color.rgb(18, 33, 64);
+    private static final int MUTED = Color.rgb(92, 108, 122);
+    private static final int TEAL = Color.rgb(0, 122, 127);
+    private static final int LINE = Color.rgb(226, 235, 238);
+    private static final int PAGE = Color.rgb(245, 250, 250);
 
     private final Activity activity;
     private final Actions actions;
@@ -54,10 +70,10 @@ final class NativeAccountScreen {
         this.actions = actions;
         root = new ScrollView(activity);
         root.setFillViewport(true);
-        root.setBackgroundColor(Color.rgb(245, 250, 250));
+        root.setBackgroundColor(PAGE);
         body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(20), dp(18), dp(20), dp(96));
+        body.setPadding(dp(18), dp(16), dp(18), dp(96));
         root.addView(body, new ScrollView.LayoutParams(-1, -2));
     }
 
@@ -67,18 +83,19 @@ final class NativeAccountScreen {
 
     void show(JSONObject snapshot, boolean loggedIn) {
         body.removeAllViews();
-        addTitle("我的", "账号、工作时间与同步设置");
-        addWidgetCard();
+        addTitle("我的", "账号、提醒与同步设置");
 
         if (!loggedIn) {
-            LinearLayout card = card();
-            addLabel(card, "尚未登录");
-            addCaption(card, "登录后可以同步日程、待办与面经。");
-            android.widget.Button login = NativeButtons.make(activity, "登录", NativeButtons.Role.PRIMARY);
+            LinearLayout account = group("账号");
+            addCaption(account, "尚未登录。登录后可以同步日程、待办与面经。");
+            Button login = NativeButtons.make(activity, "登录", NativeButtons.Role.PRIMARY);
             login.setOnClickListener(v -> actions.login());
-            card.addView(login, new LinearLayout.LayoutParams(-1, dp(48)));
-            body.addView(card);
-            addVersionCard();
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+            params.setMargins(dp(16), dp(4), dp(16), dp(14));
+            account.addView(login, params);
+            body.addView(account);
+            addEntryGroup(snapshot);
+            addVersionGroup();
             return;
         }
 
@@ -90,12 +107,26 @@ final class NativeAccountScreen {
         String end = value(profile, "workday_end");
         if (end.isEmpty()) end = "18:00";
 
-        LinearLayout profileCard = card();
-        addLabel(profileCard, "个人资料");
-        addCaption(profileCard, email.isEmpty() ? "当前账号" : email);
-        addFieldLabel(profileCard, "昵称");
+        addProfileGroup(email, nickname, start, end);
+        addReminderGroup();
+        addModelGroup(value(snapshot, "user_id"));
+        addEntryGroup(snapshot);
+        addSyncGroup(snapshot);
+        addVersionGroup();
+        addSignOutGroup();
+    }
+
+    // ---- groups -------------------------------------------------------------
+
+    private void addProfileGroup(String email, String nickname, String start, String end) {
+        LinearLayout card = group("个人资料");
+        addCaption(card, email.isEmpty() ? "当前账号" : email);
+        LinearLayout fields = new LinearLayout(activity);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(dp(16), 0, dp(16), dp(14));
+        addFieldLabel(fields, "昵称");
         EditText name = input(nickname, "昵称");
-        profileCard.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        fields.addView(name, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout times = new LinearLayout(activity);
         times.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout startColumn = new LinearLayout(activity);
@@ -112,8 +143,8 @@ final class NativeAccountScreen {
         LinearLayout.LayoutParams endParams = new LinearLayout.LayoutParams(0, -2, 1);
         endParams.leftMargin = dp(10);
         times.addView(endColumn, endParams);
-        profileCard.addView(times);
-        android.widget.Button save = NativeButtons.make(activity, "保存设置", NativeButtons.Role.PRIMARY);
+        fields.addView(times);
+        Button save = NativeButtons.make(activity, "保存设置", NativeButtons.Role.PRIMARY);
         save.setOnClickListener(v -> {
             String from = workStart.getText().toString().trim();
             String until = workEnd.getText().toString().trim();
@@ -134,165 +165,314 @@ final class NativeAccountScreen {
         });
         LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-1, dp(48));
         saveParams.topMargin = dp(14);
-        profileCard.addView(save, saveParams);
-        body.addView(profileCard);
-
-        addModelAndParseCard(value(snapshot, "user_id"));
-
-        LinearLayout syncCard = card();
-        addLabel(syncCard, "同步");
-        int pending = snapshot == null || snapshot.optJSONArray("outbox") == null
-                ? 0 : snapshot.optJSONArray("outbox").length();
-        addCaption(syncCard, "后台任务约每 1 分钟同步（系统可能延迟）" +
-                (pending > 0 ? " · " + pending + " 条待同步修改" : " · 全部已同步"));
-        LinearLayout syncButtons = new LinearLayout(activity);
-        syncButtons.setOrientation(LinearLayout.HORIZONTAL);
-        android.widget.Button now = NativeButtons.make(activity, "立即同步", NativeButtons.Role.TONAL);
-        now.setOnClickListener(v -> actions.syncNow());
-        android.widget.Button pendingButton = NativeButtons.make(activity, "待同步修改", NativeButtons.Role.OUTLINED);
-        pendingButton.setOnClickListener(v -> actions.pendingChanges());
-        syncButtons.addView(now, new LinearLayout.LayoutParams(0, dp(46), 1));
-        LinearLayout.LayoutParams pendingParams = new LinearLayout.LayoutParams(0, dp(46), 1);
-        pendingParams.leftMargin = dp(10);
-        syncButtons.addView(pendingButton, pendingParams);
-        syncCard.addView(syncButtons);
-        Button clearCache = NativeButtons.make(activity, "清空本机缓存", NativeButtons.Role.OUTLINED);
-        clearCache.setOnClickListener(view -> actions.clearCache());
-        LinearLayout.LayoutParams clearParams = new LinearLayout.LayoutParams(-1, dp(46));
-        clearParams.topMargin = dp(10);
-        syncCard.addView(clearCache, clearParams);
-        body.addView(syncCard);
-
-        addVersionCard();
-
-        LinearLayout accountCard = card();
-        addLabel(accountCard, "账号");
-        android.widget.Button logout = NativeButtons.make(activity, "退出登录", NativeButtons.Role.DANGER);
-        logout.setOnClickListener(v -> actions.logout());
-        accountCard.addView(logout, new LinearLayout.LayoutParams(-1, dp(48)));
-        body.addView(accountCard);
-    }
-
-    private void addModelAndParseCard(String owner) {
-        LinearLayout settings = card();
-        addLabel(settings, "模型与解析");
-        addCaption(settings, "简历助手模型与 Web 共用同一份配置。");
-        Button models = NativeButtons.make(activity, "管理简历助手模型", NativeButtons.Role.OUTLINED);
-        models.setOnClickListener(view -> actions.openModels());
-        settings.addView(models, new LinearLayout.LayoutParams(-1, dp(46)));
-
-        View divider = new View(activity);
-        divider.setBackgroundColor(Color.rgb(225, 235, 238));
-        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(-1, dp(1));
-        dividerParams.topMargin = dp(16);
-        settings.addView(divider, dividerParams);
-
-        LinearLayout glmArea = new LinearLayout(activity);
-        glmArea.setOrientation(LinearLayout.VERTICAL);
-        settings.addView(glmArea, new LinearLayout.LayoutParams(-1, -2));
-        renderGlmArea(glmArea, owner);
-        body.addView(settings);
-    }
-
-    private void renderGlmArea(LinearLayout area, String owner) {
-        area.removeAllViews();
-        addLabel(area, "语音转文字 ASR");
-        android.widget.CheckBox cloudAsr = new android.widget.CheckBox(activity);
-        cloudAsr.setText("使用云端语音识别（关闭后只用本机 Zipformer）");
-        cloudAsr.setTextSize(13);
-        cloudAsr.setChecked(NativeGlmSettings.usesCloudAsr(activity));
-        cloudAsr.setOnCheckedChangeListener((button, checked) -> NativeGlmSettings.setUsesCloudAsr(activity, checked));
-        area.addView(cloudAsr);
-        addCaption(area, "云端识别：共享 Key 经应用服务器转发；个人 Key 可让录音直连智谱。失败一次后 30 分钟改用本机。");
-
-        addLabel(area, "文字转日程");
-        android.widget.CheckBox cloudParser = new android.widget.CheckBox(activity);
-        cloudParser.setText("使用云端 GLM 解析（共享 Key 可能 10 秒以上）");
-        cloudParser.setTextSize(13);
-        cloudParser.setChecked(NativeGlmSettings.usesCloudParser(activity));
-        cloudParser.setOnCheckedChangeListener((button, checked) -> NativeGlmSettings.setUsesCloudParser(activity, checked));
-        area.addView(cloudParser);
-        addCaption(area, "关闭时走本机 JioNLP 规则，默认且更快；开启后才请求共享/个人 GLM，失败仍回退规则。");
-
-        boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
-        addLabel(area, "个人 GLM Key（可选，语音和文字解析共用）");
-        addCaption(area, configured ? "状态：已配置 · 优先使用个人 GLM"
-                : "状态：未配置 · 使用服务端共享 Key");
-        if (configured && NativeGlmSettings.personalAsrCooling(activity, owner)) {
-            addCaption(area, "个人语音直连刚失败，30 分钟内改用本机 Zipformer；更新 Key 可立即重试。");
-        }
-        Button settings = NativeButtons.make(activity, configured ? "管理个人 GLM Key" : "新增 / 粘贴个人 GLM Key",
-                NativeButtons.Role.OUTLINED);
-        settings.setOnClickListener(view -> NativeGlmSettings.show(activity, owner, () -> renderGlmArea(area, owner)));
-        area.addView(settings, new LinearLayout.LayoutParams(-1, dp(46)));
-    }
-
-    private void addWidgetCard() {
-        LinearLayout card = card();
-        addLabel(card, "桌面组件");
-        addCaption(card, "可在手机桌面长按空白处，从「小组件」添加「日程一览」。长按组件并拖动边缘可切换高度。");
-        Button add = NativeButtons.make(activity, activity.getString(R.string.widget_add_to_home), NativeButtons.Role.TONAL);
-        add.setOnClickListener(view -> actions.addWidget());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
-        params.topMargin = dp(10);
-        card.addView(add, params);
+        fields.addView(save, saveParams);
+        card.addView(fields);
         body.addView(card);
     }
 
-    private void addVersionCard() {
-        LinearLayout versionCard = card();
-        addLabel(versionCard, "关于");
-        LinearLayout version = new LinearLayout(activity);
-        version.setGravity(Gravity.CENTER_VERTICAL);
-        // Let long preview versions wrap without pushing the badge beyond the right edge.
-        addCaption(version, "版本 " + BuildConfig.VERSION_NAME)
-                .setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+    private void addReminderGroup() {
+        LinearLayout card = group("提醒");
+        boolean enabled = ReminderScheduler.enabled(activity);
+        addSwitchRow(card, "日程提醒", "到点用系统通知提醒；关闭后不再安排本机提醒。", enabled,
+                checked -> actions.reminderChanged(checked));
+        addDivider(card);
+        boolean granted = android.os.Build.VERSION.SDK_INT < 33
+                || activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        addLinkRow(card, "通知权限", "系统允许通知后，提醒才能显示在锁屏与通知栏。",
+                granted ? "已允许" : "未允许", actions::notificationPermission);
+        body.addView(card);
+    }
+
+    private void addModelGroup(String owner) {
+        LinearLayout card = group("模型与解析");
+        addSwitchRow(card, "云端语音识别", "关闭后只用本机 Zipformer 转写。开启时共享 Key 经应用服务器转发。",
+                NativeGlmSettings.usesCloudAsr(activity), checked -> NativeGlmSettings.setUsesCloudAsr(activity, checked));
+        addDivider(card);
+        addSwitchRow(card, "云端 GLM 解析", "关闭时走本机 JioNLP 规则，默认且更快；开启后才请求共享或个人 GLM。",
+                NativeGlmSettings.usesCloudParser(activity),
+                checked -> NativeGlmSettings.setUsesCloudParser(activity, checked));
+        addDivider(card);
+        boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
+        String personal = configured ? "已配置" : "未配置";
+        if (configured && NativeGlmSettings.personalAsrCooling(activity, owner)) personal = "冷却中";
+        final TextView[] personalState = new TextView[1];
+        personalState[0] = addLinkRow(card, "个人 GLM Key", "语音与文字解析共用；Key 只加密保存在本机。",
+                personal, () -> NativeGlmSettings.show(activity, owner, () -> {
+                    TextView state = personalState[0];
+                    if (state == null) return;
+                    state.setText(OfflineStore.hasPersonalGlmKey(activity, owner) ? "已配置" : "未配置");
+                }));
+        addDivider(card);
+        addLinkRow(card, "简历助手模型", "与网页版共用同一份配置。", "管理", actions::openModels);
+        body.addView(card);
+    }
+
+    private void addEntryGroup(JSONObject snapshot) {
+        LinearLayout card = group("日历与入口");
+        addLinkRow(card, "日历选项", "显示或隐藏已完成日程，查看待安排。", "", actions::calendarOptions);
+        addDivider(card);
+        addLinkRow(card, "本周待办", "查看本周待办与当天日程。", "", actions::weekTodos);
+        addDivider(card);
+        addLinkRow(card, "快速记录", "用一句话或按住说话，生成日程草稿。", "", actions::quickRecord);
+        addDivider(card);
+        addLinkRow(card, "我的面试", "本机保存的面试记录与简历。", "", actions::interviews);
+        addDivider(card);
+        addLinkRow(card, "桌面组件", "在手机桌面添加「日程一览」，长按可切换高度。", "", actions::addWidget);
+        if (snapshot != null && snapshot.optBoolean("is_admin")) {
+            addDivider(card);
+            addLinkRow(card, "管理员看板", "查看全部账号的日程与语音指标。", "", actions::admin);
+        }
+        body.addView(card);
+    }
+
+    private void addSyncGroup(JSONObject snapshot) {
+        LinearLayout card = group("同步");
+        int pending = snapshot == null || snapshot.optJSONArray("outbox") == null
+                ? 0 : snapshot.optJSONArray("outbox").length();
+        addLinkRow(card, "立即同步", "后台任务约每 1 分钟同步，系统可能延迟。", "", actions::syncNow);
+        addDivider(card);
+        addLinkRow(card, "待同步修改", "查看尚未推送或推送失败的操作。",
+                pending > 0 ? pending + " 条" : "全部已同步", actions::pendingChanges);
+        addDivider(card);
+        addLinkRow(card, "本机与同步", "最近同步时间、通知与精确提醒状态。", "", actions::deviceStatus);
+        addDivider(card);
+        addLinkRow(card, "清空本机缓存", "清除本机日历、面经与简历，不会退出登录。", "", actions::clearCache);
+        body.addView(card);
+    }
+
+    private void addSignOutGroup() {
+        LinearLayout card = group("账号");
+        addLinkRow(card, "退出登录", "退出会清除本机缓存，保留已记住的账号密码。", "", actions::logout);
+        body.addView(card);
+    }
+
+    private void addVersionGroup() {
+        LinearLayout versionCard = group("关于");
+        LinearLayout version = row(false);
+        TextView label = rowTitle("版本");
+        version.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         versionBadge = updateBadge(activity);
         LinearLayout.LayoutParams dot = new LinearLayout.LayoutParams(dp(8), dp(8));
         dot.setMarginStart(dp(8));
+        dot.setMarginEnd(dp(10));
         version.addView(versionBadge, dot);
-        versionCard.addView(version, new LinearLayout.LayoutParams(-1, -2));
-        addCaption(versionCard, "版本号 " + BuildConfig.VERSION_CODE +
-                "\n服务端 " + BuildConfig.SERVER_ORIGIN);
+        TextView number = rowValue(BuildConfig.VERSION_NAME);
+        version.addView(number);
+        versionCard.addView(version);
+        addDivider(versionCard);
+
+        LinearLayout build = row(false);
+        build.addView(rowTitle("版本号"), new LinearLayout.LayoutParams(0, -2, 1));
+        build.addView(rowValue(BuildConfig.VERSION_CODE + ""));
+        versionCard.addView(build);
+        addDivider(versionCard);
+
+        LinearLayout server = row(false);
+        server.addView(rowTitle("服务端"), new LinearLayout.LayoutParams(0, -2, 1));
+        server.addView(rowValue(BuildConfig.SERVER_ORIGIN));
+        versionCard.addView(server);
+
         updateStatus = addCaption(versionCard, "");
         updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+
         LinearLayout notes = new LinearLayout(activity);
         notes.setOrientation(LinearLayout.VERTICAL);
-        notes.setPadding(dp(12), dp(8), dp(12), dp(4));
+        notes.setPadding(dp(12), dp(8), dp(12), dp(6));
         notes.setBackground(round(0xfff0f7f7, 10, Color.TRANSPARENT));
         addLabel(notes, "本版更新内容");
         updateNotes = addCaption(notes, "");
         updateNotes.setTextSize(13);
         updateNotes.setLineSpacing(dp(2), 1);
         LinearLayout.LayoutParams notesSlot = new LinearLayout.LayoutParams(-1, -2);
-        notesSlot.bottomMargin = dp(10);
+        notesSlot.setMargins(dp(16), dp(4), dp(16), dp(10));
         versionCard.addView(notes, notesSlot);
         updateNotesPanel = notes;
+
         updateProgress = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         updateProgress.setMax(100);
-        updateProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff007a7f));
-        updateProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffdce9ec));
+        updateProgress.setProgressTintList(ColorStateList.valueOf(TEAL));
+        updateProgress.setProgressBackgroundTintList(ColorStateList.valueOf(0xffdce9ec));
         updateProgress.setContentDescription("安装包下载进度");
-        versionCard.addView(updateProgress, new LinearLayout.LayoutParams(-1, dp(10)));
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, dp(10));
+        progressParams.setMargins(dp(16), dp(4), dp(16), 0);
+        versionCard.addView(updateProgress, progressParams);
         updateBytes = addCaption(versionCard, "");
+
         checkUpdate = NativeButtons.make(activity, "检查更新", NativeButtons.Role.OUTLINED);
         checkUpdate.setOnClickListener(view -> { if (update != null) update.check(true); });
-        FrameLayout checkRow = new FrameLayout(activity);
-        checkRow.addView(checkUpdate, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayoutRow checkRow = new FrameLayoutRow();
+        checkRow.add(checkUpdate);
         checkUpdateBadge = updateBadge(activity);
-        FrameLayout.LayoutParams badgePosition = new FrameLayout.LayoutParams(dp(8), dp(8),
-                Gravity.END | Gravity.CENTER_VERTICAL);
-        badgePosition.setMarginEnd(dp(16));
-        checkRow.addView(checkUpdateBadge, badgePosition);
-        versionCard.addView(checkRow, new LinearLayout.LayoutParams(-1, dp(48)));
+        checkRow.addBadge(checkUpdateBadge);
+        LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(-1, dp(48));
+        checkParams.setMargins(dp(16), dp(6), dp(16), dp(6));
+        versionCard.addView(checkRow.view(), checkParams);
+
         installUpdate = NativeButtons.make(activity, "下载并安装", NativeButtons.Role.PRIMARY);
         installUpdate.setOnClickListener(view -> { if (update != null) update.install(); });
         LinearLayout.LayoutParams install = new LinearLayout.LayoutParams(-1, dp(48));
-        install.topMargin = dp(8);
+        install.setMargins(dp(16), 0, dp(16), dp(14));
         versionCard.addView(installUpdate, install);
         renderUpdate(update);
         body.addView(versionCard);
     }
+
+    // ---- rows ---------------------------------------------------------------
+
+    private void addSwitchRow(LinearLayout card, String title, String caption, boolean checked,
+                              java.util.function.Consumer<Boolean> changed) {
+        LinearLayout row = row();
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView label = new TextView(activity);
+        label.setText(title);
+        label.setTextColor(INK);
+        label.setTextSize(16);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        words.addView(label);
+        TextView hint = new TextView(activity);
+        hint.setText(caption);
+        hint.setTextColor(MUTED);
+        hint.setTextSize(12);
+        hint.setLineSpacing(dp(2), 1);
+        hint.setPadding(0, dp(3), 0, 0);
+        words.addView(hint);
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+
+        Switch toggle = new Switch(activity);
+        toggle.setChecked(checked);
+        toggle.setShowText(false);
+        toggle.setClickable(false);
+        toggle.setFocusable(false);
+        toggle.setThumbTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{Color.WHITE, Color.rgb(252, 253, 253)}));
+        toggle.setTrackTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{TEAL, 0xFFD6E0E3}));
+        toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(dp(46), dp(30));
+        toggleParams.leftMargin = dp(12);
+        row.addView(toggle, toggleParams);
+        row.setContentDescription(title + (checked ? "，已开启" : "，已关闭"));
+        row.setOnClickListener(view -> {
+            boolean next = !toggle.isChecked();
+            toggle.setChecked(next);
+            row.setContentDescription(title + (next ? "，已开启" : "，已关闭"));
+            changed.accept(next);
+        });
+        card.addView(row);
+    }
+
+    private TextView addLinkRow(LinearLayout card, String title, String caption, String value, Runnable action) {
+        LinearLayout row = row();
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView label = new TextView(activity);
+        label.setText(title);
+        label.setTextColor(INK);
+        label.setTextSize(16);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        words.addView(label);
+        if (caption != null && !caption.isEmpty()) {
+            TextView hint = new TextView(activity);
+            hint.setText(caption);
+            hint.setTextColor(MUTED);
+            hint.setTextSize(12);
+            hint.setLineSpacing(dp(2), 1);
+            hint.setPadding(0, dp(3), 0, 0);
+            words.addView(hint);
+        }
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView state = null;
+        if (value != null && !value.isEmpty()) {
+            state = new TextView(activity);
+            state.setText(value);
+            state.setTextColor(MUTED);
+            state.setTextSize(13);
+            state.setMaxLines(1);
+            state.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(-2, -2);
+            stateParams.leftMargin = dp(10);
+            row.addView(state, stateParams);
+        }
+        TextView arrow = new TextView(activity);
+        arrow.setText("›");
+        arrow.setTextSize(20);
+        arrow.setTextColor(Color.rgb(160, 174, 184));
+        LinearLayout.LayoutParams arrowParams = new LinearLayout.LayoutParams(-2, -2);
+        arrowParams.leftMargin = dp(6);
+        row.addView(arrow, arrowParams);
+        row.setContentDescription(title + (value == null || value.isEmpty() ? "" : "，" + value));
+        row.setOnClickListener(view -> action.run());
+        card.addView(row);
+        return state;
+    }
+
+    private LinearLayout row() {
+        return row(true);
+    }
+
+    private LinearLayout row(boolean clickable) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(12), dp(14), dp(12));
+        row.setMinimumHeight(dp(58));
+        row.setClickable(clickable);
+        row.setFocusable(clickable);
+        if (clickable) row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x1A007A7F),
+                round(Color.TRANSPARENT, 0, Color.TRANSPARENT), null));
+        return row;
+    }
+
+    private TextView rowTitle(String title) {
+        TextView label = new TextView(activity);
+        label.setText(title);
+        label.setTextColor(INK);
+        label.setTextSize(16);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        return label;
+    }
+
+    private TextView rowValue(String value) {
+        TextView state = new TextView(activity);
+        state.setText(value);
+        state.setTextColor(MUTED);
+        state.setTextSize(13);
+        state.setMaxLines(1);
+        state.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return state;
+    }
+
+    private void addDivider(LinearLayout card) {
+        View divider = new View(activity);
+        divider.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(1));
+        params.leftMargin = dp(16);
+        card.addView(divider, params);
+    }
+
+    private LinearLayout group(String title) {
+        TextView heading = new TextView(activity);
+        heading.setText(title);
+        heading.setTextColor(MUTED);
+        heading.setTextSize(13);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        heading.setPadding(dp(4), dp(18), 0, dp(8));
+        body.addView(heading);
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(Color.WHITE, 18, LINE));
+        card.setClipToOutline(true);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(2);
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    // ---- update -------------------------------------------------------------
 
     void renderUpdate(NativeAppUpdate updater) {
         update = updater;
@@ -335,34 +515,21 @@ final class NativeAccountScreen {
         return badge;
     }
 
+    // ---- helpers ------------------------------------------------------------
+
     private void addTitle(String title, String subtitle) {
         TextView heading = new TextView(activity);
         heading.setText(title);
-        heading.setTextColor(Color.rgb(18, 33, 64));
+        heading.setTextColor(INK);
         heading.setTextSize(26);
         heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         body.addView(heading);
         TextView caption = new TextView(activity);
         caption.setText(subtitle);
-        caption.setTextColor(Color.rgb(92, 108, 122));
+        caption.setTextColor(MUTED);
         caption.setTextSize(13);
-        caption.setPadding(0, dp(4), 0, dp(18));
+        caption.setPadding(0, dp(4), 0, dp(2));
         body.addView(caption);
-    }
-
-    private LinearLayout card() {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(Color.WHITE);
-        shape.setCornerRadius(dp(18));
-        shape.setStroke(dp(1), Color.rgb(220, 232, 235));
-        card.setBackground(shape);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = dp(14);
-        card.setLayoutParams(params);
-        return card;
     }
 
     private void addFieldLabel(LinearLayout parent, String label) {
@@ -389,8 +556,8 @@ final class NativeAccountScreen {
     private void addLabel(LinearLayout parent, String value) {
         TextView label = new TextView(activity);
         label.setText(value);
-        label.setTextColor(Color.rgb(18, 33, 64));
-        label.setTextSize(16);
+        label.setTextColor(INK);
+        label.setTextSize(14);
         label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         label.setPadding(0, dp(2), 0, dp(4));
         parent.addView(label);
@@ -399,9 +566,10 @@ final class NativeAccountScreen {
     private TextView addCaption(LinearLayout parent, String value) {
         TextView caption = new TextView(activity);
         caption.setText(value);
-        caption.setTextColor(Color.rgb(92, 108, 122));
+        caption.setTextColor(MUTED);
         caption.setTextSize(12);
-        caption.setPadding(0, 0, 0, dp(8));
+        caption.setLineSpacing(dp(2), 1);
+        caption.setPadding(dp(16), dp(6), dp(16), dp(8));
         parent.addView(caption);
         return caption;
     }
@@ -422,5 +590,25 @@ final class NativeAccountScreen {
         if (object == null) return "";
         String result = object.optString(key, "").trim();
         return "null".equals(result) ? "" : result;
+    }
+
+    /** Small helper so the update row can hold a button and its badge. */
+    private final class FrameLayoutRow {
+        private final android.widget.FrameLayout layout = new android.widget.FrameLayout(activity);
+
+        void add(View view) {
+            layout.addView(view, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
+
+        void addBadge(View badge) {
+            android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
+                    dp(8), dp(8), Gravity.END | Gravity.CENTER_VERTICAL);
+            params.setMarginEnd(dp(16));
+            layout.addView(badge, params);
+        }
+
+        View view() {
+            return layout;
+        }
     }
 }

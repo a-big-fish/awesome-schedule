@@ -70,8 +70,10 @@ public final class MainActivity extends Activity {
 
     private NativeQuickRecord quickRecord;
     private NativeAccountScreen accountScreen;
+    private NativeAuthScreen authScreen;
     private LinearLayout voiceEntry;
     private NativeVoiceButton addVoiceButton;
+    private NativeVoiceButton voiceFab;
     private NativeVoiceCapture voiceCapture;
     private LocalSpeechRecognizer localSpeech;
     private BaiduVoiceClient baiduVoice;
@@ -119,7 +121,6 @@ public final class MainActivity extends Activity {
     private volatile String sessionCsrf;
     private volatile String sessionCookie;
     private volatile String sessionOwner;
-    private AlertDialog authDialog;
     private int activeTab = CALENDAR_TAB;
     private boolean initialHomePending = true;
     private Button retry;
@@ -167,6 +168,10 @@ public final class MainActivity extends Activity {
                     if (addVoiceButton != null && eventScreen.getVisibility() == View.VISIBLE)
                         addVoiceButton.setVisibility(!keyboard && eventScreen.editingEventId() == null
                                 ? View.VISIBLE : View.GONE);
+                    if (voiceFab != null) {
+                        if (keyboard) voiceFab.setVisibility(View.GONE);
+                        else updateVoiceFab();
+                    }
                 }
             } else {
                 // Before API 30 the decor already fits content inside system bars.
@@ -177,68 +182,6 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(16), 0, dp(12), 0);
-        top.setBackgroundColor(Color.WHITE);
-        top.setElevation(0);
-        TextView brand = new TextView(this);
-        brand.setText(R.string.app_name);
-        brand.setTextColor(Color.rgb(18, 33, 64));
-        brand.setTextSize(16);
-        brand.setSingleLine(true);
-        brand.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        brand.setTypeface(null, Typeface.BOLD);
-        android.graphics.drawable.Drawable logo = getDrawable(R.mipmap.ic_app);
-        logo.setBounds(0, 0, dp(30), dp(30));
-        brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.setCompoundDrawablesRelative(logo, null, null, null);
-        brand.setCompoundDrawablePadding(dp(8));
-        brand.setContentDescription(getString(R.string.app_name) + "，返回今天的日视图");
-        brand.setOnClickListener(v -> {
-            selectTab(CALENDAR_TAB);
-            dashboard.showToday();
-        });
-        top.addView(brand, new LinearLayout.LayoutParams(0, dp(54), 1));
-        android.widget.ImageButton quick = new android.widget.ImageButton(this);
-        quick.setImageResource(R.drawable.ic_mic);
-        quick.setBackground(NativeButtons.make(this, "", NativeButtons.Role.TEXT).getBackground());
-        quick.setPadding(dp(12), dp(12), dp(12), dp(12));
-        quick.setContentDescription("快速记录日程：文字或语音");
-        quick.setOnClickListener(v -> showQuickRecord());
-        top.addView(quick, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        android.widget.ImageButton more = new android.widget.ImageButton(this);
-        more.setImageResource(R.drawable.nav_more);
-        more.setBackground(NativeButtons.make(this, "", NativeButtons.Role.TEXT).getBackground());
-        more.setPadding(dp(12), dp(12), dp(12), dp(12));
-        more.setContentDescription("更多选项");
-        more.setOnClickListener(v -> {
-            boolean onCalendar = dashboard.getVisibility() == View.VISIBLE;
-            var entries = new java.util.ArrayList<String>();
-            if (onCalendar) entries.add("日历选项");
-            if (onCalendar && !dashboard.showingDemo()) entries.add("本周待办");
-            entries.addAll(java.util.Arrays.asList("我的面试", "本机与同步", "待同步修改"));
-            String widgetAction = getString(R.string.widget_add_to_home);
-            entries.add(widgetAction);
-            if (administrator) entries.add("管理员看板");
-            String[] options = entries.toArray(new String[0]);
-            new AlertDialog.Builder(this).setTitle("更多选项").setItems(options, (dialog, which) -> {
-                if (widgetAction.equals(options[which])) {
-                    LauncherEntries.pinAgenda(this);
-                    return;
-                }
-                switch (options[which]) {
-                    case "日历选项" -> dashboard.showCalendarOptions();
-                    case "本周待办" -> showNative(false);
-                    case "我的面试" -> workspace.interviews(currentSnapshot, LocalDate.now(CalendarProjection.DISPLAY_ZONE));
-                    case "本机与同步" -> showDeviceStatus();
-                    case "待同步修改" -> showPendingChanges();
-                    case "管理员看板" -> workspace.admin("all");
-                }
-            }).show();
-        });
-        top.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        root.addView(top);
         FrameLayout content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
         CookieManager.getInstance().setAcceptCookie(true);
@@ -406,6 +349,41 @@ public final class MainActivity extends Activity {
             @Override public void addWidget() { LauncherEntries.pinAgenda(MainActivity.this); }
             @Override public void login() { showNativeAuth("login"); }
             @Override public void logout() { confirmLogout(); }
+            @Override public void calendarOptions() { dashboard.showCalendarOptions(); }
+            @Override public void weekTodos() {
+                activeTab = CALENDAR_TAB;
+                updateNavigation();
+                showNative(false);
+            }
+            @Override public void quickRecord() { showQuickRecord(); }
+            @Override public void interviews() {
+                workspace.interviews(currentSnapshot, LocalDate.now(CalendarProjection.DISPLAY_ZONE));
+            }
+            @Override public void deviceStatus() { showDeviceStatus(); }
+            @Override public void admin() { workspace.admin("all"); }
+            @Override public void reminderChanged(boolean enabled) {
+                ReminderScheduler.setEnabled(MainActivity.this, enabled);
+                JSONObject snapshot = currentSnapshot;
+                executor.execute(() -> {
+                    try {
+                        if (enabled && snapshot != null) ReminderScheduler.reschedule(MainActivity.this, snapshot);
+                        else ReminderScheduler.cancelAll(MainActivity.this);
+                    } catch (Exception error) {
+                        android.util.Log.w("ReminderScheduler", "Could not apply the reminder switch", error);
+                    }
+                });
+                Toast.makeText(MainActivity.this, enabled ? "已开启日程提醒" : "已关闭日程提醒",
+                        Toast.LENGTH_SHORT).show();
+            }
+            @Override public void notificationPermission() {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTICE_REQUEST);
+                    return;
+                }
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+            }
         });
         accountScreen.view().setVisibility(View.GONE);
         content.addView(accountScreen.view(), new FrameLayout.LayoutParams(-1, -1));
@@ -450,11 +428,13 @@ public final class MainActivity extends Activity {
         voiceCapture = new NativeVoiceCapture(this, content, new NativeVoiceCapture.Host() {
             @Override public void onReleased() {
                 navigation.setVisibility(View.VISIBLE);
+                updateVoiceFab();
                 finishVoiceInput();
             }
             @Override public void onCancelled() {
                 cancelVoiceInput();
                 navigation.setVisibility(View.VISIBLE);
+                updateVoiceFab();
                 Toast.makeText(MainActivity.this, "已取消语音输入", Toast.LENGTH_SHORT).show();
             }
         });
@@ -490,6 +470,29 @@ public final class MainActivity extends Activity {
             }
         });
         addVoiceButton.setOnClickListener(view -> openQuickRecord("", null));
+        // Floating voice entry for the experience and account tabs; the calendar keeps its wide bar.
+        voiceFab = new NativeVoiceButton(content, new NativeVoiceButton.Capture() {
+            @Override public boolean start(float y) { return startVoiceCapture(y); }
+            @Override public void move(float y) { voiceCapture.move(y); }
+            @Override public void finish() { releaseVoiceCapture(); }
+            @Override public void cancel() {
+                cancelVoiceInput();
+                navigation.setVisibility(View.VISIBLE);
+                updateVoiceFab();
+            }
+        }, "voice_fab", 0f, 1f);
+        voiceFab.setElevation(dp(8));
+        voiceFab.setOnClickListener(view -> openQuickRecord("", null));
+        authScreen = new NativeAuthScreen(this, new NativeAuthScreen.Actions() {
+            @Override public void submit(NativeAuthScreen.Mode mode, String identifier, String password,
+                                         String confirm, String invite, boolean remember,
+                                         java.util.function.Consumer<String> success,
+                                         java.util.function.Consumer<String> failure) {
+                submitNativeAuth(mode, identifier, password, confirm, invite, remember, success, failure);
+            }
+            @Override public void close() { hideAuthScreen(); }
+        });
+        content.addView(authScreen.view(), new FrameLayout.LayoutParams(-1, -1));
         retry = NativeButtons.make(this, "重试连接", NativeButtons.Role.PRIMARY);
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(v -> retryConnection());
@@ -560,100 +563,85 @@ public final class MainActivity extends Activity {
     }
 
     private void showNativeAuth(String mode) {
-        if (authDialog != null) authDialog.dismiss();
-        boolean register = mode.equals("register"), forgot = mode.equals("forgot-password");
-        boolean reset = mode.equals("reset-password");
-        LinearLayout fields = new LinearLayout(this);
-        fields.setOrientation(LinearLayout.VERTICAL);
-        fields.setPadding(dp(20), dp(8), dp(20), 0);
-        EditText identifier = new EditText(this), password = new EditText(this), confirm = new EditText(this), invitation = new EditText(this);
-        identifier.setSingleLine(true);
-        identifier.setHint(reset ? "邮件中的重置链接或令牌" : register || forgot ? "邮箱" : "邮箱或用户名");
-        fields.addView(identifier);
-        if (!forgot) {
-            password.setHint("密码");
-            password.setInputType(129);
-            fields.addView(password);
-        }
-        if (register || reset) {
-            confirm.setHint("再次输入密码");
-            confirm.setInputType(129);
-            fields.addView(confirm);
-        }
-        if (register) {
-            invitation.setHint("邀请码（按站点要求填写）");
-            fields.addView(invitation);
-        }
-        if (!register && !forgot && !reset) {
-            android.widget.Button recovery = NativeButtons.make(this, "忘记密码", NativeButtons.Role.TEXT);
-            recovery.setOnClickListener(v -> showNativeAuth("forgot-password"));
-            fields.addView(recovery);
-        }
-        if (forgot) {
-            Button link = NativeButtons.make(this, "我已收到邮件", NativeButtons.Role.TEXT);
-            link.setOnClickListener(view -> showNativeAuth("reset-password"));
-            fields.addView(link);
-        }
-        boolean signingIn = !register && !forgot && !reset;
-        AlertDialog form = new AlertDialog.Builder(this).setTitle(register ? "创建账号" : forgot ? "找回密码" : reset ? "重置密码" : "登录")
-                .setView(fields).setNegativeButton("取消", null)
-                .setPositiveButton(register ? "注册" : forgot ? "发送邮件" : reset ? "保存新密码" : "登录", null)
-                .setNeutralButton(signingIn ? "注册" : "返回登录", (view, button) -> showNativeAuth(signingIn ? "register" : "login"))
-                .create();
-        authDialog = form;
-        form.setOnDismissListener(dialog -> {if (authDialog == form) authDialog = null;});
-        form.setOnShowListener(v -> form.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-            String name = identifier.getText().toString().trim();
-            if (name.isEmpty()) {identifier.setError(reset ? "请输入重置链接或令牌" : "请填写账号"); return;}
-            String token = reset && name.contains("://") && Uri.parse(name).isHierarchical()
-                    ? Uri.parse(name).getQueryParameter("token") : name;
-            if (reset && (token == null || !token.matches("[A-Za-z0-9_-]+"))) {
-                identifier.setError("重置链接或令牌格式无效");
-                return;
-            }
-            String secret = password.getText().toString();
-            String confirmation = confirm.getText().toString();
-            String invite = invitation.getText().toString();
-            if ((register || reset) && !secret.equals(confirmation)) {confirm.setError("两次密码不一致"); return;}
-            button.setEnabled(false);
-            String trace = NativePerformance.traceId();
-            executor.execute(() -> {
-                try {
-                    JSONObject config = authForm("/auth/form-config", null, trace);
-                    String data = "csrf_token=" + formValue(config.getString("csrf_token")) + "&" +
-                            (reset ? "token=" : register || forgot ? "email=" : "identifier=") + formValue(token);
-                    if (!forgot) data += "&password=" + formValue(secret);
-                    if (register || reset) data += "&password_confirm=" + formValue(confirmation);
-                    if (register) data += "&invite_code=" + formValue(invite);
-                    JSONObject reply = authForm("/auth/" + mode, data, trace);
-                    if (reply.has("next")) {
-                        sessionCsrf = null;
-                        runOnUiThread(() -> {
-                            form.dismiss();
-                            if (activeTab != ADD_TAB || eventScreen.getVisibility() != View.VISIBLE) {
-                                activeTab = CALENDAR_TAB;
-                                updateNavigation();
-                                showNative(true);
-                                dashboard.showToday();
-                            }
-                            resumePendingNow.set(true);
-                            syncSnapshot(true);
-                            startBackgroundSync();
-                            startForegroundCalendar();
-                        });
-                    } else {
-                        String message = reply.optString("detail", "请求完成");
-                        runOnUiThread(() -> new AlertDialog.Builder(this).setMessage(message)
-                                .setPositiveButton("好", (view, which) -> {if (reset) showNativeAuth("login");}).show());
-                    }
-                } catch (Exception error) {
-                    runOnUiThread(() -> identifier.setError(error.getMessage()));
-                } finally {
-                    runOnUiThread(() -> button.setEnabled(true));
+        NativeAuthScreen.Mode next = "register".equals(mode) ? NativeAuthScreen.Mode.REGISTER
+                : "forgot-password".equals(mode) ? NativeAuthScreen.Mode.FORGOT
+                : "reset-password".equals(mode) ? NativeAuthScreen.Mode.RESET : NativeAuthScreen.Mode.LOGIN;
+        cancelVoiceInput();
+        navigation.setVisibility(View.GONE);
+        if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
+        if (voiceFab != null) voiceFab.setVisibility(View.GONE);
+        authScreen.view().bringToFront();
+        authScreen.open(next);
+    }
+
+    private void hideAuthScreen() {
+        if (!authScreen.showing()) return;
+        authScreen.close();
+        navigation.setVisibility(View.VISIBLE);
+        updateVoiceFab();
+        if (activeTab == ACCOUNT_TAB) showAccountScreen();
+        else if (activeTab == EXPERIENCES_TAB) showExperienceHub();
+        else showNative(true);
+    }
+
+    /** Runs the unchanged server form flow, then stores or clears the remembered sign-in. */
+    private void submitNativeAuth(NativeAuthScreen.Mode mode, String identifier, String password,
+                                  String confirm, String invite, boolean remember,
+                                  java.util.function.Consumer<String> success,
+                                  java.util.function.Consumer<String> failure) {
+        boolean register = mode == NativeAuthScreen.Mode.REGISTER;
+        boolean forgot = mode == NativeAuthScreen.Mode.FORGOT;
+        boolean reset = mode == NativeAuthScreen.Mode.RESET;
+        String path = register ? "register" : forgot ? "forgot-password" : reset ? "reset-password" : "login";
+        String trace = NativePerformance.traceId();
+        executor.execute(() -> {
+            try {
+                JSONObject config = authForm("/auth/form-config", null, trace);
+                String data = "csrf_token=" + formValue(config.getString("csrf_token")) + "&" +
+                        (reset ? "token=" : register || forgot ? "email=" : "identifier=") + formValue(identifier);
+                if (!forgot) data += "&password=" + formValue(password);
+                if (register || reset) data += "&password_confirm=" + formValue(confirm);
+                if (register) data += "&invite_code=" + formValue(invite);
+                JSONObject reply = authForm("/auth/" + path, data, trace);
+                if (reply.has("next")) {
+                    sessionCsrf = null;
+                    boolean keep = mode == NativeAuthScreen.Mode.LOGIN && remember;
+                    boolean clear = mode == NativeAuthScreen.Mode.LOGIN && !remember;
+                    runOnUiThread(() -> {
+                        if (keep) rememberSignIn(identifier, password);
+                        else if (clear) NativeCredentialStore.clear(this);
+                        authScreen.close();
+                        navigation.setVisibility(View.VISIBLE);
+                        if (activeTab != ADD_TAB || eventScreen.getVisibility() != View.VISIBLE) {
+                            activeTab = CALENDAR_TAB;
+                            updateNavigation();
+                            showNative(true);
+                            dashboard.showToday();
+                        }
+                        resumePendingNow.set(true);
+                        syncSnapshot(true);
+                        startBackgroundSync();
+                        startForegroundCalendar();
+                    });
+                } else {
+                    String message = reply.optString("detail", reset ? "密码已更新，请重新登录"
+                            : forgot ? "如果邮箱已注册，重置邮件已发送" : "请求完成");
+                    runOnUiThread(() -> success.accept(message));
                 }
-            });
-        }));
-        form.show();
+            } catch (Exception error) {
+                String message = error.getMessage();
+                runOnUiThread(() -> failure.accept(message == null || message.isEmpty() ? "请求失败，请稍后重试" : message));
+            }
+        });
+    }
+
+    private void rememberSignIn(String identifier, String password) {
+        try {
+            NativeCredentialStore.save(this, identifier, password);
+        } catch (Exception error) {
+            android.util.Log.w("NativeCredentialStore", "Could not remember this sign-in", error);
+            Toast.makeText(this, "账号密码未能加密保存，请稍后重试", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static boolean hasSessionCookie(String cookies) {
@@ -1014,6 +1002,26 @@ public final class MainActivity extends Activity {
                     (active ? "，当前页面" : "") +
                     (i == ACCOUNT_TAB && appUpdate != null && appUpdate.available() ? "，有新版本" : ""));
         }
+        updateVoiceFab();
+    }
+
+    /** The floating voice entry belongs to the experience and account tabs only. */
+    private void updateVoiceFab() {
+        if (voiceFab == null || authScreen == null) return;
+        boolean account = accountScreen != null && accountScreen.view().getVisibility() == View.VISIBLE;
+        boolean experiences = experienceHub.getVisibility() == View.VISIBLE
+                || experienceList.getVisibility() == View.VISIBLE;
+        boolean elsewhere = dashboard.getVisibility() == View.VISIBLE
+                || eventScreen.getVisibility() == View.VISIBLE
+                || exportScreen.getVisibility() == View.VISIBLE
+                || offlineVisible || authScreen.showing();
+        voiceFab.setVisibility((account || experiences) && !elsewhere ? View.VISIBLE : View.GONE);
+    }
+
+    /** Keeps the status bar strip the same tone as the page that owns it. */
+    private void tintStatusBar(int color) {
+        if (getWindow() == null) return;
+        getWindow().setStatusBarColor(color);
     }
 
     private void renderAppUpdate() {
@@ -1028,11 +1036,16 @@ public final class MainActivity extends Activity {
     private void selectTab(int index) {
         if (isDestroyed()) return;
         hideGlmNotice();
+        if (authScreen.showing()) authScreen.close();
         if (exportScreen.getVisibility() == View.VISIBLE) leaveExport();
+        boolean returningToCalendar = index == CALENDAR_TAB && activeTab == CALENDAR_TAB
+                && dashboard.getVisibility() == View.VISIBLE;
         activeTab = index;
         updateNavigation();
         if (index == CALENDAR_TAB) {
             showNative(true);
+            // The removed top bar used to jump back to today; the calendar tab keeps that shortcut.
+            if (returningToCalendar) dashboard.showToday();
             syncSnapshot(false);
             return;
         }
@@ -1070,6 +1083,8 @@ public final class MainActivity extends Activity {
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
         navigation.setVisibility(View.VISIBLE);
         voiceEntry.setVisibility(View.VISIBLE);
+        tintStatusBar(Color.WHITE);
+        updateVoiceFab();
     }
 
     private void showEventScreen() {
@@ -1087,6 +1102,8 @@ public final class MainActivity extends Activity {
         cancelVoiceInput();
         voiceEntry.setVisibility(View.GONE);
         addVoiceButton.setVisibility(eventScreen.editingEventId() == null ? View.VISIBLE : View.GONE);
+        tintStatusBar(Color.WHITE);
+        updateVoiceFab();
     }
 
     private void showEventFromSnapshot(String id) {
@@ -1201,6 +1218,7 @@ public final class MainActivity extends Activity {
             return false;
         }
         navigation.setVisibility(View.GONE);
+        if (voiceFab != null) voiceFab.setVisibility(View.GONE);
         boolean signedIn = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
         String owner = signedIn ? sessionOwner : null;
         boolean cloudAsr = NativeGlmSettings.usesCloudAsr(this);
@@ -1461,7 +1479,7 @@ public final class MainActivity extends Activity {
             default -> "共享 GLM 暂不可用";
         };
         message.setText((configured ? "个人 GLM 暂不可用。" : state + "。")
-                + "已用规则解析，可在「我的 → 日程解析」" + (configured ? "检查 Key。" : "配置个人 Key。"));
+                + "已用规则解析，可在「我的 → 模型与解析」" + (configured ? "检查 Key。" : "配置个人 Key。"));
         message.setTextColor(Color.WHITE);
         message.setTextSize(13);
         message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -2439,6 +2457,8 @@ public final class MainActivity extends Activity {
         experienceList.setVisibility(View.GONE);
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         navigation.setVisibility(View.GONE);
+        if (authScreen != null) authScreen.close();
+        if (voiceFab != null) voiceFab.setVisibility(View.GONE);
     }
 
     /** Offline content is readable without any device-credential prompt. */
@@ -2471,6 +2491,8 @@ public final class MainActivity extends Activity {
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
         cancelVoiceInput();
+        tintStatusBar(Color.WHITE);
+        updateVoiceFab();
     }
 
     private void retryConnection() {
@@ -2494,6 +2516,8 @@ public final class MainActivity extends Activity {
         exportScreen.setVisibility(View.VISIBLE);
         navigation.setVisibility(View.VISIBLE);
         loadExportPdf();
+        tintStatusBar(Color.WHITE);
+        updateVoiceFab();
     }
 
     private void leaveExport() {
@@ -2547,6 +2571,8 @@ public final class MainActivity extends Activity {
         activeTab = ACCOUNT_TAB;
         updateNavigation();
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
+        tintStatusBar(Color.rgb(245, 250, 250));
+        updateVoiceFab();
     }
 
     private void showModelSettings() {
@@ -2702,6 +2728,8 @@ public final class MainActivity extends Activity {
         experienceHub.openPlaza();
         activeTab = EXPERIENCES_TAB;
         updateNavigation();
+        tintStatusBar(Color.WHITE);
+        updateVoiceFab();
     }
 
     private void hideExperienceHub() {
@@ -3202,6 +3230,10 @@ public final class MainActivity extends Activity {
     }
 
     private void handleBack() {
+        if (authScreen != null && authScreen.showing()) {
+            hideAuthScreen();
+            return;
+        }
         if (voiceCapture != null && voiceCapture.isActive()) {
             cancelVoiceInput();
             navigation.setVisibility(View.VISIBLE);

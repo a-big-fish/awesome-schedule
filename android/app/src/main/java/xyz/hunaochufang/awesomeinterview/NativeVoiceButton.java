@@ -28,6 +28,7 @@ final class NativeVoiceButton extends ImageButton {
     private final FrameLayout area;
     private final Capture capture;
     private final SharedPreferences position;
+    private final String keyX, keyY;
     private final int margin;
     private final int touchSlop;
     private final Runnable startHold = this::startCapture;
@@ -35,12 +36,23 @@ final class NativeVoiceButton extends ImageButton {
     private float downX, downY, startX, startY, fractionX, fractionY;
 
     NativeVoiceButton(FrameLayout area, Capture capture) {
+        this(area, capture, "voice", DEFAULT_X, DEFAULT_Y);
+    }
+
+    /**
+     * @param keyPrefix preference prefix so two floating entries keep separate positions
+     * @param defaultX  horizontal fraction, 0 is left and 1 is right
+     * @param defaultY  vertical fraction, 0 is top and 1 is bottom
+     */
+    NativeVoiceButton(FrameLayout area, Capture capture, String keyPrefix, float defaultX, float defaultY) {
         super(area.getContext());
         this.area = area;
         this.capture = capture;
         position = getContext().getSharedPreferences("calendar-controls", Context.MODE_PRIVATE);
-        fractionX = clamp(position.getFloat("voice_x", DEFAULT_X), 0, 1);
-        fractionY = clamp(position.getFloat("voice_y", DEFAULT_Y), 0, 1);
+        keyX = keyPrefix + "_x";
+        keyY = keyPrefix + "_y";
+        fractionX = clamp(position.getFloat(keyX, defaultX), 0, 1);
+        fractionY = clamp(position.getFloat(keyY, defaultY), 0, 1);
         touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         margin = dp(12);
 
@@ -139,7 +151,7 @@ final class NativeVoiceButton extends ImageButton {
     private void savePosition() {
         if (travelX() > 0) fractionX = clamp((getTranslationX() - margin) / travelX(), 0, 1);
         if (travelY() > 0) fractionY = clamp((getTranslationY() - margin) / travelY(), 0, 1);
-        position.edit().putFloat("voice_x", fractionX).putFloat("voice_y", fractionY).apply();
+        position.edit().putFloat(keyX, fractionX).putFloat(keyY, fractionY).apply();
     }
 
     private int travelX() { return Math.max(0, area.getWidth() - getWidth() - 2 * margin); }

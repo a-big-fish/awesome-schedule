@@ -23,6 +23,8 @@ import java.util.List;
 final class ReminderScheduler {
     static final int[] OFFSETS_MINUTES = {0, 10, 30, 60, 180, 1440};
     private static final String IDS = "alarm_ids";
+    private static final String OPTIONS = "reminder-options";
+    private static final String ENABLED = "enabled";
     private static final int DAYS = 30, LIMIT = 500;
 
     private static final class Entry {
@@ -34,6 +36,15 @@ final class ReminderScheduler {
     }
 
     private ReminderScheduler() { }
+
+    /** The user-level switch in "My"; clearing the cache does not reset it. */
+    static boolean enabled(Context context) {
+        return context.getSharedPreferences(OPTIONS, Context.MODE_PRIVATE).getBoolean(ENABLED, true);
+    }
+
+    static void setEnabled(Context context, boolean value) {
+        context.getSharedPreferences(OPTIONS, Context.MODE_PRIVATE).edit().putBoolean(ENABLED, value).apply();
+    }
 
     static void cancelAll(Context context) {
         SharedPreferences prefs = OfflineStore.prefs(context);
@@ -52,6 +63,10 @@ final class ReminderScheduler {
     }
 
     static synchronized int reschedule(Context context, JSONObject snapshot) throws Exception {
+        if (!enabled(context)) {
+            cancelAll(context);
+            return 0;
+        }
         JSONArray events = snapshot.getJSONArray("events");
         String owner = snapshot.getString("user_id");
         Instant now = Instant.now(), until = now.plus(DAYS, ChronoUnit.DAYS);

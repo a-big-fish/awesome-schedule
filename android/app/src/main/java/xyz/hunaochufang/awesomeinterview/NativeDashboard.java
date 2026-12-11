@@ -116,7 +116,7 @@ final class NativeDashboard extends LinearLayout {
         clock.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, WEEK_CURRENT_TIME_SP,
                 getResources().getDisplayMetrics()));
         weekTimeGutter = Math.max(dp(38), (int) Math.ceil(clock.measureText("88:88")) + dp(6));
-        calendarHeader = vertical(CALENDAR_INSET, 0, CALENDAR_INSET, 0);
+        calendarHeader = vertical(CALENDAR_INSET, 8, CALENDAR_INSET, 0);
         calendarHeader.setBackgroundColor(Color.WHITE);
         periodHeader = vertical(0, 0, 0, 0);
         addView(calendarHeader, new LayoutParams(-1, -2));
