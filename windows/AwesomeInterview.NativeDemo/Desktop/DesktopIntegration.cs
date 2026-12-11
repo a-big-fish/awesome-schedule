@@ -153,6 +153,17 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         shell.Close();
     }
 
+    internal bool SidebarCollapsed => preferences.SidebarCollapsed;
+
+    internal bool SaveSidebarCollapsed(bool collapsed)
+    {
+        var previous = preferences;
+        preferences = preferences with { SidebarCollapsed = collapsed };
+        if (SavePreferences()) return true;
+        preferences = previous;
+        return false;
+    }
+
     internal bool SavePreferences()
     {
         try {

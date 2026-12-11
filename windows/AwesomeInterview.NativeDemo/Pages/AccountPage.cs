@@ -13,13 +13,12 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
 
     void ShowAccount(bool manual)
     {
-        Begin(PageRoute.Account, "", "账号与同步", "使用与 Web 相同的账号");
+        Begin(PageRoute.Account, "", "账号", "使用与 Web 相同的账号");
         if (Repository.Current != null && !manual && !Repository.RequiresSignIn)
         {
             Paragraph(Repository.Online ? "账号已连接，切换页面和日期直接使用本机数据。"
-                : "当前显示本机缓存。连接恢复后可以同步最新内容。");
+                : "当前显示本机缓存，连接恢复后会自动同步。");
             Paragraph($"缓存更新：{Repository.Current.ServerTime.LocalDateTime:yyyy-MM-dd HH:mm}\n服务地址：{Repository.Api?.Server}");
-            Content.Children.Add(Button("同步最新数据", () => Run(Repository.SynchronizeAsync)));
             Content.Children.Add(Button("重新登录", () => ShowAccount(true)));
             AddLogoutButton(Content);
             return;
@@ -86,7 +85,7 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
         })));
         body.Children.Add(savedActions);
         body.Children.Add(feedback);
-        actions.Children.Add(Button("登录并同步", () =>
+        actions.Children.Add(Button("登录账号", () =>
         {
             if (isSubmitting) return;
             string address = server.Text.Trim(), identifier = name.Text.Trim(), secret = password.Password;

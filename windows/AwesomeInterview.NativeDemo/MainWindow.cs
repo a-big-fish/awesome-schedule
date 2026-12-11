@@ -4,9 +4,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using AwesomeInterview.NativeDemo.Data;
@@ -35,7 +35,7 @@ public sealed partial class MainWindow : Window
     };
     readonly List<Button> nav = new();
     readonly Button adminNav;
-    Button syncButton = null!;
+    Button signInAgain = null!;
     readonly WorkspaceProfile profile;
     readonly AccountPage account;
     readonly IdeaBubble ideaBubble;
@@ -99,8 +99,8 @@ public sealed partial class MainWindow : Window
         Updates = new UpdateCoordinator(action => { Dispatcher.InvokeAsync(action); }, sessionApi: () => Repository.Api);
         settings = new SettingsPage(this, profile, desktop, Updates);
 
-        var shell = new Grid();
-        shell.ColumnDefinitions.Add(new() { Width = new(224) });
+        var shell = new Grid { ClipToBounds = true };
+        shell.ColumnDefinitions.Add(sidebarColumn);
         shell.ColumnDefinitions.Add(new());
         var links = new StackPanel();
         shell.Children.Add(BuildSidebar(links));
@@ -121,11 +121,13 @@ public sealed partial class MainWindow : Window
         Grid.SetColumn(workspace, 1);
         shell.Children.Add(workspace);
         Content = shell;
-        Grid.SetColumnSpan(ideaBubble, 2);
-        Panel.SetZIndex(ideaBubble, 30);
-        shell.Children.Add(ideaBubble);
+        var ideaLayer = new FloatingIdeaLayer(ideaBubble);
+        Grid.SetColumnSpan(ideaLayer, 2);
+        Panel.SetZIndex(ideaLayer, 30);
+        shell.Children.Add(ideaLayer);
 
         desktop.Initialize(settings.ShowSettings);
+        SetSidebarCollapsed(desktop.SidebarCollapsed);
         Repository.Changed += OnRepositoryChanged;
         Closed += (_, _) =>
         {
@@ -139,32 +141,6 @@ public sealed partial class MainWindow : Window
             Run(Repository.RestoreAsync);
         };
         schedule.ShowTasks(false);
-    }
-
-    Border BuildSidebar(StackPanel links)
-    {
-        var side = new DockPanel { Margin = new(18, 26, 18, 20) };
-        var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(8, 0, 0, 30) };
-        brand.Children.Add(new Image
-        {
-            Source = new BitmapImage(new Uri("pack://application:,,,/Assets/logo2.png")),
-            Width = 34, Height = 34, Margin = new(0, 0, 10, 0)
-        });
-        brand.Children.Add(new TextBlock { Text = "Awesome\nSchedule", FontSize = 17, FontWeight = FontWeights.SemiBold });
-        DockPanel.SetDock(brand, Dock.Top);
-        side.Children.Add(brand);
-
-        var bottom = new StackPanel { Margin = new(12, 18, 8, 0) };
-        bottom.Children.Add(connectionLabel);
-        bottom.Children.Add(Button("账号与同步", () => Navigate(ShowAccount)));
-        DockPanel.SetDock(bottom, Dock.Bottom);
-        side.Children.Add(bottom);
-        side.Children.Add(links);
-        return new Border
-        {
-            Background = Brushes.White, BorderBrush = Brush("#E4EAF2"),
-            BorderThickness = new(0, 0, 1, 0), Child = side
-        };
     }
 
     DockPanel BuildWorkspace()
@@ -183,13 +159,10 @@ public sealed partial class MainWindow : Window
         panel.Children.Add(top);
 
         var footer = new DockPanel { Margin = new(0, 14, 0, 0) };
-        syncButton = Button("同步", () =>
-        {
-            if (Repository.RequiresSignIn) Navigate(ShowAccount);
-            else Run(Repository.SynchronizeAsync);
-        });
-        DockPanel.SetDock(syncButton, Dock.Right);
-        footer.Children.Add(syncButton);
+        signInAgain = Button("重新登录", () => Navigate(ShowAccount));
+        signInAgain.Visibility = Visibility.Collapsed;
+        DockPanel.SetDock(signInAgain, Dock.Right);
+        footer.Children.Add(signInAgain);
         footer.Children.Add(Status);
         DockPanel.SetDock(footer, Dock.Bottom);
         panel.Children.Add(footer);
@@ -199,11 +172,7 @@ public sealed partial class MainWindow : Window
             if (args.OriginalSource != Viewport) return;
             experiences.OnViewportScroll(args);
         };
-        var calendarArea = new Grid();
-        calendarArea.RowDefinitions.Add(new());
-        calendarArea.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        calendarArea.Children.Add(Viewport);
-        panel.Children.Add(calendarArea);
+        panel.Children.Add(Viewport);
         return panel;
     }
 
@@ -246,30 +215,8 @@ public sealed partial class MainWindow : Window
         Refresh();
     }
 
-    Button AddNav(Panel parent, string title, string icon, Action action)
-    {
-        var button = Button(title, () => Navigate(action));
-        button.Tag = title;
-        button.Background = Brushes.Transparent;
-        button.BorderBrush = Brushes.Transparent;
-        button.HorizontalContentAlignment = HorizontalAlignment.Left;
-        button.Padding = new(14, 12, 14, 12);
-        button.Margin = new(0, 3, 0, 3);
-        System.Windows.Automation.AutomationProperties.SetName(button, title);
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(new TextBlock
-        {
-            Text = icon, FontFamily = new("Segoe MDL2 Assets"), FontSize = 17, Width = 30,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        row.Children.Add(new TextBlock { Text = title });
-        button.Content = row;
-        nav.Add(button);
-        parent.Children.Add(button);
-        return button;
-    }
-
-    internal void BeginPage(PageRoute route, string? navigation, string title, string description, StackPanel? content = null)
+    internal void BeginPage(PageRoute route, string? navigation, string title, string description,
+        FrameworkElement? content = null, bool fillViewport = false)
     {
         Route = route;
         pageActions.Content = null;
@@ -285,8 +232,10 @@ public sealed partial class MainWindow : Window
                 button.Background = active ? Brush("#E9F0FF") : Brushes.Transparent;
                 button.Foreground = active ? Brush("#2357CE") : Brush("#52647D");
                 button.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+                AutomationProperties.SetItemStatus(button, active ? "当前页面" : "");
             }
         }
+        Viewport.VerticalScrollBarVisibility = fillViewport ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Hidden;
         Viewport.Content = content;
         Viewport.ScrollToTop();
         heading.Text = title;
@@ -396,7 +345,8 @@ public sealed partial class MainWindow : Window
         Status.Text = Repository.Busy || Repository.SyncBusy ? "正在后台同步，仍可浏览当前页面…" : Repository.Message;
         connectionLabel.Text = Repository.Current == null
             ? "尚未登录" : (Repository.Online ? "账号已连接" : "离线 · 缓存可用") + queued;
-        syncButton.Content = Repository.RequiresSignIn ? "重新登录" : "同步";
+        signInAgain.Visibility = Repository.RequiresSignIn ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSidebarAccountStatus();
         profile.UpdateFromRepository();
         desktop.RefreshPortable();
         Run(desktop.CheckRemindersAsync);

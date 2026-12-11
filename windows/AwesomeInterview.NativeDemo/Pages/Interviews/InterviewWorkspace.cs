@@ -20,7 +20,7 @@ internal sealed partial class InterviewWorkspace(MainWindow shell, SchedulePages
     internal void ShowInterviews()
     {
         Begin(PageRoute.Interviews,"我的面试","我的面试","准备资料、进入会议，再把问题整理成面经");if(NeedAccount())return;
-        var bar=new WrapPanel();bar.Children.Add(Button("我的简历",()=>Run(ShowResumeAsync)));bar.Children.Add(Button("＋ 添加面试",()=>schedule.ShowEditor(null,null,"interview")));bar.Children.Add(Button("同步面试列表",()=>Run(Repository.RefreshCalendarAsync)));Content.Children.Add(bar);
+        var bar=new WrapPanel();bar.Children.Add(Button("我的简历",()=>Run(ShowResumeAsync)));bar.Children.Add(Button("＋ 添加面试",()=>schedule.ShowEditor(null,null,"interview")));Content.Children.Add(bar);
         var filters=new DockPanel{Margin=new(0,8,0,18)};
         var statusFilter=new ComboBox{ItemsSource=new[]{"全部","待进行","已结束"},SelectedIndex=interviewStatus=="upcoming"?1:interviewStatus=="finished"?2:0,Width=140};
         var query=new TextBox{Text=interviewQuery,MinWidth=240,ToolTip="搜索标题、岗位或备注"};
@@ -47,7 +47,7 @@ internal sealed partial class InterviewWorkspace(MainWindow shell, SchedulePages
         Begin(PageRoute.Resume,"我的面试","我的简历","本机版本先显示；同步时只下载有变化的版本");if(NeedAccount())return;
         int generation=++resumeGeneration;var api=Repository.Api!;string owner=Repository.Current!.UserId;
         var feedback=Text("正在读取缓存…",13,"#64748B",new(0,12,0,12));var host=new StackPanel();CachedDocument? cached=null;
-        var tools=new WrapPanel();tools.Children.Add(Button("返回面试",ShowInterviews));tools.Children.Add(Button("同步最新简历",()=>Run(()=>LoadResumeAsync(true))));tools.Children.Add(Button("上传/替换 PDF",()=>Run(UploadResumeAsync)));tools.Children.Add(Button("取消上传",()=>resumeUpload?.Cancel()));Content.Children.Add(tools);
+        var tools=new WrapPanel();tools.Children.Add(Button("返回面试",ShowInterviews));tools.Children.Add(Button("上传/替换 PDF",()=>Run(UploadResumeAsync)));tools.Children.Add(Button("取消上传",()=>resumeUpload?.Cancel()));Content.Children.Add(tools);
         Content.Children.Add(feedback);Content.Children.Add(ResumeColumns(host));
         tools.Children.Add(Button("查看上一版本",()=>Run(async()=>{var previous=await Repository.ReadDocumentAsync(true);if(Route != PageRoute.Resume||generation!=resumeGeneration||Repository.Api!=api||Repository.Current?.UserId!=owner)return;if(previous==null){feedback.Text="暂无上一版本，成功替换过简历后会自动保留。";return;}host.Children.Clear();host.Children.Add(DocumentPageViewer.Build(previous.Document, Viewport.ActualHeight));feedback.Text="上一版本 · "+previous.Document.FileName;})));
         try{cached=await Repository.ReadDocumentAsync();}catch(Exception e)when(WorkspaceRepository.Expected(e)){feedback.Text="缓存不可用，联网后可重新获取。";}
@@ -78,7 +78,10 @@ internal sealed partial class InterviewWorkspace(MainWindow shell, SchedulePages
                 feedback.Text="正在上传…";
                 await api.UploadAsync<ResumeState>("api/mobile/v1/workspace/resume",picker.FileName,"resume",progress,cancellation);
                 if(Repository.Api==api&&Repository.Current?.UserId==owner&&Route == PageRoute.Resume&&generation==resumeGeneration)await LoadResumeAsync(true);
-            }catch(OperationCanceledException){feedback.Text="上传已取消或超时；请同步核对服务端结果，旧版本仍保留。";}
+            }catch(OperationCanceledException){
+                feedback.Text="上传已取消或超时，正在检查服务端版本。";
+                if(Route == PageRoute.Resume && generation==resumeGeneration)await LoadResumeAsync(false);
+            }
             catch(Exception e)when(WorkspaceRepository.Expected(e)){feedback.Text=WorkspaceRepository.Explain(e);}
         }
         if(Repository.Online)await LoadResumeAsync(false);else if(cached==null)feedback.Text="离线且没有已缓存简历。";

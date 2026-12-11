@@ -17,7 +17,7 @@ internal sealed partial class ExperienceWorkspace(MainWindow shell, ScheduleTime
     internal void ShowExperience()
     {
         Begin(PageRoute.Experiences,"我的面经","我的面经","逐题整理、全文解析、导入文件，保留问题和追问的原有层级");if(NeedAccount())return;
-        var toolbar=new WrapPanel();var create=Button("＋ 新建面经",()=>EditExperienceMetadata(null));create.IsEnabled=Repository.Online;toolbar.Children.Add(create);toolbar.Children.Add(Button("同步面经",()=>Run(Repository.SynchronizeAsync)));Content.Children.Add(toolbar);
+        var toolbar=new WrapPanel();var create=Button("＋ 新建面经",()=>EditExperienceMetadata(null));create.IsEnabled=Repository.Online;toolbar.Children.Add(create);Content.Children.Add(toolbar);
         var filter=new Grid();filter.ColumnDefinitions.Add(new());filter.ColumnDefinitions.Add(new(){Width=GridLength.Auto});filter.ColumnDefinitions.Add(new(){Width=GridLength.Auto});filter.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
         var search=new TextBox{Text=notesQuery,Height=44,MinWidth=140,ToolTip="标题、公司或岗位包含关键词"};filter.Children.Add(search);
         var visibility=new ComboBox{ItemsSource=new[]{"全部可见性","仅私密","仅公开"},SelectedIndex=notesVisibility,Width=130};Grid.SetColumn(visibility,1);filter.Children.Add(visibility);

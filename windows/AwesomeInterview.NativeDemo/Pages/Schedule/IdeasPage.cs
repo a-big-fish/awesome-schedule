@@ -18,8 +18,7 @@ internal sealed partial class SchedulePages
         showAbandoned=abandoned;Begin(PageRoute.Ideas,"日历与日程",IdeaBubble.Label,IdeaBubble.Purpose);if(NeedAccount())return;
         var toolbar=new WrapPanel();toolbar.Children.Add(Button("＋ 记录新点子",()=>EditIdea(null)));
         toolbar.Children.Add(Button(abandoned?"查看我的点子":"查看已放弃",()=>ShowIdeas(!abandoned)));
-        toolbar.Children.Add(Button("立即同步",()=>Run(Repository.SyncNowAsync)));
-        toolbar.Children.Add(Button("返回日历",()=>Navigate(ShowCalendar)));toolbar.Children.Add(Button("刷新日历数据",()=>Run(Repository.RefreshCalendarAsync)));Content.Children.Add(toolbar);
+        toolbar.Children.Add(Button("返回日历",()=>Navigate(ShowCalendar)));Content.Children.Add(toolbar);
         if(Repository.HasPendingSync)Paragraph(Repository.Online
             ?"修改已保存在本机，正在按顺序同步；切换页面或关闭窗口都不会丢失。"
             :"当前离线：可以先记录和排期，联网后按来源事项、日程的顺序同步。");
@@ -82,7 +81,7 @@ internal sealed partial class SchedulePages
             Source=payload.Source,Platform=payload.Platform,RoomNumber=payload.RoomNumber,MeetingUrl=payload.MeetingUrl,
             Priority=payload.Priority,CreatedAt=stamp,UpdatedAt=stamp};
     }
-    void AddSyncStatus()
+    void AddSyncStatus(bool limitHeight = false)
     {
         var failed=Repository.SyncItems.Where(item=>item.State==SyncStates.Failed).ToList();
         if(failed.Count==0)return;
@@ -103,7 +102,11 @@ internal sealed partial class SchedulePages
             row.Children.Add(Button("放弃本次更改",()=>Run(()=>Repository.DiscardSyncAsync(operation))));
             body.Children.Add(row);
         }
-        Content.Children.Insert(0,Surface(body,new(20,14,14,14)));
+        UIElement details = limitHeight ? new ScrollViewer
+        {
+            Content = body, MaxHeight = 108, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        } : body;
+        Content.Children.Insert(0,Surface(details,new(20,14,14,14)));
     }
     internal void EditIdea(IdeaData? item, Window? owner = null)
     {

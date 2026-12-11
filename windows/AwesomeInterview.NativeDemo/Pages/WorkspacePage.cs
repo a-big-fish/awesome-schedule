@@ -27,10 +27,17 @@ internal abstract class WorkspacePage(MainWindow shell)
     protected PageRoute Route => shell.Route;
     protected bool FormDirty { get => shell.FormDirty; set => shell.FormDirty = value; }
 
-    protected void Begin(PageRoute route, string? navigation, string title, string description = "")
+    protected void Begin(PageRoute route, string? navigation, string title, string description = "",
+        DockPanel? fillViewport = null)
     {
         Content = new StackPanel();
-        shell.BeginPage(route, navigation, title, description, Content);
+        if (fillViewport != null)
+        {
+            DockPanel.SetDock(Content, Dock.Top);
+            fillViewport.Children.Add(Content);
+        }
+        shell.BeginPage(route, navigation, title, description, fillViewport ?? (FrameworkElement)Content,
+            fillViewport != null);
     }
 
     protected bool NeedAccount()

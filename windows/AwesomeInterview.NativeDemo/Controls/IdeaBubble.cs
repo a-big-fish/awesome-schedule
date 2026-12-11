@@ -36,9 +36,6 @@ internal sealed class IdeaBubble : Grid
         this.edit = edit;
         this.arrange = arrange;
         this.add = add;
-        HorizontalAlignment = HorizontalAlignment.Right;
-        VerticalAlignment = VerticalAlignment.Bottom;
-        Margin = new(0, 0, 4, 14);
         Visibility = Visibility.Collapsed;
 
         var icon = new Path
@@ -48,7 +45,7 @@ internal sealed class IdeaBubble : Grid
             StrokeThickness = 1.8, StrokeLineJoin = PenLineJoin.Round,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
         };
-        button = Button(Label, () => { });
+        button = Button(Label, TogglePopup);
         button.Width = button.Height = 48;
         button.Margin = new(0);
         button.Padding = new(0);
@@ -79,19 +76,20 @@ internal sealed class IdeaBubble : Grid
         Children.Add(badge);
 
         popup.PlacementTarget = button;
+        IsVisibleChanged += (_, _) => { if (!IsVisible) popup.IsOpen = false; };
         Point? dragOrigin = null;
-        Thickness dragMargin = Margin;
+        Point bubbleOrigin = default;
         bool dragging = false;
         button.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (e.ClickCount != 1 || Parent is not FrameworkElement parent) return;
+            if (e.ClickCount != 1 || Parent is not FloatingIdeaLayer parent) return;
             dragOrigin = e.GetPosition(parent);
-            dragMargin = Margin;
+            bubbleOrigin = TranslatePoint(new Point(), parent);
             dragging = false;
         };
         button.PreviewMouseMove += (_, e) =>
         {
-            if (dragOrigin is not { } origin || Parent is not FrameworkElement parent ||
+            if (dragOrigin is not { } origin || Parent is not FloatingIdeaLayer parent ||
                 e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
             var point = e.GetPosition(parent);
             double dx = point.X - origin.X, dy = point.Y - origin.Y;
@@ -99,42 +97,28 @@ internal sealed class IdeaBubble : Grid
             if (!dragging)
             {
                 dragging = true;
+                popup.IsOpen = false;
                 button.CaptureMouse();
             }
-            double maxRight = Math.Max(4, parent.ActualWidth - ActualWidth - 4);
-            double maxBottom = Math.Max(4, parent.ActualHeight - ActualHeight - 4);
-            Margin = new Thickness(0, 0,
-                Math.Clamp(dragMargin.Right - dx, 4, maxRight),
-                Math.Clamp(dragMargin.Bottom - dy, 4, maxBottom));
+            parent.MoveTo(new Point(bubbleOrigin.X + dx, bubbleOrigin.Y + dy));
             button.Cursor = System.Windows.Input.Cursors.SizeAll;
             e.Handled = true;
         };
         button.PreviewMouseLeftButtonUp += (_, e) =>
         {
-            bool wasDragging = dragging;
-            if (button.IsMouseCaptured) button.ReleaseMouseCapture();
+            if (dragging)
+            {
+                if (button.IsMouseCaptured) button.ReleaseMouseCapture();
+                e.Handled = true;
+            }
             button.Cursor = System.Windows.Input.Cursors.Arrow;
-            if (wasDragging)
-            {
-                e.Handled = true;
-            }
-            else if (e.ChangedButton == System.Windows.Input.MouseButton.Left)
-            {
-                e.Handled = true;
-                TogglePopup();
-            }
             dragging = false;
             dragOrigin = null;
-        };
-        button.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space)) return;
-            e.Handled = true;
-            TogglePopup();
         };
         button.LostMouseCapture += (_, _) =>
         {
             button.Cursor = System.Windows.Input.Cursors.Arrow;
+            dragging = false;
             dragOrigin = null;
         };
     }

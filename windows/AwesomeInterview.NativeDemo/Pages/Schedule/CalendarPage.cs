@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -30,10 +30,12 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         Point? offset = preservePosition && calendarScroll is { IsLoaded: true } previous
             ? new Point(previous.HorizontalOffset, previous.VerticalOffset) : null;
         calendarScroll = null;
-        Begin(PageRoute.Calendar,"日历与日程","日历与日程","用日、周、月视图查看你的安排");if(NeedAccount())return;
+        var dayLayout = calendarView == "day" && Repository.Current != null ? new DockPanel() : null;
+        Begin(PageRoute.Calendar, "日历与日程", "日历与日程", "用日、周、月视图查看你的安排", dayLayout);
+        if (NeedAccount()) return;
         var toolbar = BuildCalendarToolbar();
         Content.Children.Add(toolbar);
-        AddSyncStatus();
+        AddSyncStatus(limitHeight: dayLayout != null);
         var datebar=new Grid{Margin=new(0,0,0,16)};
         datebar.ColumnDefinitions.Add(new(){Width=new(44)});datebar.ColumnDefinitions.Add(new());datebar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});datebar.ColumnDefinitions.Add(new(){Width=new(44)});
         void Shift(int direction){selected=calendarView=="month"?selected.AddMonths(direction):selected.AddDays(direction*(calendarView=="week"?7:1));ShowCalendar();}
@@ -42,8 +44,16 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         var actions=new StackPanel{Orientation=Orientation.Horizontal,Margin=new(10,0,10,0)};actions.Children.Add(Button("回到今天",()=>{selected=CalendarProjection.Now.Date;if(calendarView=="day")focusCurrentTime=true;RenderCalendar(centerToday: true);}));actions.Children.Add(Button(hideCompleted?"切换全部日程":"切换未完成日程",()=>{hideCompleted=!hideCompleted;ShowCalendar();}));Grid.SetColumn(actions,2);datebar.Children.Add(actions);
         var first=calendarView=="week"?selected.Date.AddDays(-(((int)selected.DayOfWeek+6)%7)):selected.Date;
         var label=Text(calendarView=="month"?selected.ToString("yyyy年M月"):calendarView=="week"?$"{first:yyyy-MM-dd} — {first.AddDays(6):MM-dd}":selected.ToString("yyyy-MM-dd dddd"),19);
-        label.FontWeight=FontWeights.SemiBold;label.HorizontalAlignment=HorizontalAlignment.Center;label.VerticalAlignment=VerticalAlignment.Center;label.Margin=new(0,0,0,12);Content.Children.Add(label);Content.Children.Add(datebar);
-        if(calendarView=="month")RenderMonth(centerToday);else if(calendarView=="week")RenderWeek(first);else RenderTimeline(first, centerToday, offset.HasValue);
+        label.FontWeight = FontWeights.SemiBold;
+        label.TextAlignment = TextAlignment.Center;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.Margin = new(8, 0, 8, 0);
+        Grid.SetColumn(label, 1);
+        datebar.Children.Add(label);
+        Content.Children.Add(datebar);
+        if (calendarView == "month") RenderMonth(centerToday);
+        else if (calendarView == "week") RenderWeek(first);
+        else RenderTimeline(dayLayout!, first, centerToday, offset.HasValue);
         if (offset is { } saved && calendarScroll is { } nextScroll)
         {
             nextScroll.Loaded += (_, _) => Dispatcher.InvokeAsync(() =>
@@ -53,10 +63,6 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 nextScroll.ScrollToVerticalOffset(saved.Y);
             }, System.Windows.Threading.DispatcherPriority.Loaded);
         }
-        Content.HorizontalAlignment=HorizontalAlignment.Center;
-        void ResizeCalendar(){Content.Width=Math.Max(560,Viewport.ActualWidth*(calendarView=="day"?.88:1));}
-        TrackViewportSize(toolbar, ResizeCalendar);
-
     }
     Grid BuildCalendarToolbar()
     {
@@ -83,7 +89,6 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right
         };
-        commands.Children.Add(Button("刷新日历", () => Run(Repository.RefreshCalendarAsync)));
         if (calendarView == "day")
         {
             commands.Children.Add(Button(focusCurrentTime ? "查看24小时概览" : "聚焦当前时间", () =>
@@ -95,6 +100,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
 
         foreach (var group in new[] { views, commands })
         {
+            if (group.Children.Count == 0) continue;
             var last = (Button)group.Children[group.Children.Count - 1];
             last.Margin = new Thickness(last.Margin.Left, last.Margin.Top, 0, last.Margin.Bottom);
         }
@@ -118,91 +124,112 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         return toolbar;
     }
 
-    void RenderTimeline(DateTime first, bool scrollFromTop, bool preservePosition)
+    void RenderTimeline(DockPanel layout, DateTime day, bool scrollFromTop, bool preservePosition)
     {
-        bool focus=focusCurrentTime&&CalendarProjection.Now.Date==first.Date;
-        double span=24;double startHour=0;double timelineHeight=focus?1920:Math.Max(340,Viewport.ActualHeight-230);
-        var grid=new Grid{MinWidth=420};grid.ColumnDefinitions.Add(new(){Width=new(52)});grid.ColumnDefinitions.Add(new());
-        var hours=new Canvas{Height=timelineHeight,Margin=new(0,38,0,0)};for(int h=0;h<=span;h++){var tick=first.AddHours(startHour+h);var t=Text(tick.ToString("HH:mm")+(tick.Date<first.Date?" 前日":tick.Date>first.Date?" 次日":""),10,"#8492A6");Canvas.SetTop(t,h*timelineHeight/span);hours.Children.Add(t);}grid.Children.Add(hours);
-        {
-            var day=first.Date;var column=new DockPanel();Grid.SetColumn(column,1);grid.Children.Add(column);
-            var title=Text(day.ToString("ddd M/d"),12,day==CalendarProjection.Now.Date?"#285DDD":"#64748B",new(4,0,4,0));title.Height=38;title.Padding=new(0,9,0,0);title.HorizontalAlignment=HorizontalAlignment.Center;DockPanel.SetDock(title,Dock.Top);column.Children.Add(title);
-            var canvas=new Canvas{Height=timelineHeight,ClipToBounds=true,Background=Brushes.White};column.Children.Add(canvas);
-            for(int h=0;h<=span;h++){var line=new Border{Height=1,Background=Brush("#EBEFF6")};Canvas.SetTop(line,h*timelineHeight/span);canvas.Children.Add(line);line.SetBinding(FrameworkElement.WidthProperty,new System.Windows.Data.Binding("ActualWidth"){Source=canvas});}
-            var items=EventsFor(day).Where(e=>!hideCompleted||e.CompletedAt==null).ToList();
-            // Recalculate lanes from visible entries, so hidden completed events never leave empty columns.
-            // Overlapping events always get distinct lanes; priority decides who is placed leftmost.
-            var segments=new List<(EventData Item,DateTime From,DateTime To)>();
-            foreach(var item in items.OrderBy(entry=>entry.StartAt)){var segment=CalendarProjection.Segment(item,day,WorkTime(false),WorkTime(true));if(segment==null)continue;var (from,to)=segment.Value;segments.Add((item,from,to));}
-            var placed=new List<(EventData Item,int Lane,DateTime Start,DateTime End)>();
-            int laneCount=0,index=0;
-            while(index<segments.Count){
-                var cluster=new List<(EventData Item,DateTime From,DateTime To)>{segments[index]};
-                var clusterEnd=segments[index].To;
-                int next=index+1;
-                while(next<segments.Count&&segments[next].From<clusterEnd){cluster.Add(segments[next]);if(segments[next].To>clusterEnd)clusterEnd=segments[next].To;next++;}
-                var lanes=new List<List<(DateTime From,DateTime To,int Priority)>>();
-                foreach(var segment in cluster.OrderByDescending(entry=>entry.Item.Priority)
-                    .ThenBy(entry=>entry.Item.PriorityOrder??"",StringComparer.Ordinal)
-                    .ThenBy(entry=>entry.From)){
-                    int firstLane=0;
-                    for(int lane=0;lane<lanes.Count;lane++)
-                        if(lanes[lane].Any(entry=>entry.From<segment.To&&segment.From<entry.To&&entry.Priority>segment.Item.Priority))firstLane=Math.Max(firstLane,lane+1);
-                    int target=firstLane;
-                    while(target<lanes.Count&&lanes[target].Any(entry=>entry.From<segment.To&&segment.From<entry.To))target++;
-                    if(target==lanes.Count)lanes.Add(new());
-                    lanes[target].Add((segment.From,segment.To,segment.Item.Priority));
-                    placed.Add((segment.Item,target+laneCount,segment.From,segment.To));
-                }
-                laneCount+=lanes.Count;
-                index=next;
-            }
-            var laneWidths=new double[laneCount];
-            var cards=new List<(Button Card,int Lane,double MinWidth)>();
-            foreach(var row in placed){
-                var item=row.Item;
-                bool before=CalendarProjection.DisplayTime(item.StartAt).Date<day;
-                bool after=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1);
-                string timeLabel=before?"跨天 · 前一天延续":after?"跨天 · 延续到次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm}–{CalendarProjection.DisplayTime(item.EndAt):HH:mm}";
-                bool showRows=(row.End-row.Start).TotalMinutes>=40;
-                var card=CalendarEntry(item,item.Title,15,compact:true,showMeta:showRows,timeLabel:timeLabel);
-                card.FontFamily=FontFamily;card.Padding=new(12,3,12,3);card.MinHeight=0;
-                card.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
-                double minWidth=item.Title.Trim().Length<=6?72:96;
-                laneWidths[row.Lane]=Math.Max(laneWidths[row.Lane],Math.Clamp(card.DesiredSize.Width,minWidth,260));
-                card.Height=Math.Clamp((row.End-row.Start).TotalHours*timelineHeight/span,24,timelineHeight);
-                if(card.Content is StackPanel stack&&stack.Children.Count>1){
-                    if(card.Height<42)for(int child=1;child<stack.Children.Count;child++)stack.Children[child].Visibility=Visibility.Collapsed;
-                    else if(card.Height<64&&stack.Children.Count>2)stack.Children[2].Visibility=Visibility.Collapsed;
-                }
-                Canvas.SetTop(card,(row.Start-day).TotalHours*timelineHeight/span);
-                canvas.Children.Add(card);cards.Add((card,row.Lane,minWidth));
-                EnableTimelineDrag(canvas,card,item,day);
-            }
-            double[] offsets=new double[laneWidths.Length];
-            for(int i=1;i<offsets.Length;i++)offsets[i]=offsets[i-1]+laneWidths[i-1]+10;
-            foreach(var (card,lane,minWidth) in cards){card.Width=Math.Clamp(card.DesiredSize.Width,minWidth,laneWidths[lane]);Canvas.SetLeft(card,8+offsets[lane]);}
-            if(laneWidths.Length>0)grid.MinWidth=Math.Max(grid.MinWidth,52+laneWidths.Sum()+laneWidths.Length*10+8);
+        const double Gutter = 56;
+        const double DayEndLabelHeight = 15;
+        bool focus = focusCurrentTime && CalendarProjection.Now.Date == day.Date;
+        double timelineHeight = focus ? 1920 : 1;
+        var workStart = WorkTime(false);
+        var workEnd = WorkTime(true);
+        var segments = VisibleCalendarItems(day).Select(item =>
+            CalendarProjection.Segment(item, day, workStart, workEnd) is { } time
+                ? new CalendarTimelineLayout.Segment(item, time.Start, time.End) : null)
+            .OfType<CalendarTimelineLayout.Segment>();
+        var positions = CalendarTimelineLayout.Arrange(segments);
+        double minWidth = Gutter + CalendarTimelineLayout.MinimumWidth(
+            positions.Count == 0 ? 0 : positions.Max(item => item.ColumnCount));
 
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new() { Width = new(Gutter) });
+        grid.ColumnDefinitions.Add(new());
+        var hours = new Canvas();
+        var canvas = new Canvas { ClipToBounds = true, Background = Brushes.White };
+        Grid.SetColumn(canvas, 1);
+        grid.Children.Add(hours);
+        grid.Children.Add(canvas);
+        var labels = new TextBlock[25];
+        var rules = new Border[25];
+        for (int hour = 0; hour <= 24; hour++)
+        {
+            labels[hour] = Text($"{hour:00}:00", 11, "#64748B");
+            rules[hour] = new Border { Height = 1, Background = Brush("#EBEFF6"), IsHitTestVisible = false };
+            hours.Children.Add(labels[hour]);
+            canvas.Children.Add(rules[hour]);
         }
-        var clockLayer=new Canvas{IsHitTestVisible=false,Margin=new(0,38,0,0),ClipToBounds=true};
-        Grid.SetColumnSpan(clockLayer,2);Panel.SetZIndex(clockLayer,10);grid.Children.Add(clockLayer);
-        void UpdateClock(){
-            clockLayer.Children.Clear();var now=CalendarProjection.Now;if(now.Date!=first.Date)return;
-            double y=now.TimeOfDay.TotalHours*timelineHeight/24;double width=Math.Max(0,clockLayer.ActualWidth-52);const double left=52;
-            var line=new Border{Background=Brush("#E5484D"),Height=1,Width=width,Opacity=.75};Canvas.SetTop(line,y);Canvas.SetLeft(line,left);clockLayer.Children.Add(line);
-            var tag=new Border{Background=Brushes.White,CornerRadius=new(4),Padding=new(4,2,4,2),Child=Text(now.ToString("HH:mm"),11,"#D43F48")};
-            Canvas.SetTop(tag,Math.Clamp(y-20,0,timelineHeight-24));Canvas.SetLeft(tag,0);clockLayer.Children.Add(tag);
+        var currentTimeLine = new Border
+        {
+            Background = Brush("#E5484D"), Height = 1, Opacity = .75, IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed
+        };
+        canvas.Children.Add(currentTimeLine);
+
+        var cards = new List<(Button Button, CalendarTimelineLayout.Card Position)>();
+        foreach (var position in positions)
+        {
+            var item = position.Segment.Item;
+            bool before = CalendarProjection.DisplayTime(item.StartAt).Date < day;
+            bool after = CalendarProjection.DisplayTime(item.EndAt) > day.AddDays(1);
+            string timeLabel = before ? "跨天 · 前一天延续" : after ? "跨天 · 延续到次日"
+                : $"{CalendarProjection.DisplayTime(item.StartAt):HH:mm}–{CalendarProjection.DisplayTime(item.EndAt):HH:mm}";
+            var card = CalendarEntry(item, item.Title, 15, timeLabel: timeLabel);
+            card.FontFamily = FontFamily;
+            card.Padding = new(10, 2, 10, 2);
+            card.MinHeight = 0;
+            if (card.Content is StackPanel stack && stack.Children[0] is TextBlock title)
+            {
+                title.MaxWidth = double.PositiveInfinity;
+                title.LineHeight = 18;
+                title.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            }
+            canvas.Children.Add(card);
+            cards.Add((card, position));
+            EnableTimelineDrag(canvas, card, item, day);
         }
-        var clock=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMinutes(1)};clock.Tick+=(_,_)=>UpdateClock();clockLayer.Loaded+=(_,_)=>{UpdateClock();clock.Start();};clockLayer.Unloaded+=(_,_)=>clock.Stop();clockLayer.SizeChanged+=(_,_)=>UpdateClock();
-        var timelineScroll=new QuietScrollViewer{Content=grid,Height=Math.Max(260,Viewport.ActualHeight-220),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,CanContentScroll=false};
+
+        var clockLayer = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
+        Grid.SetColumnSpan(clockLayer, 2);
+        Panel.SetZIndex(clockLayer, 10);
+        grid.Children.Add(clockLayer);
+        var clockText = Text("", 11, "#D43F48");
+        var clockTag = new Border
+        {
+            Background = Brushes.White, CornerRadius = new(4), Padding = new(4, 2, 4, 2),
+            Child = clockText, Visibility = Visibility.Collapsed
+        };
+        clockLayer.Children.Add(clockTag);
+        void UpdateClock()
+        {
+            var now = CalendarProjection.Now;
+            bool current = now.Date == day.Date && grid.Width >= Gutter;
+            currentTimeLine.Visibility = clockTag.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
+            double y = now.TimeOfDay.TotalHours * timelineHeight / 24;
+            for (int hour = 0; hour <= 24; hour++)
+                labels[hour].Visibility = current && Math.Abs(timelineHeight * hour / 24 - y) < 13
+                    ? Visibility.Hidden : Visibility.Visible;
+            if (!current) return;
+            currentTimeLine.Width = grid.Width - Gutter;
+            Canvas.SetTop(currentTimeLine, y);
+            clockText.Text = now.ToString("HH:mm");
+            Canvas.SetTop(clockTag, Math.Clamp(y - 8, 0, Math.Max(0, timelineHeight - 15)));
+        }
+        var clock = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        clock.Tick += (_, _) => UpdateClock();
+        clockLayer.Loaded += (_, _) => { UpdateClock(); clock.Start(); };
+        clockLayer.Unloaded += (_, _) => clock.Stop();
+
+        var timelineScroll = new QuietScrollViewer
+        {
+            Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, CanContentScroll = false
+        };
         calendarScroll = timelineScroll;
         bool userMoved = preservePosition;
-        var animation = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        var animation = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         var elapsed = new Stopwatch();
         double TargetOffset()
         {
-            double nowY = 38 + CalendarProjection.Now.TimeOfDay.TotalHours * timelineHeight / 24;
+            double nowY = CalendarProjection.Now.TimeOfDay.TotalHours * timelineHeight / 24;
             return Math.Clamp(nowY - timelineScroll.ViewportHeight / 2, 0, timelineScroll.ScrollableHeight);
         }
         void StopForInput()
@@ -220,7 +247,6 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             timelineScroll.ScrollToVerticalOffset(TargetOffset() * (1 - Math.Pow(1 - progress, 3)));
             if (progress == 1) animation.Stop();
         };
-        timelineScroll.SizeChanged+=(_,_)=>grid.Width=Math.Max(grid.MinWidth,timelineScroll.ActualWidth);
         void CenterNow()
         {
             if (focus && !userMoved && !scrollFromTop && !animation.IsEnabled)
@@ -231,7 +257,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         {
             if (!focus || !scrollFromTop || animatedReturn) return;
             animatedReturn = true;
-            timelineScroll.Dispatcher.InvokeAsync(() =>
+            Dispatcher.InvokeAsync(() =>
             {
                 if (!timelineScroll.IsLoaded || userMoved) return;
                 if (!SystemParameters.ClientAreaAnimation)
@@ -242,27 +268,69 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 timelineScroll.ScrollToTop();
                 elapsed.Restart();
                 animation.Start();
-            }, System.Windows.Threading.DispatcherPriority.Loaded);
+            }, DispatcherPriority.Loaded);
         };
-        void StickyTitles()
+
+        void UpdateVisibleLabels()
         {
-            foreach(var column in grid.Children.OfType<DockPanel>())
-            foreach(var canvas in column.Children.OfType<Canvas>())
-            foreach(var button in canvas.Children.OfType<Button>())
-            if(button.Content is StackPanel stack&&stack.Children.Count>0&&stack.Children[0] is TextBlock title)
+            foreach (var (card, _) in cards)
             {
-                double innerHeight=Math.Max(0,button.Height-button.Padding.Top-button.Padding.Bottom);
-                double top=38+Canvas.GetTop(button)+button.Padding.Top;
-                double visibleStart=Math.Clamp(timelineScroll.VerticalOffset-top,0,innerHeight);
-                double visibleEnd=Math.Clamp(timelineScroll.VerticalOffset+timelineScroll.ViewportHeight-top,visibleStart,innerHeight);
-                double currentY=38+CalendarProjection.Now.TimeOfDay.TotalHours*timelineHeight/24;
-                double center=top+(visibleStart+visibleEnd)/2;
-                double shift=CalendarProjection.Now.Date==first.Date&&Math.Abs(center-currentY)<26&&visibleEnd-visibleStart>90?-30:0;
-                title.Margin=new(0,Math.Max(0,visibleStart+shift),0,Math.Max(0,innerHeight-visibleEnd-shift));
+                if (!double.IsFinite(card.Height) || !double.IsFinite(Canvas.GetTop(card))) continue;
+                var stack = (StackPanel)card.Content;
+                var title = (TextBlock)stack.Children[0];
+                double innerHeight = Math.Max(0, card.Height - card.Padding.Top - card.Padding.Bottom);
+                double top = Canvas.GetTop(card) + card.Padding.Top;
+                double shownFrom = Math.Clamp(timelineScroll.VerticalOffset - top, 0, innerHeight);
+                double shownTo = Math.Clamp(timelineScroll.VerticalOffset + timelineScroll.ViewportHeight - top,
+                    shownFrom, innerHeight);
+                double shown = shownTo - shownFrom;
+                bool showTime = shown >= 36;
+                bool showPriority = shown >= 54;
+                stack.Margin = new(0, shownFrom, 0, innerHeight - shownTo);
+                stack.Children[1].Visibility = showTime ? Visibility.Visible : Visibility.Collapsed;
+                stack.Children[2].Visibility = showPriority ? Visibility.Visible : Visibility.Collapsed;
+                double titleHeight = shown - (showTime ? 15 : 0) - (showPriority ? 14 : 0);
+                title.TextWrapping = titleHeight >= 36 ? TextWrapping.Wrap : TextWrapping.NoWrap;
+                title.MaxHeight = Math.Max(18, Math.Floor(titleHeight / 18) * 18);
             }
         }
-        timelineScroll.SizeChanged+=(_,_)=>StickyTitles();timelineScroll.ScrollChanged+=(_,_)=>StickyTitles();timelineScroll.Loaded+=(_,_)=>{CenterNow();StickyTitles();};
-        TrackViewportSize(timelineScroll, CenterNow);
+
+        void Fit()
+        {
+            double viewportWidth = timelineScroll.ViewportWidth > 0 ? timelineScroll.ViewportWidth : timelineScroll.ActualWidth;
+            double viewportHeight = timelineScroll.ViewportHeight > 0 ? timelineScroll.ViewportHeight : timelineScroll.ActualHeight;
+            if (viewportWidth <= 0 || viewportHeight <= 0) return;
+            grid.Width = Math.Max(minWidth, viewportWidth);
+            timelineHeight = Math.Max(focus ? 1920 : 1, Math.Floor(viewportHeight) - DayEndLabelHeight);
+            hours.Height = canvas.Height = timelineHeight + DayEndLabelHeight;
+            double available = grid.Width - Gutter;
+            for (int hour = 0; hour <= 24; hour++)
+            {
+                double y = timelineHeight * hour / 24;
+                Canvas.SetTop(labels[hour], y);
+                Canvas.SetTop(rules[hour], y);
+                rules[hour].Width = available;
+            }
+            foreach (var (card, position) in cards)
+            {
+                var (left, width) = CalendarTimelineLayout.CardBounds(position, available);
+                var (from, to) = (position.Segment.Start, position.Segment.End);
+                Canvas.SetLeft(card, left);
+                Canvas.SetTop(card, (from - day).TotalHours * timelineHeight / 24);
+                card.Width = width;
+                card.Height = Math.Max(1, (to - from).TotalHours * timelineHeight / 24);
+            }
+            UpdateClock();
+            UpdateVisibleLabels();
+        }
+        timelineScroll.Loaded += (_, _) => { Fit(); CenterNow(); };
+        timelineScroll.ScrollChanged += (_, args) =>
+        {
+            if (args.OriginalSource != timelineScroll) return;
+            if (args.ViewportWidthChange != 0 || args.ViewportHeightChange != 0) Fit();
+            else if (args.VerticalChange != 0) UpdateVisibleLabels();
+            if (args.ViewportHeightChange != 0 || args.ExtentHeightChange != 0) CenterNow();
+        };
         void EnableTimelineDrag(Canvas canvas,Button card,EventData item,DateTime day)
         {
             if(item.RepeatWeekdays.Count>0||item.Id.Contains('~')||item.CompletedAt!=null||item.CancelledAt!=null)return;
@@ -308,7 +376,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                     e.Handled=true;
                     return;
                 }
-                double height=Math.Max(24,card.Height);
+                double height=card.Height;
                 double top=Math.Clamp(e.GetPosition(canvas).Y-grabOffset,0,Math.Max(0,timelineHeight-height));
                 if(Math.Abs(top-originalTop)>1)moved=true;
                 Canvas.SetTop(card,top);
@@ -350,32 +418,12 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             card.LostMouseCapture+=(_,_)=>{if(dragging)Cancel();};
         }
 
-        var timelineSurface = Surface(timelineScroll,new(8));
-        Content.Children.Add(timelineSurface);
-        Content.Children.Add(Text("长按后上下拖动改时间、左右拖动调优先级；重复任务请在详情中编辑整个系列。",12,"#8492A6",new(0,8,0,0)));
-        bool fitting = false;
-        void Fit()
-        {
-            if (fitting || Viewport.ViewportHeight <= 0) return;
-            fitting = true;
-            try
-            {
-                double used = 0;
-                foreach (UIElement child in Content.Children)
-                {
-                    if (child == timelineSurface || child is not FrameworkElement element) continue;
-                    used += element.ActualHeight + element.Margin.Top + element.Margin.Bottom;
-                }
-                double surfaceChrome = timelineSurface.Margin.Top + timelineSurface.Margin.Bottom +
-                    timelineSurface.Padding.Top + timelineSurface.Padding.Bottom + 2;
-                timelineScroll.Height = Math.Max(220, Viewport.ViewportHeight - used - surfaceChrome - 4);
-                CenterNow();
-            }
-            finally { fitting = false; }
-        }
-        TrackViewportSize(timelineSurface, Fit);
-        timelineSurface.Loaded += (_, _) => Dispatcher.InvokeAsync(Fit, System.Windows.Threading.DispatcherPriority.Loaded);
-        Dispatcher.InvokeAsync(Fit, System.Windows.Threading.DispatcherPriority.Loaded);
+        var hint = Text("长按日程可拖动时间或调整优先级。", 12, "#64748B", new(0, 7, 0, 0));
+        DockPanel.SetDock(hint, Dock.Bottom);
+        layout.Children.Add(hint);
+        var timelineSurface = Surface(timelineScroll, new(8));
+        timelineSurface.Margin = new(0);
+        layout.Children.Add(timelineSurface);
     }
 
     async Task SetPriorityTimelineAsync(EventData item,int priority)

@@ -107,7 +107,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             await Api!.ConnectAsync();
             if(Api.Session!.UserId!=identity?.UserId)throw new ApiFailure(401,"会话账号已变化，请重新登录。");
             foreach(var item in outbox.Items.Where(item=>item.State==SyncStates.Auth)){item.State=SyncStates.Pending;item.NextAttempt=0;}
-            Online=true;RequiresSignIn=false;Message="已加载18小时有效期内的本机缓存；可手动同步获取跨端修改。";
+            Online=true;RequiresSignIn=false;Message="已加载本机缓存，后台正在检查日程更新。";
         }
         catch(Exception error)when(Expected(error)){OnConnectionFailure(error);}
         finally{Busy=false;syncGate.Release();Changed?.Invoke();}
@@ -253,7 +253,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             if (version == epoch)
             {
                 cachePersistenceFailed = true;
-                Message = "服务端操作已成功，但本机缓存保存失败；请稍后同步。";
+                Message = "服务端操作已成功，但本机缓存保存失败，请检查磁盘权限或空间。";
                 Changed?.Invoke();
             }
         }
@@ -647,7 +647,7 @@ public sealed partial class WorkspaceRepository : IDisposable
         if(payload.ValueKind != JsonValueKind.Object || Current == null) return;
         IdeaSyncPayload? parsed = null;
         try { parsed = payload.Deserialize<IdeaSyncPayload>(Wire.Json); } catch(JsonException) { }
-        if(parsed == null) { Message = "服务端回执格式异常，已按本机状态保留；请稍后同步核对。"; return; }
+        if(parsed == null) { Message = "服务端回执格式异常，已保留本机状态，后台会重新检查。"; return; }
         var existing = confirmedIdeas.FirstOrDefault(idea => idea.Id == parsed.Id);
         var value = new IdeaData(parsed.Id,Current.UserId,parsed.Title,parsed.Note,parsed.ReferenceLinks ?? new(),
             parsed.Status,parsed.CreatedAt,parsed.UpdatedAt,existing?.ArrangedEventId);
@@ -661,7 +661,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             if(deleted.GetString() is string removed) confirmedEvents.RemoveAll(entry => entry.Id == removed.Split('~')[0]);
         } else if(payload.ValueKind == JsonValueKind.Object) {
             var parsed = ReadEventPayload(payload,Current.UserId);
-            if(parsed == null) Message = "服务端回执格式异常，已按本机状态保留；请稍后同步核对。";
+        if(parsed == null) Message = "服务端回执格式异常，已保留本机状态，后台会重新检查。";
             else {
                 int index = confirmedEvents.FindIndex(entry => entry.Id == parsed.Id);
                 if(index < 0) confirmedEvents.Add(parsed); else confirmedEvents[index] = parsed;
@@ -833,6 +833,6 @@ public sealed partial class WorkspaceRepository : IDisposable
     }
     void RequireOnline(){if(!Online||Api?.Session==null)throw new ApiFailure(401,"离线状态仅能查看缓存，请连接后重试。");}
     public static bool Expected(Exception error)=>error is ApiFailure or HttpRequestException or System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or OperationCanceledException or System.Security.Cryptography.CryptographicException or UnauthorizedAccessException or ArgumentException or TimeZoneNotFoundException or InvalidTimeZoneException;
-    public static string Explain(Exception error)=>error switch{ApiFailure=>error.Message,ArgumentException=>error.Message,OperationCanceledException=>"连接超时，请先同步核对操作结果，避免重复创建。",HttpRequestException=>"无法连接服务器，请检查网络或 VPN。",_=>"数据格式或本机缓存异常，已保留现有内容，请重新登录或同步。"};
+    public static string Explain(Exception error)=>error switch{ApiFailure=>error.Message,ArgumentException=>error.Message,OperationCanceledException=>"连接超时，请等待状态更新后再检查操作结果。",HttpRequestException=>"无法连接服务器，请检查网络或 VPN。",_=>"数据格式或本机缓存异常，已保留现有内容。需要时可重新登录。"};
     public void Dispose(){Api?.Dispose();}
 }

@@ -18,12 +18,6 @@ internal sealed partial class SchedulePages
         card.BorderBrush = colors.Accent;
     }
 
-    static string CompactTitle(string title)
-    {
-        var text=title.Trim();
-        return text.Length<=6?text:text[..6]+"…";
-    }
-
     static string EventTooltip(EventData item)
     {
         var lines=new List<string>{item.Title,$"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}",$"类型：{TypeLabel(item.Type)} · 优先级 {item.Priority}"};
@@ -37,7 +31,7 @@ internal sealed partial class SchedulePages
         return string.Join("\n",lines);
     }
 
-    internal Button CalendarEntry(EventData item,string title,double size,bool compact=false,string prefix="",string suffix="",bool showMeta=true,string? timeLabel=null)
+    internal Button CalendarEntry(EventData item,string title,double size,bool showMeta=true,string? timeLabel=null)
     {
         Button? button=null;
         button=Button("",()=>{
@@ -45,7 +39,7 @@ internal sealed partial class SchedulePages
             ShowEventDetail(item);
         });
         var stack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
-        var titleBlock=new TextBlock{Text=prefix+(compact?CompactTitle(title):title)+suffix,FontSize=size,FontWeight=FontWeights.Medium,TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,MaxWidth=240};
+        var titleBlock=new TextBlock{Text=title,FontSize=size,FontWeight=FontWeights.Medium,TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,MaxWidth=240};
         stack.Children.Add(titleBlock);
         if(showMeta){
             var timeText=new TextBlock{Text=timeLabel??$"{item.Local(item.StartAt):HH:mm}–{item.Local(item.EndAt):HH:mm}",FontSize=10,Foreground=Brush("#52647D"),TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,Margin=new(0,2,0,0),MaxWidth=180};
