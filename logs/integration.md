@@ -2,6 +2,12 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-11 · Android 1.4.4 八股广场发布
+
+- 将移动分页、分类兼容层和 Android 改动重放到 `main`。发布源码 `b5cf500`，Tag `android-v1.4.4-20261211-03`。已有题卡按需投影分类，保留已细化的人工标签。
+- 625 项 Python 测试通过。用隔离 PostgreSQL 和 47 张合成卡片核对稳定随机分页、有效标签、跨账号隔离与保留笔记。Android Debug 构建和 lint 通过。模拟器验证了第 20 张后连点、断网收藏、冷启动读缓存、后台补传、取消收藏，以及首屏响应较慢时保留答案面。 [验收记录](../app/acceptance/2026-12-11/android-bagu-mobile/README.md)
+- 已通过现有部署进程上线移动接口，公网登录配置返回 200，未登录调用两个八股接口均返回 401。Android 正式 ARM64 包版本 `1.4.4`、`versionCode 1334`。已核对公开更新清单、下载页和 APK 的大小与 SHA-256 `5b9b0ad960dde7f00b897b6f79b8a52cd7c292c6f31f9b16e22d65157742f5af`。 渠道与正式暂存保留 1333、1334。 [下载页](https://schedule.hunaochufang.xyz/download/android)
+
 ## 2026-12-11 · Android 1.4.3 与 Windows 1.6.3 发布
 
 - Android：源码提交 `cf895cd`，Tag `android-v1.4.3-20261211-01`，版本 `1.4.3`、`versionCode 1333`。我的页整理、详情固定编辑栏、长按拖动、风格统一、退出登录红色、去服务地址，以及原生八股广场记忆卡片（服务端 JSON API 见 `c45a1a5`）。
