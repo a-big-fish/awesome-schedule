@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -18,7 +18,7 @@ internal sealed partial class SchedulePages
         card.BorderBrush = colors.Accent;
     }
 
-    static string EventTooltip(EventData item)
+    static string EventTooltip(EventData item,string? dragHint=null)
     {
         var lines=new List<string>{item.Title,$"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}",$"类型：{TypeLabel(item.Type)} · 优先级 {item.Priority}"};
         if(!string.IsNullOrWhiteSpace(item.LocationText))lines.Add($"地点：{item.LocationText}");
@@ -27,11 +27,11 @@ internal sealed partial class SchedulePages
             var note=ScheduleNoteImages.TextPreview(item.Note).Trim();
             lines.Add($"备注：{(note.Length>90?note[..90]+"…":note)}");
         }
-        lines.Add("长按卡片：左右拖动调整优先级，上下拖动调整时间");
+        if(dragHint!=null)lines.Add(dragHint);
         return string.Join("\n",lines);
     }
 
-    internal Button CalendarEntry(EventData item,string title,double size,bool showMeta=true,string? timeLabel=null)
+    internal Button CalendarEntry(EventData item,string title,double size,bool showMeta=true,string? timeLabel=null,string? dragHint=null)
     {
         Button? button=null;
         button=Button("",()=>{
@@ -58,7 +58,7 @@ internal sealed partial class SchedulePages
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         button.VerticalContentAlignment=VerticalAlignment.Stretch;
         button.Margin=new(0);
-        button.ToolTip=EventTooltip(item);
+        button.ToolTip=EventTooltip(item,dragHint);
         System.Windows.Automation.AutomationProperties.SetName(button,$"{item.Title}，优先级 {item.Priority}");
         return button;
     }
@@ -107,13 +107,14 @@ internal sealed partial class SchedulePages
                 if(row<=0)continue;
                 bool before=CalendarProjection.DisplayTime(item.StartAt)<day;
                 bool after=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1);
-                var card=CalendarEntry(item,item.Title,13);
+                var card=CalendarEntry(item,item.Title,13,dragHint:"按住卡片上下拖动可改时间");
                 var label=new StackPanel();
                 label.Children.Add(Text(before?"跨天 · 前一天延续":after?"跨天 · 延续到次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm} — {CalendarProjection.DisplayTime(item.EndAt):HH:mm}",11,"#52647D"));
                 label.Children.Add(new TextBlock{Text=item.Title,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,FontSize=13,FontWeight=FontWeights.SemiBold,Margin=new(0,5,0,0)});
                 label.Children.Add(Text($"{TypeLabel(item.Type)} · 优先级 {item.Priority}",10,"#52647D",new(0,2,0,0)));
                 card.Content=label;card.Padding=new(9,8,9,8);card.Margin=new(8,2,8,8);
                 Grid.SetColumn(card,i);Grid.SetRow(card,row);grid.Children.Add(card);
+                EnableWeekDrag(grid,card,item,day);
             }
             if(dayItems[i].Count==0){
                 var empty=Text("暂无安排",12,"#64748B",new(10,4,0,8));

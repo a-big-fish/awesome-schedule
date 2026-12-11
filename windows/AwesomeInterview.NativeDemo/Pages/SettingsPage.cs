@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using AwesomeInterview.NativeDemo.Data;
@@ -6,9 +7,15 @@ using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
 namespace AwesomeInterview.NativeDemo;
 
-internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile accountProfile, DesktopIntegration desktop, UpdateCoordinator updates) : WorkspacePage(shell)
+internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile accountProfile, DesktopIntegration desktop, UpdateCoordinator updates, Action showToday) : WorkspacePage(shell)
 {
     string category = "账号";
+
+    internal void ShowSettings(string category)
+    {
+        this.category = category;
+        ShowSettings();
+    }
 
     internal void ShowSettings()
     {
@@ -98,10 +105,10 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
 
     void ShowProfileSettings(StackPanel body)
     {
-        body.Children.Add(Text("账号", 19, margin: new(0, 24, 0, 16)));
-        if (Repository.Current == null)
+        body.Children.Add(Text("账号", 19, margin: new(0, 0, 0, 16)));
+        if (Repository.Current == null || Repository.RequiresSignIn)
         {
-            body.Children.Add(Button("登录账号", OpenAccount));
+            ShowLoginForm(body);
             return;
         }
         if (accountProfile.Value is not { } profile)
@@ -129,6 +136,119 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
         }));
         save.IsEnabled = Repository.Online;
         body.Children.Add(save);
+    }
+
+    void ShowLoginForm(StackPanel body)
+    {
+        body.Children.Add(Text("使用与 Web 相同的账号。登录后同步日程、待办与面经。", 13, "#64748B", new(0, 0, 0, 16)));
+        if (Repository.RequiresSignIn)
+            body.Children.Add(Text("登录已过期，重新登录后可继续同步。", 14, "#B42332", new(0, 0, 0, 12)));
+
+        var name = new TextBox { MinWidth = 360 };
+        var password = new PasswordBox { Padding = new(12), Margin = new(0, 8, 0, 10), FontSize = 16 };
+        var visible = new TextBox { Padding = new(12), Margin = new(0, 8, 0, 10), FontSize = 16, Visibility = Visibility.Collapsed };
+        var remember = new CheckBox { Content = "在此电脑记住密码", Margin = new(0, 0, 0, 12) };
+        var feedback = Text("", 14, "#B42332");
+
+        body.Children.Add(Text("邮箱或用户名"));
+        body.Children.Add(name);
+        body.Children.Add(Text("密码"));
+        var passwordRow = new DockPanel();
+        Button toggle = null!;
+        toggle = Button("显示", () =>
+        {
+            if (visible.Visibility == Visibility.Visible)
+            {
+                password.Password = visible.Text;
+                visible.Visibility = Visibility.Collapsed;
+                password.Visibility = Visibility.Visible;
+                toggle.Content = "显示";
+            }
+            else
+            {
+                visible.Text = password.Password;
+                password.Visibility = Visibility.Collapsed;
+                visible.Visibility = Visibility.Visible;
+                toggle.Content = "隐藏";
+            }
+        });
+        toggle.MinWidth = 64;
+        DockPanel.SetDock(toggle, Dock.Right);
+        passwordRow.Children.Add(toggle);
+        passwordRow.Children.Add(password);
+        passwordRow.Children.Add(visible);
+        body.Children.Add(passwordRow);
+        body.Children.Add(remember);
+        body.Children.Add(feedback);
+
+        bool submitting = false;
+        Button login = null!;
+        login = Button("登录账号", () =>
+        {
+            if (submitting) return;
+            string identifier = name.Text.Trim();
+            string secret = visible.Visibility == Visibility.Visible ? visible.Text : password.Password;
+            if (identifier.Length == 0)
+            {
+                feedback.Text = "请填写邮箱或用户名。";
+                return;
+            }
+            if (identifier.Contains('@') && !Regex.IsMatch(identifier, @"^[^\s@]+@[^\s@]+\.[^\s@]+$"))
+            {
+                feedback.Text = "请输入有效的邮箱地址。";
+                return;
+            }
+            if (secret.Length < 6 || secret.Length > 20)
+            {
+                feedback.Text = "密码须为 6 至 20 个字符。";
+                return;
+            }
+            string server = Repository.Api?.Server.AbsoluteUri ?? "https://schedule.hunaochufang.xyz/";
+            bool shouldRemember = remember.IsChecked == true;
+            Run(async () =>
+            {
+                submitting = true;
+                login.IsEnabled = false;
+                feedback.Text = "正在连接…";
+                try
+                {
+                    await Repository.LoginAsync(server, identifier, secret, shouldRemember);
+                    password.Clear();
+                    visible.Clear();
+                    showToday();
+                }
+                catch (Exception error) when (WorkspaceRepository.Expected(error))
+                {
+                    feedback.Text = WorkspaceRepository.Explain(error);
+                }
+                finally
+                {
+                    submitting = false;
+                    login.IsEnabled = true;
+                }
+            });
+        });
+        login.HorizontalAlignment = HorizontalAlignment.Left;
+        body.Children.Add(login);
+
+        var currentView = Content;
+        Run(async () =>
+        {
+            try
+            {
+                var saved = await Repository.ReadRememberedLoginAsync();
+                if (Route != PageRoute.Settings || Content != currentView || saved == null) return;
+                if (name.Text.Length == 0)
+                {
+                    name.Text = saved.Identifier;
+                    remember.IsChecked = true;
+                }
+            }
+            catch (Exception error) when (WorkspaceRepository.Expected(error))
+            {
+                // A damaged credential file simply leaves the fields empty.
+            }
+        });
     }
 
     void LoadProfile(StackPanel body, string loadingText, string offlineText, string retryText)

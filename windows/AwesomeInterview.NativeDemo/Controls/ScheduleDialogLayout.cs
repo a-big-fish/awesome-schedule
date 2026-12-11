@@ -19,7 +19,10 @@ internal sealed class ScheduleDialogLayout : Border
         {
             Stretch = Stretch.Uniform,
             StretchDirection = StretchDirection.DownOnly,
-            VerticalAlignment = VerticalAlignment.Top,
+            // The detail dialog has a fixed height, so center the card in the window
+            // instead of pinning it to the top edge.
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
             Child = content
         };
         SizeChanged += (_, e) =>

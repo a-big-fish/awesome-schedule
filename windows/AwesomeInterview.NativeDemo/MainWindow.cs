@@ -97,7 +97,7 @@ public sealed partial class MainWindow : Window
         interviews = new InterviewWorkspace(this, schedule, experiences);
         desktop = new DesktopIntegration(this, schedule);
         Updates = new UpdateCoordinator(action => { Dispatcher.InvokeAsync(action); }, sessionApi: () => Repository.Api);
-        settings = new SettingsPage(this, profile, desktop, Updates);
+        settings = new SettingsPage(this, profile, desktop, Updates, () => schedule.ShowTasks(false));
 
         var shell = new Grid { ClipToBounds = true };
         shell.ColumnDefinitions.Add(sidebarColumn);
@@ -266,7 +266,9 @@ public sealed partial class MainWindow : Window
         }, DispatcherPriority.Loaded);
     }
 
-    internal void ShowAccount() => account.ShowAccount();
+    // The account is no longer a separate page: the sidebar avatar and every
+    // "sign in" prompt land on the settings page's first category.
+    internal void ShowAccount() => settings.ShowSettings("账号");
 
     internal bool PreparingUpdate { get; private set; }
 
