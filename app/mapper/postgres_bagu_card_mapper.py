@@ -129,6 +129,15 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
             ).fetchone()
         return BaguCard.model_validate(row["payload"]) if row else None
 
+    def existing_ids(self, card_ids: list[str]) -> set[str]:
+        if not card_ids:
+            return set()
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT id FROM bagu_cards WHERE id = ANY(%s)", (card_ids,)
+            ).fetchall()
+        return {row["id"] for row in rows}
+
     def get_by_hash(self, content_hash: str) -> BaguCard | None:
         with self._connect() as connection:
             row = connection.execute(
@@ -206,7 +215,7 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
         return self.query(limit=limit)
 
     def search_page(self, *, q="", technology="", topic="", status="", depth=None,
-                    marked_ids=None, limit=24, offset=0):
+                    marked_ids=None, limit=24, offset=0, seed=None):
         clauses, values = [], []
         if technology:
             clauses.append("technology = %s")
@@ -232,11 +241,16 @@ class PostgresBaguCardMapper(BaseBaguCardMapper):
             needle = f"%{q}%"
             values.extend([needle, needle])
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        order = "technology, technical_depth, id"
+        order_values = []
+        if seed is not None:
+            order = 'md5(%s::text || \':\' || id) COLLATE "C", id COLLATE "C"'
+            order_values.append(seed)
         with self._connect() as connection:
             rows = connection.execute(
                 f"SELECT payload, count(*) OVER() AS total FROM bagu_cards {where} "
-                "ORDER BY technology, technical_depth, id LIMIT %s OFFSET %s",
-                [*values, limit, offset],
+                f"ORDER BY {order} LIMIT %s OFFSET %s",
+                [*values, *order_values, limit, offset],
             ).fetchall()
             if rows:
                 total = int(rows[0]["total"])

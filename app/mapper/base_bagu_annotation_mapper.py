@@ -1,6 +1,7 @@
 """Persistence boundary for private 八股 annotations."""
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 from app.model.bagu_annotation import BaguAnnotation
 
@@ -17,3 +18,7 @@ class BaseBaguAnnotationMapper(ABC):
 
     @abstractmethod
     def save(self, annotation: BaguAnnotation) -> BaguAnnotation: ...
+
+    @abstractmethod
+    def set_marked_batch(self, owner_id: str, changes: dict[str, bool], updated_at: datetime) -> None:
+        """Atomically set bookmark state while preserving existing notes."""

@@ -1,6 +1,12 @@
 """Native 八股 plaza JSON API: list, detail, annotation and review scheduling."""
 
 from datetime import datetime
+from uuid import uuid4
+
+import psycopg
+import pytest
+from psycopg import sql
+from psycopg.rows import dict_row
 
 from fastapi.testclient import TestClient
 
@@ -10,6 +16,8 @@ from app.mapper.memory_bagu_annotation_mapper import MemoryBaguAnnotationMapper
 from app.mapper.memory_bagu_card_mapper import MemoryBaguCardMapper
 from app.mapper.memory_bagu_review_mapper import MemoryBaguReviewMapper
 from app.model.auth import AuthUser
+from app.model.bagu_annotation import BaguAnnotation
+from app.service.bagu_plaza_service import BaguPlazaService
 from app.model.bagu_card import BaguAnswerPoint, BaguCard
 from app.service.auth_service import hash_password
 from test_public_multiuser import _login, _public_fixture
@@ -184,3 +192,134 @@ def test_bagu_api_requires_login_and_reports_missing_cards(tmp_path):
                            json={"marked": True, "note": ""}, headers=headers).status_code == 404
         assert client.post("/api/mobile/v1/bagu/missing/review",
                            json={"rating": "good"}, headers=headers).status_code == 404
+
+
+def test_seed_keeps_exact_offsets_and_filters_in_one_order(tmp_path):
+    app, users, cards, *_ = _bagu_fixture(tmp_path)
+    for index in range(20):
+        technology = "mysql" if index % 2 else "redis"
+        cards.upsert(_card(f"extra-{index}", f"合成八股问题 {index}", technology=technology))
+    user = _user(users, "bagu-seeded")
+
+    with TestClient(app, base_url="https://testserver") as client:
+        _session(client, user)
+
+        def query(**params):
+            result = client.get("/api/mobile/v1/bagu/plaza", params=params)
+            assert result.status_code == 200, result.text
+            page = result.json()
+            return [card["card_id"] for card in page["cards"]], page
+
+        all_ids, body = query(seed=0, limit=50)
+        assert not body["has_more"]
+        assert len(all_ids) == len(set(all_ids)) == 23
+        assert query(seed=1, limit=50)[0] != all_ids
+        assert query(seed=0, limit=50)[0] == all_ids
+        sliced, page = query(seed=0, limit=6, offset=7)
+        assert sliced == all_ids[7:13]
+        assert page["has_more"] and page["total"] == len(all_ids)
+        filtered, _ = query(seed=0, technology="mysql", limit=50)
+        assert filtered == [card_id for card_id in all_ids if cards.get(card_id).technology == "mysql"]
+        assert query(seed=0, offset=99)[0] == []
+        assert not query(seed=0, offset=99)[1]["has_more"]
+        for invalid in (-1, 2147483648):
+            assert client.get("/api/mobile/v1/bagu/plaza", params={"seed": invalid}).status_code == 422
+
+
+def test_batch_favorites_requires_csrf_preserves_note_and_replays_final_state(tmp_path):
+    app, users, _, annotations, _ = _bagu_fixture(tmp_path)
+    user = _user(users, "bagu-favorites")
+    other = _user(users, "bagu-favorites-other")
+    url = "/api/mobile/v1/bagu/favorites/sync"
+    payload = {"changes": [{"card_id": "c1", "marked": False},
+                           {"card_id": "missing", "marked": True},
+                           {"card_id": "c2", "marked": True}]}
+    annotations.save(BaguAnnotation(owner_id=user.id, card_id="c1", marked=True, note="保留 Web 笔记"))
+    annotations.save(BaguAnnotation(owner_id=other.id, card_id="c1", marked=True, note="另一个账号的笔记"))
+
+    with TestClient(app, base_url="https://testserver") as client:
+        assert client.post(url, json=payload).status_code == 401
+        headers = _session(client, user)
+        assert client.post(url, json=payload).status_code == 403
+
+        result = client.post(url, json=payload, headers=headers)
+        assert result.status_code == 200, result.text
+        assert result.json() == {"applied": ["c1", "c2"], "missing": ["missing"]}
+        assert result.headers["Cache-Control"] == "no-store"
+        before = annotations.get(user.id, "c1")
+        assert not before.marked and before.note == "保留 Web 笔记"
+        assert annotations.get(user.id, "c2").note == ""
+        assert not annotations.get(user.id, "missing")
+        assert client.post(url, json=payload, headers=headers).json() == result.json()
+        assert annotations.get(user.id, "c1") == before
+        assert annotations.get(other.id, "c1").note == "另一个账号的笔记"
+
+        marked = client.get("/api/mobile/v1/bagu/plaza", params={"marked_only": True, "seed": 0}).json()
+        assert [card["card_id"] for card in marked["cards"]] == ["c2"]
+        assert marked["marked_count"] == marked["total"] == 1
+        assert not marked["has_more"]
+
+        invalid_inputs = [
+            {"changes": [payload["changes"][0], payload["changes"][0]]},
+            {"changes": [{"card_id": str(i), "marked": True} for i in range(51)]},
+            {"changes": [{"card_id": "c1", "marked": "true"}]},
+            {"changes": [{"card_id": "c1", "marked": True, "note": "无权覆盖"}]},
+        ]
+        for invalid in invalid_inputs:
+            assert client.post(url, json=invalid, headers=headers).status_code == 422
+        assert annotations.get(user.id, "c1") == before
+
+
+def test_postgres_seed_and_favorites_match_memory_and_batch_rolls_back(postgres_settings):
+    from app.mapper.postgres_bagu_annotation_mapper import PostgresBaguAnnotationMapper
+    from app.mapper.postgres_bagu_card_mapper import PostgresBaguCardMapper
+
+    from app.core.postgres import ensure_postgres_database
+
+    settings = postgres_settings
+    ensure_postgres_database(settings)
+    schema = f"bagu_mobile_{uuid4().hex}"
+
+    def connection():
+        return psycopg.connect(settings.postgres_dsn, row_factory=dict_row,
+                               options=f"-c search_path={schema}")
+
+    with psycopg.connect(settings.postgres_dsn, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        try:
+            cards = PostgresBaguCardMapper(connection_factory=connection)
+            annotations = PostgresBaguAnnotationMapper(connection_factory=connection)
+            memory = MemoryBaguCardMapper()
+            for index in range(10):
+                card = _card(f"c{index}", f"SQL 题目 {index}",
+                             technology="mysql" if index % 2 else "redis")
+                cards.upsert(card)
+                memory.upsert(card)
+            kwargs = {"technology": "mysql", "limit": 2, "offset": 1, "seed": 43}
+            page, total = cards.search_page(**kwargs)
+            expected, expected_total = memory.search_page(**kwargs)
+            assert [card.card_id for card in page] == [card.card_id for card in expected]
+            assert total == expected_total == 5
+            assert cards.search_page(technology="mysql", offset=80, seed=43) == ([], 5)
+
+            service = BaguPlazaService(cards, annotations, "owner")
+            initial = annotations.save(BaguAnnotation(owner_id="owner", card_id="c1",
+                                                       marked=False, note="原 Web 笔记"))
+            with connection() as db:
+                db.execute("ALTER TABLE bagu_annotations ADD CONSTRAINT reject_c2 CHECK (card_id <> 'c2')")
+            with pytest.raises(psycopg.errors.CheckViolation):
+                service.sync_favorites({"c1": True, "c2": True})
+            assert annotations.get("owner", "c1") == initial
+            assert annotations.get("owner", "c2") is None
+            with connection() as db:
+                db.execute("ALTER TABLE bagu_annotations DROP CONSTRAINT reject_c2")
+
+            result = service.sync_favorites({"c1": True, "c2": True, "missing": False})
+            assert result == {"applied": ["c1", "c2"], "missing": ["missing"]}
+            saved = annotations.get("owner", "c1")
+            assert saved.marked and saved.note == initial.note
+            assert service.sync_favorites({"c1": True}) == {"applied": ["c1"], "missing": []}
+            assert annotations.get("owner", "c1") == saved
+            assert annotations.list_for_owner("other") == []
+        finally:
+            admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))

@@ -7,13 +7,14 @@ import hashlib
 import json
 from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
+from app.controller.schema.bagu_favorites_dto import BaguFavoritesSyncInput
 from app.controller.schema.event_interpret_dto import EventInterpretRequest
 from app.core.dependencies import (get_bagu_plaza_service, get_bagu_review_service,
                                    get_event_interpret_service, get_interview_experience_service,
@@ -408,21 +409,21 @@ def _bagu_card(card: BaguCard, annotation: BaguAnnotation | None) -> dict:
 
 
 @router.get("/bagu/plaza")
-def bagu_plaza(request: Request, response: Response, q: str = "", technology: str = "",
-               topic: str = "", limit: int = 20, offset: int = 0,
+def bagu_plaza(response: Response, q: str = "", technology: str = "", topic: str = "",
+               limit: int = 20, offset: int = 0, marked_only: bool = False,
+               seed: Annotated[int | None, Query(ge=0, le=2147483647)] = None,
                service: BaguPlazaService = Depends(get_bagu_plaza_service)) -> dict:
     """Typed native equivalent of Web's 八股 plaza, with the same visibility rules."""
     limit = max(1, min(50, limit))
     offset = max(0, offset)
-    page = offset // limit + 1
-    skip = offset - (page - 1) * limit
     items, total, marked_count = service.list_cards(
         q=q.strip()[:120], technology=technology.strip()[:80], topic=topic.strip()[:80],
-        page=page, page_size=limit + skip)
+        marked_only=marked_only, page_size=limit, offset=offset, seed=seed,
+    )
     response.headers["Cache-Control"] = "no-store"
     return {"schema_version": 1,
-            "cards": [_bagu_card(row["card"], row["annotation"]) for row in items[skip:]],
-            "total": total, "marked_count": marked_count}
+            "cards": [_bagu_card(row["card"], row["annotation"]) for row in items],
+            "total": total, "marked_count": marked_count, "has_more": offset + len(items) < total}
 
 
 @router.get("/bagu/plaza/{card_id}")
@@ -435,6 +436,14 @@ def bagu_card_detail(card_id: str, response: Response,
     response.headers["Cache-Control"] = "no-store"
     return {"schema_version": 1,
             "card": {**_bagu_card(card, annotation), "annotation": _bagu_annotation(annotation)}}
+
+
+@router.post("/bagu/favorites/sync")
+def sync_bagu_favorites(payload: BaguFavoritesSyncInput, response: Response,
+                        service: BaguPlazaService = Depends(get_bagu_plaza_service)) -> dict:
+    """Set the signed-in account's bookmark states without replacing its notes."""
+    response.headers["Cache-Control"] = "no-store"
+    return service.sync_favorites({change.card_id: change.marked for change in payload.changes})
 
 
 @router.post("/bagu/{card_id}/annotation")

@@ -1,6 +1,7 @@
 """PostgreSQL storage for private 八股 annotations."""
 
 import json
+from datetime import datetime
 from typing import Callable
 
 import psycopg
@@ -83,3 +84,21 @@ class PostgresBaguAnnotationMapper(BaseBaguAnnotationMapper):
             ).fetchone()
             connection.commit()
         return BaguAnnotation.model_validate(dict(row))
+
+    def set_marked_batch(self, owner_id: str, changes: dict[str, bool], updated_at: datetime) -> None:
+        if not changes:
+            return
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO bagu_annotations (owner_id, card_id, marked, updated_at)
+                SELECT %s, card_id, marked, %s
+                FROM unnest(%s::text[], %s::boolean[]) AS change(card_id, marked)
+                ORDER BY card_id
+                ON CONFLICT (owner_id, card_id) DO UPDATE
+                SET marked = EXCLUDED.marked, updated_at = EXCLUDED.updated_at
+                WHERE bagu_annotations.marked IS DISTINCT FROM EXCLUDED.marked
+                """,
+                (owner_id, updated_at, list(changes), list(changes.values())),
+            )
+            connection.commit()

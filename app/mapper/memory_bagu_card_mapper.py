@@ -68,7 +68,7 @@ class MemoryBaguCardMapper(BaseBaguCardMapper):
         return list(self.cards.values())[:limit]
 
     def search_page(self, *, q="", technology="", topic="", status="",
-                    depth=None, marked_ids=None, limit=24, offset=0):
+                    depth=None, marked_ids=None, limit=24, offset=0, seed=None):
         cards = list(self.cards.values())
         needle = q.casefold()
         selected = []
@@ -90,7 +90,7 @@ class MemoryBaguCardMapper(BaseBaguCardMapper):
             if needle and needle not in f"{card.question}\n{card.reference_answer}".casefold():
                 continue
             selected.append(card)
-        selected.sort(key=lambda card: (card.technology, card.technical_depth, card.question))
+        self._sort_plaza(selected, seed)
         return selected[offset:offset + limit], len(selected)
 
     def facets(self):
