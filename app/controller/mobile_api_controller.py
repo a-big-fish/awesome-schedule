@@ -15,14 +15,19 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from app.controller.schema.event_interpret_dto import EventInterpretRequest
-from app.core.dependencies import (get_event_interpret_service, get_interview_experience_service,
+from app.core.dependencies import (get_bagu_plaza_service, get_bagu_review_service,
+                                   get_event_interpret_service, get_interview_experience_service,
                                    get_personal_schedule_service, get_personal_todo_service,
                                    get_personal_idea_service)
 from app.core.exceptions import PersonalEventConflictWarning
 from app.controller.schema.todo_sync_dto import TodoSyncInput
 from app.core.exceptions import MeetingParseError
+from app.model.bagu_annotation import BaguAnnotation
+from app.model.bagu_card import BaguCard
 from app.model.personal_event import PersonalEventType
 from app.model.personal_event import ReferenceLink
+from app.service.bagu_plaza_service import BaguPlazaService
+from app.service.bagu_review_service import BaguReviewService
 from app.service.baidu_speech_service import SpeechRecognitionError
 from app.service.calendar_change_service import CalendarChangeService
 from app.core.performance import measure_phase, request_timings
@@ -361,6 +366,101 @@ def plaza_detail(experience_id: str, request: Request, response: Response,
     return {"experience": {**item.model_dump(mode="json", exclude={"raw_text_draft"}),
                            "questions": [q.model_dump(mode="json") for q in questions]},
             "author": _author(item.owner_id, users)}
+
+
+class NativeBaguAnnotationInput(BaseModel):
+    """Private bookmark and note for one shared 八股 card."""
+
+    marked: bool = Field(strict=True)
+    note: str = Field(default="", max_length=2000)
+
+
+class NativeBaguReviewInput(BaseModel):
+    """One spaced-repetition rating for a card."""
+
+    rating: Literal["again", "hard", "good", "easy"]
+
+
+def _bagu_annotation(annotation: BaguAnnotation | None) -> dict:
+    return {"marked": bool(annotation and annotation.marked),
+            "note": annotation.note if annotation else "",
+            "updated_at": annotation.updated_at.isoformat() if annotation else None}
+
+
+def _bagu_card(card: BaguCard, annotation: BaguAnnotation | None) -> dict:
+    """Explicit allowlist; evidence payloads stay out of the mobile card list."""
+    return {
+        "card_id": card.card_id,
+        "question": card.question,
+        "category": card.category,
+        "technology": card.technology,
+        "topic": card.topic,
+        "difficulty": card.difficulty,
+        "answer_points": [{"point_id": point.point_id, "text": point.text,
+                           "required": point.required, "status": point.status}
+                          for point in card.answer_points],
+        "reference_answer": card.reference_answer,
+        "common_mistakes": list(card.common_mistakes),
+        "follow_up_topics": list(card.follow_up_topics),
+        "marked": bool(annotation and annotation.marked),
+        "note": annotation.note if annotation else "",
+    }
+
+
+@router.get("/bagu/plaza")
+def bagu_plaza(request: Request, response: Response, q: str = "", technology: str = "",
+               topic: str = "", limit: int = 20, offset: int = 0,
+               service: BaguPlazaService = Depends(get_bagu_plaza_service)) -> dict:
+    """Typed native equivalent of Web's 八股 plaza, with the same visibility rules."""
+    limit = max(1, min(50, limit))
+    offset = max(0, offset)
+    page = offset // limit + 1
+    skip = offset - (page - 1) * limit
+    items, total, marked_count = service.list_cards(
+        q=q.strip()[:120], technology=technology.strip()[:80], topic=topic.strip()[:80],
+        page=page, page_size=limit + skip)
+    response.headers["Cache-Control"] = "no-store"
+    return {"schema_version": 1,
+            "cards": [_bagu_card(row["card"], row["annotation"]) for row in items[skip:]],
+            "total": total, "marked_count": marked_count}
+
+
+@router.get("/bagu/plaza/{card_id}")
+def bagu_card_detail(card_id: str, response: Response,
+                     service: BaguPlazaService = Depends(get_bagu_plaza_service)) -> dict:
+    result = service.get(card_id)
+    if not result:
+        raise HTTPException(404, "八股卡片不存在")
+    card, annotation = result
+    response.headers["Cache-Control"] = "no-store"
+    return {"schema_version": 1,
+            "card": {**_bagu_card(card, annotation), "annotation": _bagu_annotation(annotation)}}
+
+
+@router.post("/bagu/{card_id}/annotation")
+def annotate_bagu_card(card_id: str, payload: NativeBaguAnnotationInput, response: Response,
+                       service: BaguPlazaService = Depends(get_bagu_plaza_service)) -> dict:
+    """Save the signed-in account's bookmark and note for one shared card."""
+    try:
+        annotation = service.annotate(card_id, marked=payload.marked, note=payload.note)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from error
+    response.headers["Cache-Control"] = "no-store"
+    return {"schema_version": 1, "annotation": _bagu_annotation(annotation)}
+
+
+@router.post("/bagu/{card_id}/review")
+def review_bagu_card(card_id: str, payload: NativeBaguReviewInput, response: Response,
+                     plaza: BaguPlazaService = Depends(get_bagu_plaza_service),
+                     reviews: BaguReviewService = Depends(get_bagu_review_service)) -> dict:
+    """Record one review and return the account's next Ebbinghaus schedule."""
+    if not plaza.get(card_id):
+        raise HTTPException(404, "八股卡片不存在")
+    state = reviews.review(card_id, payload.rating)
+    response.headers["Cache-Control"] = "no-store"
+    return {"schema_version": 1, "review_count": state.review_count,
+            "next_review_at": state.next_review_at.isoformat(),
+            "ease": round(state.ease, 3), "interval_days": state.interval_days}
 
 
 @router.get("/experiences")

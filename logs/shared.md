@@ -2,6 +2,18 @@
 
 记录被多端消费的接口、解析、时间工具、语音和同步契约变更。每条记录写日期及任务、接口或行为变化、受影响消费者、兼容性、实际测试及结果、关联提交和剩余事项。维护规则见 [根治理](../AGENTS.md#任务恢复日志与验收)。
 
+## 2026-12-11 · 八股广场移动端 JSON API 与复习调度
+
+- 新增 `/api/mobile/v1/bagu/*`，供 Android 原生「八股广场」记忆卡片消费；Web HTML 路由 `/my-schedule/bagu/*` 行为不变。复用 `BaguPlazaService` 与 `BaseBaguCardMapper.search_page/facets`，不重复实现查询。
+- `GET /api/mobile/v1/bagu/plaza?q=&technology=&topic=&limit=&offset=` → `{"schema_version":1,"cards":[...],"total":N,"marked_count":N}`。`limit` 取 1–50（默认 20），`offset` 从 0 起；卡片字段 `card_id, question, category, technology, topic, difficulty, answer_points, reference_answer, common_mistakes, follow_up_topics, marked, note`。`answer_points` 为对象数组 `{point_id, text, required, status}`，不含证据正文。
+- `GET /api/mobile/v1/bagu/plaza/{card_id}` → `{"schema_version":1,"card":{...同上字段, "annotation":{"marked","note","updated_at"}}}`；未知卡片 404。
+- `POST /api/mobile/v1/bagu/{card_id}/annotation`，body `{"marked":bool,"note":str}`（`note` ≤ 2000）→ `{"schema_version":1,"annotation":{"marked","note","updated_at"}}`；未知卡片 404。标注与笔记按账号隔离，沿用 `bagu_annotations`。
+- `POST /api/mobile/v1/bagu/{card_id}/review`，body `{"rating":"again|hard|good|easy"}` → `{"schema_version":1,"review_count":N,"next_review_at":iso,"ease":float,"interval_days":int}`。简单 SM-2：`again` → 1 天且 `ease-0.2`；`hard` → `interval*1.2`；`good` → `interval*ease`；`easy` → `interval*ease*1.3`；天数向上取整且至少 1 天，`ease` 初始 2.5、区间 [1.3, 3.0]，`next_review_at = now + interval_days`。
+- 预留艾宾浩斯持久化：`BaguReviewState`、`BaseBaguReviewMapper` 及内存/PostgreSQL 实现，表 `bagu_review_states` 主键 `(user_id, card_id)`，列 `review_count, last_reviewed_at, next_review_at, ease, interval_days, updated_at`；按 `STORAGE_BACKEND` 切换，PostgreSQL 模式在启动预热时建表。
+- 鉴权沿用移动 API 的 `require_current_user`：未登录 401，写操作需 `X-CSRF-Token`，响应 `Cache-Control: no-store`。新增字段均为增量，旧客户端不受影响。
+- 合成数据验证：`uv run pytest -q tests/test_bagu_mobile_api.py` 4 项通过；`uv run pytest -q tests` 595 通过、6 跳过。PostgreSQL 实现仅用假连接验证 Python 侧读写，未连真实库（未配置 `AWESOME_SCHEDULE_TEST_POSTGRES_DSN`）。
+- 剩余事项：Android 卡片接入与端侧验收；`ease` 上限 3.0 的升档规则（如 `easy` 提升 `ease`）待产品确认后补充。
+
 ## 2026-12-10 · 日程提交后通知
 
 - PostgreSQL 在日程、待安排或待办发生变化的事务中推进同账号版本。提交后通知各 FastAPI 进程，已认证设备通过 SSE 接收版本再拉取原有接口。

@@ -13,6 +13,7 @@ from app.mapper.base_company_profile_mapper import BaseCompanyProfileMapper
 from app.mapper.base_interview_session_mapper import BaseInterviewSessionMapper
 from app.mapper.base_bagu_card_mapper import BaseBaguCardMapper
 from app.mapper.base_bagu_annotation_mapper import BaseBaguAnnotationMapper
+from app.mapper.base_bagu_review_mapper import BaseBaguReviewMapper
 from app.mapper.base_enterprise_calendar_mapper import BaseEnterpriseCalendarMapper
 from app.mapper.base_personal_event_mapper import BasePersonalEventMapper
 from app.mapper.base_personal_todo_mapper import BasePersonalTodoMapper
@@ -326,6 +327,29 @@ def get_bagu_plaza_service(
     else:
         owner_id = "local"
     return BaguPlazaService(cards, annotations, owner_id)
+
+
+@lru_cache
+def get_bagu_review_mapper() -> BaseBaguReviewMapper:
+    from app.mapper.memory_bagu_review_mapper import MemoryBaguReviewMapper
+    from app.mapper.postgres_bagu_review_mapper import PostgresBaguReviewMapper
+    settings = get_settings()
+    if settings.storage_backend in {"postgres", "rustfs", "minio"}:
+        return PostgresBaguReviewMapper(settings=settings)
+    return MemoryBaguReviewMapper()
+
+
+def get_bagu_review_service(
+    request: Request,
+    reviews: BaseBaguReviewMapper = Depends(get_bagu_review_mapper),
+):
+    from app.service.bagu_review_service import BaguReviewService
+    if request.app.state.settings.app_mode == "public_personal":
+        user = getattr(request.state, "user", None)
+        owner_id = user.id if user else "__guest__"
+    else:
+        owner_id = "local"
+    return BaguReviewService(reviews, owner_id)
 
 
 def get_mock_interview_service(

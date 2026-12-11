@@ -35,6 +35,7 @@ from app.controller import (
 from app.core.auth_guard import AuthRequired, InvalidCsrf, browser_session_key, require_current_user
 from app.core.config import Settings, get_settings
 from app.core.dependencies import (
+    get_bagu_review_mapper,
     get_interview_experience_mapper,
     get_my_resume_mapper,
     get_personal_event_mapper,
@@ -60,7 +61,8 @@ PERSISTENT_STORAGE = {"postgres", "rustfs", "minio"}
 def _warm_metadata_schema() -> None:
     """Create missing metadata tables before the first visitor, not inside their request."""
     for factory in (get_personal_event_mapper, get_personal_idea_mapper,
-                    get_my_resume_mapper, get_interview_experience_mapper):
+                    get_my_resume_mapper, get_interview_experience_mapper,
+                    get_bagu_review_mapper):
         factory()
 
 
