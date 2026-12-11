@@ -394,8 +394,10 @@ def _bagu_card(card: BaguCard, annotation: BaguAnnotation | None) -> dict:
         "card_id": card.card_id,
         "question": card.question,
         "category": card.category,
+        "domain": card.domain,
         "technology": card.technology,
         "topic": card.topic,
+        "subtopic": card.subtopic,
         "difficulty": card.difficulty,
         "answer_points": [{"point_id": point.point_id, "text": point.text,
                            "required": point.required, "status": point.status}

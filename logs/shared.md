@@ -2,6 +2,12 @@
 
 记录被多端消费的接口、解析、时间工具、语音和同步契约变更。每条记录写日期及任务、接口或行为变化、受影响消费者、兼容性、实际测试及结果、关联提交和剩余事项。维护规则见 [根治理](../AGENTS.md#任务恢复日志与验收)。
 
+## 2026-12-11 · 八股广场随机分页和收藏同步
+
+- `GET /api/mobile/v1/bagu/plaza` 新增可选 `seed`、`marked_only` 和响应 `has_more`。同一随机种子下按稳定顺序分页；列表中的分类先用于搜索和计数，再分页。Android 兼容旧接口响应。
+- `POST /api/mobile/v1/bagu/favorites/sync` 每次提交 1–50 张卡片的目标收藏状态，返回 `applied` 与 `missing`。同账号更新只写收藏字段，保留笔记。重复提交同一个目标状态可安全重试。
+- 本机按账号保存待同步意图，按卡片 ID 合并，缓存题卡可独立清理。跨端按客户端实际提交的目标状态处理，适用于已有的字符串卡片 ID。
+
 ## 2026-12-11 · 八股广场移动端 JSON API 与复习调度
 
 - 新增 `/api/mobile/v1/bagu/*`，供 Android 原生「八股广场」记忆卡片消费；Web HTML 路由 `/my-schedule/bagu/*` 行为不变。复用 `BaguPlazaService` 与 `BaseBaguCardMapper.search_page/facets`，不重复实现查询。
