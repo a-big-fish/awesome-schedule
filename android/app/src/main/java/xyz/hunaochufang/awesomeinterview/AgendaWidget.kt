@@ -68,17 +68,32 @@ import java.util.Locale
 
 internal data class WidgetOptions(val todo: Boolean = false, val titles: Boolean = false) {
     companion object {
+        /** Choices made in the app apply to new widgets until one is configured on its own. */
+        private const val FALLBACK = "default"
+
         private fun prefs(context: Context) =
             context.getSharedPreferences("agenda_widget", Context.MODE_PRIVATE)
 
         fun read(context: Context, id: Int): WidgetOptions {
             val settings = prefs(context)
+            if (!settings.contains("todos:$id") && !settings.contains("titles:$id")) return defaults(context)
             return WidgetOptions(settings.getBoolean("todos:$id", false), settings.getBoolean("titles:$id", false))
+        }
+
+        fun defaults(context: Context): WidgetOptions {
+            val settings = prefs(context)
+            return WidgetOptions(settings.getBoolean("todos:$FALLBACK", false),
+                settings.getBoolean("titles:$FALLBACK", false))
         }
 
         fun save(context: Context, id: Int, value: WidgetOptions) {
             prefs(context).edit().putBoolean("todos:$id", value.todo)
                 .putBoolean("titles:$id", value.titles).apply()
+        }
+
+        fun saveDefaults(context: Context, value: WidgetOptions) {
+            prefs(context).edit().putBoolean("todos:$FALLBACK", value.todo)
+                .putBoolean("titles:$FALLBACK", value.titles).apply()
         }
 
         fun remove(context: Context, ids: IntArray) {

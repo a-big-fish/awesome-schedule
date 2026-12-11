@@ -13,7 +13,6 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -31,12 +30,11 @@ final class NativeAccountScreen {
         void pendingChanges();
         void clearCache();
         void openModels();
-        void addWidget();
         void login();
         void logout();
-        void calendarOptions();
+        void calendarOptions(boolean showCompleted);
+        void openIdeas();
         void weekTodos();
-        void quickRecord();
         void interviews();
         void deviceStatus();
         void admin();
@@ -64,6 +62,8 @@ final class NativeAccountScreen {
     private android.widget.ProgressBar updateProgress;
     private Button checkUpdate;
     private Button installUpdate;
+    private TextView calendarOptionValue;
+    private TextView widgetValue;
 
     NativeAccountScreen(Activity activity, Actions actions) {
         this.activity = activity;
@@ -108,6 +108,7 @@ final class NativeAccountScreen {
         if (end.isEmpty()) end = "18:00";
 
         addProfileGroup(email, nickname, start, end);
+        addInterviewGroup();
         addReminderGroup();
         addModelGroup(value(snapshot, "user_id"));
         addEntryGroup(snapshot);
@@ -208,22 +209,122 @@ final class NativeAccountScreen {
         body.addView(card);
     }
 
+    private void addInterviewGroup() {
+        LinearLayout card = group("面试");
+        addLinkRow(card, "我的面试", "本机保存的面试记录与简历，按日期查看。", "", actions::interviews);
+        body.addView(card);
+    }
+
     private void addEntryGroup(JSONObject snapshot) {
         LinearLayout card = group("日历与入口");
-        addLinkRow(card, "日历选项", "显示或隐藏已完成日程，查看待安排。", "", actions::calendarOptions);
+        calendarOptionValue = addLinkRow(card, "日历选项",
+                "显示或隐藏已完成日程，查看待安排。",
+                NativeDashboard.showsCompleted(activity) ? "显示已完成" : "隐藏已完成",
+                () -> showCalendarOptions(snapshot));
         addDivider(card);
         addLinkRow(card, "本周待办", "查看本周待办与当天日程。", "", actions::weekTodos);
         addDivider(card);
-        addLinkRow(card, "快速记录", "用一句话或按住说话，生成日程草稿。", "", actions::quickRecord);
-        addDivider(card);
-        addLinkRow(card, "我的面试", "本机保存的面试记录与简历。", "", actions::interviews);
-        addDivider(card);
-        addLinkRow(card, "桌面组件", "在手机桌面添加「日程一览」，长按可切换高度。", "", actions::addWidget);
+        widgetValue = addLinkRow(card, "桌面组件", "在手机桌面添加「日程一览」，并设置显示方式。",
+                widgetStatus(), this::showWidgetOptions);
         if (snapshot != null && snapshot.optBoolean("is_admin")) {
             addDivider(card);
             addLinkRow(card, "管理员看板", "查看全部账号的日程与语音指标。", "", actions::admin);
         }
         body.addView(card);
+    }
+
+    // ---- sheets -------------------------------------------------------------
+
+    /** Calendar display choices live in a bottom sheet with switches, not a list dialog. */
+    private void showCalendarOptions(JSONObject snapshot) {
+        long pending = pendingIdeas(snapshot);
+        NativeScheduleUi.sheet(activity, "日历选项", (dialog, body) -> {
+            LinearLayout card = NativeScheduleUi.card(activity, body);
+            card.addView(NativeScheduleUi.switchRow(activity, "显示已完成日程",
+                    "关闭后日历与当天日程只显示未完成的安排。",
+                    NativeDashboard.showsCompleted(activity), checked -> {
+                        NativeDashboard.setShowsCompleted(activity, checked);
+                        actions.calendarOptions(checked);
+                        if (calendarOptionValue != null)
+                            calendarOptionValue.setText(checked ? "显示已完成" : "隐藏已完成");
+                    }));
+            NativeScheduleUi.divider(activity, card);
+            addLinkRow(card, "待安排", "从快速记录里攒下、还没定时间的事项。",
+                    pending == 0 ? "" : pending + " 项", () -> {
+                        dialog.dismiss();
+                        actions.openIdeas();
+                    });
+        });
+    }
+
+    /** In-app widget configuration, so a launcher that cannot pin widgets is not a dead end. */
+    private void showWidgetOptions() {
+        boolean[] state = {AgendaWidgetConfig.todo(activity), AgendaWidgetConfig.titles(activity)};
+        NativeScheduleUi.sheet(activity, "桌面组件", (dialog, body) -> {
+            TextView intro = addCaption(body, "组件显示今天的日程或待办，高度决定内容多少。");
+            intro.setPadding(dp(4), dp(2), dp(4), dp(6));
+
+            LinearLayout card = NativeScheduleUi.card(activity, body);
+            card.addView(NativeScheduleUi.switchRow(activity, "待办清单模式",
+                    "开启后中等高度默认显示待办，关闭时显示日程表。", state[0], checked -> {
+                        state[0] = checked;
+                        AgendaWidgetConfig.save(activity, state[0], state[1]);
+                        refreshWidgetStatus();
+                    }));
+            NativeScheduleUi.divider(activity, card);
+            card.addView(NativeScheduleUi.switchRow(activity, "显示日程标题",
+                    "关闭时桌面上只显示「日程」「待办」，适合公开场合。", state[1], checked -> {
+                        state[1] = checked;
+                        AgendaWidgetConfig.save(activity, state[0], state[1]);
+                        refreshWidgetStatus();
+                    }));
+
+            TextView status = addCaption(body, widgetStatus());
+            status.setPadding(dp(4), dp(8), dp(4), dp(2));
+
+            Button pin = NativeButtons.make(activity, "添加到桌面", NativeButtons.Role.PRIMARY);
+            LinearLayout.LayoutParams pinSlot = new LinearLayout.LayoutParams(-1, dp(48));
+            pinSlot.setMargins(0, dp(6), 0, dp(6));
+            body.addView(pin, pinSlot);
+
+            // Several Chinese launchers accept the pin request without placing anything, so the
+            // manual steps stay visible instead of appearing only after a failure.
+            TextView manual = addCaption(body, "手动添加：长按桌面空白处 → 小组件 → 找到「日程一览」→ 拖到桌面。");
+            manual.setPadding(dp(4), dp(2), dp(4), dp(4));
+            TextView fallback = addCaption(body, activity.getString(R.string.widget_pin_unavailable));
+            fallback.setPadding(dp(4), dp(0), dp(4), dp(10));
+            pin.setOnClickListener(view -> {
+                status.setText(LauncherEntries.pinAgenda(activity)
+                        ? "已请求系统添加组件；如果没有出现，请按下面的步骤手动添加。"
+                        : "这个桌面不支持应用内添加，请按下面的步骤手动添加。");
+                refreshWidgetStatus();
+            });
+            dialog.setOnDismissListener(ignored -> refreshWidgetStatus());
+        });
+    }
+
+    private String widgetStatus() {
+        int count = AgendaWidgetConfig.ids(activity).length;
+        if (count == 0) return "未添加";
+        return "已添加 " + count + " 个";
+    }
+
+    private void refreshWidgetStatus() {
+        if (widgetValue == null) return;
+        widgetValue.setText(widgetStatus());
+    }
+
+    private long pendingIdeas(JSONObject snapshot) {
+        JSONArray ideas = snapshot == null ? null : snapshot.optJSONArray("ideas");
+        long count = 0;
+        for (int i = 0; ideas != null && i < ideas.length(); i++) {
+            JSONObject item = ideas.optJSONObject(i);
+            if (item == null) continue;
+            if (!item.isNull("arranged_event_id")) continue;
+            if ("abandoned".equals(item.optString("status"))) continue;
+            count++;
+        }
+        return count;
     }
 
     private void addSyncGroup(JSONObject snapshot) {
@@ -243,7 +344,13 @@ final class NativeAccountScreen {
 
     private void addSignOutGroup() {
         LinearLayout card = group("账号");
-        addLinkRow(card, "退出登录", "退出会清除本机缓存，保留已记住的账号密码。", "", actions::logout);
+        TextView caption = addCaption(card, "退出会清除本机缓存，保留已记住的账号密码。");
+        caption.setPadding(dp(16), dp(10), dp(16), dp(4));
+        Button logout = NativeButtons.make(activity, "退出登录", NativeButtons.Role.DANGER);
+        logout.setOnClickListener(view -> actions.logout());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+        params.setMargins(dp(16), dp(6), dp(16), dp(14));
+        card.addView(logout, params);
         body.addView(card);
     }
 
@@ -266,12 +373,6 @@ final class NativeAccountScreen {
         build.addView(rowTitle("版本号"), new LinearLayout.LayoutParams(0, -2, 1));
         build.addView(rowValue(BuildConfig.VERSION_CODE + ""));
         versionCard.addView(build);
-        addDivider(versionCard);
-
-        LinearLayout server = row(false);
-        server.addView(rowTitle("服务端"), new LinearLayout.LayoutParams(0, -2, 1));
-        server.addView(rowValue(BuildConfig.SERVER_ORIGIN));
-        versionCard.addView(server);
 
         updateStatus = addCaption(versionCard, "");
         updateStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -322,47 +423,7 @@ final class NativeAccountScreen {
 
     private void addSwitchRow(LinearLayout card, String title, String caption, boolean checked,
                               java.util.function.Consumer<Boolean> changed) {
-        LinearLayout row = row();
-        LinearLayout words = new LinearLayout(activity);
-        words.setOrientation(LinearLayout.VERTICAL);
-        TextView label = new TextView(activity);
-        label.setText(title);
-        label.setTextColor(INK);
-        label.setTextSize(16);
-        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        words.addView(label);
-        TextView hint = new TextView(activity);
-        hint.setText(caption);
-        hint.setTextColor(MUTED);
-        hint.setTextSize(12);
-        hint.setLineSpacing(dp(2), 1);
-        hint.setPadding(0, dp(3), 0, 0);
-        words.addView(hint);
-        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
-
-        Switch toggle = new Switch(activity);
-        toggle.setChecked(checked);
-        toggle.setShowText(false);
-        toggle.setClickable(false);
-        toggle.setFocusable(false);
-        toggle.setThumbTintList(new ColorStateList(
-                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-                new int[]{Color.WHITE, Color.rgb(252, 253, 253)}));
-        toggle.setTrackTintList(new ColorStateList(
-                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
-                new int[]{TEAL, 0xFFD6E0E3}));
-        toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(dp(46), dp(30));
-        toggleParams.leftMargin = dp(12);
-        row.addView(toggle, toggleParams);
-        row.setContentDescription(title + (checked ? "，已开启" : "，已关闭"));
-        row.setOnClickListener(view -> {
-            boolean next = !toggle.isChecked();
-            toggle.setChecked(next);
-            row.setContentDescription(title + (next ? "，已开启" : "，已关闭"));
-            changed.accept(next);
-        });
-        card.addView(row);
+        card.addView(NativeScheduleUi.switchRow(activity, title, caption, checked, changed));
     }
 
     private TextView addLinkRow(LinearLayout card, String title, String caption, String value, Runnable action) {
@@ -464,7 +525,7 @@ final class NativeAccountScreen {
         body.addView(heading);
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(round(Color.WHITE, 18, LINE));
+        card.setBackground(round(Color.WHITE, 16, LINE));
         card.setClipToOutline(true);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(2);

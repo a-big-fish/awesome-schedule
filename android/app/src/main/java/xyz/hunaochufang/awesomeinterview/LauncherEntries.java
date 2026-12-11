@@ -44,19 +44,21 @@ final class LauncherEntries {
         }
     }
 
-    static void pinAgenda(Context context) {
+    /**
+     * Ask the launcher to place the agenda widget.
+     *
+     * @return true when the launcher accepted the request, false when the caller must
+     *         explain how to add the widget by hand.
+     */
+    static boolean pinAgenda(Context context) {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         try {
-            if (manager.isRequestPinAppWidgetSupported() &&
-                    manager.requestPinAppWidget(new ComponentName(context, AgendaWidgetReceiver.class), null, null)) {
-                return;
-            }
+            return manager.isRequestPinAppWidgetSupported()
+                    && manager.requestPinAppWidget(new ComponentName(context, AgendaWidgetReceiver.class), null, null);
         } catch (IllegalStateException error) {
             Log.w("LauncherEntries", "Unable to pin agenda widget", error);
+            return false;
         }
-        new android.app.AlertDialog.Builder(context)
-                .setTitle(R.string.widget_title).setMessage(R.string.widget_pin_unavailable)
-                .setPositiveButton(android.R.string.ok, null).show();
     }
 
     private static ShortcutInfo shortcut(Context context, String id, String action, int label, int icon) {

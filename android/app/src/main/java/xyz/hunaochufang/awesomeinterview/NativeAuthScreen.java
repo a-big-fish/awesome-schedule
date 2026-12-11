@@ -399,10 +399,10 @@ final class NativeAuthScreen {
     private android.graphics.drawable.Drawable primaryBackground() {
         GradientDrawable enabled = new GradientDrawable();
         enabled.setColor(TEAL);
-        enabled.setCornerRadius(dp(16));
+        enabled.setCornerRadius(dp(12));
         GradientDrawable disabled = new GradientDrawable();
         disabled.setColor(Color.rgb(214, 224, 227));
-        disabled.setCornerRadius(dp(16));
+        disabled.setCornerRadius(dp(12));
         android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
         states.addState(new int[]{-android.R.attr.state_enabled}, disabled);
         states.addState(new int[]{}, enabled);
@@ -412,7 +412,7 @@ final class NativeAuthScreen {
     private android.graphics.drawable.Drawable fieldBackground() {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(FIELD);
-        shape.setCornerRadius(dp(14));
+        shape.setCornerRadius(dp(12));
         shape.setStroke(dp(1), LINE);
         return new RippleDrawable(ColorStateList.valueOf(0x14007A7F), shape, null);
     }

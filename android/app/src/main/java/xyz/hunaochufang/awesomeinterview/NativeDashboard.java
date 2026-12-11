@@ -42,8 +42,14 @@ final class NativeDashboard extends LinearLayout {
         void openIdeas();
         void deleteTodo(String id, String title);
         void openEvent(String id);
+        /** Move a timeline card; the caller keeps the outbox and API contract. */
+        void reschedule(String id, java.time.ZonedDateTime start, java.time.ZonedDateTime end);
+        /** Change only the stored priority of an event or its repeat series. */
+        void setPriority(String id, int priority);
     }
 
+    private static final String OPTIONS = "calendar-controls";
+    private static final String SHOW_COMPLETED = "show_completed";
     private static final int INK = Color.rgb(23, 41, 61);
     private static final int MUTED = Color.rgb(97, 115, 131);
     private static final int TEAL = Color.rgb(0, 139, 143);
@@ -100,11 +106,43 @@ final class NativeDashboard extends LinearLayout {
     private TextView currentTimeLabel;
     private int hiddenHour = -1;
     private LocalDate timelineToday = LocalDate.now(ZONE);
+    private Drag drag;
+    private TextView dragHint;
+    private float rawX, rawY;
+
+    /** A timeline card lifted by a long press: vertical moves time, horizontal moves priority. */
+    private static final class Drag {
+        final CalendarProjection.Segment segment;
+        final View card;
+        final float downX, downY;
+        final int baseStart, baseEnd, basePriority;
+        final boolean series;
+        int start, priority;
+
+        Drag(CalendarProjection.Segment segment, View card, float downX, float downY) {
+            this.segment = segment;
+            this.card = card;
+            this.downX = downX;
+            this.downY = downY;
+            this.baseStart = segment.startMinute;
+            this.baseEnd = segment.endMinute;
+            this.basePriority = CalendarPriority.base(segment.event);
+            JSONArray repeat = segment.event.optJSONArray("repeat_weekdays");
+            this.series = repeat != null && repeat.length() > 0;
+            this.start = baseStart;
+            this.priority = basePriority;
+        }
+
+        boolean movedTime() { return start != baseStart; }
+
+        boolean movedPriority() { return priority != basePriority; }
+    }
 
     NativeDashboard(Context context, NativeNoteImages noteImages, Actions actions) {
         super(context);
         this.noteImages = noteImages;
         this.actions = actions;
+        showCompleted = showsCompleted(context);
         setOrientation(VERTICAL);
         setBackgroundColor(Color.rgb(248, 251, 252));
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
@@ -144,6 +182,23 @@ final class NativeDashboard extends LinearLayout {
         FrameLayout.LayoutParams todaySlot = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM | Gravity.END);
         todaySlot.setMargins(dp(12), dp(12), dp(16), dp(84));
         canvas.addView(todayButton, todaySlot);
+        dragHint = new TextView(context);
+        dragHint.setTextColor(Color.WHITE);
+        dragHint.setTextSize(13);
+        dragHint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        dragHint.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable hintShape = new GradientDrawable();
+        hintShape.setColor(0xff1b373a);
+        hintShape.setCornerRadius(dp(16));
+        dragHint.setBackground(hintShape);
+        dragHint.setElevation(dp(10));
+        dragHint.setClickable(false);
+        dragHint.setFocusable(false);
+        dragHint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dragHint.setVisibility(GONE);
+        FrameLayout.LayoutParams hintSlot = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        hintSlot.bottomMargin = dp(84);
+        canvas.addView(dragHint, hintSlot);
         render();
     }
 
@@ -171,6 +226,22 @@ final class NativeDashboard extends LinearLayout {
         }
         calendar = value;
         body.setPadding(0, 0, 0, dp(84));
+        render();
+    }
+
+    /** Calendar display choice, shared with the "My" sheet through the same preference. */
+    static boolean showsCompleted(Context context) {
+        return context.getSharedPreferences(OPTIONS, Context.MODE_PRIVATE).getBoolean(SHOW_COMPLETED, false);
+    }
+
+    static void setShowsCompleted(Context context, boolean value) {
+        context.getSharedPreferences(OPTIONS, Context.MODE_PRIVATE).edit()
+                .putBoolean(SHOW_COMPLETED, value).apply();
+    }
+
+    void applyShowsCompleted(boolean value) {
+        if (showCompleted == value) return;
+        showCompleted = value;
         render();
     }
 
@@ -363,7 +434,7 @@ final class NativeDashboard extends LinearLayout {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(65));
         params.bottomMargin = dp(8);
         row.setLayoutParams(params);
-        row.setBackground(background(Color.WHITE, 14, LINE));
+        row.setBackground(background(Color.WHITE, 16, LINE));
         CheckBox check = new CheckBox(getContext());
         check.setButtonTintList(ColorStateList.valueOf(TEAL));
         boolean done = !item.isNull("completed_at");
@@ -651,21 +722,6 @@ final class NativeDashboard extends LinearLayout {
         });
     }
 
-    void showCalendarOptions() {
-        long count = items("ideas").stream().filter(item -> item.isNull("arranged_event_id") &&
-                !"abandoned".equals(item.optString("status"))).count();
-        String completed = showCompleted ? "隐藏已完成日程" : "显示已完成日程";
-        String[] options = showingDemo() ? new String[]{completed} :
-                new String[]{completed, count == 0 ? "待安排" : "待安排 · " + count};
-        new AlertDialog.Builder(getContext()).setTitle("日历选项")
-                .setItems(options, (dialog, index) -> {
-                    if (index == 0) {
-                        showCompleted = !showCompleted;
-                        render();
-                    } else actions.openIdeas();
-                }).show();
-    }
-
     private void addAgenda(LinearLayout parent, LocalDate day) {
         int count = 0;
         for (CalendarProjection.Segment segment : segments(day)) {
@@ -678,7 +734,7 @@ final class NativeDashboard extends LinearLayout {
             params.topMargin = dp(8);
             line.setLayoutParams(params);
             var palette = colors(segment);
-            line.setBackground(background(palette.fill(), 12, LINE));
+            line.setBackground(background(palette.fill(), 16, LINE));
             View stripe = new View(getContext());
             stripe.setBackground(background(palette.accent(), 4, Color.TRANSPARENT));
             line.addView(stripe, new LinearLayout.LayoutParams(dp(4), dp(38)));
@@ -706,19 +762,23 @@ final class NativeDashboard extends LinearLayout {
     private void renderDayTimeline(List<CalendarProjection.Segment> day, int previousOffset) {
         FrameLayout axes = new FrameLayout(getContext());
         axes.setBackgroundColor(Color.WHITE);
+        axes.setClipChildren(false);
         addTimeGrid(axes, false);
         List<CalendarProjection.Segment> timed = new ArrayList<>();
         List<CalendarProjection.Segment> spanning = new ArrayList<>();
         for (var segment : day) (segment.isSpanning() ? spanning : timed).add(segment);
         LinearLayout columns = new LinearLayout(getContext());
+        columns.setClipChildren(false);
         FrameLayout.LayoutParams gridColumns = new FrameLayout.LayoutParams(-1, -1);
         gridColumns.leftMargin = timeGutter + dp(2);
         axes.addView(columns, gridColumns);
         FrameLayout timedColumn = new FrameLayout(getContext());
+        timedColumn.setClipChildren(false);
         columns.addView(timedColumn, new LayoutParams(0, -1, 1));
         addTimelineCards(timedColumn, timed, false);
         if (!spanning.isEmpty()) {
             FrameLayout spanningColumn = new FrameLayout(getContext());
+            spanningColumn.setClipChildren(false);
             if (timed.isEmpty()) {
                 columns.addView(spanningColumn, new LayoutParams(-1, -1));
             } else {
@@ -1015,6 +1075,10 @@ final class NativeDashboard extends LinearLayout {
             card.setContentDescription(title + "，" + time + "，优先级 " + state.level()
                     + (state.urgent() ? "，" + detail : ""));
             card.setOnClickListener(view -> previewEvent(item.event));
+            if (!item.isSpanning() && !showingDemo()) {
+                card.setOnLongClickListener(view -> beginDrag(item, view));
+                card.setContentDescription(card.getContentDescription() + "，长按可拖动改时间");
+            }
             FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(1, height);
             position.topMargin = top;
             axes.addView(card, position);
@@ -1088,6 +1152,74 @@ final class NativeDashboard extends LinearLayout {
 
     private int timelinePosition(int minute) { return dp(9 + minute * 52f / 60); }
 
+    // ---- drag a timeline card ------------------------------------------------
+
+    private boolean beginDrag(CalendarProjection.Segment segment, View card) {
+        if (drag != null || segment.isSpanning()) return false;
+        stopTimelineScroll();
+        scroll.requestDisallowInterceptTouchEvent(true);
+        drag = new Drag(segment, card, rawX, rawY);
+        card.setPressed(false);
+        card.animate().scaleX(1.04f).scaleY(1.04f).setDuration(120).start();
+        card.setElevation(dp(12));
+        card.setTranslationZ(dp(12));
+        dragHint.setText(dragLabel(drag));
+        dragHint.setVisibility(VISIBLE);
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+        return true;
+    }
+
+    private void updateDrag(MotionEvent event) {
+        Drag current = drag;
+        if (current == null) return;
+        float dx = event.getRawX() - current.downX;
+        float dy = event.getRawY() - current.downY;
+        current.card.setTranslationX(Math.max(-dp(96), Math.min(dp(96), dx)));
+        current.card.setTranslationY(dy);
+        int duration = current.baseEnd - current.baseStart;
+        int delta = Math.round(dy / (dp(52) / 60f) / 5f) * 5;
+        current.start = Math.max(0, Math.min(1440 - duration, current.baseStart + delta));
+        current.priority = CalendarPriority.clamp(current.basePriority + Math.round(dx / dp(14)));
+        dragHint.setText(dragLabel(current));
+    }
+
+    private String dragLabel(Drag current) {
+        String time = formatTime(current.start) + "–"
+                + formatTime(Math.min(1440, current.start + (current.baseEnd - current.baseStart)));
+        String priority = "优先级 " + current.priority;
+        return current.series ? time + " · " + priority + " · 整组重复日程" : time + " · " + priority;
+    }
+
+    private void finishDrag(boolean commit) {
+        Drag current = drag;
+        if (current == null) return;
+        drag = null;
+        dragHint.setVisibility(GONE);
+        current.card.animate().translationX(0).translationY(0).scaleX(1).scaleY(1)
+                .setDuration(140).start();
+        current.card.setElevation(0);
+        current.card.setTranslationZ(0);
+        if (!commit) return;
+        String id = current.segment.event.optString("id");
+        if (current.movedTime()) {
+            ZoneId zone = zone(current.segment.event);
+            java.time.ZonedDateTime start = current.segment.startsAt.atZone(zone)
+                    .plusMinutes(current.start - current.baseStart);
+            java.time.ZonedDateTime end = current.segment.endsAt.atZone(zone)
+                    .plusMinutes(current.start - current.baseStart);
+            actions.reschedule(id, start, end);
+        }
+        if (current.movedPriority()) actions.setPriority(id, current.priority);
+    }
+
+    private static ZoneId zone(JSONObject event) {
+        try {
+            return ZoneId.of(event.optString("timezone", CalendarProjection.DISPLAY_ZONE.getId()));
+        } catch (java.time.DateTimeException error) {
+            return CalendarProjection.DISPLAY_ZONE;
+        }
+    }
+
     private int minuteOfDay() {
         java.time.LocalTime now = java.time.LocalTime.now(ZONE);
         return now.getHour() * 60 + now.getMinute();
@@ -1147,7 +1279,7 @@ final class NativeDashboard extends LinearLayout {
     private TextView empty(String message) {
         TextView view = text(message, 14, MUTED, false);
         view.setPadding(dp(14), dp(16), dp(14), dp(16));
-        view.setBackground(background(Color.WHITE, 12, LINE));
+        view.setBackground(background(Color.WHITE, 16, LINE));
         return view;
     }
 
@@ -1312,6 +1444,17 @@ final class NativeDashboard extends LinearLayout {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        rawX = event.getRawX();
+        rawY = event.getRawY();
+        if (drag != null) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE: updateDrag(event); break;
+                case MotionEvent.ACTION_UP: finishDrag(true); break;
+                case MotionEvent.ACTION_CANCEL: finishDrag(false); break;
+                default: break;
+            }
+            return true;
+        }
         if (!calendar) return super.dispatchTouchEvent(event);
         if (draggingToday && event.getActionMasked() != MotionEvent.ACTION_DOWN) return super.dispatchTouchEvent(event);
         switch (event.getActionMasked()) {

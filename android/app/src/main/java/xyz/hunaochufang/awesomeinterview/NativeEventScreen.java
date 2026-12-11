@@ -1,6 +1,5 @@
 package xyz.hunaochufang.awesomeinterview;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -47,6 +46,7 @@ final class NativeEventScreen extends LinearLayout {
             {"开始时", "提前 10 分钟", "提前 30 分钟", "提前 1 小时", "提前 3 小时", "提前 1 天"};
     private final Actions actions;
     private final NativeNoteImages noteImages;
+    private final LinearLayout detailHeader;
     private final ScrollView scroll;
     private final LinearLayout body;
     private final FrameLayout editorArea;
@@ -73,6 +73,12 @@ final class NativeEventScreen extends LinearLayout {
         this.actions = actions;
         setOrientation(VERTICAL);
         setBackgroundColor(Color.rgb(248, 251, 252));
+        detailHeader = new LinearLayout(context);
+        detailHeader.setOrientation(VERTICAL);
+        detailHeader.setBackgroundColor(Color.WHITE);
+        detailHeader.setPadding(dp(12), dp(4), dp(12), dp(10));
+        detailHeader.setVisibility(GONE);
+        addView(detailHeader, new LayoutParams(-1, -2));
         scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
@@ -222,16 +228,20 @@ final class NativeEventScreen extends LinearLayout {
     private LinearLayout detailCard() {
         LinearLayout card = new LinearLayout(getContext());
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setPadding(dp(16), dp(12), dp(16), dp(12));
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(Color.WHITE);
-        shape.setCornerRadius(dp(16));
+        shape.setCornerRadius(dp(NativeScheduleUi.CARD_RADIUS));
         shape.setStroke(dp(1), Color.rgb(219, 231, 236));
         card.setBackground(shape);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(8);
-        card.setLayoutParams(params);
         return card;
+    }
+
+    /** Cards stack with one 12dp gap so the detail page reads as a single column. */
+    private void addDetailCard(View card, int bottomMargin) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(bottomMargin);
+        body.addView(card, params);
     }
 
     private TextView chip(String value) {
@@ -335,6 +345,30 @@ final class NativeEventScreen extends LinearLayout {
         return view;
     }
 
+    /** Every on/off choice in the form is a labelled Switch row, not a checkbox. */
+    private android.widget.Switch toggleRow(LinearLayout parent, String label, boolean checked, boolean enabled) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(48));
+        row.setPadding(0, dp(2), 0, dp(2));
+        row.setClickable(true);
+        row.setFocusable(false);
+        TextView words = text(label, 15, false);
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        android.widget.Switch toggle = new android.widget.Switch(getContext());
+        toggle.setChecked(checked);
+        toggle.setEnabled(enabled);
+        toggle.setShowText(false);
+        toggle.setContentDescription(label);
+        row.addView(toggle, new LinearLayout.LayoutParams(-2, dp(48)));
+        row.setOnClickListener(view -> {
+            if (toggle.isEnabled()) toggle.setChecked(!toggle.isChecked());
+        });
+        parent.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
+        return toggle;
+    }
+
     private ZonedDateTime parseDate(String value, ZonedDateTime fallback) {
         try { return OffsetDateTime.parse(value).atZoneSameInstant(ZONE); }
         catch (Exception ignored) { return fallback; }
@@ -426,6 +460,8 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     private void showForm(JSONObject initial) {
+        detailHeader.setVisibility(GONE);
+        body.setPadding(dp(20), dp(16), dp(20), dp(16));
         allDay = initial != null && initial.optBoolean("all_day");
         if (initial != null && initial.has("start_at")) {
             start = parseDate(initial.optString("start_at"), ZonedDateTime.now(ZONE));
@@ -440,17 +476,12 @@ final class NativeEventScreen extends LinearLayout {
         timedStart = allDay || dateOnly ? actions.workTime(true) : start.toLocalTime();
         timedEnd = allDay || dateOnly ? actions.workTime(false) : end.toLocalTime();
         if (interpretation != null) body.addView(interpretationCard());
-        CheckBox reviewBox = null;
+        android.widget.Switch reviewBox = null;
         if (interpretation != null && interpretation.optJSONArray("missing_fields") != null
                 && interpretation.optJSONArray("missing_fields").length() > 0) {
-            reviewBox = new CheckBox(getContext());
-            reviewBox.setText("我已确认待核对的字段");
-            reviewBox.setTextSize(14);
-            reviewBox.setMinHeight(dp(48));
-            reviewBox.setPadding(0, dp(6), 0, 0);
-            body.addView(reviewBox);
+            reviewBox = toggleRow(body, "我已确认待核对的字段", false, true);
         }
-        CheckBox finalReview = reviewBox;
+        android.widget.Switch finalReview = reviewBox;
         Button invitationAction = null;
         LinearLayout invitationFields = null;
         if (eventId == null && sourceIdea == null && interpretation == null) {
@@ -498,12 +529,8 @@ final class NativeEventScreen extends LinearLayout {
         String initialType = initial == null ? "interview" : initial.optString("type", "interview");
         for (int i = 0; i < VALUES.length; i++) if (VALUES[i].equals(initialType)) type.setSelection(i);
         body.addView(type, new LinearLayout.LayoutParams(-1, dp(48)));
-        CheckBox dateMode = new CheckBox(getContext());
-        dateMode.setText("使用工作时段");
-        dateMode.setMinHeight(dp(48));
-        dateMode.setChecked(dateOnly);
-        dateMode.setEnabled(!allDay);
-        dateMode.setOnCheckedChangeListener((view, checked) -> {
+        android.widget.Switch dateMode = toggleRow(body, "使用工作时段", dateOnly, !allDay);
+        dateMode.setOnCheckedChangeListener((button, checked) -> {
             if (checked && !allDay) rememberClockTimes();
             dateOnly = checked;
             if (checked) {
@@ -512,19 +539,12 @@ final class NativeEventScreen extends LinearLayout {
             } else if (!allDay) restoreClockTimes(end.toLocalDate());
             updateTimeLabels();
         });
-        CheckBox allDayMode = new CheckBox(getContext());
-        allDayMode.setText("全天日程");
-        allDayMode.setMinHeight(dp(48));
-        allDayMode.setChecked(allDay);
+        android.widget.Switch allDayMode = toggleRow(body, "全天日程", allDay, true);
         LinearLayout timeRow = new LinearLayout(getContext());
         startLabel = timeField(timeRow, "开始时间", true);
         endLabel = timeField(timeRow, "结束时间", false);
         updateTimeLabels();
         body.addView(timeRow);
-        LinearLayout dateModes = new LinearLayout(getContext());
-        dateModes.addView(allDayMode, new LayoutParams(0, -2, 1));
-        dateModes.addView(dateMode, new LayoutParams(0, -2, 1));
-        body.addView(dateModes);
         JSONArray saved = initial == null ? null : initial.optJSONArray("reminder_offsets_minutes");
         boolean[] reminders = addReminderChoices(saved);
         LinearLayout essentials = optionalSection("地点与备注");
@@ -557,20 +577,13 @@ final class NativeEventScreen extends LinearLayout {
         EditText meeting = field(details, "入会链接", NativeWorkspace.value(initial, "meeting_url"));
         EditText zoneField = field(details, "时区（例如 Asia/Shanghai）", initial == null ? ZONE.getId() : initial.optString("timezone", ZONE.getId()));
         EditText map = field(details, "地图链接", initial == null || initial.isNull("location_url") ? "" : initial.optString("location_url"));
-        CheckBox workday = new CheckBox(getContext()), skipWeekend = new CheckBox(getContext()), repeatTask = new CheckBox(getContext());
-        workday.setText("仅工作时间显示");
-        skipWeekend.setText("任务跳过周末");
-        repeatTask.setText("添加为重复任务");
-        workday.setChecked(initial != null && initial.optBoolean("workday_only"));
-        skipWeekend.setChecked(initial != null && initial.optBoolean("skip_weekends"));
+        android.widget.Switch workday = toggleRow(details, "仅工作时间显示",
+                initial != null && initial.optBoolean("workday_only"), !allDay);
+        android.widget.Switch skipWeekend = toggleRow(details, "任务跳过周末",
+                initial != null && initial.optBoolean("skip_weekends"), !allDay);
         JSONArray oldDays = initial == null ? null : initial.optJSONArray("repeat_weekdays");
-        repeatTask.setChecked(oldDays != null && oldDays.length() > 0);
-        workday.setEnabled(!allDay);
-        skipWeekend.setEnabled(!allDay);
-        repeatTask.setEnabled(!allDay);
-        details.addView(workday);
-        details.addView(skipWeekend);
-        details.addView(repeatTask);
+        android.widget.Switch repeatTask = toggleRow(details, "添加为重复任务",
+                oldDays != null && oldDays.length() > 0, !allDay);
         LinearLayout repeatDays = new LinearLayout(getContext());
         repeatDays.setOrientation(LinearLayout.VERTICAL);
         CheckBox[] weekdays = new CheckBox[7];
@@ -707,16 +720,21 @@ final class NativeEventScreen extends LinearLayout {
         control.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         control.setSingleLine(true);
         control.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        control.setOnClickListener(view -> {
-            boolean[] selection = java.util.Arrays.copyOf(checked, visibleCount);
-            new AlertDialog.Builder(getContext()).setTitle("系统提醒")
-                    .setMultiChoiceItems(labels, selection, (dialog, index, enabled) -> selection[index] = enabled)
-                    .setNegativeButton("取消", null)
-                    .setPositiveButton("确定", (dialog, which) -> {
-                        System.arraycopy(selection, 0, checked, 0, selection.length);
-                        control.setText(reminderSummary(checked));
-                    }).show();
-        });
+        control.setOnClickListener(view -> NativeScheduleUi.sheet(getContext(), "系统提醒", (dialog, sheetBody) -> {
+            LinearLayout card = NativeScheduleUi.card(getContext(), sheetBody);
+            for (int i = 0; i < visibleCount; i++) {
+                final int index = i;
+                if (i > 0) NativeScheduleUi.divider(getContext(), card);
+                card.addView(NativeScheduleUi.switchRow(getContext(), labels[i], "", checked[i], enabled -> {
+                    checked[index] = enabled;
+                    control.setText(reminderSummary(checked));
+                }));
+            }
+            TextView hint = text("提醒由系统通知发出，可在「我的 → 提醒」关闭。", 12, false);
+            hint.setTextColor(Color.rgb(97, 115, 131));
+            hint.setPadding(dp(4), dp(10), dp(4), dp(4));
+            sheetBody.addView(hint);
+        }));
         body.addView(control, new LayoutParams(-1, -2));
         reminderControl = control;
         return checked;
@@ -736,7 +754,7 @@ final class NativeEventScreen extends LinearLayout {
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(Color.rgb(241, 250, 248));
-        shape.setCornerRadius(dp(14));
+        shape.setCornerRadius(dp(NativeScheduleUi.CARD_RADIUS));
         shape.setStroke(dp(1), Color.rgb(205, 232, 228));
         card.setBackground(shape);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -842,7 +860,6 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     private void renderDetail() {
-        addHeading(event.optString("title", "日程详情"));
         boolean done = !event.isNull("completed_at") && !event.optString("completed_at").isEmpty();
         boolean cancelled = !event.isNull("cancelled_at");
         boolean occurrence = eventId.contains("~");
@@ -850,80 +867,53 @@ final class NativeEventScreen extends LinearLayout {
         boolean series = repeat != null && repeat.length() > 0 && !occurrence;
         boolean overdue = !done && !cancelled && !series && !occurrence
                 && parseDate(event.optString("end_at"), ZonedDateTime.now(ZONE)).isBefore(ZonedDateTime.now(ZONE));
-
-        LinearLayout controls = new LinearLayout(getContext());
-        controls.setGravity(Gravity.CENTER_VERTICAL);
-        Button back = NativeButtons.make(getContext(), "‹ 日历", NativeButtons.Role.TEXT);
-        back.setOnClickListener(v -> actions.back());
-        controls.addView(back);
-        controls.addView(new View(getContext()), new LayoutParams(0, 1, 1));
-        Button edit = NativeButtons.make(getContext(), occurrence ? "重复系列" : "编辑", NativeButtons.Role.TONAL);
-        edit.setOnClickListener(v -> {
-            if (occurrence) actions.openSeries(eventId.split("~", 2)[0]);
-            else showForm(event);
-        });
-        controls.addView(edit);
         boolean canEndSeries = series && event.isNull("repeat_closed_on");
-        if (!occurrence || "interview".equals(event.optString("type"))) {
-            Button more = NativeButtons.make(getContext(), "⋯", NativeButtons.Role.TEXT);
-            more.setContentDescription("更多日程操作");
-            more.setOnClickListener(v -> {
-                android.widget.PopupMenu menu = new android.widget.PopupMenu(getContext(), more);
-                if ("interview".equals(event.optString("type")))
-                    menu.getMenu().add("查看当前简历").setOnMenuItemClickListener(item -> { actions.openResume(); return true; });
-                if (overdue) {
-                    menu.getMenu().add("延期").setOnMenuItemClickListener(item -> { chooseDeadline(); return true; });
-                    menu.getMenu().add("废除日程").setOnMenuItemClickListener(item -> {
-                        confirm("废除已到期日程？", () -> actions.resolve(eventId, "cancel", null));
-                        return true;
-                    });
-                }
-                if (canEndSeries) menu.getMenu().add("结束重复系列").setOnMenuItemClickListener(item -> {
-                    confirm("结束重复系列？", () -> actions.resolve(eventId, "close_repeat", null));
-                    return true;
-                });
-                if (!occurrence) menu.getMenu().add("删除日程").setOnMenuItemClickListener(item -> {
-                    actions.delete(eventId);
-                    return true;
-                });
-                menu.show();
-            });
-            controls.addView(more, new LayoutParams(dp(48), dp(48)));
-        }
-        body.addView(controls, 0);
+
+        buildDetailHeader(occurrence, series, canEndSeries, overdue);
+        body.removeAllViews();
+        body.setPadding(dp(20), dp(12), dp(20), dp(24));
+
         View timeCard = NativeScheduleUi.timeCard(getContext(), event);
         LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(-1, -2);
-        timeParams.topMargin = dp(4);
-        timeParams.bottomMargin = dp(10);
+        timeParams.bottomMargin = dp(12);
         body.addView(timeCard, timeParams);
+
         LinearLayout status = detailCard();
+        status.setOrientation(LinearLayout.HORIZONTAL);
         status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setPadding(dp(16), dp(8), dp(12), dp(8));
+        status.setMinimumHeight(dp(60));
         String state = cancelled ? "已废除" : done ? "已完成" : overdue ? "已到期" : "待完成";
-        TextView statusLabel = NativeScheduleUi.text(getContext(), state, 13, NativeScheduleUi.MUTED, true);
-        statusLabel.setPadding(dp(4), 0, 0, 0);
-        status.addView(statusLabel, new LayoutParams(0, -2, 1));
+        TextView statusLabel = text(state, 15, true);
+        statusLabel.setTextColor(cancelled ? NativeScheduleUi.MUTED : done ? NativeScheduleUi.TEAL
+                : overdue ? Color.rgb(174, 45, 64) : NativeScheduleUi.INK);
+        status.addView(statusLabel, new LinearLayout.LayoutParams(0, -2, 1));
         if (!cancelled) {
             Button complete = NativeButtons.make(getContext(), done ? "恢复未完成" : "✓ 标记完成",
                     done ? NativeButtons.Role.OUTLINED : NativeButtons.Role.TONAL);
             complete.setOnClickListener(v -> actions.complete(eventId, !done));
-            status.addView(complete);
+            status.addView(complete, new LinearLayout.LayoutParams(-2, dp(44)));
         }
-        status.setMinimumHeight(dp(52));
-        body.addView(status);
+        addDetailCard(status, 12);
+
         for (String key : new String[]{"position", "location_text", "note"}) {
             String value = event.optString(key);
             if (!value.isEmpty() && !"null".equals(value)) {
                 LinearLayout card = detailCard();
-                addLabel(card, key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : "备注");
+                TextView caption = text(key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : "备注",
+                        12, true);
+                caption.setTextColor(NativeScheduleUi.MUTED);
+                card.addView(caption);
                 if (key.equals("note")) {
                     noteImages.render(card, value, false);
                 } else {
                     TextView content = text(value, 16, false);
                     content.setLineSpacing(dp(4), 1f);
                     content.setTextIsSelectable(true);
+                    content.setPadding(0, dp(4), 0, 0);
                     card.addView(content);
                 }
-                body.addView(card);
+                addDetailCard(card, 12);
             }
         }
         if (event.optBoolean("workday_only") || event.optBoolean("skip_weekends")) {
@@ -932,7 +922,7 @@ final class NativeEventScreen extends LinearLayout {
             if (event.optBoolean("workday_only")) chips.addView(chip("仅上班时段显示"));
             if (event.optBoolean("skip_weekends")) chips.addView(chip("跳过周末"));
             LinearLayout.LayoutParams chipRow = new LinearLayout.LayoutParams(-1, -2);
-            chipRow.bottomMargin = dp(10);
+            chipRow.bottomMargin = dp(12);
             body.addView(chips, chipRow);
         }
         addLink("查看地图", NativeWorkspace.value(event, "location_url"));
@@ -946,6 +936,65 @@ final class NativeEventScreen extends LinearLayout {
         }
         body.requestFocus();
         scroll.scrollTo(0, 0);
+    }
+
+    /** Fixed header: the title and the edit/more actions stay put while the cards scroll. */
+    private void buildDetailHeader(boolean occurrence, boolean series, boolean canEndSeries, boolean overdue) {
+        detailHeader.removeAllViews();
+        LinearLayout controls = new LinearLayout(getContext());
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        Button back = NativeButtons.make(getContext(), "‹ 日历", NativeButtons.Role.TEXT);
+        back.setOnClickListener(v -> actions.back());
+        controls.addView(back, new LinearLayout.LayoutParams(-2, dp(48)));
+        controls.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
+        Button edit = NativeButtons.make(getContext(), occurrence ? "重复系列" : "编辑", NativeButtons.Role.TONAL);
+        edit.setOnClickListener(v -> {
+            if (occurrence) actions.openSeries(eventId.split("~", 2)[0]);
+            else showForm(event);
+        });
+        controls.addView(edit, new LinearLayout.LayoutParams(-2, dp(44)));
+        if (!occurrence || "interview".equals(event.optString("type"))) {
+            Button more = NativeButtons.make(getContext(), "⋯", NativeButtons.Role.TEXT);
+            more.setContentDescription("更多日程操作");
+            more.setOnClickListener(v -> showMoreMenu(more, occurrence, series, canEndSeries, overdue));
+            LinearLayout.LayoutParams moreSlot = new LinearLayout.LayoutParams(dp(44), dp(44));
+            moreSlot.leftMargin = dp(2);
+            controls.addView(more, moreSlot);
+        }
+        detailHeader.addView(controls, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView title = text(event.optString("title", "日程详情"), 24, true);
+        title.setMaxLines(2);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setPadding(dp(8), dp(2), dp(8), dp(2));
+        detailHeader.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        View rule = new View(getContext());
+        rule.setBackgroundColor(Color.rgb(228, 236, 239));
+        detailHeader.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
+        detailHeader.setVisibility(VISIBLE);
+    }
+
+    private void showMoreMenu(View anchor, boolean occurrence, boolean series, boolean canEndSeries, boolean overdue) {
+        android.widget.PopupMenu menu = new android.widget.PopupMenu(getContext(), anchor);
+        if ("interview".equals(event.optString("type")))
+            menu.getMenu().add("查看当前简历").setOnMenuItemClickListener(item -> { actions.openResume(); return true; });
+        if (overdue) {
+            menu.getMenu().add("延期").setOnMenuItemClickListener(item -> { chooseDeadline(); return true; });
+            menu.getMenu().add("废除日程").setOnMenuItemClickListener(item -> {
+                confirm("废除已到期日程？", () -> actions.resolve(eventId, "cancel", null));
+                return true;
+            });
+        }
+        if (canEndSeries) menu.getMenu().add("结束重复系列").setOnMenuItemClickListener(item -> {
+            confirm("结束重复系列？", () -> actions.resolve(eventId, "close_repeat", null));
+            return true;
+        });
+        if (!occurrence) menu.getMenu().add("删除日程").setOnMenuItemClickListener(item -> {
+            actions.delete(eventId);
+            return true;
+        });
+        menu.show();
     }
 
     private void addLink(String title, String url) {

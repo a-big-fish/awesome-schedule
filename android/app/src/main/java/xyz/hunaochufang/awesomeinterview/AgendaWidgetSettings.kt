@@ -6,13 +6,10 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.view.WindowInsets
-import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 
 class AgendaWidgetSettings : Activity() {
@@ -52,14 +49,15 @@ class AgendaWidgetSettings : Activity() {
             setTextColor(0xff52646b.toInt())
             setPadding(0, dp(8), 0, dp(10))
         })
-        val modes = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        val schedule = choice(R.string.widget_agenda_mode)
-        val todos = choice(R.string.widget_todo_mode)
-        modes.addView(schedule)
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val todos = Switch(this).apply {
+            setText(R.string.widget_todo_mode)
+            isChecked = previous.todo
+            minHeight = dp(48)
+        }
         modes.addView(todos)
-        modes.check(if (previous.todo) todos.id else schedule.id)
         root.addView(modes)
-        val titles = CheckBox(this).apply {
+        val titles = Switch(this).apply {
             setText(R.string.widget_privacy)
             isChecked = previous.titles
             minHeight = dp(48)
@@ -67,7 +65,7 @@ class AgendaWidgetSettings : Activity() {
         root.addView(titles)
         root.addView(NativeButtons.make(this, getString(R.string.widget_save), NativeButtons.Role.PRIMARY).apply {
             setOnClickListener {
-                WidgetOptions.save(this@AgendaWidgetSettings, id, WidgetOptions(modes.checkedRadioButtonId == todos.id, titles.isChecked))
+                WidgetOptions.save(this@AgendaWidgetSettings, id, WidgetOptions(todos.isChecked, titles.isChecked))
                 AgendaWidget.refresh(this@AgendaWidgetSettings)
                 setResult(RESULT_OK, reply)
                 finish()
@@ -76,12 +74,6 @@ class AgendaWidgetSettings : Activity() {
         root.addView(NativeButtons.make(this, getString(R.string.widget_cancel), NativeButtons.Role.TEXT).apply {
             setOnClickListener { finish() }
         })
-    }
-
-    private fun choice(label: Int) = RadioButton(this).apply {
-        id = View.generateViewId()
-        setText(label)
-        minHeight = dp(48)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + .5f).toInt()

@@ -154,7 +154,7 @@ final class NativeQuickRecord {
         input.setMinLines(3);
         input.setMaxLines(6);
         input.setPadding(dp(16), dp(14), dp(16), dp(14));
-        input.setBackground(round(SURFACE, 14, dp(1), BORDER));
+        input.setBackground(round(SURFACE, 12, dp(1), BORDER));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         if (initialText != null && !initialText.isEmpty()) {

@@ -86,6 +86,7 @@ final class NativeOutbox {
                 } else item.put("completed_at", completed);
                 break;
             case "defer": item.put("end_at", command.getString("end_at")); break;
+            case "priority": item.put("priority", command.getInt("priority")); break;
             case "cancel": item.put("cancelled_at", when); break;
             case "close_repeat":
                 java.time.ZoneId zone = java.time.ZoneId.of(item.optString("timezone", "Asia/Shanghai"));

@@ -203,6 +203,12 @@ public final class MainActivity extends Activity {
                 updateNavigation();
                 showEventFromSnapshot(id);
             }
+            @Override public void reschedule(String id, java.time.ZonedDateTime start, java.time.ZonedDateTime end) {
+                rescheduleEvent(id, start, end);
+            }
+            @Override public void setPriority(String id, int priority) {
+                setEventPriority(id, priority);
+            }
         });
         dashboard.setVisibility(View.GONE);
         content.addView(dashboard, new FrameLayout.LayoutParams(-1, -1));
@@ -346,16 +352,15 @@ public final class MainActivity extends Activity {
             @Override public void pendingChanges() { showPendingChanges(); }
             @Override public void clearCache() { confirmClearCache(); }
             @Override public void openModels() { showModelSettings(); }
-            @Override public void addWidget() { LauncherEntries.pinAgenda(MainActivity.this); }
             @Override public void login() { showNativeAuth("login"); }
             @Override public void logout() { confirmLogout(); }
-            @Override public void calendarOptions() { dashboard.showCalendarOptions(); }
+            @Override public void calendarOptions(boolean showCompleted) { dashboard.applyShowsCompleted(showCompleted); }
+            @Override public void openIdeas() { showIdeas(false); }
             @Override public void weekTodos() {
                 activeTab = CALENDAR_TAB;
                 updateNavigation();
                 showNative(false);
             }
-            @Override public void quickRecord() { showQuickRecord(); }
             @Override public void interviews() {
                 workspace.interviews(currentSnapshot, LocalDate.now(CalendarProjection.DISPLAY_ZONE));
             }
@@ -976,7 +981,7 @@ public final class MainActivity extends Activity {
     private RippleDrawable tabBackground(boolean active) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(active ? Color.rgb(221, 245, 243) : Color.TRANSPARENT);
-        shape.setCornerRadius(dp(15));
+        shape.setCornerRadius(dp(12));
         return new RippleDrawable(ColorStateList.valueOf(0x28007A7F), shape, null);
     }
 
@@ -1137,6 +1142,76 @@ public final class MainActivity extends Activity {
 
     private void writeEvent(String id, JSONObject payload) {
         writeEventRequest(id == null ? "POST" : "PUT", id, payload);
+    }
+
+    /** Move a dragged timeline card: keep every other field and only change the bounds. */
+    private void rescheduleEvent(String id, java.time.ZonedDateTime start, java.time.ZonedDateTime end) {
+        JSONObject snapshot = currentSnapshot;
+        JSONObject saved = findEvent(snapshot, id);
+        if (saved == null) {
+            Toast.makeText(this, "日程正在同步，请稍后重试", Toast.LENGTH_SHORT).show();
+            syncSnapshot(true);
+            return;
+        }
+        try {
+            JSONObject payload = eventPayload(saved);
+            payload.put("start_at", start.format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+            payload.put("end_at", end.format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+            writeEvent(id, payload);
+        } catch (Exception error) {
+            Toast.makeText(this, "无法调整日程时间", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Priority-only command; the server keeps the rest of the event untouched. */
+    private void setEventPriority(String id, int priority) {
+        JSONObject snapshot = currentSnapshot;
+        if (snapshot == null) return;
+        try {
+            JSONObject command = NativeWorkspace.object("action", "priority",
+                    "event_id", id.split("~", 2)[0], "priority", priority, "priority_scale", 20);
+            sendCalendarCommand(snapshot.optString("user_id"), java.util.UUID.randomUUID().toString(),
+                    command, null, null);
+        } catch (Exception error) {
+            Toast.makeText(this, "无法调整优先级", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private JSONObject findEvent(JSONObject snapshot, String id) {
+        JSONArray events = snapshot == null ? null : snapshot.optJSONArray("events");
+        if (events == null) return null;
+        String base = id.split("~", 2)[0];
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject event = events.optJSONObject(i);
+            if (event != null && base.equals(event.optString("id"))) return event;
+        }
+        return null;
+    }
+
+    /** Rebuild the editable payload from a stored event so a time change cannot drop fields. */
+    private JSONObject eventPayload(JSONObject saved) throws Exception {
+        JSONObject payload = new JSONObject();
+        payload.put("title", saved.optString("title"));
+        payload.put("event_type", saved.optString("type", "personal"));
+        payload.put("start_at", saved.optString("start_at"));
+        payload.put("end_at", saved.optString("end_at"));
+        payload.put("timezone", saved.optString("timezone", CalendarProjection.DISPLAY_ZONE.getId()));
+        payload.put("all_day", saved.optBoolean("all_day"));
+        payload.put("skip_weekends", saved.optBoolean("skip_weekends"));
+        payload.put("workday_only", saved.optBoolean("workday_only"));
+        payload.put("priority", CalendarPriority.base(saved));
+        JSONArray repeat = saved.optJSONArray("repeat_weekdays");
+        payload.put("repeat_weekdays", repeat == null ? new JSONArray() : new JSONArray(repeat.toString()));
+        JSONArray reminders = saved.optJSONArray("reminder_offsets_minutes");
+        payload.put("reminder_offsets_minutes", reminders == null ? new JSONArray() : new JSONArray(reminders.toString()));
+        JSONArray links = saved.optJSONArray("reference_links");
+        payload.put("reference_links", links == null ? new JSONArray() : new JSONArray(links.toString()));
+        for (String key : new String[]{"location_text", "location_url", "note", "position",
+                "room_number", "meeting_url"}) {
+            String value = NativeWorkspace.value(saved, key);
+            payload.put(key, value.isEmpty() ? JSONObject.NULL : value);
+        }
+        return payload;
     }
 
     private void parseInvitation(String rawText) {
@@ -1466,7 +1541,7 @@ public final class MainActivity extends Activity {
         notice.setPadding(dp(12), dp(8), dp(8), dp(8));
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(0xff1b373a);
-        shape.setCornerRadius(dp(12));
+        shape.setCornerRadius(dp(16));
         notice.setBackground(shape);
         notice.setElevation(dp(8));
 

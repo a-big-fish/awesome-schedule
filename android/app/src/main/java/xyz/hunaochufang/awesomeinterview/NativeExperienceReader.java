@@ -251,7 +251,7 @@ final class NativeExperienceReader extends LinearLayout {
     private GradientDrawable shape() {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(WHITE);
-        shape.setCornerRadius(dp(12));
+        shape.setCornerRadius(dp(16));
         shape.setStroke(dp(1), LINE);
         return shape;
     }
