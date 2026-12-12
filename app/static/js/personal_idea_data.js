@@ -313,6 +313,7 @@
   document.addEventListener('visibilitychange', () => {if (!document.hidden) {void refresh(); engine.wake(0);}});
   window.addEventListener('online', () => {lastPull=0; engine.wake(0); void refresh();});
   window.awesomeInterviewIdeaData={ensure,refresh,refreshFromNotification,page,enqueue,flushForIdea,saveForm,
-    snapshot:() => state, hasPending:() => !!state?.outbox?.length};
+    snapshot:() => state, hasPending:() => !!state?.outbox?.length,
+    hasStoredPending:async () => !!(await transaction())?.outbox?.length};
   void start();
 })();

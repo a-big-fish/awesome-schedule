@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {rebase,acknowledge,reject,eventId,retryPlan,SyncEngine}=require('../../app/static/js/personal_calendar_outbox.js');
+const {failedDraft,editBase,rebase,acknowledge,reject,eventId,retryPlan,SyncEngine}=require('../../app/static/js/personal_calendar_outbox.js');
 const base=()=>({user_id:'owner',events:[],confirmed_events:[{id:'one',title:'原任务',repeat_weekdays:[],completed_at:null}],outbox:[]});
 const operation=(action,extra={})=>({id:'operation',state:'pending',created_at:'2026-11-13T04:00:00Z',command:{event_id:'one',action,...extra}});
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -83,4 +83,27 @@ test('a 422 rolls back, while an invalid successful response remains queued safe
   await app.engine.flush();app.engine.stop();assert.equal(app.get().events[0].completed_at,null);assert.equal(app.get().outbox[0].error,'不允许修改');
   const invalid=harness(async op=>({status:200,body:{operation_id:op.id,user_id:'another-account'}}));
   await invalid.engine.flush();invalid.engine.stop();assert.equal(invalid.get().outbox.length,1);assert.ok(invalid.get().events[0].completed_at);
+});
+
+test('a corrected draft replays V2 while retaining the pre-V1 base', () => {
+  const state=base(), original=editBase({...state.confirmed_events[0], note:'initial', reminder_offsets_minutes:[0,30,180]});
+  const first=operation('edit',{base_event:original,event:{...original,note:'V1'}});
+  const later={...operation('edit',{base_event:first.command.event,event:{...original,note:'V2'}}),id:'later'};
+  state.outbox=[first,later];
+  reject(state,first,'重叠',409);
+  const draft=failedDraft(state,'one');
+  assert.equal(draft.base.note,'initial');
+  assert.equal(draft.event.note,'V2');
+  assert.deepEqual(draft.event.reminder_offsets_minutes,[0,30,180]);
+  assert.deepEqual(draft.ids,['operation','later']);
+  assert.ok(state.outbox.every(item => item.state==='failed'));
+});
+
+test('412 is an actionable edit conflict, not a network retry or overlap',async()=>{
+  const app=harness(async()=>({status:412,body:{detail:{code:'edit_conflict',message:'备注已变更'}}}));
+  await app.engine.flush();app.engine.stop();
+  const [item]=app.get().outbox;
+  assert.equal(item.state,'failed');
+  assert.equal(item.status,412);
+  assert.equal(item.error,'备注已变更');
 });

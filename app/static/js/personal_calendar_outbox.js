@@ -38,6 +38,19 @@
     state.events = [...events.values()];
     return state;
   }
+  function editBase(event) {
+    return Object.fromEntries(['title', 'type', 'start_at', 'end_at', 'timezone', 'priority', 'workday_only', 'skip_weekends', 'repeat_weekdays', 'reminder_offsets_minutes', 'position', 'location_text', 'location_url', 'note', 'reference_links'].map(key => [key, event[key] ?? null]));
+  }
+  function failedDraft(state, id) {
+    const group = state.outbox?.filter(op => op.state === 'failed' && op.command.event_id === id) || [];
+    const first = group.find(op => op.command.event);
+    if (!first) return null;
+    const current = state.events.find(event => event.id === id);
+    const base = first.command.base_event || current || first.command.event;
+    const replay = group.filter(op => op.command.action !== 'delete').map(op => ({...op, state:'pending'}));
+    const [event] = rebase({confirmed_events: [{...base, id, priority_scale:20}], outbox: replay}).events;
+    return {event, base, ids:group.map(op => op.id), conflict:first.status === 412};
+  }
   function acknowledge(state, op, reply) {
     if(!state.outbox.some(item=>item.id===op.id))return state;
     const base = new Map(state.confirmed_events.map(e => [e.id, e]));
@@ -119,8 +132,10 @@
             await this.update(s=>{const item=s.outbox.find(x=>x.id===op.id);if(item){item.state='auth';item.error='登录已过期，请重新登录后同步。'}return s});
             this.notify(); break;
           }
-          if ([400,404,409,422].includes(reply.status)) {
-            const reason = typeof reply.body?.detail === 'string' ? reply.body.detail : '服务器拒绝了本次修改，请检查草稿。';
+          if ([400,404,409,412,422].includes(reply.status)) {
+            const reason = reply.status === 412
+              ? reply.body?.detail?.message || '其他设备也修改了相同字段，请核对草稿。'
+              : typeof reply.body?.detail === 'string' ? reply.body.detail : '服务器拒绝了本次修改，请检查草稿。';
             await this.update(s=>this.fail(s,op,reason,reply.status)); this.notify(); continue;
           }
           // A timeout may follow a committed write: retain the SAME operation ID for retries.
@@ -131,7 +146,7 @@
       }); } finally { this.running=false; }
     }
   }
-  const api = {rebase,acknowledge,reject,eventId,retryPlan,SyncEngine,active};
+  const api = {editBase,failedDraft,rebase,acknowledge,reject,eventId,retryPlan,SyncEngine,active};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else window.awesomeInterviewCalendarOutbox = api;
 })();

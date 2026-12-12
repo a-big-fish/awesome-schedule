@@ -89,6 +89,7 @@
     return snapshot;
   }
   function pull() {
+    if (engine.stopped) return Promise.resolve(false);
     if(pending)return pending;
     const version=generation,requestController=new AbortController();controller=requestController;
     const timeout=setTimeout(()=>requestController.abort(),12000);
@@ -147,7 +148,7 @@
   function forget(broadcast=true) {
     generation++;stopped=true;snapshot=null;controller?.abort();pending=null;engine.stop();
     document.dispatchEvent(new Event('personal:calendar-session-ended'));
-    void stored('clear').catch(()=>{});if(broadcast)channel?.postMessage({type:'logout'});
+    void stored('clear').catch(()=>{});if(broadcast)channel?.postMessage({type:'logout',user_id:scope});
   }
   async function applyMutation(result,broadcast=true) {
     if(stopped||result?.user_id!==scope||result.schema_version!==1)return false;
@@ -305,7 +306,7 @@
       command.priority=readPriority(get('priority'));
       command.priority_scale=20;
     }
-    let recoveredEventId;
+    let recoveredEventId, draftIds;
     if(['create','edit'].includes(command.action)){
       command.event=formValues(form);
       if(data.has('priority')){
@@ -320,6 +321,11 @@
         command.event.source_idea_id = recovery.command.event.source_idea_id;
         if (!command.event.source_idea_id) command.event_id = await outbox.eventId(`calendar:${scope}:${id}`);
       }
+      if (command.action === 'edit') {
+        if (!form.dataset.baseEvent) throw Error('编辑器版本已更新，请重新打开日程后保存。');
+        command.base_event = JSON.parse(form.dataset.baseEvent);
+      }
+      if (form.dataset.draftIds) draftIds = JSON.parse(form.dataset.draftIds);
       const conflicts = model.conflictingEvents(snapshot.events, command.event, command.event_id);
       if(!await confirmOverlap(conflicts.map(e=>e.title)))return null;
       command.confirm_overlap=conflicts.length>0||get('confirm_overlap')==='true';
@@ -332,7 +338,7 @@
       const value=get('end_at');command.end_at=new Date(model.wallMs(value.slice(0,10),Number(value.slice(11,13))*60+Number(value.slice(14,16)),old?.timezone)).toISOString();
       if(Date.parse(command.end_at)<Date.now()||Date.parse(command.end_at)<Date.parse(old?.end_at))throw Error('新结束时间不可早于原结束时间或当前时间');
     }
-    return enqueue(command,id,old,recoveredEventId);
+    return enqueue(command,id,old,recoveredEventId,draftIds);
   }
   async function queuePriority(eventId, priority, order) {
     await requireSnapshot();
@@ -343,15 +349,24 @@
     if (order) command.priority_order = order;
     await enqueue(command, crypto.randomUUID(), old);
   }
-  async function enqueue(command,id,old,recoveredEventId) {
+  async function enqueue(command,id,old,recoveredEventId,draftIds) {
     const op={id,command,created_at:new Date().toISOString(),state:'pending',attempts:0,next_attempt:0,
       title:command.event?.title||old?.title||'日程',closed_on:model.shift(model.parts(Date.now(),old?.timezone).day,1)};
     await updateState(state=>{
-      if(state.outbox.length>=200)throw Error('待同步操作较多，请先联网同步后再继续');
-      state.outbox=state.outbox.filter(item=>!(item.state==='failed'
-        &&item.command.event_id===(recoveredEventId || command.event_id)
-        &&(command.action!=='priority'||item.command.action==='priority')));
-      state.outbox.push(op);return state;
+      if (draftIds) {
+        const group = state.outbox.filter(item => item.state==='failed' && item.command.event_id===(recoveredEventId || command.event_id));
+        if (JSON.stringify(group.map(item => item.id)) !== JSON.stringify(draftIds))
+          throw Error('草稿已变更，请重新打开。');
+        state.outbox = state.outbox.filter(item => !group.includes(item));
+        state.outbox.push(op);
+        for (const item of group) {
+          if (item.command.event) continue;
+          item.command.event_id = command.event_id;
+          state.outbox.push({...item, state:'pending', attempts:0, next_attempt:0, status:undefined, error:''});
+        }
+      } else state.outbox.push(op);
+      if(state.outbox.length>200)throw Error('待同步操作较多，请先联网同步后再继续');
+      return state;
     });
     localError='';changed();engine.wake();
     return {event:snapshot.events.find(e=>e.id===command.event_id)||old};
@@ -387,11 +402,27 @@
     await hydrate();
     if (!snapshot && !await ensure()) return null;
     const target=decodeURIComponent(match[1]),[parent,day]=target.split('~');
-    const failed=snapshot.outbox?.find(op=>op.state==='failed'&&op.command.event_id===parent&&op.command.event);
-    let e=snapshot.events.find(e=>e.id===parent)||(failed?{...failed.command.event,id:parent}:null);
+    const draft = match[2] && outbox.failedDraft(snapshot, parent);
+    if (draft?.conflict && !await pull()) throw Error('请联网读取其他设备的修改后再核对草稿。');
+    const current = snapshot.events.find(event => event.id === parent);
+    let e = draft?.event || current;
     if(!e)return null;
     if(match[2]){
-      if(failed)e={...e,...failed.command.event};
+      let base = draft?.base || current;
+      if (draft?.conflict) {
+        if (!current) throw Error('日程已删除，本机草稿仍保留。');
+        const same = (key, a, b) => key === 'start_at' || key === 'end_at'
+          ? Date.parse(a) === Date.parse(b) : JSON.stringify(a) === JSON.stringify(b);
+        const conflicts = [];
+        for (const key of Object.keys(outbox.editBase(base))) {
+          if (same(key, e[key], base[key])) e[key] = current[key];
+          else if (!same(key, current[key], base[key]) && !same(key, current[key], e[key]))
+            conflicts.push(key + '（其他设备）' + JSON.stringify(current[key]) + '\n（本机）' + JSON.stringify(e[key]));
+        }
+        if (conflicts.length && !window.confirm(conflicts.join('\n')+'\n保留本机冲突字段继续编辑？取消可保留草稿。'))
+          throw Error('草稿仍保留。');
+        base = current;
+      }
       const doc = model.localPage('local-event-form-template', '编辑日程 - Awesome Schedule', '/my-schedule');
       if (!doc) return null;
       const section = doc.querySelector('.personal-form-page'), form = section.querySelector('.personal-event-form');
@@ -404,6 +435,8 @@
       const eventUrl = '/my-schedule/events/' + encodeURIComponent(parent);
       section.querySelector('h1').textContent = '编辑日程';
       form.action = eventUrl + '/edit';
+      form.dataset.baseEvent = JSON.stringify(outbox.editBase(base));
+      if (draft) form.dataset.draftIds = JSON.stringify(draft.ids);
       const set=(name,value)=>form.querySelectorAll(`[name="${name}"]`).forEach(node=>{
         if(node.type==='checkbox'){node.checked=Array.isArray(value)?value.map(String).includes(node.value):!!value;if(node.checked)node.setAttribute('checked','');else node.removeAttribute('checked')}
         else if(node.tagName==='SELECT'){[...node.options].forEach(option=>{if(option.value===String(value??''))option.setAttribute('selected','');else option.removeAttribute('selected')})}
@@ -442,12 +475,31 @@
       `<div><dt>备注</dt><dd class="personal-summary-note">${esc(e.note||'未填写')}</dd></div></dl><div class="settings-actions"><a class="btn" href="/my-schedule/events/${parent}/edit">编辑日程</a><a class="btn secondary" href="/my-schedule">返回日程表</a></div>`+
       (e.repeat_weekdays?.length&&!e.repeat_closed_on?`<form action="/my-schedule/events/${parent}/close-repeat" method="post"><button class="btn secondary" type="submit">关闭该重复任务</button></form>`:'')+'</div></section>';
   }
+  // Gate logout before any other submit handler can clear private stores.
+  let checkingLogout = false, approvedLogout = null;
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (!form.matches('form[action="/auth/logout"]') || event.defaultPrevented) return;
+    if (approvedLogout === form) {forget(); return;}
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (checkingLogout) return;
+    checkingLogout = true;
+    try {
+      let warning;
+      const ideas = window.awesomeInterviewIdeaData;
+      try {
+        const [saved, pendingIdeas] = await Promise.all([stored('get'), ideas?.hasStoredPending?.()]);
+        if (snapshot?.outbox?.length || saved?.outbox?.length || pendingIdeas || ideas?.hasPending())
+          warning = '仍有未同步的日程、点子修改或失败草稿。';
+      } catch {warning = '无法检查本机待同步修改。';}
+      if (warning && !window.confirm(warning + '退出会清除本机数据，确认退出吗？')) return;
+      approvedLogout = form;
+      form.requestSubmit();
+    } finally {checkingLogout = false; approvedLogout = null;}
+  }, true);
   document.addEventListener('submit',async event=>{
     const form=event.target;
-    if(form.matches('form[action="/auth/logout"]')){
-      if((snapshot?.outbox?.length||window.awesomeInterviewIdeaData?.hasPending())&&!window.confirm('仍有未同步的日程、点子修改或失败草稿。退出会清除本机数据，确认退出吗？')){event.preventDefault();event.stopImmediatePropagation();return}
-      forget();return;
-    }
     if(event.defaultPrevented||!handlesMutation(form)||form.closest('[data-event-dialog]'))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(form.dataset.calendarSaving)return;form.dataset.calendarSaving='1';
@@ -498,11 +550,13 @@
     }
   });
   document.addEventListener('awesome-interview:session-expired',()=>{
-    if(!snapshot?.outbox?.length){forget();return}
-    void updateState(state=>{state.outbox.filter(outbox.active).forEach(op=>{op.state='auth';op.error='登录已过期，请重新登录后同步。'});return state}).then(()=>changed());
+    engine.stop();
+    controller?.abort();
+    localError='登录已过期，本机待同步修改已保留，请重新登录后同步。';
+    statusUI();
   });
   channel?.addEventListener('message',async event=>{
-    if(event.data?.type==='logout')forget(false);
+    if(event.data?.type==='logout'&&event.data.user_id===scope)forget(false);
     else if(event.data?.type==='state'&&event.data.user_id===scope&&!stopped){generation++;controller?.abort();pending=null;snapshot=await stored('get');changed(false);engine.wake();if(!document.querySelector('dialog[open]'))void window.awesomeInterviewCalendarChanged?.()}
   });
   window.addEventListener('online',()=>{void updateState(state=>{state.outbox.filter(op=>op.state==='pending').forEach(op=>op.next_attempt=0);return state}).then(()=>engine.wake(0)).catch(()=>{})});
@@ -521,11 +575,15 @@
       label.textContent = pending[0].error || `已保存到本机，${pending.length} 项待同步${navigator.onLine===false?'（离线）':''}。`;
       status.append(label);
     }
-    if(pending.some(op=>op.state==='auth')){const login=document.createElement('a');login.className='btn secondary';login.href='/auth/login';login.textContent='重新登录';status.append(login)}
+    if(engine.stopped || pending.some(op=>op.state==='auth')){const login=document.createElement('a');login.className='btn secondary';login.href='/auth/login';login.textContent='重新登录';status.append(login)}
+    const displayed = new Set();
     for(const op of failed){
+      // Only the rejected head can be retried. Its dependent edits share a draft.
+      if (displayed.has(op.command.event_id)) continue;
+      displayed.add(op.command.event_id);
       const row=document.createElement('div'),text=document.createElement('span');text.textContent=`${op.title}：${op.error}，已恢复同步前状态。`;row.append(text);
       const button=(label,fn)=>{const b=document.createElement('button');b.className='btn secondary';b.type='button';b.textContent=label;b.onclick=async()=>{try{await fn()}catch(error){localError=error.message||'本地保存失败';statusUI()}};row.append(b)};
-      button(op.status===409?'确认重叠并重试':'重试',async()=>{
+      if (op.status !== 412) button(op.status===409?'确认重叠并重试':'重试',async()=>{
         if(op.status===409&&!await confirmOverlap([op.title+'（服务器检测到重叠）']))return;
         const retry = op.status === 409
           ? await outbox.retryPlan(op, scope, crypto.randomUUID())
@@ -540,7 +598,7 @@
         void window.awesomeInterviewCalendarChanged?.();
         engine.wake(0);
       });
-      if(['create','edit'].includes(op.command.action))button('修改草稿',()=>window.awesomeInterviewOpenEvent?.('/my-schedule/events/'+op.command.event_id+'/edit'));
+      if(failed.some(item=>item.command.event_id===op.command.event_id&&item.command.event))button('修改草稿',()=>window.awesomeInterviewOpenEvent?.('/my-schedule/events/'+op.command.event_id+'/edit'));
       button('放弃本次更改',async()=>{await updateState(s=>{s.outbox=s.outbox.filter(x=>x.command.event_id!==op.command.event_id);return s});changed();void window.awesomeInterviewCalendarChanged?.()});status.append(row);
     }
   }

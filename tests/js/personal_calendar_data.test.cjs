@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('app/static/js/personal_calendar_data.js', 'utf8');
 
-function harness(prepareNote) {
+function harness(prepareNote, overrides = {}) {
   const values = new Map();
   class FormDataStub {
     constructor(form) {this.form = form;}
@@ -19,7 +19,7 @@ function harness(prepareNote) {
       return null;
     },
     querySelectorAll: () => [],
-    addEventListener: (name, callback) => {document.listeners[name] = callback;},
+    addEventListener: (name, callback, capture) => {document.listeners[capture ? 'capture:'+name : name] = callback;},
     listeners: {},
     createElement: () => ({dataset: {}, style: {}, setAttribute() {}, append() {}, replaceChildren() {}}),
   };
@@ -39,8 +39,9 @@ function harness(prepareNote) {
       }},
     setTimeout: (fn) => {fn(); return 1;}, clearTimeout() {},
   };
+  Object.assign(context, overrides);
   vm.runInNewContext(source, context);
-  return {api: context.window.awesomeInterviewCalendarData, values};
+  return {api: context.window.awesomeInterviewCalendarData, values, context};
 }
 
 function rowHarness({counter = '3'} = {}) {
@@ -146,4 +147,53 @@ test('create and edit await note preparation before entering the calendar queue'
   await assert.rejects(app.api.queueForm({action: '/my-schedule/events/abc/completion'}),
     {message: '尚未加载日程，联网加载一次后即可本地保存'});
   assert.deepEqual(prepared, [create, edit]);
+});
+
+test('cold expiry and foreign logout preserve the disk queue, explicit logout checks it', async () => {
+  const calls = [];
+  let receive;
+  class BroadcastChannel {
+    addEventListener(name, fn) {receive=fn;}
+    postMessage(message) {calls.push(message);}
+  }
+  const indexedDB = {open() {
+    const request = {};
+    queueMicrotask(() => {
+      request.result={close(){},transaction(){
+        const tx={objectStore:()=>({
+          delete(){calls.push('delete');},
+          get(owner){
+            calls.push(owner);
+            const read={result:{user_id:owner,outbox:[{},{}]}};
+            queueMicrotask(()=>{read.onsuccess();tx.oncomplete();});
+            return read;
+          }
+        })};
+        return tx;
+      }};
+      request.onsuccess();
+    });
+    return request;
+  }};
+  const {context:{document,window}}=harness(null,{indexedDB,BroadcastChannel,setTimeout,clearTimeout,Event});
+  document.dispatchEvent=()=>{};
+  document.listeners['awesome-interview:session-expired']();
+  await receive({data:{type:'logout',user_id:'someone-else'}});
+  assert.deepEqual(calls,[]);
+  window.confirm=message=>{assert.match(message,/仍有未同步/);calls.push('cancel');return false;};
+  await document.listeners['capture:submit']({target:{matches:()=>true},preventDefault(){},stopImmediatePropagation(){}});
+  assert.deepEqual(calls,['user-1','cancel']);
+});
+
+test('the editor round-trips all reminder options and allows clearing them',()=>{
+  const {api,values}=harness();
+  const html=fs.readFileSync('app/templates/_personal_event_workspace.html','utf8');
+  const options=[...html.matchAll(/name="reminder_offsets_minutes" value="(\d+)"/g)].map(m=>m[1]);
+  values.set('title','新标题');
+  values.set('start_at','2026-12-14T09:00');
+  values.set('end_at','2026-12-14T10:00');
+  values.set('reminder_offsets_minutes',options);
+  assert.deepEqual(api.formValues({}).reminder_offsets_minutes,[0,10,30,60,180,1440]);
+  values.delete('reminder_offsets_minutes');
+  assert.equal(api.formValues({}).reminder_offsets_minutes.length,0);
 });

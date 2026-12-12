@@ -142,3 +142,15 @@ test('conflict preview ignores completed or cancelled events and checks the actu
   assert.deepEqual(conflicts('2026-11-30T08:00', '2026-11-30T09:00'), []);
   assert.deepEqual(conflicts('2026-11-13T08:00', '2026-11-16T08:00', true), []);
 });
+
+test('a weekly series conflicts with a future single event in either entry order', () => {
+  const series = event({id:'series', start_at:'2026-12-14T09:00:00+08:00', end_at:'2026-12-14T10:00:00+08:00', repeat_weekdays:[0]});
+  const meeting = event({start_at:'2026-12-21T09:00:00+08:00', end_at:'2026-12-21T10:00:00+08:00'});
+  for (const [a,b,want] of [[series,meeting,1],[series,{...meeting,completed_at:'done'},0],
+    [{...series,repeat_closed_on:'2026-12-21'},meeting,0],
+    [{...series,repeat_completions:{'2026-12-21':'done'}},meeting,0],
+    [series,{...meeting,start_at:meeting.end_at,end_at:'2026-12-21T11:00:00+08:00'},0]]) {
+    if (!b.completed_at) assert.equal(model.conflictingEvents([a], b, b.id).length, want);
+    assert.equal(model.conflictingEvents([b], a, a.id).length, want);
+  }
+});

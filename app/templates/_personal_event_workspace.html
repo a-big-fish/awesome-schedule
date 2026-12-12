@@ -12,7 +12,9 @@
 <section class="card personal-form-page personal-workspace{% if editing %} personal-edit-workspace{% endif %}">
   {% if error %}<div class="parse-tip error">{{ error }}</div>{% endif %}
   {% if warnings %}<dialog class="personal-overlap-dialog" data-overlap-dialog aria-labelledby="overlap-title"><h2 id="overlap-title">日程时间有重叠</h2><p>以下安排与当前日程重叠：</p><ul>{% for title in warnings %}<li>{{ title }}</li>{% endfor %}</ul><p>确认后仍可保存。</p><div class="settings-actions"><button type="button" class="btn secondary" data-overlap-close>返回调整</button><button type="button" class="btn" data-overlap-confirm>仍要保存</button></div></dialog>{% endif %}
-  <form id="personal-event-form" action="{{ '/my-schedule/events/' ~ event.id ~ '/edit' if editing else '/my-schedule/events' }}" method="post" class="personal-event-form personal-workspace-form">
+  <form id="personal-event-form"
+        {% if editing %}data-base-event="{{ event.model_dump(mode='json', include=dict.fromkeys(['title', 'type', 'start_at', 'end_at', 'timezone', 'priority', 'workday_only', 'skip_weekends', 'repeat_weekdays', 'reminder_offsets_minutes', 'position', 'location_text', 'location_url', 'note', 'reference_links'], true))|tojson|forceescape }}"{% endif %}
+        action="{{ '/my-schedule/events/' ~ event.id ~ '/edit' if editing else '/my-schedule/events' }}" method="post" class="personal-event-form personal-workspace-form">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
     {% if not editing %}<input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">{% endif %}
     {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip">保存日程后，原点子仍会保留。<a href="/my-schedule/ideas">返回新点子</a></p>{% endif %}
@@ -93,8 +95,11 @@
           <fieldset class="personal-reminder-options">
             <legend>系统提醒</legend>
             {% set selected_reminders = values.reminder_offsets_minutes or [] %}
+            <label><input type="checkbox" name="reminder_offsets_minutes" value="0" {% if '0' in selected_reminders or 0 in selected_reminders %}checked{% endif %}> 开始时</label>
             <label><input type="checkbox" name="reminder_offsets_minutes" value="10" {% if '10' in selected_reminders or 10 in selected_reminders %}checked{% endif %}> 提前 10 分钟</label>
+            <label><input type="checkbox" name="reminder_offsets_minutes" value="30" {% if '30' in selected_reminders or 30 in selected_reminders %}checked{% endif %}> 提前 30 分钟</label>
             <label><input type="checkbox" name="reminder_offsets_minutes" value="60" {% if '60' in selected_reminders or 60 in selected_reminders %}checked{% endif %}> 提前 1 小时</label>
+            <label><input type="checkbox" name="reminder_offsets_minutes" value="180" {% if '180' in selected_reminders or 180 in selected_reminders %}checked{% endif %}> 提前 3 小时</label>
             <label><input type="checkbox" name="reminder_offsets_minutes" value="1440" {% if '1440' in selected_reminders or 1440 in selected_reminders %}checked{% endif %}> 提前 1 天</label>
             <p>提醒会同步到手机；能否收到取决于设备系统权限。</p>
           </fieldset>

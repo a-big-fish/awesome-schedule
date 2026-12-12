@@ -47,9 +47,15 @@
     return false;
   }
   function conflictingEvents(events, proposed, eventId) {
-    const window = {start: Date.parse(proposed.start_at), end: Date.parse(proposed.end_at),
-      skipWeekends: proposed.skip_weekends};
-    return events.filter(event => event.id !== eventId && !event.cancelled_at && activeOverlap(window, event));
+    const interval = e => ({start: Date.parse(e.start_at), end: Date.parse(e.end_at), skipWeekends: e.skip_weekends});
+    const window = interval(proposed);
+    return events.filter(event => {
+      if (event.id === eventId || event.cancelled_at) return false;
+      // Always expand the series in the single event's window.
+      if (proposed.repeat_weekdays?.length && !event.repeat_weekdays?.length)
+        return !event.completed_at && activeOverlap(interval(event), proposed);
+      return activeOverlap(window, event);
+    });
   }
   function activeOverlap(proposed, event) {
     const start = Date.parse(event.start_at), end = Date.parse(event.end_at);
