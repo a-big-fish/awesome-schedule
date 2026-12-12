@@ -294,6 +294,9 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void renderContents(boolean keepTimelineOffset) {
+        // 后台刷新会重建视图；先取消进行中的拖动，避免手势状态残留或误提交。
+        if (drag != null) finishDrag(false);
+        draggingToday = false;
         boolean sameCalendarPage = calendar && mode == shownMode && shownDay != null
                 && (isMonth() ? java.time.YearMonth.from(selected).equals(java.time.YearMonth.from(shownDay))
                 : selected.equals(shownDay));

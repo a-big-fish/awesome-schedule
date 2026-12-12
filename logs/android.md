@@ -4,6 +4,20 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-12 · 偶发闪退风险修复（线程池、后台弹窗、PDF 预览）
+
+- 解决的问题：`onDestroy` 关闭 `executor`/`localWrites`/`voiceNetwork` 后，排队中的任务仍会再次 `execute`，抛 `RejectedExecutionException` 崩主线程；后台线程 `runOnUiThread` 弹窗没有销毁判断，Activity 已销毁时 `AlertDialog.show()` 抛 `BadTokenException`；PDF 翻页按 2400px 宽分配 ARGB_8888 位图，长页或低内存设备直接 OOM；`difficultyLabel(null)` 的 `switch` 在 Java 17 下 NPE；`OffsetDateTime.parse` 遇到异常 `start_at` 抛 `DateTimeParseException` 崩主线程；日历拖动中后台刷新重建视图，`draggingToday`/`drag` 状态残留导致手势永久失效或误提交；保存资料失败后按钮永久禁用；`requestPinAppWidget` 与 `JobScheduler.schedule` 只捕获了过窄的异常类型。
+- 方法：
+  - `MainActivity` 新增 `submit(Executor, Runnable)` 统一包装，捕获 `RejectedExecutionException`；`enqueueNative`、`pushNativeChanges`、`changePending`、`clearLocalData`、`saveBaguFavorite` 及两处「清除旧缓存」按钮改用 `submit`。`NativeExperienceHub` 新增同名私有 `submit(Runnable)` 包装传入的 `writer`（即 `localWrites`），草稿读取、保存、删除三处改用它。
+  - `flushNative`（账号已切换）、`syncSnapshot`（上一个账号仍有未同步修改）、`syncSnapshot`（提醒可能延迟）三处 `runOnUiThread` 的 runnable 首行加 `if (isFinishing() || isDestroyed()) return;`。
+  - `NativeExportScreen.renderPage` 增加 `catch (OutOfMemoryError)`，提示「导出文件过大，无法预览」并保留 `finally { page.close(); }`；位图宽度上限 2400 → 1600。
+  - `NativeBaguPlaza.difficultyLabel` 首行加 `if (value == null) return "";`；`MainActivity.sendCalendarCommand` 的 `OffsetDateTime.parse` 包 `DateTimeParseException`，失败只跳过定位。
+  - `NativeDashboard.renderContents` 开头 `if (drag != null) finishDrag(false);` 并 `draggingToday = false;`，后台刷新取消进行中的拖动而不是提交。
+  - `NativeAccountScreen.Actions.saveProfile` 增加 `Consumer<String> failed` 参数，失败时恢复 `save.setEnabled(true)` 并 toast；`MainActivity` 的实现在未登录或 `workspaceBusy` 时直接回调失败，避免回调不触发导致按钮一直禁用。
+  - `LauncherEntries.pinAgenda` 的 `catch (IllegalStateException)` 放宽为 `RuntimeException`；`SyncJobService.schedule` 改为返回 `boolean`，整体 `try/catch (RuntimeException)` 并 `Log.w`。
+- 验证：`assembleDebug -PemulatorFixture=true`、`lintDebug -PemulatorFixture=true` 通过（lint 53 条，均为既有类型，无新增告警类型）。模拟器 `emulator-5580` 装 `app-debug.apk`（包名 `xyz.hunaochufang.awesomeinterview.acceptance`）后启动、返回、再启动两轮，`logcat -b crash -d` 为空，进程存活；日历页、我的页、面经页、八股广场均正常渲染；我的页点「保存设置」后按钮先禁用、请求失败后恢复可点（失败回调生效）。
+- 已知限制：真机 `HIKVYTYLX84PBMIV` 本轮开始时未连接（安装时已重新出现，但按任务要求只在模拟器验证）；PDF 导出预览的 OOM 分支、日历拖动中刷新、账号切换弹窗、`JobScheduler` 失败分支均只经代码审查，未构造对应场景实测；`MainActivity` 其余 `executor.execute` 调用点（如 `syncSnapshot`、`workspaceRequest`、`baguRequest`）本轮未纳入统一包装，销毁后仍存在同类风险。
+
 ## 2026-12-11 · 八股随机浏览及离线收藏
 
 - 每次打开八股广场生成本轮随机种子，搜索与分页沿用该种子。先显示已缓存的题卡，联网后刷新。下一批加载中禁用翻页按钮，服务端确认结束时显示最后一张。

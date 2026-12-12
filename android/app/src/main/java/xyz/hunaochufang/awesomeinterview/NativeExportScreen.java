@@ -204,7 +204,7 @@ final class NativeExportScreen extends LinearLayout {
         pageIndex = index;
         PdfRenderer.Page page = renderer.openPage(index);
         try {
-            int width = Math.min(2400, Math.max(1200, page.getWidth() * 2));
+            int width = Math.min(1600, Math.max(1200, page.getWidth() * 2));
             int height = Math.round((float) page.getHeight() * width / page.getWidth());
             if (height > MAX_PAGE_HEIGHT) {
                 // A very long page would allocate an unusable bitmap; scale it down instead.
@@ -219,6 +219,9 @@ final class NativeExportScreen extends LinearLayout {
             pageBitmap = bitmap;
             status.setText("第 " + (index + 1) + " / " + renderer.getPageCount() + " 页");
             updateButtons();
+        } catch (OutOfMemoryError error) {
+            // 翻页时内存不足只提示，不让进程崩溃。
+            setError("导出文件过大，无法预览");
         } finally {
             page.close();
         }

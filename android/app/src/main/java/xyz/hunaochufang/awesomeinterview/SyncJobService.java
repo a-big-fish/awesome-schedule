@@ -16,14 +16,21 @@ public final class SyncJobService extends JobService {
     private static final int JOB_ID = 42;
     private static final long INTERVAL = 60_000L;
 
-    static void schedule(Context context) {
-        JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, SyncJobService.class))
-                .setMinimumLatency(INTERVAL)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPersisted(true)
-                .build();
-        scheduler.schedule(job);
+    static boolean schedule(Context context) {
+        try {
+            JobScheduler scheduler = (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler == null) return false;
+            JobInfo job = new JobInfo.Builder(JOB_ID, new ComponentName(context, SyncJobService.class))
+                    .setMinimumLatency(INTERVAL)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPersisted(true)
+                    .build();
+            scheduler.schedule(job);
+            return true;
+        } catch (RuntimeException error) {
+            android.util.Log.w("SyncJobService", "Could not schedule the background sync job", error);
+            return false;
+        }
     }
 
     static void cancel(Context context) {

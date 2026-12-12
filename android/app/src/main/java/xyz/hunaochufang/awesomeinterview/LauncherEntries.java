@@ -55,7 +55,7 @@ final class LauncherEntries {
         try {
             return manager.isRequestPinAppWidgetSupported()
                     && manager.requestPinAppWidget(new ComponentName(context, AgendaWidgetReceiver.class), null, null);
-        } catch (IllegalStateException error) {
+        } catch (RuntimeException error) {
             Log.w("LauncherEntries", "Unable to pin agenda widget", error);
             return false;
         }

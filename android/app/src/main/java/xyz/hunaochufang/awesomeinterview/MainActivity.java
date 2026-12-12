@@ -348,7 +348,16 @@ public final class MainActivity extends Activity {
         content.addView(experienceHub, new FrameLayout.LayoutParams(-1, -1));
         accountScreen = new NativeAccountScreen(this, new NativeAccountScreen.Actions() {
             @Override public void saveProfile(String nickname, String start, String end,
-                                              java.util.function.Consumer<JSONObject> saved) {
+                                              java.util.function.Consumer<JSONObject> saved,
+                                              java.util.function.Consumer<String> failed) {
+                if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+                    failed.accept("请先登录，再保存设置");
+                    return;
+                }
+                if (workspaceBusy) {
+                    failed.accept("正在处理其他请求，请稍后重试");
+                    return;
+                }
                 JSONObject body = NativeWorkspace.object("display_name", nickname,
                         "workday_start", start, "workday_end", end);
                 workspaceRequest("PUT", NativeWorkspace.API + "/profile", body, profile -> {
@@ -363,7 +372,7 @@ public final class MainActivity extends Activity {
                         dashboard.setSnapshot(updated);
                     } catch (Exception error) {syncSnapshot(true);}
                     saved.accept(profile);
-                });
+                }, failed);
             }
             @Override public void syncNow() {
                 syncSnapshot(true);
@@ -1684,8 +1693,14 @@ public final class MainActivity extends Activity {
                 showEventFromSnapshot(occurrenceId);
             } else {
                 JSONObject event = command.optJSONObject("event");
-                if (event != null) dashboard.showSavedEvent(OffsetDateTime.parse(event.optString("start_at"))
-                        .atZoneSameInstant(CalendarProjection.DISPLAY_ZONE));
+                if (event != null) {
+                    try {
+                        dashboard.showSavedEvent(OffsetDateTime.parse(event.optString("start_at"))
+                                .atZoneSameInstant(CalendarProjection.DISPLAY_ZONE));
+                    } catch (java.time.format.DateTimeParseException ignored) {
+                        // 服务端时间格式异常时只跳过定位，不影响本机保存结果。
+                    }
+                }
                 activeTab = CALENDAR_TAB;
                 updateNavigation();
                 showNative(true);
@@ -1698,8 +1713,14 @@ public final class MainActivity extends Activity {
         enqueueNative(owner, operation, resource, command, null, displayed);
     }
 
+    /** 销毁后线程池已关闭，排队中的任务再次提交会抛 RejectedExecutionException。 */
+    private void submit(java.util.concurrent.Executor pool, Runnable task) {
+        try {pool.execute(task);}
+        catch (java.util.concurrent.RejectedExecutionException ignored) { }
+    }
+
     private void enqueueNative(String owner, String operation, String resource, JSONObject command, String replacing, Runnable displayed) {
-        localWrites.execute(() -> {
+        submit(localWrites, () -> {
             try {
                 synchronized (nativeStateLock) {
                     JSONObject base = currentSnapshot;
@@ -1739,12 +1760,14 @@ public final class MainActivity extends Activity {
         String owner = base.getString("user_id");
         if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return false;
         if (!owner.equals(session.optString("user_id"))) {
-            runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("账号已切换")
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                new AlertDialog.Builder(this).setTitle("账号已切换")
                     .setMessage("上一个账号有未同步修改。可以返回原账号继续同步，也可以清除旧缓存。")
                     .setNegativeButton("登录原账号", (view, button) -> showNativeAuth("login"))
                     .setPositiveButton("清除旧缓存", (view, button) -> {
                         clearAccountDisplay();
-                        executor.execute(() -> {
+                        submit(executor, () -> {
                             try {
                                 ReminderScheduler.cancelAll(this);
                                 OfflineStore.clear(this);
@@ -1753,7 +1776,8 @@ public final class MainActivity extends Activity {
                             }
                             syncSnapshot(true);
                         });
-                    }).show());
+                    }).show();
+            });
             return false;
         }
         String csrf = session.getString("csrf_token");
@@ -1890,7 +1914,7 @@ public final class MainActivity extends Activity {
     private void pushNativeChanges() {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
         if (!hasSessionCookie(cookie)) return;
-        executor.execute(() -> {
+        submit(executor, () -> {
             try {
                 if (flushNative(cookie, NativePerformance.traceId())) {
                     CalendarRevision revision = notifiedCalendarRevision;
@@ -2002,7 +2026,7 @@ public final class MainActivity extends Activity {
     }
 
     private void changePending(String id, boolean discard, boolean confirmOverlap) {
-        executor.execute(() -> {
+        submit(executor, () -> {
             try {
                 JSONObject base = currentSnapshot;
                 if (base == null) return;
@@ -2292,9 +2316,11 @@ public final class MainActivity extends Activity {
                             runOnUiThread(() -> {if (currentSnapshot == cached) dashboard.setSnapshot(cached);});
                         } else if (cached.optJSONArray("outbox") != null && cached.getJSONArray("outbox").length() > 0) {
                             // Keep the previous account's commands locked until the user chooses how to proceed.
-                            runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("上一个账号仍有未同步修改")
+                            runOnUiThread(() -> {
+                                if (isFinishing() || isDestroyed()) return;
+                                new AlertDialog.Builder(this).setTitle("上一个账号仍有未同步修改")
                                     .setNegativeButton("切换回原账号", (view, button) -> showNativeAuth("login"))
-                                    .setPositiveButton("清除旧缓存", (view, button) -> executor.execute(() -> {
+                                    .setPositiveButton("清除旧缓存", (view, button) -> submit(executor, () -> {
                                         try {
                                             ReminderScheduler.cancelAll(this);
                                             OfflineStore.clear(this);
@@ -2302,7 +2328,8 @@ public final class MainActivity extends Activity {
                                             android.util.Log.w("MainActivity", "Could not clear the local cache", error);
                                         }
                                         syncSnapshot(true);
-                                    })).show());
+                                    })).show();
+                            });
                             return;
                         }
                     } catch (Exception ignored) { /* A damaged cache can be replaced by a verified snapshot. */ }
@@ -2412,7 +2439,9 @@ public final class MainActivity extends Activity {
                     if (!alarms.canScheduleExactAlarms() &&
                             !OfflineStore.prefs(this).getBoolean("exact_prompted", false)) {
                         OfflineStore.prefs(this).edit().putBoolean("exact_prompted", true).apply();
-                        runOnUiThread(() -> new AlertDialog.Builder(this)
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            new AlertDialog.Builder(this)
                                 .setTitle("提醒可能延迟")
                                 .setMessage("系统尚未允许精确提醒。当前已设置普通系统提醒，触发时间可能延迟。")
                                 .setNegativeButton("稍后", null)
@@ -2423,7 +2452,8 @@ public final class MainActivity extends Activity {
                                     } catch (Exception ignored) {
                                         Toast.makeText(this, "请在系统设置中允许精确提醒", Toast.LENGTH_LONG).show();
                                     }
-                                }).show());
+                                }).show();
+                        });
                     }
                 }
             } catch (NativeSessionExpired error) {
@@ -2521,7 +2551,7 @@ public final class MainActivity extends Activity {
     }
 
     private void clearLocalData() {
-        executor.execute(() -> {
+        submit(executor, () -> {
             try {
                 ReminderScheduler.cancelAll(this);
                 OfflineStore.clear(this);
@@ -2891,7 +2921,7 @@ public final class MainActivity extends Activity {
 
     private void saveBaguFavorite(String owner, JSONObject card, boolean marked,
                                   java.util.function.Consumer<Boolean> complete) {
-        localWrites.execute(() -> {
+        submit(localWrites, () -> {
             boolean saved = false;
             try {
                 if (owner.equals(NativeWorkspace.value(currentSnapshot, "user_id"))) {

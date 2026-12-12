@@ -90,6 +90,12 @@ final class NativeExperienceHub extends LinearLayout {
     private int feedPosition, feedOffset;
     private Runnable detailBack;
 
+    /** writer 是 MainActivity 的 localWrites，销毁后已关闭，排队任务再次提交会抛异常。 */
+    private void submit(Runnable task) {
+        try {writer.execute(task);}
+        catch (java.util.concurrent.RejectedExecutionException ignored) { }
+    }
+
     NativeExperienceHub(Activity activity, Actions actions, Executor writer) {
         super(activity);
         this.activity = activity;
@@ -188,7 +194,7 @@ final class NativeExperienceHub extends LinearLayout {
         if (owner.isEmpty()) return;
         String requested = owner;
         int request = ownerGeneration;
-        writer.execute(() -> {
+        submit(() -> {
             try {
                 JSONArray saved = OfflineStore.loadExperienceDrafts(activity, requested);
                 activity.runOnUiThread(() -> {
@@ -529,7 +535,7 @@ final class NativeExperienceHub extends LinearLayout {
         JSONObject entry = NativeWorkspace.object("id", id, "text", raw, "updated_at", System.currentTimeMillis());
         drafts.put(id, entry);
         dirty = false;
-        writer.execute(() -> {
+        submit(() -> {
             try {
                 OfflineStore.saveExperienceDraft(activity, account, id, entry);
                 activity.runOnUiThread(() -> {
@@ -550,7 +556,7 @@ final class NativeExperienceHub extends LinearLayout {
     }
 
     private void removeDraft(String account, String id) {
-        writer.execute(() -> {
+        submit(() -> {
             try {
                 OfflineStore.saveExperienceDraft(activity, account, id, null);
                 activity.runOnUiThread(() -> {

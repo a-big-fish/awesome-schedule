@@ -25,7 +25,8 @@ import java.util.function.Consumer;
 /** Full-page "My" surface: profile, switches, sync, account and version. */
 final class NativeAccountScreen {
     interface Actions {
-        void saveProfile(String nickname, String start, String end, Consumer<JSONObject> saved);
+        void saveProfile(String nickname, String start, String end, Consumer<JSONObject> saved,
+                         Consumer<String> failed);
         void syncNow();
         void pendingChanges();
         void clearCache();
@@ -162,6 +163,10 @@ final class NativeAccountScreen {
             actions.saveProfile(name.getText().toString().trim(), from, until, updated -> {
                 save.setEnabled(true);
                 Toast.makeText(activity, "设置已保存", Toast.LENGTH_SHORT).show();
+            }, error -> {
+                save.setEnabled(true);
+                Toast.makeText(activity, error == null || error.isEmpty() ? "设置保存失败，请重试" : error,
+                        Toast.LENGTH_SHORT).show();
             });
         });
         LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(-1, dp(48));

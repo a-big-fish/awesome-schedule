@@ -872,11 +872,12 @@ final class NativeBaguPlaza extends LinearLayout {
     }
 
     private static String difficultyLabel(String value) {
+        if (value == null) return "";
         return switch (value) {
             case "easy" -> "简单";
             case "medium" -> "中等";
             case "hard" -> "困难";
-            default -> value == null ? "" : value;
+            default -> value;
         };
     }
 
