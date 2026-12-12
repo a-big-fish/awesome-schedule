@@ -37,5 +37,6 @@ requires = ["uv_build>=0.12.8,<0.13.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "app"
+module-name = ["app", "interviewschedule"]
+wheel-exclude = ["app/acceptance/**"]
 module-root = ""

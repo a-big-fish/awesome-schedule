@@ -84,6 +84,14 @@ def test_http_plaza_and_annotation_form():
 
     marked = client.get("/my-schedule/bagu/plaza?marked=1")
     assert "已标重点" in marked.text
+    path = "/my-schedule/bagu/c1/annotation"
+    for flag in ("0", "1"):
+        assert client.post(path, data={"marked": flag}, follow_redirects=False).status_code == 303
+        annotation = plaza.get("c1")[1]
+        assert annotation.marked == (flag == "1")
+        assert annotation.note == "重点"
+    client.post(path, data={"marked": "1", "note": ""})
+    assert plaza.get("c1")[1].note == ""
 
     # Empty query-string values from the browser form must not become a 422.
     filtered = client.get("/my-schedule/bagu/plaza?status=VERIFIED&depth=&technology=&topic=")

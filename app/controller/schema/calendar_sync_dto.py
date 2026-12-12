@@ -43,6 +43,7 @@ class CalendarSyncInput(BaseModel):
     event_id: UUID
     occurrence_day: date | None = None
     event: CalendarEventInput | None = None
+    base_event: CalendarEventInput | None = None
     completed: bool | None = None
     end_at: datetime | None = None
     confirm_overlap: bool = False

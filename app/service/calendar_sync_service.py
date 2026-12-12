@@ -14,6 +14,46 @@ from app.service.personal_idea_service import PersonalIdeaService
 from app.service.personal_schedule_service import PersonalScheduleService
 
 
+class EditConflict(Exception):
+    """Fields independently changed since the editor was opened."""
+
+    def __init__(self, fields: list[str]) -> None:
+        self.fields = sorted(fields)
+        super().__init__("其他设备修改了相同字段，请刷新后核对并重新编辑")
+
+
+def _comparable(key, value):
+    if key in {"location_url", "meeting_url"}:
+        return str(value) if value else None
+    if key in {"reminder_offsets_minutes", "repeat_weekdays"}:
+        return sorted(value)
+    if isinstance(value, str):
+        return value.replace("\r\n", "\n") or None
+    return value
+
+
+def _edit_changes(command: CalendarSyncInput, current, values: dict) -> dict:
+    """Compare only editable fields actually represented on both sides of this form."""
+    base = command.base_event
+    original = base.model_dump(mode="python", exclude_unset=True)
+    if "priority" in original:
+        original["priority"] = normalize_legacy_priority(original["priority"], command.priority_scale)
+    stored = current.model_dump(mode="python")
+    changes, conflicts = {}, []
+    for key in values.keys() & original.keys() & command.event.model_fields_set:
+        before = _comparable(key, original[key])
+        after = _comparable(key, values[key])
+        live = _comparable(key, stored[key])
+        if before == after or live == after:
+            continue
+        if live != before:
+            conflicts.append(key)
+        changes[key] = values[key]
+    if conflicts:
+        raise EditConflict(conflicts)
+    return changes
+
+
 class CalendarSyncService:
     """Apply an ordered browser outbox item once, without a write-after-read HTTP round trip."""
     @staticmethod
@@ -32,6 +72,16 @@ class CalendarSyncService:
             exclude["priority"] = True
         if "priority_order" not in command.model_fields_set:
             exclude["priority_order"] = True
+        if command.base_event is None:
+            exclude["base_event"] = True
+        elif command.action != "edit":
+            raise ValueError("仅编辑操作可提供原日程")
+        else:
+            # Presence matters for patches. Distinguish omitted fields from explicit clears.
+            for key in ("event", "base_event"):
+                form = getattr(command, key)
+                if form is not None:
+                    exclude[key] = set(type(form).model_fields) - form.model_fields_set
         digest = sha256(command.model_dump_json(exclude=exclude).encode()).hexdigest()
 
         def execute(mapper: BasePersonalEventMapper) -> SyncResult:
@@ -78,6 +128,12 @@ class CalendarSyncService:
                     values.pop("platform", None)
                     if not room_supplied:
                         values.pop("meeting_url", None)
+                    if command.base_event is not None:
+                        # execute_sync_once holds the account lock until the receipt is committed.
+                        current = schedule.get_event(event_id)
+                        if not current:
+                            raise LookupError("日程不存在")
+                        values = _edit_changes(command, current, values)
                     event = schedule.update_event(event_id, confirm_overlap=command.confirm_overlap, **values)
             elif command.action == "priority":
                 if command.priority is None:

@@ -87,6 +87,62 @@ def test_sync_preserves_mobile_reminder_choices_and_legacy_offset(tmp_path):
             assert client.post(f"/my-schedule/calendar-sync/{uuid4()}", json=command, headers=headers).status_code == 422
 
 
+def test_stale_forms_merge_only_edited_fields_and_reject_divergent_writes(tmp_path):
+    app, users, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="merge@example.com", password_hash=hash_password("password"), email_verified=True)
+    users.create_user(user)
+    operation = uuid4()
+    event_id = str(uuid5(NAMESPACE_URL, f"calendar:{user.id}:{operation}"))
+    base = {"title": "原题", "type": "personal", "note": None,
+            "start_at": "2026-12-21T09:00:00+08:00", "end_at": "2026-12-21T10:00:00+08:00",
+            "reminder_offsets_minutes": [0, 30, 180]}
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = {"X-CSRF-Token": _login(client, user.email, "password")}
+
+        def submit(action, event, op=None, **kwargs):
+            return client.post(f"/my-schedule/calendar-sync/{op or uuid4()}", headers=headers,
+                               json=dict(action=action, event_id=event_id, event=event, **kwargs))
+
+        assert submit("create", base, operation).status_code == 200
+        desktop = {**base, "note": "新备注"}
+        assert submit("edit", desktop, base_event=base).status_code == 200
+        mobile = {**base, "title": "改名", "note": "", "start_at": "2026-12-21T01:00:00Z"}
+        op = uuid4()
+        saved = submit("edit", mobile, op, base_event=base)
+        assert saved.json()["event"]["note"] == "新备注"
+        assert saved.json()["event"]["title"] == "改名"
+        assert submit("edit", mobile, op, base_event=base).json() == saved.json()
+        stale = submit("edit", {**base, "note": "另一份"}, base_event=base, confirm_overlap=True)
+        assert stale.status_code == 412
+        assert stale.json()["detail"]["code"] == "edit_conflict"
+        assert stale.json()["detail"]["fields"] == ["note"]
+        live = client.get("/api/mobile/v1/snapshot").json()["events"][0]
+        assert live["note"] == "新备注" and live["reminder_offsets_minutes"] == [0, 30, 180]
+        assert submit("edit", {**desktop, "reminder_offsets_minutes": []}, base_event=desktop).status_code == 200
+        assert client.get("/api/mobile/v1/snapshot").json()["events"][0]["reminder_offsets_minutes"] == []
+
+
+def test_single_and_weekly_overlap_independent_of_insert_order():
+    from app.mapper.memory_personal_event_mapper import MemoryPersonalEventMapper
+    from app.service.personal_schedule_service import PersonalScheduleService
+
+    series = PersonalEvent(title="周会", type="personal", repeat_weekdays=[0],
+                           start_at="2026-12-14T09:00:00+08:00", end_at="2026-12-14T10:00:00+08:00")
+    single = PersonalEvent(title="面试", type="interview",
+                           start_at="2026-12-21T09:00:00+08:00", end_at="2026-12-21T10:00:00+08:00")
+    for first, second, expected in (
+        (series, single, True),
+        (series, single.model_copy(update={"completed_at": single.end_at}), False),
+        (series.model_copy(update={"repeat_closed_on": "2026-12-21"}), single, False),
+        (series.model_copy(update={"repeat_completions": {"2026-12-21": single.end_at}}), single, False),
+        (series, single.model_copy(update={"start_at": single.end_at, "end_at": single.end_at + timedelta(hours=1)}), False),
+    ):
+        for stored, proposed in ((first, second), (second, first)):
+            schedule = PersonalScheduleService(MemoryPersonalEventMapper(), None)
+            schedule.mapper.save(stored)
+            assert bool(schedule.conflicting_events(proposed)) is expected
+
+
 def test_sync_retries_replay_committed_receipt_and_never_resurrect_deleted_event(tmp_path):
     app, users, _, events, *_ = _public_fixture(tmp_path)
     user = AuthUser(email='outbox@example.com', password_hash=hash_password('password'), email_verified=True)

@@ -71,6 +71,23 @@ class PostgresBaguAnnotationMapper(BaseBaguAnnotationMapper):
             ).fetchall()
         return [BaguAnnotation.model_validate(dict(row)) for row in rows]
 
+    def marked_ids(self, owner_id: str) -> list[str]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT card_id FROM bagu_annotations WHERE owner_id=%s AND marked", (owner_id,)
+            ).fetchall()
+        return [row["card_id"] for row in rows]
+
+    def for_cards(self, owner_id: str, card_ids: list[str]) -> list[BaguAnnotation]:
+        if not card_ids:
+            return []
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT owner_id, card_id, marked, note, updated_at FROM bagu_annotations "
+                "WHERE owner_id=%s AND card_id=ANY(%s)", (owner_id, card_ids)
+            ).fetchall()
+        return [BaguAnnotation.model_validate(dict(row)) for row in rows]
+
     def save(self, annotation: BaguAnnotation) -> BaguAnnotation:
         with self._connect() as connection:
             row = connection.execute(

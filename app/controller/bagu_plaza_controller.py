@@ -25,7 +25,6 @@ def bagu_plaza(request: Request, q: str = "", technology: str = "", topic: str =
         q=q[:120], technology=technology[:80], topic=topic[:80], status=status,
         depth=depth_value, marked_only=marked == 1, page=max(1, page), page_size=24,
     )
-    filters = service.filters()
     next_page = max(1, page) + 1 if max(1, page) * 24 < total else None
     if batch:
         return JSONResponse({
@@ -37,7 +36,7 @@ def bagu_plaza(request: Request, q: str = "", technology: str = "", topic: str =
         "items": items, "total": total, "q": q, "technology": technology,
         "topic": topic, "status": status, "depth": depth_value, "marked": marked,
         "page": max(1, page), "next_page": next_page,
-        "filters": filters, "marked_count": marked_count,
+        "filters": service.filters(), "marked_count": marked_count,
     })
 
 
@@ -59,9 +58,11 @@ async def annotate_bagu(card_id: str, request: Request,
                         service: BaguPlazaService = Depends(get_bagu_plaza_service)):
     form = await request.form()
     marked = str(form.get("marked", "")).casefold() in {"1", "true", "on", "yes"}
-    note = str(form.get("note", ""))
     try:
-        service.annotate(card_id, marked=marked, note=note)
+        if "note" in form:
+            service.annotate(card_id, marked=marked, note=str(form["note"]))
+        elif service.sync_favorites({card_id: marked})["missing"]:
+            raise LookupError("八股卡片不存在")
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     target = str(form.get("next", "")).strip()

@@ -19,23 +19,25 @@ class MemoryInterviewSessionMapper(BaseInterviewSessionMapper):
             if session.session_id in self.sessions:
                 raise ValueError("面试会话已存在")
             session.version = 1
-            self.sessions[session.session_id] = session
+            self.sessions[session.session_id] = session.model_copy(deep=True)
             return session
 
     def get(self, session_id: str, owner_id: str) -> InterviewSession | None:
-        session = self.sessions.get(session_id)
-        return session if session and session.owner_id == owner_id else None
+        with self._lock:
+            session = self.sessions.get(session_id)
+            return session.model_copy(deep=True) if session and session.owner_id == owner_id else None
 
     def save(self, session: InterviewSession, *, expected_version: int) -> bool:
         with self._lock:
             stored = self.sessions.get(session.session_id)
-            if not stored or stored.version != expected_version:
+            if not stored or stored.owner_id != session.owner_id or stored.version != expected_version:
                 return False
             session.version = expected_version + 1
-            self.sessions[session.session_id] = session
+            self.sessions[session.session_id] = session.model_copy(deep=True)
             return True
 
     def list_for_owner(self, owner_id: str, limit: int = 30) -> list[InterviewSession]:
-        items = [session for session in self.sessions.values()
-                 if session.owner_id == owner_id]
-        return sorted(items, key=lambda session: session.updated_at, reverse=True)[:limit]
+        with self._lock:
+            items = [session for session in self.sessions.values() if session.owner_id == owner_id]
+            items.sort(key=lambda session: session.updated_at, reverse=True)
+            return [session.model_copy(deep=True) for session in items[:limit]]

@@ -194,6 +194,35 @@ def test_complete_mock_interview_terminates_with_budget_and_record():
     assert session.turn_records[-1].interview_decision.action == "END_INTERVIEW"
 
 
+def check_session_isolation(store):
+    from uuid import uuid4
+    from app.model.interview_engine import InterviewSession
+
+    owner = str(uuid4())
+    session = store.create(InterviewSession(session_id=str(uuid4()), owner_id=owner))
+    session.assessed_topics.append("unsaved")
+    draft = store.get(session.session_id, owner)
+    assert draft.assessed_topics == []
+    draft.assessed_topics.append("saved")
+    stale = store.get(session.session_id, owner)
+    assert stale.assessed_topics == []
+    assert store.save(draft, expected_version=1)
+    draft.assessed_topics.clear()
+    store.list_for_owner(owner)[0].assessed_topics.clear()
+    assert not store.save(stale, expected_version=1)
+    assert store.get(session.session_id, owner).assessed_topics == ["saved"]
+
+
+def test_memory_session_isolation():
+    check_session_isolation(MemoryInterviewSessionMapper())
+
+
+def test_postgres_session_isolation(postgres_settings):
+    from app.mapper.postgres_interview_session_mapper import PostgresInterviewSessionMapper
+
+    check_session_isolation(PostgresInterviewSessionMapper(postgres_settings))
+
+
 def test_session_store_rejects_stale_version():
     store = MemoryInterviewSessionMapper()
     engine = InterviewEngine(store, analyzer=FakeAnalyzer(), interviewer=FakeInterviewer())

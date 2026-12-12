@@ -102,6 +102,11 @@ class PersonalScheduleService:
                 and (not event.repeat_closed_on or day.isoformat() < event.repeat_closed_on))
 
     def _overlaps_active_occurrence(self, proposed: PersonalEvent, event: PersonalEvent) -> bool:
+        # The one-off interval bounds the search regardless of which item was created first.
+        if proposed.repeat_weekdays and not event.repeat_weekdays:
+            proposed, event = event, proposed
+        if not proposed.repeat_weekdays and proposed.completed_at is not None:
+            return False
         if not event.repeat_weekdays:
             return event.completed_at is None and self._ranges_overlap(
                 proposed, event.start_at, event.end_at, event.skip_weekends,

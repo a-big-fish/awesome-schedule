@@ -36,7 +36,7 @@ from app.service.personal_idea_service import PersonalIdeaService
 from uuid import UUID
 from app.controller.schema.calendar_sync_dto import CalendarSyncInput
 from app.controller.schema.idea_sync_dto import IdeaSyncInput
-from app.service.calendar_sync_service import CalendarSyncService
+from app.service.calendar_sync_service import CalendarSyncService, EditConflict
 from app.service.personal_note_image_service import MAX_NOTE_IMAGE_BYTES, read_note_image, save_note_image
 
 logger = logging.getLogger(__name__)
@@ -476,6 +476,10 @@ def sync_personal_calendar(operation_id: UUID, command: CalendarSyncInput, reque
                            ideas: PersonalIdeaService = Depends(get_personal_idea_service)):
     try:
         result = CalendarSyncService.apply(service, ideas, str(operation_id), command)
+    except EditConflict as exc:
+        raise HTTPException(412, detail={
+            "code": "edit_conflict", "fields": exc.fields, "message": str(exc),
+        }) from exc
     except PersonalEventConflictWarning as exc:
         return JSONResponse({"detail": "日程时间有重叠", "conflicts": exc.event_titles}, status_code=409)
     except LookupError as exc:

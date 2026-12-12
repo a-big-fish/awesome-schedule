@@ -22,9 +22,7 @@ class BaguPlazaService:
                    status: str = "", depth: int | None = None, marked_only: bool = False,
                    page: int = 1, page_size: int = 24, offset: int | None = None,
                    seed: int | None = None, eligible_ids: set[str] | None = None) -> tuple[list[dict], int, int]:
-        annotations = self.annotations.list_for_owner(self.owner_id)
-        annotation_map = {item.card_id: item for item in annotations}
-        marked_ids = [item.card_id for item in annotations if item.marked]
+        marked_ids = self.annotations.marked_ids(self.owner_id)
         if marked_only:
             eligible_ids = set(marked_ids) if eligible_ids is None else eligible_ids.intersection(marked_ids)
         if eligible_ids is not None and not eligible_ids:
@@ -35,6 +33,8 @@ class BaguPlazaService:
             depth=depth, marked_ids=list(eligible_ids) if eligible_ids is not None else None,
             limit=page_size, offset=start, seed=seed,
         )
+        annotations = self.annotations.for_cards(self.owner_id, [card.card_id for card in cards])
+        annotation_map = {item.card_id: item for item in annotations}
         return [{"card": card, "annotation": annotation_map.get(card.card_id)}
                 for card in cards], total, len(marked_ids)
 
@@ -63,11 +63,10 @@ class BaguPlazaService:
 
     def filters(self) -> dict:
         facets = self.cards.facets()
-        annotations = self.annotations.list_for_owner(self.owner_id)
         return {
             "technologies": facets["technologies"],
             "topics": facets["topics"],
-            "marked_count": sum(1 for item in annotations if item.marked),
+            "marked_count": len(self.annotations.marked_ids(self.owner_id)),
             "card_count": facets["card_count"],
             "verified_count": facets["verified_count"],
         }
