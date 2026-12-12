@@ -12,6 +12,32 @@ import java.util.Map;
 final class NativeOutbox {
     private NativeOutbox() { }
 
+    /** Rebuild the editable payload from a stored event so a time change cannot drop fields. */
+    static JSONObject editBase(JSONObject saved) throws JSONException {
+        JSONObject payload = new JSONObject();
+        payload.put("title", saved.optString("title"));
+        payload.put("type", saved.optString("type", "personal"));
+        payload.put("start_at", saved.optString("start_at"));
+        payload.put("end_at", saved.optString("end_at"));
+        payload.put("timezone", saved.optString("timezone", "Asia/Shanghai"));
+        payload.put("all_day", saved.optBoolean("all_day"));
+        payload.put("skip_weekends", saved.optBoolean("skip_weekends"));
+        payload.put("workday_only", saved.optBoolean("workday_only"));
+        payload.put("priority", saved.optInt("priority", 10));
+        JSONArray repeat = saved.optJSONArray("repeat_weekdays");
+        payload.put("repeat_weekdays", repeat == null ? new JSONArray() : new JSONArray(repeat.toString()));
+        JSONArray reminders = saved.optJSONArray("reminder_offsets_minutes");
+        payload.put("reminder_offsets_minutes", reminders == null ? new JSONArray() : new JSONArray(reminders.toString()));
+        JSONArray links = saved.optJSONArray("reference_links");
+        payload.put("reference_links", links == null ? new JSONArray() : new JSONArray(links.toString()));
+        for (String key : new String[]{"location_text", "location_url", "note", "position",
+                "room_number", "meeting_url"}) {
+            String value = saved.isNull(key) ? "" : saved.optString(key);
+            payload.put(key, value.isEmpty() ? JSONObject.NULL : value);
+        }
+        return payload;
+    }
+
     static JSONArray operations(JSONObject state) throws JSONException {
         JSONArray result = state.optJSONArray("outbox");
         if (result == null) {

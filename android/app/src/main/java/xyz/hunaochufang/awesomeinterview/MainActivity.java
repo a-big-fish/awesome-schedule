@@ -216,7 +216,9 @@ public final class MainActivity extends Activity {
         content.addView(dashboard, new FrameLayout.LayoutParams(-1, -1));
         eventScreen = new NativeEventScreen(this, noteImages, new NativeEventScreen.Actions() {
             @Override public void openSeries(String id) { showEventFromSnapshot(id); }
-            @Override public void save(String id, JSONObject payload) { writeEvent(id, payload); }
+            @Override public void save(String id, JSONObject payload, JSONObject original) {
+                writeEventRequest(id == null ? "POST" : "PUT", id, payload, original);
+            }
             @Override public void parse(String rawText) { parseInvitation(rawText); }
             @Override public void delete(String id) { confirmDeleteEvent(id); }
             @Override public void complete(String id, boolean completed) {
@@ -814,7 +816,25 @@ public final class MainActivity extends Activity {
                 if (NativeOutbox.next(accepted) != null || accepted.getJSONArray("todos").length() != 1 ||
                         accepted.getJSONArray("todos").getJSONObject(0).optBoolean("awaiting_sync"))
                     throw new IllegalStateException("Expected one confirmed todo after acknowledgement");
-                android.util.Log.i("NativeOutboxContract", "PASS: optimistic write, Keystore reload and receipt");
+                JSONObject original = NativeWorkspace.object("id", "fixture-event", "title", "旧标题",
+                        "type", "personal", "start_at", "2026-12-14T09:00:00+08:00", "end_at", "2026-12-14T10:00:00+08:00",
+                        "reminder_offsets_minutes", new JSONArray("[0,10,30,60,180,1440]"));
+                JSONObject edit = NativeWorkspace.object("action", "edit", "event_id", "fixture-event",
+                        "base_event", NativeOutbox.editBase(original), "event", NativeOutbox.editBase(original).put("title", "新标题"));
+                accepted.put("confirmed_events", new JSONArray().put(original.put("note", "电脑上的新备注")));
+                NativeOutbox.enqueue(accepted, "offline-edit", "events", edit);
+                OfflineStore.save(files, accepted);
+                JSONObject reloaded = OfflineStore.load(files);
+                JSONObject pending = NativeOutbox.next(reloaded);
+                JSONObject base = pending.getJSONObject("command").getJSONObject("base_event");
+                if (!base.has("note") || !base.isNull("note") || !"旧标题".equals(base.getString("title"))
+                        || !"[0,10,30,60,180,1440]".equals(base.getJSONArray("reminder_offsets_minutes").toString()))
+                    throw new IllegalStateException("Edit baseline lost during offline reload");
+                NativeOutbox.fail(reloaded, pending, 412, "日程修改冲突");
+                if (NativeOutbox.next(reloaded) != null || pending.optInt("status") != 412
+                        || !"电脑上的新备注".equals(reloaded.getJSONArray("events").getJSONObject(0).getString("note")))
+                    throw new IllegalStateException("Stale edit must preserve confirmed data and stop retrying");
+                android.util.Log.i("NativeOutboxContract", "PASS: optimistic write, Keystore reload and receipt, edit baseline and 412");
                 initialHomePending = false;
                 currentSnapshot = restored;
                 dashboard.setSnapshot(restored);
@@ -1169,10 +1189,6 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
-    private void writeEvent(String id, JSONObject payload) {
-        writeEventRequest(id == null ? "POST" : "PUT", id, payload);
-    }
-
     /** Move a dragged timeline card: keep every other field and only change the bounds. */
     private void rescheduleEvent(String id, java.time.ZonedDateTime start, java.time.ZonedDateTime end) {
         JSONObject snapshot = currentSnapshot;
@@ -1183,10 +1199,11 @@ public final class MainActivity extends Activity {
             return;
         }
         try {
-            JSONObject payload = eventPayload(saved);
+            JSONObject payload = NativeOutbox.editBase(saved);
+            payload.put("event_type", payload.remove("type"));
             payload.put("start_at", start.format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
             payload.put("end_at", end.format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
-            writeEvent(id, payload);
+            writeEventRequest("PUT", id, payload, saved);
         } catch (Exception error) {
             Toast.makeText(this, "无法调整日程时间", Toast.LENGTH_SHORT).show();
         }
@@ -1215,32 +1232,6 @@ public final class MainActivity extends Activity {
             if (event != null && base.equals(event.optString("id"))) return event;
         }
         return null;
-    }
-
-    /** Rebuild the editable payload from a stored event so a time change cannot drop fields. */
-    private JSONObject eventPayload(JSONObject saved) throws Exception {
-        JSONObject payload = new JSONObject();
-        payload.put("title", saved.optString("title"));
-        payload.put("event_type", saved.optString("type", "personal"));
-        payload.put("start_at", saved.optString("start_at"));
-        payload.put("end_at", saved.optString("end_at"));
-        payload.put("timezone", saved.optString("timezone", CalendarProjection.DISPLAY_ZONE.getId()));
-        payload.put("all_day", saved.optBoolean("all_day"));
-        payload.put("skip_weekends", saved.optBoolean("skip_weekends"));
-        payload.put("workday_only", saved.optBoolean("workday_only"));
-        payload.put("priority", CalendarPriority.base(saved));
-        JSONArray repeat = saved.optJSONArray("repeat_weekdays");
-        payload.put("repeat_weekdays", repeat == null ? new JSONArray() : new JSONArray(repeat.toString()));
-        JSONArray reminders = saved.optJSONArray("reminder_offsets_minutes");
-        payload.put("reminder_offsets_minutes", reminders == null ? new JSONArray() : new JSONArray(reminders.toString()));
-        JSONArray links = saved.optJSONArray("reference_links");
-        payload.put("reference_links", links == null ? new JSONArray() : new JSONArray(links.toString()));
-        for (String key : new String[]{"location_text", "location_url", "note", "position",
-                "room_number", "meeting_url"}) {
-            String value = NativeWorkspace.value(saved, key);
-            payload.put(key, value.isEmpty() ? JSONObject.NULL : value);
-        }
-        return payload;
     }
 
     private void parseInvitation(String rawText) {
@@ -1610,6 +1601,10 @@ public final class MainActivity extends Activity {
     }
 
     private void writeEventRequest(String method, String id, JSONObject payload) {
+        writeEventRequest(method, id, payload, null);
+    }
+
+    private void writeEventRequest(String method, String id, JSONObject payload, JSONObject original) {
         if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
             showNativeAuth("login");
             return;
@@ -1631,7 +1626,8 @@ public final class MainActivity extends Activity {
                     input.put("raw_text", raw);
                     input.put("source", "invitation");
                 }
-                copyEventSettings(id, input, snapshot);
+                // Use the form's original event, never the latest synchronized snapshot.
+                if (id != null && original != null) command.put("base_event", NativeOutbox.editBase(original));
                 command.put("event", input);
                 command.put("action", id == null ? "create" : "edit");
             } else {
@@ -1655,18 +1651,6 @@ public final class MainActivity extends Activity {
             });
         } catch (Exception error) {
             Toast.makeText(this, "无法准备日程修改", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void copyEventSettings(String id, JSONObject input, JSONObject snapshot) throws Exception {
-        if (id == null) return;
-        JSONArray events = snapshot.getJSONArray("events");
-        for (int i = 0; i < events.length(); i++) {
-            JSONObject saved = events.getJSONObject(i);
-            if (!id.split("~", 2)[0].equals(saved.optString("id"))) continue;
-            for (String key : new String[]{"skip_weekends", "workday_only", "repeat_weekdays", "reference_links", "location_url"})
-                if (saved.has(key) && !input.has(key)) input.put(key, saved.get(key));
-            break;
         }
     }
 
@@ -1846,14 +1830,16 @@ public final class MainActivity extends Activity {
                     });
                     return false;
                 }
-                if (status == 400 || status == 404 || status == 409 || status == 422) {
+                if (status == 400 || status == 404 || status == 409 || status == 412 || status == 422) {
                     String reason = "";
                     try {
                         JSONObject failure = new JSONObject(result);
-                        reason = failure.optString("detail");
+                        JSONObject detail = failure.optJSONObject("detail");
+                        reason = detail == null ? failure.optString("detail") : detail.optString("message");
                         JSONArray conflicts = failure.optJSONArray("conflicts");
                         if (conflicts != null) for (int i = 0; i < conflicts.length(); i++) reason += "\n" + conflicts.optString(i);
                     } catch (org.json.JSONException ignored) { }
+                    if (status == 412 && reason.isEmpty()) reason = "其他设备已修改同一字段，请核对最新日程。";
                     NativeOutbox.fail(next, sent, status, reason);
                     persistNative(next);
                     JSONObject failedCommand = sent.getJSONObject("command");
@@ -1994,7 +1980,8 @@ public final class MainActivity extends Activity {
                         if (index == 1) changePending(selected.optString("id"), true, false);
                         else {
                             failedEventOperation = selected.optString("id");
-                            eventScreen.showDraft(draft, "create".equals(command.optString("action")) ? null : command.optString("event_id"));
+                            eventScreen.showDraft(draft, "create".equals(command.optString("action"))
+                                    ? null : command.optString("event_id"), command.optJSONObject("base_event"));
                             showEventScreen();
                         }
                     }).show());
@@ -2010,15 +1997,17 @@ public final class MainActivity extends Activity {
         JSONObject draft = command.optJSONObject("event");
         String id = operation.optString("id");
         boolean conflict = operation.optInt("status") == 409;
+        boolean stale = operation.optInt("status") == 412;
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
-                .setTitle(conflict ? "日程时间重叠" : "日程未能同步")
+                .setTitle(conflict ? "日程时间重叠" : stale ? "日程修改冲突" : "日程未能同步")
                 .setMessage(draft.optString("title") + "\n" + (conflict ? "该时段已有日程。可以调整时间，或确认重叠后保存。"
+                        : stale ? operation.optString("error") + "\n草稿已保留，请核对最新日程后再修改。"
                         : "修改已保留在「待同步修改」中，可以打开草稿修改后重试。"))
                 .setNegativeButton("稍后", null)
                 .setNeutralButton("修改草稿", (view, which) -> {
                     failedEventOperation = id;
                     eventScreen.showDraft(draft, "create".equals(command.optString("action"))
-                            ? null : command.optString("event_id"));
+                            ? null : command.optString("event_id"), command.optJSONObject("base_event"));
                     showEventScreen();
                 });
         if (conflict) dialog.setPositiveButton("确认重叠并保存", (view, which) -> changePending(id, false, true));

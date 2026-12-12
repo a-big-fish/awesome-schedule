@@ -216,3 +216,9 @@
 - 记录至少包含：日期、关联提交或版本、用户问题、关键方法、验证方式和截图/验收目录。
 - 只改 Android 相关文档和本日志；Web、Windows 日志由各自维护者负责。
 - 构建和验收命令见 [android/README.md](../android/README.md)；页面截图放在 `app/acceptance/YYYY-MM-DD/`。
+
+## 2026-12-12 · #9 Android 离线编辑基线
+
+- 基线 059ceaf。日程表单与拖动改期保留原始可编辑字段，随 edit 发送 base_event，草稿恢复继续沿用原基线。原有六档提醒保持可回写，空备注显式保留。历史队列没有基线时沿用旧请求。412 保留失败草稿并提示冲突，不提供确认重叠选项。
+- JDK 21 下 gradlew.bat --offline assembleDebug lintDebug -PemulatorFixture=true 通过，lint 0 错误、51 警告、1 提示。用 android-json 0.0.20131108.vaadin1 编译 NativeOutbox.java 与 tests/NativeOutboxTest.java 后运行通过，覆盖序列化、提醒复制、412 与合并回执。调试包的 native-outbox 夹具增加加密存储回读断言。
+- 模拟器缺少 kernel-ranchu，USB 独立验收包安装返回 INSTALL_FAILED_USER_RESTRICTED，未完成设备运行、截图和真实跨端联验。未变更版本、未发布。

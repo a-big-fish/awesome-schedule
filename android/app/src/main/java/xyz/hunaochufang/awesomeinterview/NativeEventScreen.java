@@ -28,7 +28,7 @@ import java.time.format.DateTimeFormatter;
 /** Native event detail and manual editor backed by the personal schedule API. */
 final class NativeEventScreen extends LinearLayout {
     interface Actions {
-        void save(String eventId, JSONObject payload);
+        void save(String eventId, JSONObject payload, JSONObject original);
         void parse(String rawText);
         void delete(String eventId);
         void complete(String eventId, boolean completed);
@@ -147,9 +147,9 @@ final class NativeEventScreen extends LinearLayout {
         renderDetail();
     }
 
-    void showDraft(JSONObject draft, String id) {
+    void showDraft(JSONObject draft, String id, JSONObject original) {
         dateOnly = false;
-        event = null;
+        event = original;
         eventId = id;
         interpretation = null;
         interpretationSource = null;
@@ -700,7 +700,7 @@ final class NativeEventScreen extends LinearLayout {
                 for (int i = 0; i < reminders.length; i++)
                     if (reminders[i]) choices.put(ReminderScheduler.OFFSETS_MINUTES[i]);
                 payload.put("reminder_offsets_minutes", choices);
-                actions.save(eventId, payload);
+                actions.save(eventId, payload, event);
             } catch (Exception error) { title.setError("无法保存日程"); }
         });
         body.requestFocus();
