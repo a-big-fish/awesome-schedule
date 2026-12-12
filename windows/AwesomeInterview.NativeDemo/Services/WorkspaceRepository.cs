@@ -13,6 +13,7 @@ public sealed partial class WorkspaceRepository : IDisposable
 {
     readonly SemaphoreSlim syncGate = new(1, 1);
     readonly AccountCache cache;
+    internal AccountCache BaguCache => cache;
     readonly Func<string,NativeApi> apiFactory;
     Task persistTail = Task.CompletedTask;
     Task syncTail = Task.CompletedTask;

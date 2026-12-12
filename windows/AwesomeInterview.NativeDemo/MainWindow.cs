@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
     readonly AdminPage admin;
     readonly SchedulePages schedule;
     readonly ExperienceWorkspace experiences;
+    readonly BaguWorkspace bagu;
     readonly InterviewWorkspace interviews;
     readonly SettingsPage settings;
     readonly DesktopIntegration desktop;
@@ -94,6 +95,7 @@ public sealed partial class MainWindow : Window
         account = new AccountPage(this, () => schedule.ShowTasks(false));
         admin = new AdminPage(this);
         experiences = new ExperienceWorkspace(this, timePicker);
+        bagu = new BaguWorkspace(this);
         interviews = new InterviewWorkspace(this, schedule, experiences);
         desktop = new DesktopIntegration(this, schedule);
         Updates = new UpdateCoordinator(action => { Dispatcher.InvokeAsync(action); }, sessionApi: () => Repository.Api);
@@ -109,7 +111,7 @@ public sealed partial class MainWindow : Window
         AddNav(links, "添加日程", "\uE710", schedule.ShowAdd);
         AddNav(links, "我的面试", "\uE8D4", interviews.ShowInterviews);
         AddNav(links, "面经广场", "\uE774", experiences.ShowPlaza);
-        AddNav(links, "八股广场", "\uE8F1", () => OpenLink("https://schedule.hunaochufang.xyz/my-schedule/bagu/plaza"));
+        AddNav(links, "八股广场", "\uE8F1", bagu.ShowBagu);
         AddNav(links, "我的面经", "\uE8A5", experiences.ShowExperience);
         AddNav(links, "随身日程", "\uE8A7", desktop.ShowPortable);
         var settingsNav = AddNav(links, "设置与版本", "\uE713", settings.ShowSettings);
@@ -364,6 +366,9 @@ public sealed partial class MainWindow : Window
             case PageRoute.CalendarDay:
             case PageRoute.Ideas:
                 schedule.Refresh(Route, preserveCalendarPosition: backgroundRefresh);
+                break;
+            case PageRoute.Bagu:
+                bagu.OnAccountChanged();
                 break;
             case PageRoute.Experiences:
                 experiences.ShowExperience();

@@ -65,7 +65,13 @@ public sealed class AccountCache
     public void ForgetEditorDraft(string server,string owner,string id){var path=PathFor(server,owner)+".draft."+Guid.Parse(id).ToString("N")+".bin";if(File.Exists(path))File.Delete(path);}
     public Task SaveReminderLedgerAsync(string server,string owner,System.Collections.Generic.List<string> values)=>SaveAsync(PathFor(server,owner)+".reminders.bin",values);
     public Task<System.Collections.Generic.List<string>?> ReadReminderLedgerAsync(string server,string owner)=>ReadAsync<System.Collections.Generic.List<string>>(PathFor(server,owner)+".reminders.bin");
-    async Task SaveAsync<T>(string path, T value)
+    string BaguPath(string server, string owner, BaguMode mode) => PathFor(server, owner) + $".bagu.{mode}.bin";
+    internal Task<BaguCard[]?> ReadBaguAsync(string server, string owner, BaguMode mode) =>
+        ReadAsync<BaguCard[]>(BaguPath(server, owner, mode));
+    internal Task SaveBaguAsync(string server, string owner, BaguMode mode, BaguCard[] cards, Func<bool> commit) =>
+        SaveAsync(BaguPath(server, owner, mode), cards, commit);
+
+    async Task SaveAsync<T>(string path, T value, Func<bool>? commit = null)
     {
         var encrypted = await Task.Run(() =>
         {
@@ -74,7 +80,11 @@ public sealed class AccountCache
             finally { CryptographicOperations.ZeroMemory(plain); }
         });
         Directory.CreateDirectory(folder); var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try { await File.WriteAllBytesAsync(temp, encrypted); File.Move(temp, path, true); }
+        try
+        {
+            await File.WriteAllBytesAsync(temp, encrypted);
+            if (commit?.Invoke() != false) File.Move(temp, path, true);
+        }
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
     async Task<T?> ReadAsync<T>(string path)
@@ -93,6 +103,11 @@ public sealed class AccountCache
         if(File.Exists(document+".previous.bin"))File.Delete(document+".previous.bin");
         if(File.Exists(path+".reminders.bin"))File.Delete(path+".reminders.bin");
         foreach(var draft in Directory.Exists(folder)?Directory.GetFiles(folder,Path.GetFileName(path)+".draft.*.bin"):Array.Empty<string>())File.Delete(draft);
+        foreach (var mode in Enum.GetValues<BaguMode>())
+        {
+            var bagu = BaguPath(server, owner, mode);
+            if (File.Exists(bagu)) File.Delete(bagu);
+        }
         if (File.Exists(ConnectionPath)) File.Delete(ConnectionPath);
     }
     public void ForgetConnection() { if (File.Exists(ConnectionPath)) File.Delete(ConnectionPath); }

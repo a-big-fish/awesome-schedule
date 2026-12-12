@@ -12,7 +12,7 @@ namespace AwesomeInterview.NativeDemo;
 internal enum PageRoute
 {
     Today, Account, Admin, Calendar, CalendarDay, ScheduleEditor, Ideas,
-    Plaza, Experiences, ExperienceDetail, NoteEditor, NoteExport, Interviews, Resume, Settings
+    Plaza, Bagu, Experiences, ExperienceDetail, NoteEditor, NoteExport, Interviews, Resume, Settings
 }
 
 internal abstract class WorkspacePage(MainWindow shell)
