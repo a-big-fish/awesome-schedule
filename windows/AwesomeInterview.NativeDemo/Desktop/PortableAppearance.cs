@@ -367,6 +367,7 @@ internal sealed partial class DesktopIntegration
     void UpdatePortableTools()
     {
         ApplyPortableFrame();
+        UpdatePortableAddVisibility();
         RefreshPortableGuidePresentation();
         if (portableLockTool != null)
         {

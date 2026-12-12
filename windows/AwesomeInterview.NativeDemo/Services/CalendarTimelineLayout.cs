@@ -9,6 +9,7 @@ internal static class CalendarTimelineLayout
     const double Inset = 8;
     const double Gap = 8;
     const double MinimumCardWidth = 104;
+    const double MaximumSingleCardWidth = 360;
 
     internal sealed record Segment(EventData Item, DateTime Start, DateTime End);
     internal sealed record Card(Segment Segment, int Column, int ColumnCount, int ColumnSpan);
@@ -62,6 +63,7 @@ internal static class CalendarTimelineLayout
     {
         double columnWidth = Math.Max(0, availableWidth - 2 * Inset - (card.ColumnCount - 1) * Gap)
             / card.ColumnCount;
+        if (card.ColumnCount == 1) columnWidth = Math.Min(columnWidth, MaximumSingleCardWidth);
         return (Inset + card.Column * (columnWidth + Gap),
             card.ColumnSpan * columnWidth + (card.ColumnSpan - 1) * Gap);
     }

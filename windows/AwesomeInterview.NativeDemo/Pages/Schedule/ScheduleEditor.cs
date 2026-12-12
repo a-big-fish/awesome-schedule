@@ -18,13 +18,24 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SchedulePages
 {
-    internal void ShowAdd()=>Run(async()=>{if(Repository.Online){try{await accountProfile.LoadAsync();}catch(Exception e)when(WorkspaceRepository.Expected(e)){Status.Text=WorkspaceRepository.Explain(e);}}ShowEditor(null);});
+    internal void ShowAdd() => ShowAdd(selected);
+
+    internal void ShowAdd(DateTime day) => Run(async () =>
+    {
+        if (Repository.Online)
+        {
+            try { await accountProfile.LoadAsync(); }
+            catch (Exception error) when (WorkspaceRepository.Expected(error)) { Status.Text = WorkspaceRepository.Explain(error); }
+        }
+        Navigate(() => ShowEditorForm(null, null, "personal", null, day));
+    });
+
     internal void ShowEditor(EventData? existing, IdeaData? source = null, string defaultType = "personal")
     {
         ShowEditorForm(existing, source, defaultType, null);
     }
 
-    void ShowEditorForm(EventData? existing, IdeaData? source, string defaultType, Window? dialog)
+    void ShowEditorForm(EventData? existing, IdeaData? source, string defaultType, Window? dialog, DateTime? addDate = null)
     {
         if (dialog == null)
         {
@@ -32,6 +43,7 @@ internal sealed partial class SchedulePages
                 source == null ? "时间、地点与参考资料，一次整理清楚" : "由点子创建，取消会保留原点子");
             if (NeedAccount()) return;
         }
+        DateTime editorDate = (addDate ?? selected).Date;
         bool dirty = false;
         bool saving = false;
         void MarkDirty()
@@ -49,8 +61,8 @@ internal sealed partial class SchedulePages
         AutomationProperties.SetName(type, "日程类型");
         string? raw=null;
         var title=new TextBox{Text=existing?.Title??source?.Title??"",MaxLength=200};
-        var start=new TextBox{Text=(existing?.Local(existing.StartAt)??selected.Date.Add(WorkTime(false))).ToString("yyyy-MM-dd HH:mm")};
-        var end=new TextBox{Text=(existing?.Local(existing.EndAt)??selected.Date.Add(WorkTime(true))).ToString("yyyy-MM-dd HH:mm")};
+        var start=new TextBox{Text=(existing?.Local(existing.StartAt)??editorDate.Add(WorkTime(false))).ToString("yyyy-MM-dd HH:mm")};
+        var end=new TextBox{Text=(existing?.Local(existing.EndAt)??editorDate.Add(WorkTime(true))).ToString("yyyy-MM-dd HH:mm")};
         var location=new TextBox{Text=existing?.LocationText??""};var map=new TextBox{Text=existing?.LocationUrl??""};
         var meetingUrl=new TextBox{Text=existing?.MeetingUrl??"",MaxLength=2048};var room=new TextBox{Text=existing?.RoomNumber??"",MaxLength=100};string? platform=existing?.Platform;
         var position=new TextBox{Text=existing?.Position??""};
@@ -88,7 +100,7 @@ internal sealed partial class SchedulePages
         AutomationProperties.SetName(priority, "优先级");
         var priorityLabel=Text($"优先级 {priority.Value:0} / 20",13,"#52647D",new(0,0,0,7));
         priority.ValueChanged+=(_,_)=>{priorityLabel.Text=$"优先级 {priority.Value:0} / 20";MarkDirty();};
-        var skip=new CheckBox{Content="任务跳过周末",IsChecked=existing?.SkipWeekends??selected.DayOfWeek is not(DayOfWeek.Saturday or DayOfWeek.Sunday),VerticalAlignment=VerticalAlignment.Center};
+        var skip=new CheckBox{Content="任务跳过周末",IsChecked=existing?.SkipWeekends??editorDate.DayOfWeek is not(DayOfWeek.Saturday or DayOfWeek.Sunday),VerticalAlignment=VerticalAlignment.Center};
         var workOnly=new CheckBox{Content="仅在默认工作时段显示",IsChecked=existing?.WorkdayOnly??false,Margin=new(0,0,0,14)};
         bool ValidTime(string text,out DateTime value)=>DateTime.TryParseExact(text,"yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out value);
         var weekdays=Enumerable.Range(0,7).Select(i=>new CheckBox{Content=new[]{"周一","周二","周三","周四","周五","周六","周日"}[i],IsChecked=existing?.RepeatWeekdays.Contains(i)??false,Margin=new(0,5,14,5)}).ToArray();
@@ -97,7 +109,7 @@ internal sealed partial class SchedulePages
         UIElement TimeInput(TextBox input,bool isEnd)
         {
             var row=new DockPanel();var choose=Button("选择",()=>{
-                if(!ValidTime(input.Text,out var initial))initial=selected.Date.Add(WorkTime(isEnd));
+                if(!ValidTime(input.Text,out var initial))initial=editorDate.Add(WorkTime(isEnd));
                 var choice=timePicker.Pick(isEnd?"结束时间":"开始时间",initial,isEnd,existing?.Timezone??"Asia/Shanghai",existing!=null,dialog);
                 if(choice is not ScheduleTimeChoice picked)return;
                 input.Text=picked.Value.ToString("yyyy-MM-dd HH:mm");

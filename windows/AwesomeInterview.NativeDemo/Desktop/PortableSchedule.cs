@@ -18,6 +18,7 @@ internal sealed partial class DesktopIntegration
     const double PortableDayHeight = 24 * PortableHourHeight;
     const string PortableNowAccent = "#C62F3D";
     bool portableShowCompleted, portableShowingTasks;
+    Button? portableAddButton;
     double? portableTimeOffset;
     double portableTaskOffset;
     DateTime portableRenderedDay;
@@ -209,6 +210,7 @@ internal sealed partial class DesktopIntegration
 
     FrameworkElement BuildPortableSummary(DateTime today, int pending, int completed, bool signedIn)
     {
+        portableAddButton = null;
         var row = new DockPanel();
         if (signedIn)
         {
@@ -248,11 +250,32 @@ internal sealed partial class DesktopIntegration
         date.HorizontalAlignment = HorizontalAlignment.Left;
         date.VerticalAlignment = VerticalAlignment.Center;
         if (signedIn && !shell.Repository.Online) date.ToolTip = "离线，修改将保存在本机";
-        row.Children.Add(date);
+        var dateActions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        dateActions.Children.Add(date);
+        if (signedIn)
+        {
+            var add = PortableButton("＋ 新增日程", () =>
+            {
+                if (portableLocked || shell.PreparingUpdate) return;
+                shell.RestoreMain();
+                shell.Navigate(() => schedule.ShowAdd(today));
+            });
+            add.Margin = new(8, 0, 0, 0);
+            portableAddButton = add;
+            UpdatePortableAddVisibility();
+            dateActions.Children.Add(add);
+        }
+        row.Children.Add(dateActions);
         portableTimelineHoverControls.Add(date);
         var summary = PortableSection(row, new(7, 4, 7, 4));
         summary.Margin = new(0, 0, 0, 4);
         return summary;
+    }
+
+    void UpdatePortableAddVisibility()
+    {
+        if (portableAddButton != null)
+            portableAddButton.Visibility = portableLocked ? Visibility.Collapsed : Visibility.Visible;
     }
 
     void ShowPortableTasks(bool show)

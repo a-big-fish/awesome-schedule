@@ -24,10 +24,17 @@ internal static class CalendarWorkspaceChecks
         check(new[] { "early", "bridge", "late" }.All(id => cards[id].ColumnCount == 2) &&
             cards["early"].Column == cards["late"].Column,
             "day timeline reuses columns based on simultaneous events, including staggered chains");
-        check(cards["solo"].ColumnCount == 1 &&
-            CalendarTimelineLayout.CardBounds(cards["solo"], 800).Width >
-            2 * CalendarTimelineLayout.CardBounds(cards["early"], 800).Width,
-            "unrelated events do not reserve day timeline columns");
+        var solo = cards["solo"];
+        var compact = CalendarTimelineLayout.CardBounds(solo, 800);
+        check(solo.ColumnCount == 1 && compact is (8, 360) &&
+            CalendarTimelineLayout.CardBounds(solo, 1700) == compact &&
+            CalendarTimelineLayout.CardBounds(solo, 240).Width == 224,
+            "single day cards stay compact at half and full screen widths and still fit narrow views");
+        var firstOverlap = CalendarTimelineLayout.CardBounds(cards["early"], 800);
+        var secondOverlap = CalendarTimelineLayout.CardBounds(cards["bridge"], 800);
+        check(firstOverlap.Left + firstOverlap.Width + 8 == secondOverlap.Left &&
+            secondOverlap.Left + secondOverlap.Width + 8 == 800,
+            "concurrent day cards divide the available width with a gap and keep their positions");
         check(cards["tie-high"].Column < cards["tie-low"].Column && cards["extends"].ColumnSpan == 2,
             "same-start priority is stable and cards span only columns without overlapping events");
         double minimum = CalendarTimelineLayout.MinimumWidth(3);

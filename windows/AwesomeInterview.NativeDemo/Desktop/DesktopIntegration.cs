@@ -271,6 +271,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             portableToolbarButtons.Clear();
             portableLockTool = null;
             portablePinTool = null;
+            portableAddButton = null;
             portable = null;
             portablePlacement = null;
             portableContent = null;
