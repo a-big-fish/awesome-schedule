@@ -75,6 +75,9 @@ internal sealed class BaguWorkspace(MainWindow shell) : WorkspacePage(shell)
             deck.Revealed = !deck.Revealed;
             Render();
         });
+        reveal.Background = Brush("#285DDD");
+        reveal.Foreground = Brushes.White;
+        reveal.BorderBrush = reveal.Background;
         next = Button("下一张", () => Step(1));
         favorite = Button("收藏", () => Run(ToggleFavoriteAsync));
         foreach (var action in new[] { previous, reveal, next, favorite }) actions.Children.Add(action);

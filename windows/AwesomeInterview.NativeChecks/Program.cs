@@ -480,6 +480,7 @@ await ScheduleNoteImageChecks.RunAsync(Check);
 await WindowsTelemetryChecks.RunAsync(Check);
 await CalendarLiveSyncChecks.RunAsync(Check);
 await CalendarWorkspaceChecks.RunAsync(Check);
+await BaguDeckChecks.RunAsync(Check);
 NoteImageViewportChecks.Run(Check);
 ScheduleDialogLayoutChecks.Run(Check);
 await DesktopSingleInstanceChecks.RunAsync(Check);

@@ -15,7 +15,7 @@ internal sealed record BaguCard(
 {
     internal string Labels => string.Join(" · ", new[] { Technology, Topic, Subtopic, Domain }
         .Where(label => !string.IsNullOrWhiteSpace(label)).Select(Label).Distinct()
-        .Where(label => label is not ("八股" or "算法")));
+        .Where(label => label is not ("" or "八股" or "算法")));
 
     static string Label(string? value) => value switch
     {
@@ -26,7 +26,7 @@ internal sealed record BaguCard(
         "standard_library" => "标准库", "templates" => "模板", "memory_management" => "内存管理",
         "concurrency" => "并发", "index" => "索引", "database" => "数据库",
         "computer_network" or "network" => "网络", "operating_system" => "操作系统",
-        "bagu" or "fundamentals" => "八股", "algorithm" or "algorithms" => "算法",
+        "bagu" or "fundamentals" => "八股", "general" or "other" => "", "algorithm" or "algorithms" => "算法",
         _ => value?.Replace('_', ' ') ?? ""
     };
 }
