@@ -68,3 +68,11 @@
 - 根规范升级为治理版本 2，确立唯一长期开发主线 `main`。旧平台分支保留历史引用，新开发从主线建立临时分支。
 - 整合回归为 Python 585 通过、5 个 PostgreSQL 集成用例按配置跳过；JavaScript 132 通过。Windows x64 Release 构建与 260 项原生检查通过；Android Debug 构建、lint、主机日历检查和独立包名模拟器验收通过。 [Android 验收证据](../app/acceptance/2026-12-09/android-mainline/README.md)
 - 主线按用户授权快进并正常推送。具体远端交付 SHA 以 `git ls-remote --heads origin main` 为准。此次整合未开启线上部署或客户端发版。
+
+## 2026-12-12 · GitHub #9 离线与跨端日程修复
+
+基线 059ceaf。服务端 2cc4f7e，Web 0100ebb，Windows b54692b，Android 9cf0329。使用同一账号的原始表单字段作三方合并，时间重叠 409 与同字段修改 412 分开。服务端必须先支持 base_event，新版三端再启用。未携带基线的历史操作保持旧语义。
+
+- 独立 PostgreSQL 测试库 pytest -q 631 通过，node --test tests/js/*.test.cjs 147 通过。uv build --wheel --python 3.12，独立目录安装后从源码外导入 personal_event 与共享时间模块通过，未包含 app/acceptance。
+- Windows Release、289 项 NativeChecks 和合成 WPF 表单检查通过。Android Debug、lint 和 NativeOutbox 主机回归通过。Redmi 系统多次拒绝验收包，模拟器缺少系统镜像，未验证真机。此次为 GitHub 源码修复，未发布原生安装包。
+- 主问题六项及部分附加建议已处理。后台进程恢复、提醒差量重排、增量协议和模拟面试体验建议不在本次修复范围。

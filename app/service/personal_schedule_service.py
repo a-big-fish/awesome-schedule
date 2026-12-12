@@ -61,17 +61,34 @@ class PersonalScheduleService:
         start, end = event.start_at.astimezone(zone), event.end_at.astimezone(zone)
         if not PersonalScheduleService._repeats_on(event, day, start.date()):
             return None
-        today = datetime.now(zone).date()
-        streak = missed = 0
-        cursor = start.date()
-        while cursor <= min(day, today):
-            if cursor.weekday() in event.repeat_weekdays:
-                if cursor.isoformat() in event.repeat_completions:
-                    streak += 1
-                elif datetime.combine(cursor, end.time(), zone) < datetime.now(zone):
-                    missed += 1
-                    streak = 0
-            cursor += timedelta(days=1)
+        now = datetime.now(zone)
+        last = min(day, now.date())
+        if (last == now.date() and datetime.combine(last, end.time(), zone) >= now
+                and last.isoformat() not in event.repeat_completions):
+            last -= timedelta(days=1)
+        # Count whole weeks arithmetically. Only inspect recorded completions and the
+        # current streak, even if this series has been active for years.
+        first = start.date()
+        weeks, tail = divmod(max(0, (last - first).days + 1), 7)
+        weekdays = event.repeat_weekdays
+        scheduled = weeks * len(weekdays) + sum((w - first.weekday()) % 7 < tail for w in weekdays)
+        completed = 0
+        for key in event.repeat_completions:
+            try:
+                done = date.fromisoformat(key)
+            except ValueError:
+                continue
+            if first <= done <= last and done.isoformat() == key and done.weekday() in weekdays:
+                completed += 1
+        missed = scheduled - completed
+        streak = 0
+        cursor = last
+        while cursor >= first and streak < completed:
+            if cursor.weekday() in weekdays:
+                if cursor.isoformat() not in event.repeat_completions:
+                    break
+                streak += 1
+            cursor -= timedelta(days=1)
         return event.model_copy(update={
             "id": f"{event.id}~{day.isoformat()}",
             "start_at": datetime.combine(day, start.time(), zone),

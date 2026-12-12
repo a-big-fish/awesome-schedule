@@ -53,3 +53,13 @@ def test_repeat_weekday_selection_and_cross_day_validation():
         start_at=datetime(2026,11,2,8), end_at=datetime(2026,11,2,9))
     assert _dashboard_context(service, datetime(2026,11,9).date())["entries"]
     assert not _dashboard_context(service, datetime(2026,11,10).date())["entries"]
+
+def test_multi_year_repeat_statistics_count_only_scheduled_days():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    start = datetime(2018, 1, 1, 9, tzinfo=ZoneInfo("Asia/Shanghai"))
+    task = service.create_manual(title="周一周五", event_type="personal", repeat_weekdays=[0, 4],
+                                 start_at=start, end_at=start + timedelta(hours=1))
+    last = start.date() + timedelta(weeks=260)
+    task.repeat_completions = {(last - timedelta(days=n)).isoformat(): start for n in (0, 1, 3)}
+    occurrence = service.repeat_occurrence(task, last)
+    assert (occurrence.repeat_missed, occurrence.repeat_streak) == (519, 2)

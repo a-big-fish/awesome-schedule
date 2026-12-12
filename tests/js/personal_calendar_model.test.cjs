@@ -154,3 +154,13 @@ test('a weekly series conflicts with a future single event in either entry order
     assert.equal(model.conflictingEvents([b], a, a.id).length, want);
   }
 });
+
+test('month skips hidden completed history but keeps sidebar and visible events', () => {
+  const old = event({start_at:'2022-01-01T08:00:00Z', end_at:'2022-01-01T09:00:00Z'});
+  const ctx = model.project(snapshot([
+    {...old, id:'hidden', completed_at:old.end_at}, {...old, id:'overdue'},
+    {...old, id:'today', completed_at:new Date(now).toISOString()},
+    event({id:'visible', completed_at:old.end_at})
+  ]), '2026-11-13', 'month', now);
+  assert.deepEqual(ctx.expanded.map(e=>e.id), ['overdue','today','visible']);
+});

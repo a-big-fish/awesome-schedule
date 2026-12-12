@@ -117,7 +117,13 @@
       .filter(op => op.state !== 'failed' && op.command.action === 'create' && op.command.event?.source_idea_id)
       .map(op => op.command.event_id));
     const expanded=[];
+    const firstVisible = wallMs(dates[0], 0), afterVisible = wallMs(dates.at(-1), 0) + DAY;
+    const todayStart = wallMs(today, 0);
     for (const event of snapshot.events) {
+      // Old completed items outside the grid cannot appear in today's sidebar either.
+      if (view === 'month' && !event.repeat_weekdays?.length && (event.cancelled_at ||
+          (event.completed_at && Date.parse(event.completed_at) < todayStart)) &&
+          (Date.parse(event.end_at) <= firstVisible || Date.parse(event.start_at) >= afterVisible)) continue;
       const source = {...event, priority: priorityNumber(event.priority, event.priority_scale ?? 100),
         priority_scale: 20, awaiting_sync: syncing.has(event.id)};
       if(!source.repeat_weekdays?.length){expanded.push({...source,start:Date.parse(source.start_at),end:Date.parse(source.end_at)});continue;}
