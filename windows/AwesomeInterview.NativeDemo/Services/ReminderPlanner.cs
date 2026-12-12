@@ -8,6 +8,8 @@ public record PlannedReminder(string Key,string EventId,string Title,DateTimeOff
 
 public static class ReminderPlanner
 {
+    public static IReadOnlyList<int> Offsets { get; } = [0,10,30,60,180,1440];
+
     // The desktop process checks once a minute. A small grace period covers sleep/resume
     // without showing a flood of stale alerts after a long absence.
     public static IReadOnlyList<PlannedReminder> Due(IEnumerable<EventData> events,DateTimeOffset now,ISet<string> delivered)
@@ -17,9 +19,9 @@ public static class ReminderPlanner
         var sources=events.ToList();
         foreach(var item in Enumerable.Range(0,2).SelectMany(index=>CalendarProjection.EventsForDay(sources,day.AddDays(index),TimeSpan.Zero,TimeSpan.FromHours(24))).DistinctBy(item=>item.Id)){
                 if(item.CompletedAt!=null||item.CancelledAt!=null||item.ReminderOffsetsMinutes.Count==0)continue;
-                foreach(int offset in item.ReminderOffsetsMinutes.Where(n=>n is 10 or 60 or 1440).Distinct()){
+                foreach(int offset in item.ReminderOffsetsMinutes.Where(Offsets.Contains).Distinct()){
                     var due=item.StartAt.AddMinutes(-offset);var key=$"{item.Id}:{item.StartAt.UtcTicks}:{offset}";
-                    if(now>=due&&now-due<=TimeSpan.FromMinutes(3)&&now<item.StartAt&&!delivered.Contains(key))result.Add(new(key,item.Id,item.Title,item.StartAt,due));
+                    if(now>=due&&now-due<=TimeSpan.FromMinutes(3)&&(offset==0 ? now<item.EndAt : now<item.StartAt)&&!delivered.Contains(key))result.Add(new(key,item.Id,item.Title,item.StartAt,due));
                 }
         }
         return result.DistinctBy(item=>item.Key).OrderBy(item=>item.DueAt).ToList();

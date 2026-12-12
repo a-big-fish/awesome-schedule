@@ -372,7 +372,8 @@ try {
             var operation=path[(path.LastIndexOf('/')+1)..];
             var body=request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
             eventCalls.Add((operation,body));
-            if(eventBehaviour=="conflict")return Status(409,"{\"detail\":{\"conflicts\":[\"已有重叠日程\"]}}");
+            if(eventBehaviour=="conflict")return Status(409,"""{"detail":"日程时间有重叠","conflicts":["已有重叠日程"]}""");
+            if(eventBehaviour=="stale")return Status(412,"""{"detail":{"code":"edit_conflict","fields":["title"],"message":"编辑冲突"}}""");
             var command=JsonSerializer.Deserialize<CalendarSyncCommand>(body,Wire.Json)!;
             var stamp="2026-11-19T10:00:00+08:00";
             if(command.Action=="delete")
@@ -408,6 +409,30 @@ try {
         var secondAttempt=JsonSerializer.Deserialize<CalendarSyncCommand>(attempts[^1].Body,Wire.Json)!;
         Check(attempts.Count==2&&!firstAttempt.ConfirmOverlap&&secondAttempt.ConfirmOverlap,"confirming the overlap replays the same operation id with confirm_overlap");
         Check(repo.FailedSyncCount==0&&repo.Current!.Events.Count(item=>item.Id==conflictEntity)==1,"the confirmed event exists exactly once");
+        var opened=repo.Current!.Events.Single(item=>item.Id==conflictEntity) with {ReminderOffsetsMinutes=new(){0,30,180}, Note="old"};
+        var baseline=CalendarEventPayload.FromEvent(opened);
+        var edited=baseline with {Title="新标题"};
+        eventBehaviour="conflict";
+        await repo.SaveEventQueuedAsync(edited,conflictEntity,baseline);
+        await repo.FlushSyncAsync();
+        var overlap=repo.FailedSyncItem(conflictEntity)!;
+        eventBehaviour="ack";
+        await repo.ConfirmOverlapAsync(overlap);
+        var confirmed=JsonSerializer.Deserialize<CalendarSyncCommand>(eventCalls[^1].Body,Wire.Json)!;
+        Check(confirmed.ConfirmOverlap && confirmed.BaseEvent?.Title==opened.Title && confirmed.BaseEvent.Note=="old" &&
+            confirmed.Event?.Title=="新标题" && confirmed.Event.ReminderOffsetsMinutes.SequenceEqual(new[]{0,30,180}),
+            "editing a title preserves Android reminders and the original edit baseline across overlap retries");
+        eventBehaviour="stale";
+        await repo.SaveEventQueuedAsync(edited with { ReminderOffsetsMinutes=new() },conflictEntity,baseline);
+        await repo.FlushSyncAsync();
+        var stale=repo.FailedSyncItem(conflictEntity)!;
+        var sent=eventCalls.Count;
+        await repo.ConfirmOverlapAsync(stale);
+        Check(stale.Status==412 && stale.ConflictTitles.Count==0 && eventCalls.Count==sent &&
+            repo.EventCommandFor(stale)?.Event?.ReminderOffsetsMinutes.Count==0,
+            "explicit clearing stays in the failed draft and cannot bypass an edit conflict with overlap confirmation");
+        await repo.DiscardSyncAsync(stale);
+        eventBehaviour="ack";
         var occurrence=repo.Current!.Events.Single(item=>item.Id=="repeat").OnDay(DateTime.Parse(repeatDay))!;
         await repo.CompleteEventQueuedAsync(occurrence);
         await repo.FlushSyncAsync();

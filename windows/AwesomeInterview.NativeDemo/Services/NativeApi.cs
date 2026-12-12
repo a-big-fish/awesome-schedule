@@ -207,7 +207,11 @@ public sealed partial class NativeApi : IDisposable
             {
                 try {
                     using var data=JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));
-                    if(data.RootElement.TryGetProperty("detail",out var detail) && detail.ValueKind==JsonValueKind.Object && detail.TryGetProperty("conflicts",out var list) && list.ValueKind==JsonValueKind.Array) {
+                    var root=data.RootElement;
+                    if(root.ValueKind==JsonValueKind.Object &&
+                       (root.TryGetProperty("conflicts",out var list) ||
+                        (root.TryGetProperty("detail",out var detail) && detail.ValueKind==JsonValueKind.Object &&
+                         detail.TryGetProperty("conflicts",out list))) && list.ValueKind==JsonValueKind.Array) {
                         var names=new List<string>();foreach(var item in list.EnumerateArray())if(item.ValueKind==JsonValueKind.String && names.Count<20)names.Add((item.GetString()??"")[..Math.Min(200,item.GetString()!.Length)]);
                         throw new ApiFailure(409,"与已有日程重叠，请确认后保存。") { ConflictTitles=names };
                     }
@@ -278,7 +282,8 @@ public sealed partial class NativeApi : IDisposable
     }
     static ApiFailure Failure(int status) => new(status, status switch {
         301 or 302 or 303 or 307 or 401 => "登录已过期，请重新登录。", 403 => "会话校验失败，请重新登录。",
-        404 => "内容已删除或服务器尚未支持此接口。", 409 => "与已有日程重叠，请核对后确认保存。",
+        404 => "内容已删除或服务器尚未支持此接口。", 409 => "数据冲突，请重新核对。",
+        412 => "其他设备已修改相同字段，本机草稿已保留。请核对最新日程后重新编辑。",
         422 => "提交的数据不符合要求，请检查时间和内容。", 429 => "请求过于频繁，请稍后再试。",
         503 => "数据库暂时不可用，已保留本机缓存。", _ => $"服务请求失败（{status}），请稍后重试。" });
     public void Dispose()

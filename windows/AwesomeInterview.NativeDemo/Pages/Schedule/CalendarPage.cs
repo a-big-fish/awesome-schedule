@@ -600,21 +600,18 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
     {
         var duration=item.EndAt-item.StartAt;
         var newStart=item.At(start);
-        var payload=new CalendarEventPayload{
-            Title=item.Title,Type=item.Type,StartAt=newStart,EndAt=newStart+duration,Timezone=item.Timezone,
-            SkipWeekends=item.SkipWeekends,WorkdayOnly=item.WorkdayOnly,RepeatWeekdays=item.RepeatWeekdays,
-            ReminderOffsetsMinutes=item.ReminderOffsetsMinutes,ReferenceLinks=item.ReferenceLinks,
-            LocationText=item.LocationText,LocationUrl=item.LocationUrl,Note=item.Note,Position=item.Position,
-            Platform=item.Platform,MeetingUrl=item.MeetingUrl,RoomNumber=item.RoomNumber,Source=item.Source??"manual",
-            Priority=item.Priority,SourceIdeaId=SourceIdeaIdFor(item)};
-        var entity=await Repository.SaveEventQueuedAsync(payload,item.Id);
+        var baseEvent=CalendarEventPayload.FromEvent(item);
+        var payload=baseEvent with { StartAt=newStart, EndAt=newStart+duration, SourceIdeaId=SourceIdeaIdFor(item) };
+        var entity=await Repository.SaveEventQueuedAsync(payload,item.Id,baseEvent);
         await Repository.FlushSyncAsync();
         var rejected=Repository.FailedSyncItem(entity);
-        if(rejected?.Status==409){
+        if(rejected is { Status:409, ConflictTitles.Count:>0 }){
             if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然移动","取消")){ShowCalendar();return;}
             await Repository.ConfirmOverlapAsync(rejected);
             await Repository.FlushSyncAsync();
-        }else if(rejected!=null){
+            rejected=Repository.FailedSyncItem(entity);
+        }
+        if(rejected!=null){
             Status.Text=rejected.Error??"移动未同步，请稍后重试。";return;
         }
         Status.Text="已移动日程";

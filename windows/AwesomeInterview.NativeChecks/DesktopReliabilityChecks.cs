@@ -17,6 +17,11 @@ static class DesktopReliabilityChecks
         check(ReminderPlanner.Due(new[]{task with{CompletedAt=now},task with{CancelledAt=now}},now,new HashSet<string>()).Count==0,"completed and abolished tasks cannot notify");
         check(ReminderPlanner.Due(new[]{task},now.AddMinutes(4),new HashSet<string>()).Count==0,"stale reminders do not flood on resume");
         check(ReminderPlanner.Due(new[]{task},now.AddMinutes(-1),new HashSet<string>()).Count==0,"future reminder does not fire early");
+        foreach(var offset in new[]{0,30,180}){
+            var start=now.AddMinutes(offset-0.5);
+            var reminder=task with { StartAt=start, EndAt=start.AddHours(1), ReminderOffsetsMinutes=new(){offset} };
+            check(ReminderPlanner.Due(new[]{reminder},now,new HashSet<string>()).Count==1,$"Android reminder {offset} fires on Windows");
+        }
         var tomorrow=task with{Id="tomorrow",StartAt=now.AddDays(1),EndAt=now.AddDays(1).AddHours(1),ReminderOffsetsMinutes=new(){1440}};
         check(ReminderPlanner.Due(new[]{tomorrow},now,new HashSet<string>()).Count==1,"one-day reminder includes tomorrow's occurrence");
         var recurring=task with{RepeatWeekdays=new(){0},RepeatCompletions=new(){["2026-11-23"]=now}};

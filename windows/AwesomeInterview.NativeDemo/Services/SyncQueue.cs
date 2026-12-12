@@ -52,8 +52,17 @@ public sealed record IdeaSyncPayload(string Id, string Title, string Note, List<
     string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
 
 // Mirrors CalendarEventInput; every property name must stay valid for its extra="forbid" server DTO.
-public sealed class CalendarEventPayload
+public sealed record CalendarEventPayload
 {
+    public static CalendarEventPayload FromEvent(EventData item) => new()
+    {
+        Title=item.Title, Type=item.Type, StartAt=item.StartAt, EndAt=item.EndAt, Timezone=item.Timezone,
+        SkipWeekends=item.SkipWeekends, WorkdayOnly=item.WorkdayOnly, RepeatWeekdays=new(item.RepeatWeekdays),
+        ReminderOffsetsMinutes=new(item.ReminderOffsetsMinutes), ReferenceLinks=new(item.ReferenceLinks),
+        LocationText=item.LocationText, LocationUrl=item.LocationUrl, Note=item.Note, Position=item.Position,
+        Platform=item.Platform, MeetingUrl=item.MeetingUrl, RoomNumber=item.RoomNumber??"", Priority=item.Priority
+    };
+
     public required string Title { get; init; }
     public required string Type { get; init; }
     public required DateTimeOffset StartAt { get; init; }
@@ -80,7 +89,9 @@ public sealed class CalendarEventPayload
 
 public sealed record CalendarSyncCommand(string Action, string EventId, string? OccurrenceDay = null,
     CalendarEventPayload? Event = null, bool? Completed = null, DateTimeOffset? EndAt = null, bool ConfirmOverlap = false,
-    int? Priority = null, int PriorityScale = 20, string? PriorityOrder = null);
+    int? Priority = null, int PriorityScale = 20, string? PriorityOrder = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    CalendarEventPayload? BaseEvent = null);
 
 public static class SyncQueueRules
 {
@@ -97,7 +108,7 @@ public static class SyncQueueRules
     public static long RetryDelayMilliseconds(int attempts) =>
         (long)Math.Min(60000, 1000 * Math.Pow(2, Math.Min(6, Math.Max(0, attempts - 1))));
 
-    public static bool IsPermanentRejection(int status) => status is 400 or 404 or 409 or 422;
+    public static bool IsPermanentRejection(int status) => status is 400 or 404 or 409 or 412 or 422;
 
     // Repeating events address one occurrence, while the queue still stores the parent entity.
     public static (string Parent, string? Day) SplitOccurrence(string id)

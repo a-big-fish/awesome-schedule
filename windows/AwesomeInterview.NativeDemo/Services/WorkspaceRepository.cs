@@ -368,7 +368,7 @@ public sealed partial class WorkspaceRepository : IDisposable
         }
     }
     // Calendar writes use the same encrypted queue and the Web's operation-id receipts.
-    public async Task<string> SaveEventQueuedAsync(CalendarEventPayload payload,string? eventId)
+    public async Task<string> SaveEventQueuedAsync(CalendarEventPayload payload,string? eventId,CalendarEventPayload? baseEvent=null)
     {
         string entity;
         await syncGate.WaitAsync();
@@ -385,7 +385,8 @@ public sealed partial class WorkspaceRepository : IDisposable
                 : payload.SourceIdeaId is string ideaId && !string.IsNullOrWhiteSpace(ideaId)
                     ? DeterministicIds.IdeaEvent(OwnerId,ideaId)
                     : DeterministicIds.CalendarCreate(OwnerId,operation);
-            QueueEventLocked(action,entity,operation,payload,null,null,null,false);
+            QueueEventLocked(action,entity,operation,payload,null,null,null,false,
+                baseEvent:action=="edit" ? baseEvent : null);
         }
         finally { syncGate.Release(); Changed?.Invoke(); }
         syncTail = SyncNowAsync();
@@ -432,14 +433,13 @@ public sealed partial class WorkspaceRepository : IDisposable
     // A 409 wrote no receipt, so the same operation id may be replayed with confirm_overlap.
     public async Task ConfirmOverlapAsync(SyncQueueItem item)
     {
+        if(item.Status!=409 || item.ConflictTitles.Count==0) return;
         await syncGate.WaitAsync();
         try {
             var command = ReadEventCommand(item);
             if(command == null) { item.State = SyncStates.Pending; item.NextAttempt = 0; item.Error = null; item.Status = null; }
             else {
-                item.Command = JsonSerializer.SerializeToElement(new { action = command.Action, event_id = command.EventId,
-                    occurrence_day = command.OccurrenceDay, @event = command.Event, completed = command.Completed,
-                    end_at = command.EndAt, confirm_overlap = true }, Wire.Json);
+                item.Command = JsonSerializer.SerializeToElement(command with { ConfirmOverlap = true }, Wire.Json);
                 item.State = SyncStates.Pending; item.NextAttempt = 0; item.Error = null; item.Status = null;
             }
             RebuildProjection(); QueuePersist();
@@ -448,12 +448,12 @@ public sealed partial class WorkspaceRepository : IDisposable
         Changed?.Invoke(); await SyncNowAsync();
     }
     void QueueEventLocked(string action,string entity,string operation,CalendarEventPayload? payload,string? occurrenceDay,
-                          bool? completed,DateTimeOffset? endAt,bool confirmOverlap,int? priority=null,string? priorityOrder=null)
+                          bool? completed,DateTimeOffset? endAt,bool confirmOverlap,int? priority=null,string? priorityOrder=null,
+                          CalendarEventPayload? baseEvent=null)
     {
         if(outbox.Items.Count >= SyncQueueRules.Capacity) throw new ApiFailure(429,"待同步操作较多，请先联网同步。");
-        var body = JsonSerializer.SerializeToElement(new { action, event_id = entity, occurrence_day = occurrenceDay,
-            @event = payload, completed, end_at = endAt, confirm_overlap = confirmOverlap,
-            priority, priority_scale = 20, priority_order = priorityOrder }, Wire.Json);
+        var body = JsonSerializer.SerializeToElement(new CalendarSyncCommand(action, entity, occurrenceDay,
+            payload, completed, endAt, confirmOverlap, priority, 20, priorityOrder, baseEvent), Wire.Json);
         outbox.Items.Add(new SyncQueueItem { Id = operation, Endpoint = SyncQueueRules.EventEndpoint, EntityId = entity,
             Title = payload?.Title ?? SyncActionLabel(action), Command = body, CreatedAt = SyncQueueRules.CreateStamp() });
         RebuildProjection();

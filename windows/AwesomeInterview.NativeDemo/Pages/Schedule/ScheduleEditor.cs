@@ -35,8 +35,9 @@ internal sealed partial class SchedulePages
         ShowEditorForm(existing, source, defaultType, null);
     }
 
-    void ShowEditorForm(EventData? existing, IdeaData? source, string defaultType, Window? dialog, DateTime? addDate = null)
+    void ShowEditorForm(EventData? existing, IdeaData? source, string defaultType, Window? dialog, DateTime? addDate = null, CalendarEventPayload? draftBase = null)
     {
+        var baseEvent=draftBase??(existing==null ? null : CalendarEventPayload.FromEvent(existing));
         if (dialog == null)
         {
             Begin(PageRoute.ScheduleEditor, "添加日程", existing == null ? "添加日程" : "编辑日程",
@@ -127,7 +128,12 @@ internal sealed partial class SchedulePages
         scheduleFields.Children.Add(options);
         var recurring=new WrapPanel();foreach(var weekday in weekdays){recurring.Children.Add(weekday);weekday.Click+=(_,_)=>{SyncWeekend();MarkDirty();};}
         scheduleFields.Children.Add(new Expander{Header=existing?.RepeatWeekdays.Count>0?"重复任务 · 编辑整个系列":"重复任务（可选）",Content=recurring,IsExpanded=existing?.RepeatWeekdays.Count>0,Margin=new(0,0,0,6)});
-        var reminders=new WrapPanel();var offsets=new[]{10,60,1440};var checks=offsets.Select(x=>new CheckBox{Content=x==10?"提前10分钟":x==60?"提前1小时":"提前1天",IsChecked=existing?.ReminderOffsetsMinutes.Contains(x)??false,Margin=new(0,8,18,8)}).ToArray();foreach(var check in checks){reminders.Children.Add(check);check.Click+=(_,_)=>MarkDirty();}
+        var reminders=new WrapPanel();var offsets=ReminderPlanner.Offsets;
+        var checks=offsets.Select(x=>new CheckBox{
+            Content=x switch { 0=>"开始时", 1440=>"提前1天", >=60=>$"提前{x/60}小时", _=>$"提前{x}分钟" },
+            IsChecked=existing?.ReminderOffsetsMinutes.Contains(x)??false,Margin=new(0,8,18,8)
+        }).ToArray();
+        foreach(var check in checks){reminders.Children.Add(check);check.Click+=(_,_)=>MarkDirty();}
         scheduleFields.Children.Add(new Expander{Header="系统提醒（默认关闭）",Content=reminders,IsExpanded=existing?.ReminderOffsetsMinutes.Count>0,Margin=new(0,0,0,8)});
         reminders.ToolTip = "应用运行或留在托盘时会提醒。系统勿扰设置可能影响提醒。";
         scheduleFields.Children.Add(positionBox);
@@ -254,10 +260,10 @@ internal sealed partial class SchedulePages
                     Position=type.SelectedIndex==1?position.Text:null,
                     Platform=type.SelectedIndex is 1 or 2?platform:null,MeetingUrl=type.SelectedIndex is 1 or 2&&!string.IsNullOrWhiteSpace(meetingUrl.Text)?meetingUrl.Text.Trim():null,RoomNumber=type.SelectedIndex is 1 or 2?room.Text.Trim():"",
                     Source=raw==null?"manual":"invitation",RawText=raw??"",SourceIdeaId=source?.Id};
-                var entity=await Repository.SaveEventQueuedAsync(payload,existing?.Id);
+                var entity=await Repository.SaveEventQueuedAsync(payload,existing?.Id,baseEvent);
                 await Repository.FlushSyncAsync();
                 var rejected=Repository.FailedSyncItem(entity);
-                if(rejected?.Status==409){
+                if(rejected is { Status:409, ConflictTitles.Count:>0 }){
                     if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然保存","返回修改",dialog))return;
                     await Repository.ConfirmOverlapAsync(rejected);
                     rejected=Repository.FailedSyncItem(entity);

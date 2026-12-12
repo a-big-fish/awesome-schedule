@@ -224,3 +224,9 @@
 - 每个功能点/修复/重要验收完成后在上方追加一条，不要等版本发布才补。
 - 关联提交、版本号、问题、方法、验证四类信息必须齐全；实现细节写到后续维护者能复现。
 - 运行 `windows/.tools/dotnet/dotnet.exe run --project windows/AwesomeInterview.NativeChecks` 与 Release 构建；真机无法自动化的部分明确标注“待人工验收”。
+
+## 2026-12-12 · #9 跨端编辑与提醒
+
+- 基线 059ceaf。Windows 编辑器与提醒调度共用 0、10、30、60、180、1440 分钟。编辑、拖动和离线重试携带打开时的 base_event，恢复失败草稿时沿用原基线。仅含冲突标题的 409 提供重叠确认，兼容顶层与 detail，412 保留草稿并提示核对。
+- .NET 10 Release 构建，dotnet run --project windows/AwesomeInterview.NativeChecks -c Release -p:NuGetAudit=false 通过 289 项。合成 WPF 编辑窗口 1020×820 实测六档可见，原 0、30、180 三档准确勾选。模拟 HTTP 覆盖改标题、重叠重试、主动清空与 412 拒绝。未测试多显示器或真实账号。
+- 需支持 base_event 的服务端先上线。旧队列无原始快照，按原协议发送。未改版本或发布。

@@ -91,13 +91,13 @@ internal sealed partial class SchedulePages
         {
             var row=new WrapPanel{Margin=new(0,4,0,6)};
             row.Children.Add(Text($"{operation.Title}：{operation.Error??"同步失败"}",13,"#64748B",new(0,0,14,8)));
-            if(operation.Status==409)row.Children.Add(Button("确认重叠并重试",()=>Run(()=>Repository.ConfirmOverlapAsync(operation))));
+            if(operation.Status==409&&operation.ConflictTitles.Count>0)row.Children.Add(Button("确认重叠并重试",()=>Run(()=>Repository.ConfirmOverlapAsync(operation))));
             row.Children.Add(Button("重试",()=>Run(()=>Repository.RetrySyncAsync(operation))));
             if(operation.Endpoint==SyncQueueRules.IdeaEndpoint)row.Children.Add(Button("修改草稿",()=>EditIdea(DraftIdea(operation))));
             if(operation.Endpoint==SyncQueueRules.EventEndpoint){
                 var command=Repository.EventCommandFor(operation);
                 if(command?.Event is CalendarEventPayload payload&&(command.Action=="create"||command.Action=="edit"))
-                    row.Children.Add(Button("修改草稿",()=>ShowEditor(DraftEvent(operation,payload))));
+                    row.Children.Add(Button("修改草稿",()=>ShowEditorForm(DraftEvent(operation,payload),null,payload.Type,null,draftBase:command.BaseEvent)));
             }
             row.Children.Add(Button("放弃本次更改",()=>Run(()=>Repository.DiscardSyncAsync(operation))));
             body.Children.Add(row);
