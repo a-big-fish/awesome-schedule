@@ -25,6 +25,7 @@ from app.controller.schema.todo_sync_dto import TodoSyncInput
 from app.core.exceptions import MeetingParseError
 from app.model.bagu_annotation import BaguAnnotation
 from app.model.bagu_card import BaguCard
+from app.model.bagu_review_state import BaguReviewState
 from app.model.personal_event import PersonalEventType
 from app.model.personal_event import ReferenceLink
 from app.service.bagu_plaza_service import BaguPlazaService
@@ -410,22 +411,41 @@ def _bagu_card(card: BaguCard, annotation: BaguAnnotation | None) -> dict:
     }
 
 
+def _bagu_review(state: BaguReviewState) -> dict:
+    return {
+        "review_count": state.review_count,
+        "next_review_at": state.next_review_at.isoformat() if state.next_review_at else None,
+        "interval_days": state.interval_days,
+        "ease": round(state.ease, 3),
+    }
+
+
 @router.get("/bagu/plaza")
 def bagu_plaza(response: Response, q: str = "", technology: str = "", topic: str = "",
                limit: int = 20, offset: int = 0, marked_only: bool = False,
                seed: Annotated[int | None, Query(ge=0, le=2147483647)] = None,
-               service: BaguPlazaService = Depends(get_bagu_plaza_service)) -> dict:
-    """Typed native equivalent of Web's 八股 plaza, with the same visibility rules."""
+               include_review: bool = False, review_due: bool = False,
+               service: BaguPlazaService = Depends(get_bagu_plaza_service),
+               reviews: BaguReviewService = Depends(get_bagu_review_service)) -> dict:
+    """List native cards with opt-in account review schedules and due filtering."""
     limit = max(1, min(50, limit))
     offset = max(0, offset)
+    review_states = reviews.list_states(due_only=review_due) if include_review or review_due else None
     items, total, marked_count = service.list_cards(
         q=q.strip()[:120], technology=technology.strip()[:80], topic=topic.strip()[:80],
         marked_only=marked_only, page_size=limit, offset=offset, seed=seed,
+        eligible_ids=set(review_states) if review_due and review_states is not None else None,
     )
+    cards = []
+    for row in items:
+        card = _bagu_card(row["card"], row["annotation"])
+        if review_states is not None:
+            state = review_states.get(card["card_id"])
+            card["review"] = _bagu_review(state) if state else None
+        cards.append(card)
     response.headers["Cache-Control"] = "no-store"
-    return {"schema_version": 1,
-            "cards": [_bagu_card(row["card"], row["annotation"]) for row in items],
-            "total": total, "marked_count": marked_count, "has_more": offset + len(items) < total}
+    return {"schema_version": 1, "cards": cards,
+            "total": total, "marked_count": marked_count, "has_more": offset + len(cards) < total}
 
 
 @router.get("/bagu/plaza/{card_id}")
@@ -469,9 +489,7 @@ def review_bagu_card(card_id: str, payload: NativeBaguReviewInput, response: Res
         raise HTTPException(404, "八股卡片不存在")
     state = reviews.review(card_id, payload.rating)
     response.headers["Cache-Control"] = "no-store"
-    return {"schema_version": 1, "review_count": state.review_count,
-            "next_review_at": state.next_review_at.isoformat(),
-            "ease": round(state.ease, 3), "interval_days": state.interval_days}
+    return {"schema_version": 1, **_bagu_review(state)}
 
 
 @router.get("/experiences")

@@ -1,6 +1,6 @@
 """Native 八股 plaza JSON API: list, detail, annotation and review scheduling."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 import psycopg
@@ -17,6 +17,7 @@ from app.mapper.memory_bagu_card_mapper import MemoryBaguCardMapper
 from app.mapper.memory_bagu_review_mapper import MemoryBaguReviewMapper
 from app.model.auth import AuthUser
 from app.model.bagu_annotation import BaguAnnotation
+from app.model.bagu_review_state import BaguReviewState
 from app.service.bagu_plaza_service import BaguPlazaService
 from app.model.bagu_card import BaguAnswerPoint, BaguCard, BaguReviewRecord, BaguSourceRef
 from app.service.auth_service import hash_password
@@ -168,6 +169,10 @@ def test_bagu_review_schedule_follows_ebbinghaus_steps(tmp_path):
         assert first["interval_days"] == 3
         assert first["ease"] == 2.5
         assert datetime.fromisoformat(first["next_review_at"]) > datetime.now().astimezone()
+        item = client.get("/api/mobile/v1/bagu/plaza", params={
+            "include_review": True, "q": "B+ 树",
+        }).json()["cards"][0]
+        assert item["review"] == {key: value for key, value in first.items() if key != "schema_version"}
 
         again = client.post(url, json={"rating": "again"}, headers=headers).json()
         assert again["review_count"] == 2
@@ -192,6 +197,81 @@ def test_bagu_review_schedule_follows_ebbinghaus_steps(tmp_path):
         client.cookies.clear()
         other_headers = _session(client, other)
         assert client.post(url, json={"rating": "good"}, headers=other_headers).json()["review_count"] == 1
+
+
+def test_bagu_due_reviews_filter_before_pagination_and_remain_private(tmp_path, monkeypatch):
+    now = datetime(2026, 12, 12, 4, 30, tzinfo=timezone.utc)
+    monkeypatch.setattr("app.service.bagu_review_service._now", lambda: now)
+    app, users, cards, annotations, reviews = _bagu_fixture(tmp_path)
+    user = _user(users, "bagu-due")
+    other = _user(users, "bagu-due-other")
+    for index in range(4, 8):
+        cards.upsert(_card(f"c{index}", f"MySQL 合成题 {index}"))
+
+    overdue = BaguReviewState(
+        card_id="c1", user_id=user.id, review_count=2, ease=2.3456,
+        interval_days=1, next_review_at=now - timedelta(days=7),
+    )
+    reviews.save(overdue)
+    reviews.save(BaguReviewState(card_id="c3", user_id=user.id, review_count=1, next_review_at=now))
+    reviews.save(BaguReviewState(
+        card_id="c4", user_id=user.id, review_count=1, next_review_at=now + timedelta(seconds=1),
+    ))
+    reviews.save(BaguReviewState(
+        card_id="c5", user_id=user.id, review_count=0, next_review_at=now - timedelta(days=1),
+    ))
+    reviews.save(BaguReviewState(card_id="c6", user_id=user.id, review_count=1))
+    reviews.save(BaguReviewState(card_id="c7", user_id=other.id, review_count=1, next_review_at=now))
+    for card_id in ("c3", "c4"):
+        annotations.save(BaguAnnotation(owner_id=user.id, card_id=card_id, marked=True))
+
+    owners_read = []
+    list_for_user = reviews.list_for_user
+
+    def recorded_list(owner_id):
+        owners_read.append(owner_id)
+        return list_for_user(owner_id)
+
+    monkeypatch.setattr(reviews, "list_for_user", recorded_list)
+    url = "/api/mobile/v1/bagu/plaza"
+    with TestClient(app, base_url="https://testserver") as client:
+        assert client.get(url, params={"review_due": True}).status_code == 401
+        _session(client, user)
+
+        legacy = client.get(url, params={"seed": 7}).json()
+        assert legacy["total"] == 7
+        assert all("review" not in card for card in legacy["cards"])
+        assert owners_read == []
+
+        with_review = client.get(url, params={"seed": 7, "include_review": True})
+        assert with_review.headers["Cache-Control"] == "no-store"
+        states = {card["card_id"]: card["review"] for card in with_review.json()["cards"]}
+        assert owners_read == [user.id]
+        assert states["c1"] == {"review_count": 2, "next_review_at": overdue.next_review_at.isoformat(),
+                                "interval_days": 1, "ease": 2.346}
+        assert states["c2"] is None  # New card.
+        assert states["c4"]["next_review_at"] == (now + timedelta(seconds=1)).isoformat()
+        assert states["c5"] is None  # Zero reviews, even if a date was recorded.
+        assert states["c6"]["next_review_at"] is None  # No due date.
+        assert states["c7"] is None  # Only the other account reviewed it.
+
+        params = {"seed": 7, "review_due": True, "technology": "mysql", "q": "MySQL"}
+        expected_order = [card["card_id"] for card in legacy["cards"] if card["card_id"] in {"c1", "c3"}]
+        for offset, expected in enumerate(expected_order):
+            page = client.get(url, params={**params, "limit": 1, "offset": offset}).json()
+            assert page["total"] == 2 and page["has_more"] == (offset == 0)
+            assert [card["card_id"] for card in page["cards"]] == [expected]
+            assert page["cards"][0]["review"] == states[expected]
+        assert client.get(url, params={**params, "q": "事务"}).json()["total"] == 1
+        marked = client.get(url, params={**params, "marked_only": True}).json()
+        assert [card["card_id"] for card in marked["cards"]] == ["c3"]
+        assert marked["total"] == 1 and marked["marked_count"] == 2
+
+        client.cookies.clear()
+        _session(client, other)
+        due_other = client.get(url, params={"review_due": True}).json()
+        assert due_other["total"] == 1
+        assert [card["card_id"] for card in due_other["cards"]] == ["c7"]
 
 
 def test_bagu_api_requires_login_and_reports_missing_cards(tmp_path):

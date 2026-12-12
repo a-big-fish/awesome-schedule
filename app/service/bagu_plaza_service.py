@@ -21,16 +21,18 @@ class BaguPlazaService:
     def list_cards(self, *, q: str = "", technology: str = "", topic: str = "",
                    status: str = "", depth: int | None = None, marked_only: bool = False,
                    page: int = 1, page_size: int = 24, offset: int | None = None,
-                   seed: int | None = None) -> tuple[list[dict], int, int]:
+                   seed: int | None = None, eligible_ids: set[str] | None = None) -> tuple[list[dict], int, int]:
         annotations = self.annotations.list_for_owner(self.owner_id)
         annotation_map = {item.card_id: item for item in annotations}
         marked_ids = [item.card_id for item in annotations if item.marked]
-        if marked_only and not marked_ids:
-            return [], 0, 0
+        if marked_only:
+            eligible_ids = set(marked_ids) if eligible_ids is None else eligible_ids.intersection(marked_ids)
+        if eligible_ids is not None and not eligible_ids:
+            return [], 0, len(marked_ids)
         start = (max(1, page) - 1) * page_size if offset is None else offset
         cards, total = self.cards.search_page(
             q=q.strip(), technology=technology, topic=topic, status=status,
-            depth=depth, marked_ids=marked_ids if marked_only else None,
+            depth=depth, marked_ids=list(eligible_ids) if eligible_ids is not None else None,
             limit=page_size, offset=start, seed=seed,
         )
         return [{"card": card, "annotation": annotation_map.get(card.card_id)}

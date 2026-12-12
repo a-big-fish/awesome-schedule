@@ -36,6 +36,15 @@ class BaguReviewService:
     def state(self, card_id: str) -> BaguReviewState | None:
         return self.reviews.get(self.owner_id, card_id)
 
+    def list_states(self, *, due_only: bool = False) -> dict[str, BaguReviewState]:
+        """Return reviewed cards for this account, optionally limited to due cards."""
+        now = _now()
+        return {
+            state.card_id: state for state in self.reviews.list_for_user(self.owner_id)
+            if state.review_count > 0
+            and (not due_only or state.next_review_at is not None and state.next_review_at <= now)
+        }
+
     def review(self, card_id: str, rating: str) -> BaguReviewState:
         """Record one review and return the updated schedule."""
         if rating not in RATINGS:
