@@ -2,6 +2,12 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-12 · Windows 1.6.4 发布
+
+- 源码 `3c92e25`，Tag `windows-v1.6.4-20261212-01`。发布原生八股广场、半屏日历单卡限宽、随身日程解锁后新增。
+- Windows Release 和 284 项 NativeChecks 通过，隔离 PostgreSQL 上 626 项 Python 测试通过。真实 WPF 窗口使用合成数据复验分页、复习、收藏、离线缓存、半屏布局与浮窗入口。 [验收记录](../windows/acceptance/2026-12-12/windows-bagu-and-calendar/README.md)
+- Windows 下载页、R2 更新清单与 GitHub EXE/ZIP 镜像已发布。公开 RSA 更新清单及签名与本机匹配，Setup EXE、MSI、完整包全量字节校验通过。Setup EXE SHA-256 为 `BB275D0F0B0940256483AD205D3D49ED3DF5800FEC7528DD0DB46A4D6DC82D95`。 [下载页](https://schedule.hunaochufang.xyz/download/windows)
+
 ## 2026-12-12 · Android 1.4.5 竖屏与闪退修复发布
 
 - 源码提交 `2146554`，Tag `android-v1.4.5-20261212-01`，版本 `1.4.5`、`versionCode 1335`。锁定竖屏（`MainActivity` 与组件配置页 `screenOrientation="portrait"`），并修复偶发闪退：销毁后线程池提交、后台回调弹窗、PDF 翻页 OOM、拖动状态残留、保存资料失败按钮禁用、JobScheduler 与 launcher pin 异常兜底。
