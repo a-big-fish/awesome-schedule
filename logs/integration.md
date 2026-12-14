@@ -86,3 +86,8 @@
 ## 2026-12-14 · 日历交互和重叠提醒
 
 - 基线 dda838e，分支 codex/dec14cal-main。整合 Android 手势、详情、横屏及桌面图标，Web 当前时间定位，三端新建首次确认重叠、编辑改为非阻塞提示。Node 151 项、Windows 295 项、Android lint 和 JVM 测试通过，Redmi 使用独立包和合成数据，未执行真实账号跨端写入。
+
+## 2026-12-14 · 客户端发布与复核
+
+- 发布源码 46d2cdc，Web 公网 app.js 返回 200 并含 resumeWhenIdle。Windows 1.6.5，Tag windows-v1.6.5-20261214-01，公开 EXE SHA-256 BC0B868A0B69C7193081C88EB377F4F80161EA8EFF2624AF36DB3FD48EB72364。R2 清单、签名、完整包、MSI 和 EXE 逐字节核对，GitHub EXE 和 ZIP 验证通过。更新清单有 RSA 签名，安装程序无 Authenticode 签名。
+- Android 1.4.6 / 1336 误用占位服务地址，已回退清单并撤下安装包。修正版 1.4.7 / 1337，Tag android-v1.4.7-20261214-02，明确指定 https://schedule.hunaochufang.xyz，正式 Release 构建，沿用原渠道证书。公开清单与 APK 逐字节验证，SHA-256 f55dd2a84e8edcf577eb55c35494e3b544e0964c1ebd78188d33dbdf899bbd04。保留 1335、1337。增加发布前调试标志和默认地址检查。未覆盖用户设备正式版。

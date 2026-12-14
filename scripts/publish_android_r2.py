@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -66,6 +67,25 @@ def read_apk(apk: Path, tools: Path) -> dict:
         "filename": f"AwesomeSchedule-Android-{package[2]}-{native[0]}-{digest[:16]}.apk",
         "size": apk.stat().st_size, "sha256": digest, "signer_sha256": signers[0].lower(),
     }
+
+
+def verify_channel_build(apk: Path, tools: Path) -> None:
+    """Reject local development builds before changing either update feed."""
+    suffix = ".exe" if os.name == "nt" else ""
+    badging = run(str(tools / f"aapt{suffix}"), "dump", "badging", str(apk))
+    if "application-debuggable" in badging:
+        raise PublishError("公开更新必须使用不可调试的 Release APK")
+    with zipfile.ZipFile(apk) as archive:
+        production = False
+        for name in archive.namelist():
+            if not re.fullmatch(r"classes[0-9]*[.]dex", name):
+                continue
+            data = archive.read(name)
+            if b"https://example.invalid" in data:
+                raise PublishError("APK 仍含默认服务地址，请设置 serverOrigin")
+            production |= b"https://schedule.hunaochufang.xyz" in data
+        if not production:
+            raise PublishError("未找到正式服务地址，请检查 serverOrigin")
 
 
 def read_current(client, bucket: str, key: str) -> dict | None:
@@ -134,6 +154,8 @@ def main() -> int:
             manifest["release_notes"] = notes
         if args.publish and manifest["package_name"] != PACKAGE:
             raise PublishError("验收 APK 仅允许本地暂存")
+        if args.publish:
+            verify_channel_build(args.apk.resolve(), args.build_tools.resolve())
         args.stage_dir.mkdir(parents=True, exist_ok=True)
         staged = args.stage_dir / manifest["filename"]
         if staged.resolve() != args.apk.resolve():

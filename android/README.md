@@ -74,7 +74,7 @@ python scripts/prepare_asr.py
 
 Android 复用 Windows 分发的 Cloudflare R2 域名，APK 和清单放在 [Android 更新目录](https://cfr2.hunaochufang.xyz/android/)。每种 ABI 使用自己的 `latest-<abi>.json`，以 APK 中的 `versionCode` 判断新版。只有包名和签名证书与已安装版本一致的签名 APK 才能覆盖安装并保留数据。首次安装支持更新的版本后，后续才能从 App 内升级。
 
-发布时先用同一把 Android 签名密钥生成下一版 APK，并提高 `versionCode`。下面命令从仓库根目录运行，读取 APK 的实际版本、ABI、SHA-256 和签名证书，生成本地 APK 与清单。
+正式包在 android 目录执行 `./gradlew.bat assembleRelease "-PserverOrigin=https://schedule.hunaochufang.xyz" "-PversionCode=<递增编号>" "-PversionName=<版本>"`，再执行 zipalign 和 apksigner。发布脚本拒绝可调试包和仍使用默认占位地址的包。发布时先用同一把 Android 签名密钥生成下一版 APK，并提高 `versionCode`。下面命令从仓库根目录运行，读取 APK 的实际版本、ABI、SHA-256 和签名证书，生成本地 APK 与清单。
 
 ```powershell
 uv run python scripts/publish_android_r2.py --apk <已签名的APK> --build-tools "$env:ANDROID_HOME\build-tools\36.0.0"
