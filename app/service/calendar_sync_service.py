@@ -72,6 +72,10 @@ class CalendarSyncService:
             exclude["priority"] = True
         if "priority_order" not in command.model_fields_set:
             exclude["priority_order"] = True
+        if command.completion_note is None:
+            exclude["completion_note"] = True
+        elif command.action != "completion" or not command.completed:
+            raise ValueError("只能在完成日程时添加完成注释")
         if command.base_event is None:
             exclude["base_event"] = True
         elif command.action != "edit":
@@ -145,7 +149,7 @@ class CalendarSyncService:
             elif command.action == "completion":
                 if command.completed is None:
                     raise ValueError("缺少完成状态")
-                event = schedule.set_event_completed(target, command.completed)
+                event = schedule.set_event_completed(target, command.completed, command.completion_note)
                 if event.repeat_weekdays:
                     event = schedule.get_event(event_id)
             elif command.action in {"defer", "cancel"}:

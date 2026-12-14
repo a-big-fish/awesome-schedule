@@ -1,6 +1,6 @@
 """Data contract for deterministic schedule extraction."""
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Literal, Protocol
 
 Status = Literal["success", "ambiguous", "rejected", "incomplete", "unsupported"]
@@ -19,6 +19,9 @@ class Config:
         "structure": 4, "event_boundary": 3, "clause_boundary": 1,
         "complete": 3, "external_hint": 1, "weak_structure": -2,
     })
+
+    workday_start: time = time(8)
+    workday_end: time = time(18)
 
     def __post_init__(self):
         if not timedelta(0) < self.default_duration <= timedelta(days=31):

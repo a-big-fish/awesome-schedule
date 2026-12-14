@@ -510,7 +510,7 @@ async def set_personal_event_completion(
     if completed not in {"true", "false"}:
         raise HTTPException(status_code=422, detail="完成状态无效")
     try:
-        event = service.set_event_completed(event_id, completed == "true")
+        event = service.set_event_completed(event_id, completed == "true", str(form.get("completion_note") or ""))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="日程不存在") from exc
     except ValueError as exc:

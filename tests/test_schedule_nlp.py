@@ -131,3 +131,16 @@ def test_range_around_verb_and_title_around_time():
     assert [item.raw_text for item in around_time.entities if item.entity_type == "title"] == ["和张三", "讨论项目"]
     filler = parse("明天下午三点到四点需要在天府三街十二楼会议室AB开会", REFERENCE).data
     assert filler is not None and filler.title == "开会"
+
+
+@pytest.mark.parametrize("phrase,first,last", [
+    ("明后天", 3, 4), ("明天后天", 3, 4), ("这两天", 2, 3), ("这周", 2, 6),
+])
+def test_spoken_task_ranges(phrase, first, last):
+    from datetime import time
+    title = "看一下额度能不能上调一点"
+    result = parse(phrase + title, REFERENCE, config=Config(workday_start=time(9, 30), workday_end=time(17)))
+    assert result.status == "success" and result.data.title == title
+    assert result.data.start_time == REFERENCE.replace(day=first, hour=9)
+    assert result.data.end_time == REFERENCE.replace(day=last, hour=17, minute=0)
+    assert not result.data.all_day

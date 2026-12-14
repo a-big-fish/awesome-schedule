@@ -45,6 +45,7 @@ class CalendarSyncInput(BaseModel):
     event: CalendarEventInput | None = None
     base_event: CalendarEventInput | None = None
     completed: bool | None = None
+    completion_note: str | None = Field(default=None, max_length=100000)
     end_at: datetime | None = None
     confirm_overlap: bool = False
     priority: SyncPriority | None = None

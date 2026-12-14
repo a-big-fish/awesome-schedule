@@ -34,6 +34,7 @@ _DAY_MODE = re.compile(r"全天|整天|全日")
 _NEXT_DAY = re.compile(r"次日|第二天|隔天")
 _SOON = re.compile(r"等(?:一)?会(?:儿)?|过(?:一)?会(?:儿)?|待会(?:儿)?|稍等(?:一)?会(?:儿)?")
 _LONG_RANGE = re.compile(r"(?:这|本)(?:个)?(?:周|星期|礼拜|月)\s*每(?:天|日)(?:都)?")
+_TASK_RANGE = re.compile(r"明(?:天\s*[、,，和]?\s*)?后天|这[两二2]天|(?:这|本)(?:个)?(?:周|星期|礼拜)(?![一二三四五六日天末])")
 _FUZZY_PERIOD = re.compile(rf"(?:{_PERIOD})|傍晚|饭后|下班后|午休后|早些时候")
 _WEEK = re.compile(r"(下下|上上|本|这|下|上)?(?:周|星期|礼拜)([一二三四五六日天])")
 _WEEKDAY = dict(zip("一二三四五六日天", (0, 1, 2, 3, 4, 5, 6, 6)))
@@ -216,9 +217,13 @@ def _merge(parts: list[Span], text: str, include_spaces: bool = False) -> tuple[
 
 
 def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config) -> TimeResult:
-    dates = list(_DATE.finditer(text))
+    long_range = _LONG_RANGE.search(text)
+    task = None if long_range else _TASK_RANGE.search(text)
+    dates = [m for m in _DATE.finditer(text) if not task or not _span(task).overlaps(_span(m))]
     clocks = [_clock(match) for match in _CLOCK.finditer(text)
-              if not any(_span(match).overlaps(_span(day)) for day in dates)]
+              if not (task and match.group() == "一点" and text[:match.start()].endswith(
+                  ("调", "高", "低", "多", "少", "大", "小", "早", "晚", "快", "慢", "好", "加", "改")))
+              and not any(_span(match).overlaps(_span(day)) for day in dates)]
     duration = list(_DURATION.finditer(text))
     offsets = list(_OFFSET.finditer(text))
     mode = _DAY_MODE.search(text)
@@ -227,11 +232,26 @@ def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config)
     warnings: list[Issue] = []
     anchor = reference.date()
     parts = [_span(match) for match in dates] + [clock.span for clock in clocks]
-    long_range = _LONG_RANGE.search(text)
-    if long_range:
+    if task:
+        if dates or offsets or duration or _TASK_RANGE.search(text, task.end()):
+            raise ParseIssue("ambiguous", "conflicting_times", "请确认跨天任务的起止日期。")
+        if len(clocks) == 1 or (clocks and mode):
+            raise ParseIssue("ambiguous", "conflicting_times", "请明确跨天任务的起止时刻。")
+    if long_range or task:
+        long_range = long_range or task
         if len(clocks) > 2:
             raise ParseIssue("unsupported", "multiple_events", "一次只能录入一条日程，请分开输入。")
-        if "月" in long_range.group():
+        if task:
+            tomorrow = task.group().startswith("明")
+            start_day = anchor + timedelta(days=int(tomorrow))
+            end_day = start_day + timedelta(days=2 if task.group().endswith("天") else 7 - anchor.weekday())
+            if not clocks and not mode:
+                a, b = config.workday_start, config.workday_end
+                return TimeResult(_wall(start_day, a.hour, a.minute, 0, zone),
+                                  _wall(end_day - timedelta(days=1), b.hour, b.minute, 0, zone),
+                                  False, False, (_span(task),), (),
+                                  (Issue("long_task", "已按工作时段安排跨天任务。"),))
+        elif "月" in long_range.group():
             start_day = anchor.replace(day=1)
             end_day = (start_day + timedelta(days=32)).replace(day=1)
         else:
@@ -259,7 +279,7 @@ def resolve_time(text: str, reference: datetime, zone: ZoneInfo, config: Config)
             all_day = False
         return TimeResult(start, end, all_day, False,
                           (_span(long_range), *(clock.span for clock in clocks)), (),
-                          (Issue("long_task", "已按本周/本月多日任务处理。"),))
+                          (Issue("long_task", "已按多日任务处理。"),))
     if len(dates) > 2 or len(clocks) > 2 or len(offsets) > 1:
         raise ParseIssue("unsupported", "multiple_events", "一次只能录入一条日程，请分开输入。")
     if offsets:

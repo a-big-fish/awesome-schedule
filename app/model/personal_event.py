@@ -74,6 +74,8 @@ class PersonalEvent(BaseModel):
     repeat_weekdays: list[int] = Field(default_factory=list)
     repeat_closed_on: str | None = None
     repeat_completions: dict[str, datetime] = Field(default_factory=dict)
+    completion_note: str | None = Field(default=None, max_length=100000)
+    repeat_completion_notes: dict[str, str] = Field(default_factory=dict)
     repeat_streak: int = 0
     repeat_missed: int = 0
     location_text: str | None = None

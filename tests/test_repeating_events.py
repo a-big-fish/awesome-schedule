@@ -63,3 +63,18 @@ def test_multi_year_repeat_statistics_count_only_scheduled_days():
     task.repeat_completions = {(last - timedelta(days=n)).isoformat(): start for n in (0, 1, 3)}
     occurrence = service.repeat_occurrence(task, last)
     assert (occurrence.repeat_missed, occurrence.repeat_streak) == (519, 2)
+
+
+def test_repeat_completion_notes_are_per_day():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    start = datetime(2020, 1, 1, 9, tzinfo=ZoneInfo("Asia/Shanghai"))
+    task = service.create_manual(title="每日", event_type="personal", repeat_weekdays=list(range(7)),
+                                 start_at=start, end_at=start + timedelta(hours=1), note="原文")
+    first, second = (f"{task.id}~2020-01-0{n}" for n in (1, 2))
+    service.set_event_completed(first, True, "第一天")
+    service.set_event_completed(second, True, "第二天")
+    assert service.set_event_completed(first, True).completion_note == "第一天"
+    assert service.set_event_completed(first, False).completion_note is None
+    assert service.get_event(second).completion_note == "第二天"
+    assert service.get_event(task.id).repeat_completion_notes == {"2020-01-02": "第二天"}
+    assert service.get_event(task.id).note == "原文"

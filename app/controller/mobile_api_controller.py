@@ -247,12 +247,16 @@ def delete_event(event_id: str,
         raise HTTPException(404, detail="日程不存在")
 
 
+class NativeEventCompletionInput(NativeCompletionInput):
+    completion_note: str | None = Field(default=None, max_length=100000)
+
+
 @router.post("/events/{event_id}/completion")
-def complete_event(event_id: str, payload: NativeCompletionInput,
+def complete_event(event_id: str, payload: NativeEventCompletionInput,
                    schedule: PersonalScheduleService = Depends(get_personal_schedule_service)) -> dict:
     """Set completion for an owned event and return its updated native detail."""
     try:
-        event = schedule.set_event_completed(event_id, payload.completed)
+        event = schedule.set_event_completed(event_id, payload.completed, payload.completion_note)
     except LookupError as error:
         raise HTTPException(404, detail="日程不存在") from error
     except ValueError as error:

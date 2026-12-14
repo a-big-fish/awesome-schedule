@@ -69,6 +69,22 @@ def test_calendar_note_image_is_private_and_sync_keeps_its_position(tmp_path):
         detail = owner.get(f"/my-schedule/events/{event_id}")
         edit = owner.get(f"/my-schedule/events/{event_id}/edit")
         assert note in detail.text and note in edit.text
+        assert "<dt>完成注释</dt>" not in detail.text
+        remark = f"完成结果![截图]({url})"
+        path = f"/my-schedule/calendar-sync/{uuid4()}"
+        command = {"action": "completion", "event_id": event_id, "completed": True, "completion_note": remark}
+        headers = {"X-CSRF-Token": csrf}
+        saved = owner.post(path, headers=headers, json=command)
+        assert saved.status_code == 200
+        assert owner.post(path, headers=headers, json=command).json() == saved.json()
+        assert owner.post(path, headers=headers, json={**command, "completion_note": "其他"}).status_code == 422
+        mobile = owner.get("/api/mobile/v1/snapshot").json()["events"][0]
+        assert mobile["note"] == note and mobile["completion_note"] == remark
+        assert remark in owner.get(f"/my-schedule/events/{event_id}").text
+        restored = owner.post(f"/my-schedule/calendar-sync/{uuid4()}", headers=headers,
+                              json={"action": "completion", "event_id": event_id, "completed": False})
+        assert restored.json()["event"]["completion_note"] is None
+        assert restored.json()["event"]["note"] == note
 
 
 def test_note_upload_recovers_color_when_clipboard_lost_all_alpha():

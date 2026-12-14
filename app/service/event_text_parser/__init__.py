@@ -1,7 +1,7 @@
 """Parse natural-language text into an editable schedule draft."""
 import asyncio
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from time import perf_counter
 from zoneinfo import ZoneInfo
 
@@ -47,7 +47,9 @@ class EventInterpretService:
             with measure_phase("event_rules"):
                 return EventInterpretResponse(engine="rules", draft=RuleEventParser().parse(request, now, zone))
         config = Config(default_duration=timedelta(minutes=self.settings.event_default_duration_minutes),
-                        clock_policy=self.settings.event_clock_policy)
+                        clock_policy=self.settings.event_clock_policy,
+                        workday_start=time.fromisoformat(request.workday_start),
+                        workday_end=time.fromisoformat(request.workday_end))
         timings = request_timings.get()
         with measure_phase("event_rules"):
             result = await asyncio.to_thread(parse, request.text, now, request.timezone,

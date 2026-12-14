@@ -94,6 +94,7 @@ class PersonalScheduleService:
             "start_at": datetime.combine(day, start.time(), zone),
             "end_at": datetime.combine(day, end.time(), zone),
             "completed_at": event.repeat_completions.get(day.isoformat()),
+            "completion_note": event.repeat_completion_notes.get(day.isoformat()),
             "repeat_streak": streak, "repeat_missed": missed,
         })
 
@@ -337,8 +338,13 @@ class PersonalScheduleService:
         updated.updated_at = datetime.now(ZoneInfo(current.timezone))
         return self.mapper.save(updated)
 
-    def set_event_completed(self, event_id: str, completed: bool) -> PersonalEvent:
-        """Mark an owned event complete or restore it without changing its schedule."""
+    def set_event_completed(self, event_id: str, completed: bool, completion_note: str | None = None) -> PersonalEvent:
+        """Keep a completion note separate from the original task description."""
+        if completion_note is not None and len(completion_note) > 100000:
+            raise ValueError("完成注释不能超过 100000 个字符")
+        note = (completion_note or "").strip() or None
+        if note and not completed:
+            raise ValueError("恢复日程时不能添加完成注释")
         if "~" in event_id:
             occurrence = self.get_event(event_id)
             if occurrence is None:
@@ -351,6 +357,9 @@ class PersonalScheduleService:
                 parent.repeat_completions.setdefault(day_text, datetime.now(ZoneInfo(parent.timezone)))
             else:
                 parent.repeat_completions.pop(day_text, None)
+                parent.repeat_completion_notes.pop(day_text, None)
+            if note:
+                parent.repeat_completion_notes[day_text] = note
             parent.updated_at = datetime.now(ZoneInfo(parent.timezone))
             self.mapper.save(parent)
             return self.get_event(event_id)
@@ -359,13 +368,14 @@ class PersonalScheduleService:
             raise LookupError("日程不存在")
         if event.repeat_weekdays:
             today = datetime.now(ZoneInfo(event.timezone)).date().isoformat()
-            return self.set_event_completed(f"{event.id}~{today}", completed)
+            return self.set_event_completed(f"{event.id}~{today}", completed, note)
         if event.cancelled_at is not None:
             raise ValueError("废除日程不能标记完成")
-        if (event.completed_at is not None) == completed:
+        if (event.completed_at is not None) == completed and not note:
             return event
         now = datetime.now(ZoneInfo("Asia/Shanghai"))
-        event.completed_at = now if completed else None
+        event.completed_at = (event.completed_at or now) if completed else None
+        event.completion_note = note
         event.updated_at = now
         return self.mapper.save(event)
 
