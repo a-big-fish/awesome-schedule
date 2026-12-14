@@ -1,0 +1,20 @@
+# Local builds and Xcode user settings
+.DS_Store
+DerivedData/
+build/
+.build/
+xcuserdata/
+*.xcuserstate
+*.xcarchive/
+*.xcresult/
+*.ipa
+*.dSYM/
+*.dSYM.zip
+
+# Local signing and environment overrides
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.cer
+*.certSigningRequest
+*.local.xcconfig
