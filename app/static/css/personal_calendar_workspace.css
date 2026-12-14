@@ -303,3 +303,20 @@
 .completion-note-dialog { width: min(620px, calc(100vw - 32px)); color: inherit; }
 .completion-note-dialog [data-completion-title] { overflow-wrap: anywhere; }
 .completion-note-dialog .personal-note-editor { margin-top: 8px; min-height: 150px; max-height: 45dvh; overflow: auto; }
+
+.calendar-overlap-notice {
+  position: fixed;
+  z-index: 1100;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(36rem, 90vw);
+  box-sizing: border-box;
+  padding: .75rem 1rem;
+  border-radius: .75rem;
+  color: white;
+  background: #172542;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}

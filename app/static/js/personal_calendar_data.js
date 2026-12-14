@@ -252,6 +252,25 @@
       if(!left)section.querySelector('.personal-side-list')?.replaceChildren();
     }
   }
+  function notifyEditOverlap(titles) {
+    document.querySelector('.calendar-overlap-notice')?.remove();
+    if (!titles.length) return;
+    const notice = document.createElement('div');
+    notice.className = 'calendar-overlap-notice';
+    notice.setAttribute('role', 'status');
+    notice.textContent = '修改后的日程与' + [...new Set(titles)].slice(0, 3).map(t => '「' + t + '」').join('、')
+      + (titles.length > 3 ? '等安排' : '') + '有所重叠。';
+    document.body.append(notice);
+    setTimeout(() => notice.remove(), 4500);
+  }
+
+  async function acceptOverlap(command, titles, confirmed) {
+    const editing = command.action === 'edit';
+    if (!editing && !confirmed && !await confirmOverlap(titles)) return false;
+    command.confirm_overlap = editing || confirmed || titles.length > 0;
+    return true;
+  }
+
   async function confirmOverlap(titles) {
     if(!titles.length)return true;
     return new Promise(resolve=>{
@@ -306,7 +325,7 @@
       command.priority=readPriority(get('priority'));
       command.priority_scale=20;
     }
-    let recoveredEventId, draftIds;
+    let recoveredEventId, draftIds, overlapTitles;
     if(['create','edit'].includes(command.action)){
       command.event=formValues(form);
       if(data.has('priority')){
@@ -327,8 +346,8 @@
       }
       if (form.dataset.draftIds) draftIds = JSON.parse(form.dataset.draftIds);
       const conflicts = model.conflictingEvents(snapshot.events, command.event, command.event_id);
-      if(!await confirmOverlap(conflicts.map(e=>e.title)))return null;
-      command.confirm_overlap=conflicts.length>0||get('confirm_overlap')==='true';
+      overlapTitles = conflicts.map(e => e.title);
+      if (!await acceptOverlap(command, overlapTitles, !recoveredEventId && get('confirm_overlap') === 'true')) return null;
     }
     if(command.action==='completion'){
       command.completed=get('completed')==='true';
@@ -344,7 +363,9 @@
       const value=get('end_at');command.end_at=new Date(model.wallMs(value.slice(0,10),Number(value.slice(11,13))*60+Number(value.slice(14,16)),old?.timezone)).toISOString();
       if(Date.parse(command.end_at)<Date.now()||Date.parse(command.end_at)<Date.parse(old?.end_at))throw Error('新结束时间不可早于原结束时间或当前时间');
     }
-    return enqueue(command,id,old,recoveredEventId,draftIds);
+    const result = await enqueue(command,id,old,recoveredEventId,draftIds);
+    if (command.action === 'edit') notifyEditOverlap(overlapTitles);
+    return result;
   }
   async function queuePriority(eventId, priority, order) {
     await requireSnapshot();
@@ -611,7 +632,6 @@
       const row=document.createElement('div'),text=document.createElement('span');text.textContent=`${op.title}：${op.error}，已恢复同步前状态。`;row.append(text);
       const button=(label,fn)=>{const b=document.createElement('button');b.className='btn secondary';b.type='button';b.textContent=label;b.onclick=async()=>{try{await fn()}catch(error){localError=error.message||'本地保存失败';statusUI()}};row.append(b)};
       if (op.status !== 412) button(op.status===409?'确认重叠并重试':'重试',async()=>{
-        if(op.status===409&&!await confirmOverlap([op.title+'（服务器检测到重叠）']))return;
         const retry = op.status === 409
           ? await outbox.retryPlan(op, scope, crypto.randomUUID())
           : s => {

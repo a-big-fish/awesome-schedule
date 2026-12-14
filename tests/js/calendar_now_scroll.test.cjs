@@ -15,7 +15,7 @@ test('calendar paints the top before smooth centering, replays on navigation and
     document: {querySelector: selector => selector === '.time-grid-wrap' ? wrap : null,
       addEventListener: (name, callback) => listeners[name] = callback},
     window: {matchMedia: () => ({matches: false})}, requestAnimationFrame: callback => frames.push(callback),
-    updateNowLines() {}, scheduleNowLineUpdate() {},
+    updateNowLines() {}, scheduleNowLineUpdate() {}, clearTimeout() {},
   });
   assert.equal(calls[0].top, 0);
   assert.equal(calls.length, 1);
@@ -45,7 +45,7 @@ test('month view centers the selected week and retains manual scroll on refresh'
     document: {querySelector: selector => selector === '.personal-period-month' ? month : null,
       addEventListener: (name, callback) => listeners[name] = callback},
     window: {}, requestAnimationFrame: callback => frames.push(callback),
-    updateNowLines() {}, scheduleNowLineUpdate() {},
+    updateNowLines() {}, scheduleNowLineUpdate() {}, clearTimeout() {},
   });
   frames.shift()();
   assert.equal(calls[0].top, 519);
@@ -56,4 +56,44 @@ test('month view centers the selected week and retains manual scroll on refresh'
   month.scrollTop = 999;
   frames.shift()();
   assert.equal(calls[1].top, 640);
+});
+
+test('a replacement grid receives initial focus, manual scrolling waits for idle and dialogs', () => {
+  let now = 0, blocked = false, timer;
+  const frames = [], listeners = {}, calls = [];
+  const grid = () => ({
+    clientHeight: 400, scrollTop: 0, getBoundingClientRect: () => ({top: 0}),
+    querySelector: () => ({getBoundingClientRect: () => ({top: 900, height: 2})}),
+    scrollTo(options) {calls.push([this, options.top]);},
+  });
+  let current = grid();
+  vm.runInNewContext(code, {
+    Date: {now: () => now},
+    document: {
+      querySelector: selector => selector.endsWith('.time-grid-wrap') ? current
+        : selector.startsWith('dialog') && blocked ? {} : null,
+      addEventListener: (name, callback) => listeners[name] = callback,
+    },
+    window: {matchMedia: () => ({matches: true})},
+    requestAnimationFrame: callback => frames.push(callback),
+    setTimeout: fn => {timer = fn;}, clearTimeout() {},
+    updateNowLines() {}, scheduleNowLineUpdate() {},
+  });
+  const paint = () => {while (frames.length) frames.shift()();};
+  current = grid();
+  listeners['personal:navigated']({detail: {resetScroll: false}});
+  paint();
+  assert.deepEqual(calls.at(-1), [current, 701]);
+  listeners.wheel();
+  now = 59000;
+  timer(); paint();
+  assert.equal(calls.length, 2);
+  blocked = true;
+  now = 61000;
+  timer(); paint();
+  assert.equal(calls.length, 2);
+  blocked = false;
+  timer(); paint();
+  assert.equal(calls.length, 3);
+  assert.equal(calls.at(-1)[1], 701);
 });

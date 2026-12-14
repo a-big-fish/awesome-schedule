@@ -205,3 +205,17 @@ test('completion dialog waits for image upload before queuing', async () => {
     action:'/my-schedule/events/abc/completion', dataset:{completionForm:''}
   }), reason=>reason===error);
 });
+
+test('only an unconfirmed new event asks before accepting an overlap', async () => {
+  let prompts = 0;
+  const policy = source.slice(source.indexOf('  async function acceptOverlap'), source.indexOf('  async function confirmOverlap'));
+  const accept = vm.runInNewContext(policy + 'acceptOverlap', {
+    confirmOverlap: async () => {prompts++; return true;},
+  });
+  for (const [action, confirmed, count] of [['edit', false, 0], ['create', true, 0], ['create', false, 1]]) {
+    const command = {action};
+    assert.equal(await accept(command, ['会议'], confirmed), true);
+    assert.equal(command.confirm_overlap, true);
+    assert.equal(prompts, count);
+  }
+});

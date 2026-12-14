@@ -18,7 +18,7 @@
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
     {% if not editing %}<input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">{% endif %}
     {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip">保存日程后，原点子仍会保留。<a href="/my-schedule/ideas">返回新点子</a></p>{% endif %}
-    {% if warnings %}<input type="hidden" name="confirm_overlap" value="true">{% endif %}
+    {% if editing or warnings %}<input type="hidden" name="confirm_overlap" value="true">{% endif %}
 
     <header class="personal-workspace-head">
       <div class="personal-workspace-heading">

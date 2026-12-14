@@ -221,24 +221,54 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   let nowScrollGeneration = 0;
-  function centerNowLine() {
+  let centeringUntil = 0;
+  let idleTimer, idleAt;
+  function centerNowLine(fromTop = true) {
     const generation = ++nowScrollGeneration;
-    const wrap = document.querySelector('.time-grid-wrap');
-    const line = wrap?.querySelector('[data-now-line]');
-    if (!wrap || !line || line.hidden) return;
-    wrap.scrollTo({top: 0, behavior: 'instant'});
-    // Paint the top once before beginning the adaptive scroll to the current time.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-      if (generation !== nowScrollGeneration || !wrap.isConnected || line.hidden) return;
-      const wrapRect = wrap.getBoundingClientRect();
-      const lineRect = line.getBoundingClientRect();
-      const lineTop = lineRect.top - wrapRect.top + wrap.scrollTop;
-      const targetTop = lineTop + lineRect.height / 2 - wrap.clientHeight / 2;
+    const initial = document.querySelector('.time-grid-wrap');
+    const marker = initial?.querySelector('[data-now-line]');
+    if (!marker || marker.hidden) return;
+    if (fromTop) initial.scrollTo({top: 0, behavior: 'instant'});
+    // A cached page may be replaced before paint or during smooth scrolling.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (generation !== nowScrollGeneration || document.hidden) return;
+      const wrap = document.querySelector('.time-grid-wrap');
+      const line = wrap?.querySelector('[data-now-line]');
+      if (!line || line.hidden || !wrap.clientHeight) return;
+      const rect = line.getBoundingClientRect();
+      const lineTop = rect.top - wrap.getBoundingClientRect().top + wrap.scrollTop;
+      const targetTop = lineTop + rect.height / 2 - wrap.clientHeight / 2;
+      centeringUntil = Date.now() + 800;
       wrap.scrollTo({top: Math.max(0, targetTop),
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
-      });
-    });
+    }));
+  }
+
+  function resumeWhenIdle() {
+    clearTimeout(idleTimer);
+    if (document.hidden || !idleAt) return;
+    const remaining = idleAt - Date.now();
+    if (remaining > 0) {
+      idleTimer = setTimeout(resumeWhenIdle, remaining);
+      return;
+    }
+    if (document.querySelector('dialog[open], [data-priority-gesture], input:focus, textarea:focus, [contenteditable]:focus')) {
+      idleTimer = setTimeout(resumeWhenIdle, 5000);
+      return;
+    }
+    idleAt = 0;
+    updateNowLines();
+    centerNowLine(false);
+  }
+
+  function calendarActivity() {
+    ++nowScrollGeneration;
+    centeringUntil = 0;
+    idleAt = document.querySelector('.personal-calendar .time-grid-wrap') ? Date.now() + 60000 : 0;
+    resumeWhenIdle();
+  }
+  for (const name of ['pointerdown', 'wheel', 'keydown', 'touchmove']) {
+    document.addEventListener(name, calendarActivity, {capture: true, passive: true});
   }
 
   function focusCalendarDate() {
@@ -266,15 +296,22 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   updateNowLines();
+  if (document.hidden) calendarActivity();
   focusCalendarDate();
   scheduleNowLineUpdate();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) updateNowLines();
+    resumeWhenIdle();
     scheduleNowLineUpdate();
   });
   document.addEventListener('personal:navigated', (event) => {
     updateNowLines();
-    if (event.detail?.resetScroll !== false) focusCalendarDate();
+    if (event.detail?.resetScroll !== false) {
+      calendarActivity();
+      focusCalendarDate();
+    } else if (Date.now() < centeringUntil) {
+      centerNowLine(false);
+    }
     scheduleNowLineUpdate();
   });
   document.addEventListener('personal:focus-now', () => {
