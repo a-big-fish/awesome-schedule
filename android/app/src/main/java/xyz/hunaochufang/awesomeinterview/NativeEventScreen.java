@@ -41,8 +41,8 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
-    private static final String[] TYPES = {"面试", "笔试", "课程", "招聘活动", "会议", "个人事项"};
-    private static final String[] VALUES = {"interview", "exam", "course", "recruiting", "meeting", "personal"};
+    private static final String[] TYPES = {"个人事项", "面试", "会议"};
+    private static final String[] VALUES = {"personal", "interview", "meeting"};
     private static final String[] REMINDER_LABELS =
             {"开始时", "提前 10 分钟", "提前 30 分钟", "提前 1 小时", "提前 3 小时", "提前 1 天"};
     private final Actions actions;
@@ -111,6 +111,17 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     void showNew(String note) {
+        ZonedDateTime next = ZonedDateTime.now(ZONE).plusHours(1).withMinute(0).withSecond(0).withNano(0);
+        showNew(note, next, next.plusHours(1));
+    }
+
+    void showNewAt(java.time.LocalDate day, int minute) {
+        int slot = Math.max(0, Math.min(1439, minute));
+        ZonedDateTime midnight = day.atStartOfDay(ZONE);
+        showNew("", midnight.plusMinutes(slot), midnight.plusMinutes(Math.min(1440, slot + 60)));
+    }
+
+    private void showNew(String note, ZonedDateTime from, ZonedDateTime to) {
         dateOnly = false;
         sourceIdea = null;
         event = null;
@@ -118,8 +129,8 @@ final class NativeEventScreen extends LinearLayout {
         rawInvitation = null;
         interpretation = null;
         interpretationSource = null;
-        start = ZonedDateTime.now(ZONE).plusHours(1).withMinute(0).withSecond(0).withNano(0);
-        end = start.plusHours(1);
+        start = from;
+        end = to;
         showForm(note.isEmpty() ? null : NativeWorkspace.object("note", note));
     }
 
@@ -526,9 +537,13 @@ final class NativeEventScreen extends LinearLayout {
         title.setHint("例如：后端开发二面");
         addLabel("类型");
         Spinner type = new Spinner(getContext());
-        type.setAdapter(new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, TYPES));
-        String initialType = initial == null ? "interview" : initial.optString("type", "interview");
-        for (int i = 0; i < VALUES.length; i++) if (VALUES[i].equals(initialType)) type.setSelection(i);
+        String initialType = initial == null ? "personal" : initial.optString("type", "personal");
+        // Only the event being edited may retain its retired category.
+        boolean legacy = eventId != null && java.util.Arrays.asList("exam", "course", "recruiting").contains(initialType);
+        String[] values = legacy ? new String[]{"personal", "interview", "meeting", initialType} : VALUES;
+        String[] labels = legacy ? new String[]{"个人事项", "面试", "会议", NativeScheduleUi.type(initial)} : TYPES;
+        type.setAdapter(new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, labels));
+        type.setSelection(Math.max(0, java.util.Arrays.asList(values).indexOf(initialType)));
         body.addView(type, new LinearLayout.LayoutParams(-1, dp(48)));
         android.widget.Switch dateMode = toggleRow(body, "使用工作时段", dateOnly, !allDay);
         dateMode.setOnCheckedChangeListener((button, checked) -> {
@@ -561,10 +576,10 @@ final class NativeEventScreen extends LinearLayout {
         LinearLayout invitationPanel = invitationFields;
         type.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int selected, long id) {
-                position.setVisibility(selected == 0 ? View.VISIBLE : View.GONE);
-                positionLabel.setVisibility(selected == 0 ? View.VISIBLE : View.GONE);
+                position.setVisibility("interview".equals(values[selected]) ? View.VISIBLE : View.GONE);
+                positionLabel.setVisibility("interview".equals(values[selected]) ? View.VISIBLE : View.GONE);
                 if (invitationButton != null) {
-                    boolean supportsInvite = selected == 0 || "meeting".equals(VALUES[selected]);
+                    boolean supportsInvite = "interview".equals(values[selected]) || "meeting".equals(values[selected]);
                     invitationButton.setVisibility(supportsInvite ? VISIBLE : GONE);
                     if (!supportsInvite) {
                         invitationPanel.setVisibility(GONE);
@@ -645,7 +660,7 @@ final class NativeEventScreen extends LinearLayout {
             try {
                 JSONObject payload = new JSONObject();
                 payload.put("title", title.getText().toString().trim());
-                payload.put("event_type", VALUES[type.getSelectedItemPosition()]);
+                payload.put("event_type", values[type.getSelectedItemPosition()]);
                 ZoneId zone;
                 try {zone = ZoneId.of(zoneField.getText().toString().trim());}
                 catch (java.time.DateTimeException error) {showFieldError(details, zoneField, "请输入有效时区"); return;}
@@ -929,6 +944,71 @@ final class NativeEventScreen extends LinearLayout {
         });
     }
 
+    private TextView heroLine(String label, int icon) {
+        TextView line = text(label, 15, false);
+        line.setTextColor(Color.WHITE);
+        line.setPadding(0, dp(8), 0, 0);
+        line.setCompoundDrawablePadding(dp(8));
+        line.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
+        return line;
+    }
+
+    private LinearLayout detailSheet(String state) {
+        LinearLayout sheet = detailCard();
+        sheet.setPadding(0, 0, 0, 0);
+        sheet.setClipToOutline(true);
+        sheet.setElevation(dp(3));
+        LinearLayout hero = new LinearLayout(getContext());
+        hero.setOrientation(VERTICAL);
+        hero.setPadding(dp(20), dp(22), dp(20), dp(22));
+        hero.setBackgroundColor(NativeScheduleUi.TEAL);
+        TextView category = text(NativeScheduleUi.type(event) + "  ·  " + state, 14, false);
+        category.setTextColor(Color.WHITE);
+        hero.addView(category);
+        TextView title = text(event.optString("title", "日程详情"), 26, true);
+        title.setTextColor(Color.WHITE);
+        title.setPadding(0, dp(8), 0, dp(6));
+        title.setTextIsSelectable(true);
+        hero.addView(title);
+        NativeScheduleUi.Timing timing = NativeScheduleUi.timing(event);
+        String when = timing.time().startsWith(timing.date()) ? timing.time() : timing.date() + "  " + timing.time();
+        hero.addView(heroLine(when, R.drawable.detail_clock));
+        String location = NativeWorkspace.value(event, "location_text");
+        if (!location.isEmpty()) {
+            TextView place = heroLine(location, R.drawable.detail_pin);
+            place.setTextIsSelectable(true);
+            hero.addView(place);
+        }
+        sheet.addView(hero, new LayoutParams(-1, -2));
+        LinearLayout content = new LinearLayout(getContext());
+        content.setOrientation(VERTICAL);
+        content.setPadding(dp(20), dp(18), dp(20), dp(18));
+        sheet.addView(content, new LayoutParams(-1, -2));
+        addDetailCard(sheet, 16);
+        return content;
+    }
+
+    private void separateDetailRows(LinearLayout content) {
+        if (content.getChildCount() == 0) return;
+        View line = new View(getContext());
+        line.setBackgroundColor(Color.rgb(228, 236, 239));
+        LayoutParams params = new LayoutParams(-1, dp(1));
+        params.setMargins(0, dp(16), 0, dp(16));
+        content.addView(line, params);
+    }
+
+    private String detailReminders() {
+        JSONArray offsets = event.optJSONArray("reminder_offsets_minutes");
+        java.util.List<String> result = new java.util.ArrayList<>();
+        for (int i = 0; offsets != null && i < offsets.length(); i++) {
+            int minutes = offsets.optInt(i, -1);
+            if (minutes < 0) continue;
+            int index = java.util.Arrays.binarySearch(ReminderScheduler.OFFSETS_MINUTES, minutes);
+            result.add(index >= 0 ? REMINDER_LABELS[index] : "提前 " + minutes + " 分钟");
+        }
+        return result.isEmpty() ? "不提醒" : String.join("、", result);
+    }
+
     private void renderDetail() {
         boolean done = !event.isNull("completed_at") && !event.optString("completed_at").isEmpty();
         boolean cancelled = !event.isNull("cancelled_at");
@@ -943,45 +1023,15 @@ final class NativeEventScreen extends LinearLayout {
         body.removeAllViews();
         body.setPadding(dp(20), dp(12), dp(20), dp(24));
 
-        View timeCard = NativeScheduleUi.timeCard(getContext(), event);
-        LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(-1, -2);
-        timeParams.bottomMargin = dp(12);
-        body.addView(timeCard, timeParams);
-
-        LinearLayout status = detailCard();
-        status.setOrientation(LinearLayout.HORIZONTAL);
-        status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(dp(16), dp(8), dp(12), dp(8));
-        status.setMinimumHeight(dp(60));
         String state = cancelled ? "已废除" : done ? "已完成" : overdue ? "已到期" : "待完成";
-        TextView statusLabel = text(state, 15, true);
-        statusLabel.setTextColor(cancelled ? NativeScheduleUi.MUTED : done ? NativeScheduleUi.TEAL
-                : overdue ? Color.rgb(174, 45, 64) : NativeScheduleUi.INK);
-        status.addView(statusLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        if (!cancelled) {
-            Button complete = NativeButtons.make(getContext(), done ? "恢复未完成" : "✓ 标记完成",
-                    done ? NativeButtons.Role.OUTLINED : NativeButtons.Role.TONAL);
-            complete.setOnClickListener(v -> actions.complete(eventId, !done, null));
-            if (!done && !series) {
-                Button annotate = NativeButtons.make(getContext(), "备注完成", NativeButtons.Role.OUTLINED);
-                String target = eventId;
-                annotate.setOnClickListener(v -> completionSheet(target));
-                LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(-2, dp(44));
-                slot.setMarginEnd(dp(6));
-                status.addView(annotate, slot);
-            }
-            status.addView(complete, new LinearLayout.LayoutParams(-2, dp(44)));
-        }
-        addDetailCard(status, 12);
-
-        for (String key : new String[]{"position", "location_text", "note", "completion_note"}) {
+        LinearLayout card = detailSheet(state);
+        for (String key : new String[]{"position", "note", "completion_note"}) {
             if (key.equals("completion_note") && !done) continue;
             String value = event.optString(key);
             if (!value.isEmpty() && !"null".equals(value)) {
-                LinearLayout card = detailCard();
-                TextView caption = text(key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : key.equals("completion_note") ? "完成注释" : "备注",
-                        12, true);
-                caption.setTextColor(NativeScheduleUi.MUTED);
+                separateDetailRows(card);
+                TextView caption = text(key.equals("position") ? "应聘岗位" : key.equals("completion_note") ? "完成注释" : "备注",
+                        16, true);
                 card.addView(caption);
                 if (key.equals("note") || key.equals("completion_note")) {
                     noteImages.render(card, value, false);
@@ -992,8 +1042,33 @@ final class NativeEventScreen extends LinearLayout {
                     content.setPadding(0, dp(4), 0, 0);
                     card.addView(content);
                 }
-                addDetailCard(card, 12);
             }
+        }
+        separateDetailRows(card);
+        LinearLayout reminders = new LinearLayout(getContext());
+        reminders.setGravity(Gravity.CENTER_VERTICAL);
+        reminders.addView(text("提醒", 16, true));
+        TextView summary = text(detailReminders(), 15, false);
+        summary.setTextColor(NativeScheduleUi.MUTED);
+        summary.setGravity(Gravity.END);
+        reminders.addView(summary, new LayoutParams(0, -2, 1));
+        card.addView(reminders, new LayoutParams(-1, -2));
+        if (!cancelled) {
+            LinearLayout status = new LinearLayout(getContext());
+            status.setPadding(0, dp(16), 0, 0);
+            card.addView(status, new LayoutParams(-1, -2));
+            Button complete = NativeButtons.make(getContext(), done ? "恢复未完成" : "✓ 标记完成",
+                    done ? NativeButtons.Role.OUTLINED : NativeButtons.Role.TONAL);
+            complete.setOnClickListener(v -> actions.complete(eventId, !done, null));
+            if (!done && !series) {
+                Button annotate = NativeButtons.make(getContext(), "备注完成", NativeButtons.Role.OUTLINED);
+                String target = eventId;
+                annotate.setOnClickListener(v -> completionSheet(target));
+                LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -2, 1);
+                slot.setMarginEnd(dp(6));
+                status.addView(annotate, slot);
+            }
+            status.addView(complete, new LinearLayout.LayoutParams(0, -2, 1));
         }
         if (event.optBoolean("workday_only") || event.optBoolean("skip_weekends")) {
             LinearLayout chips = new LinearLayout(getContext());
@@ -1017,7 +1092,7 @@ final class NativeEventScreen extends LinearLayout {
         scroll.scrollTo(0, 0);
     }
 
-    /** Fixed header: the title and the edit/more actions stay put while the cards scroll. */
+    /** Keep navigation and actions reachable while long notes scroll. */
     private void buildDetailHeader(boolean occurrence, boolean series, boolean canEndSeries, boolean overdue) {
         detailHeader.removeAllViews();
         LinearLayout controls = new LinearLayout(getContext());
@@ -1031,7 +1106,7 @@ final class NativeEventScreen extends LinearLayout {
             if (occurrence) actions.openSeries(eventId.split("~", 2)[0]);
             else showForm(event);
         });
-        controls.addView(edit, new LinearLayout.LayoutParams(-2, dp(44)));
+        controls.addView(edit, new LinearLayout.LayoutParams(-2, dp(48)));
         if (!occurrence || "interview".equals(event.optString("type"))) {
             Button more = NativeButtons.make(getContext(), "⋯", NativeButtons.Role.TEXT);
             more.setContentDescription("更多日程操作");
@@ -1042,15 +1117,6 @@ final class NativeEventScreen extends LinearLayout {
         }
         detailHeader.addView(controls, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView title = text(event.optString("title", "日程详情"), 24, true);
-        title.setMaxLines(2);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setPadding(dp(8), dp(2), dp(8), dp(2));
-        detailHeader.addView(title, new LinearLayout.LayoutParams(-1, -2));
-
-        View rule = new View(getContext());
-        rule.setBackgroundColor(Color.rgb(228, 236, 239));
-        detailHeader.addView(rule, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
         detailHeader.setVisibility(VISIBLE);
     }
 

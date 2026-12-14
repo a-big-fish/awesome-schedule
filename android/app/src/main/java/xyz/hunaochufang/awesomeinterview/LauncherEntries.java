@@ -61,8 +61,23 @@ final class LauncherEntries {
         }
     }
 
+    // Navigation vectors are white masks. A self-contained backdrop keeps them legible on any launcher.
+    private static Icon shortcutIcon(Context context, int icon) {
+        int size = Math.round(48 * context.getResources().getDisplayMetrics().density);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(NativeScheduleUi.TEAL);
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, paint);
+        android.graphics.drawable.Drawable glyph = context.getDrawable(icon).mutate();
+        int inset = size / 5;
+        glyph.setBounds(inset, inset, size - inset, size - inset);
+        glyph.draw(canvas);
+        return Icon.createWithBitmap(bitmap);
+    }
+
     private static ShortcutInfo shortcut(Context context, String id, String action, int label, int icon) {
         return new ShortcutInfo.Builder(context, id).setShortLabel(context.getString(label))
-                .setIcon(Icon.createWithResource(context, icon)).setIntent(intent(context, action)).build();
+                .setIcon(shortcutIcon(context, icon)).setIntent(intent(context, action)).build();
     }
 }
