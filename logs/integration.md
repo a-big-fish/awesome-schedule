@@ -8,6 +8,12 @@
 - Windows Release 和 284 项 NativeChecks 通过，隔离 PostgreSQL 上 626 项 Python 测试通过。真实 WPF 窗口使用合成数据复验分页、复习、收藏、离线缓存、半屏布局与浮窗入口。 [验收记录](../windows/acceptance/2026-12-12/windows-bagu-and-calendar/README.md)
 - Windows 下载页、R2 更新清单与 GitHub EXE/ZIP 镜像已发布。公开 RSA 更新清单及签名与本机匹配，Setup EXE、MSI、完整包全量字节校验通过。Setup EXE SHA-256 为 `BB275D0F0B0940256483AD205D3D49ED3DF5800FEC7528DD0DB46A4D6DC82D95`。 [下载页](https://schedule.hunaochufang.xyz/download/windows)
 
+## 2026-12-14 · Windows 1.6.7 更新下载修复发布
+
+- 源码提交 `dbb7700`，Tag `windows-v1.6.7-20261214-01`，版本 `1.6.7`。应用内更新改为断点续传 + 本站镜像回退 + 45 秒停滞判定，去掉固定 10 分钟总超时；日程详情把「完成」改为醒目的「标记完成 / 恢复未完成」。
+- 诊断日志确认旧版失败原因为 `update_download` 在 600000ms 处 `TaskCanceledException`（85MB 包在慢速网络下被总超时取消）。公网清单签名、nupkg SHA-256 与大小均核对一致；NativeChecks 303 项通过。
+- 清理了 32 个已合并或已过期的任务工作树（`~/.codex/worktrees`），仅剩 `remarks-android` 目录被其他进程占用暂未删除；分支历史保留。
+
 ## 2026-12-12 · Android 1.4.5 竖屏与闪退修复发布
 
 - 源码提交 `2146554`，Tag `android-v1.4.5-20261212-01`，版本 `1.4.5`、`versionCode 1335`。锁定竖屏（`MainActivity` 与组件配置页 `screenOrientation="portrait"`），并修复偶发闪退：销毁后线程池提交、后台回调弹窗、PDF 翻页 OOM、拖动状态残留、保存资料失败按钮禁用、JobScheduler 与 launcher pin 异常兜底。
