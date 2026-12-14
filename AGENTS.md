@@ -1,10 +1,12 @@
 # Awesome Schedule 工程治理
 
-治理版本 `2`。适用范围为整个仓库。
+治理版本 `3`。适用范围为整个仓库。
 
 ## 产品与模块
 
 Awesome Schedule 是个人日程工作台，兼顾求职、简历和面试。Web 提供免安装的完整工作区，Windows 提供低干扰桌面日程，Android 提供语音快记和本地优先的移动日程。三端在同一 Monorepo 中维护，共用 FastAPI 账号与业务服务，并可独立开发、验收和发布。服务端还提供本地企业会议日程，两类日程各自存储并共用邀请解析。详见 [三端愿景](README.md#三端愿景) 和 [模块索引及跨端契约](governance/architecture.md)。
+
+[iOS](ios/README.md) 处于适配准备阶段。涉及 `ios/` 时加载 [iOS 开发规范](ios/AGENTS.md)。主 Agent 按用户提供的 PRD 校准首版范围，再分配开发和验收任务。现有三端的分发规则不直接套用到 iOS。
 
 ## 主 Agent 与指令加载
 
@@ -31,11 +33,11 @@ Awesome Schedule 是个人日程工作台，兼顾求职、简历和面试。Web
 | T2 | 跨模块、公共 API、语音、同步 | 先定接口契约，再按依赖委派可独立完成的子任务，主 Agent 联合验收。 |
 | T3 | 大型重构、鉴权、数据迁移、发布设施 | 写实施计划、风险与回退方案，按阶段委派实现与审查，持久化并独立验收。 |
 
-按任务启用 Explorer、Web Developer（含 FastAPI）、Windows Developer、Android Developer、Shared Developer、Reviewer、QA 或 Release Worker。逐个提供任务契约与回传要求。按当前 Harness 和用户授权设置并发上限；默认一个写入执行者。只读调查可并行；写任务并行须使用独立工作树和不重叠的写入范围。公共接口先定契约，依赖串行。检查数据库、端口、`.env`、测试数据、构建输出、版本号和发布目标是否冲突。主线集成、版号更新、同一渠道发布串行。隔离或委派能力不足时，由主 Agent 分阶段串行完成并如实注明。见 [编排手册](governance/orchestration.md)。
+按任务启用 Explorer、Web Developer（含 FastAPI）、Windows Developer、Android Developer、iOS Developer、Shared Developer、Reviewer、QA 或 Release Worker。逐个提供任务契约与回传要求。按当前 Harness 和用户授权设置并发上限；默认一个写入执行者。只读调查可并行；写任务并行须使用独立工作树和不重叠的写入范围。公共接口先定契约，依赖串行。检查数据库、端口、`.env`、测试数据、构建输出、版本号和发布目标是否冲突。主线集成、版号更新、同一渠道发布串行。隔离或委派能力不足时，由主 Agent 分阶段串行完成并如实注明。见 [编排手册](governance/orchestration.md)。
 
 ## Git 生命周期
 
-- `main` 是唯一长期开发和集成主线。Web、Server、Windows、Android 和 Shared 的所有权由目录、规范和任务契约约定。旧的 `feat/Web`、`feat/Windows`、`feat/Android` 用于查阅历史，停止作为新任务和发布的默认基线。
+- `main` 是唯一长期开发和集成主线。Web、Server、Windows、Android、iOS 和 Shared 的所有权由目录、规范和任务契约约定。旧的 `feat/Web`、`feat/Windows`、`feat/Android` 用于查阅历史，停止作为新任务和发布的默认基线。
 - 主 Agent 从核对过的 `main` SHA 编排任务，负责分配工作树、临时分支名、文件范围及验收条件。子 Agent 在自己的工作树按契约创建 `codex/<scope>-<task>`（或宿主约定名），只在该分支提交当前任务的原子改动，回传基线及实际提交 SHA。只读任务沿用指定基线即可。
 - 主 Agent 按依赖从任务分支整合。使用 `git rebase` 把未发布的任务提交移到当前主线上，在整合结果上验收，再快进 `main`。分支已有公开提交时保留其历史，在临时整合分支处理差异。绝不以强推或破坏性 reset 处理冲突。
 - 主 Agent 独立复核差异、保护其他工作树，在授权范围内更新并推送 `main`，核对远端 SHA。用户指明仅本地交付时停在本地。子 Agent 无权更新 `main`、推送或打正式 Tag。仅清理已安全归档且无人使用的任务分支与工作树。[主线集成步骤](governance/orchestration.md#git-集成与治理同步)
@@ -47,7 +49,7 @@ Awesome Schedule 是个人日程工作台，兼顾求职、简历和面试。Web
 
 T2/T3 在本地 `docs/tasks/<task-id>/` 按需维护计划、状态、契约、决策和验收。主 Agent 单写状态，在阶段切换时记录基线、依赖、分支/工作树、已完成事项、实测、风险、下一步及发布状态。恢复先读状态，再用 Git、现存差异和测试证据重新确认检查点。[状态模板](governance/orchestration.md#任务状态与恢复)
 
-每个功能、修复或重要验收在同次变更提交 [Web](logs/web.md)、[Windows](logs/windows.md) 或 [Android](logs/android.md) 对应日志。各端维护者维护本端文档、日志和验收记录。共享变更记入 [共享日志](logs/shared.md)，跨端、main 集成和治理同步记入 [集成日志](logs/integration.md)。记录日期、任务、变更及实现、检查命令与结果、影响端、关联提交/版本和已知问题。长期契约、架构、数据一致性或发布策略的决策可单独写 ADR，标明生效依据和替代关系。
+每个功能、修复或重要验收在同次变更提交 [Web](logs/web.md)、[Windows](logs/windows.md)、[Android](logs/android.md) 或 [iOS](logs/ios.md) 对应日志。各端维护者维护本端文档、日志和验收记录。共享变更记入 [共享日志](logs/shared.md)，跨端、main 集成和治理同步记入 [集成日志](logs/integration.md)。记录日期、任务、变更及实现、检查命令与结果、影响端、关联提交/版本和已知问题。长期契约、架构、数据一致性或发布策略的决策可单独写 ADR，标明生效依据和替代关系。
 
 执行者按局部规范完成相关编译、测试、运行验证、UI 验收和修改范围检查。主 Agent 独立核对需求、范围、架构、逻辑、客户端兼容性、回归、日志及发布资格，高风险时可另行审查。编译、功能验证、跨端验收、合并、远端同步、本地安装、正式发布、公网验收、main 集成分别记录。环境受限写明未验证项及影响。交付报告给出需求、模块、关键决定、实测、各端状态、分支和 SHA、发布证据及剩余事项。
 
