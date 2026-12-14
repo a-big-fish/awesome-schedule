@@ -109,7 +109,17 @@ final class NativeOutbox {
                     if (days == null) days = new JSONObject();
                     days.put(command.getString("occurrence_day"), completed);
                     item.put("repeat_completions", days);
-                } else item.put("completed_at", completed);
+                    JSONObject notes = item.optJSONObject("repeat_completion_notes");
+                    if (notes == null) notes = new JSONObject();
+                    String day = command.getString("occurrence_day");
+                    if (completed == JSONObject.NULL) notes.remove(day);
+                    else if (!command.isNull("completion_note")) notes.put(day, command.getString("completion_note"));
+                    item.put("repeat_completion_notes", notes);
+                } else {
+                    item.put("completed_at", completed);
+                    if (completed == JSONObject.NULL) item.remove("completion_note");
+                    else if (!command.isNull("completion_note")) item.put("completion_note", command.getString("completion_note"));
+                }
                 break;
             case "defer": item.put("end_at", command.getString("end_at")); break;
             case "priority": item.put("priority", command.getInt("priority")); break;

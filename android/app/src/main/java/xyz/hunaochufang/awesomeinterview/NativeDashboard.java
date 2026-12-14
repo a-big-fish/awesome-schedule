@@ -712,6 +712,11 @@ final class NativeDashboard extends LinearLayout {
                 content.addView(detail);
             }
             noteImages.render(content, NativeWorkspace.value(event, "note"), true);
+            String remark = NativeWorkspace.value(event, "completion_note");
+            if (!remark.isEmpty() && !event.isNull("completed_at")) {
+                content.addView(text("完成注释", 14, INK, true));
+                noteImages.render(content, remark, true);
+            }
             if (!showingDemo()) {
                 TextView details = NativeButtons.make(getContext(), "查看日程详情 ›", NativeButtons.Role.TONAL);
                 LayoutParams slot = new LayoutParams(-1, dp(48));

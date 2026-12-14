@@ -45,6 +45,24 @@ final class NativeNoteImages {
         loader.shutdownNow();
     }
 
+    void bindPreviews(android.widget.EditText input, LinearLayout preview) {
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            private java.util.List<String> previous = new java.util.ArrayList<>();
+
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(android.text.Editable content) {
+                java.util.List<String> markers = new java.util.ArrayList<>();
+                var matcher = MARKER.matcher(content);
+                while (matcher.find()) markers.add(matcher.group());
+                if (previous.equals(markers)) return;
+                previous = markers;
+                preview.removeAllViews();
+                for (String marker : markers) render(preview, marker, true);
+            }
+        });
+    }
+
     void render(LinearLayout parent, String note, boolean compact) {
         var markers = MARKER.matcher(note);
         String owner = currentOwner.get();

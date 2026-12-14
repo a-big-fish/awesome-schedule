@@ -221,9 +221,20 @@ public final class MainActivity extends Activity {
             }
             @Override public void parse(String rawText) { parseInvitation(rawText); }
             @Override public void delete(String id) { confirmDeleteEvent(id); }
-            @Override public void complete(String id, boolean completed) {
-                try { writeEventRequest("COMPLETE", id, new JSONObject().put("completed", completed)); }
-                catch (Exception ignored) { }
+            @Override public void complete(String id, boolean completed, String note) {
+                writeEventRequest("COMPLETE", id, NativeWorkspace.object("completed", completed,
+                        "completion_note", note));
+            }
+            @Override public void uploadImage(android.net.Uri uri, java.util.function.Consumer<String> result) {
+                String owner = NativeWorkspace.value(currentSnapshot, "user_id");
+                submit(executor, () -> {
+                    String marker = null;
+                    try { marker = uploadCompletionImage(uri, owner); }
+                    catch (Exception ignored) { /* Report inline without logging the private URI. */ }
+                    String uploaded = marker;
+                    runOnUiThread(() -> result.accept(owner.equals(NativeWorkspace.value(currentSnapshot, "user_id"))
+                            ? uploaded : null));
+                });
             }
             @Override public void resolve(String id, String action, java.time.ZonedDateTime end) {
                 JSONObject snapshot = currentSnapshot;
@@ -1632,7 +1643,10 @@ public final class MainActivity extends Activity {
                 command.put("action", id == null ? "create" : "edit");
             } else {
                 command.put("action", "DELETE".equals(method) ? "delete" : "completion");
-                if ("COMPLETE".equals(method)) command.put("completed", payload.getBoolean("completed"));
+                if ("COMPLETE".equals(method)) {
+                    command.put("completed", payload.getBoolean("completed"));
+                    if (!payload.isNull("completion_note")) command.put("completion_note", payload.getString("completion_note"));
+                }
             }
             String[] target = id == null ? null : id.split("~", 2);
             JSONObject event = command.optJSONObject("event");
@@ -2235,6 +2249,44 @@ public final class MainActivity extends Activity {
         } catch (Exception error) {
             Toast.makeText(this, "无法保存待办", Toast.LENGTH_LONG).show();
         }
+    }
+
+    private String uploadCompletionImage(android.net.Uri uri, String owner) throws Exception {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        String csrf = cookie == null ? null : currentCsrf(cookie);
+        if (owner.isEmpty() || csrf == null || !owner.equals(sessionOwner)) return null;
+        String mime = getContentResolver().getType(uri);
+        if (mime == null || !mime.startsWith("image/")) return null;
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) return null;
+            byte[] block = new byte[16384];
+            for (int n; (n = input.read(block)) != -1;) {
+                if (bytes.size() + n > 8 * 1024 * 1024) return null;
+                bytes.write(block, 0, n);
+            }
+        }
+        if (!cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) return null;
+        HttpURLConnection connection = (HttpURLConnection) new URL(ORIGIN + "/my-schedule/note-images").openConnection();
+        try {
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(20000);
+            connection.setInstanceFollowRedirects(false);
+            connection.setRequestMethod("POST");
+            connection.setRequestProperty("Content-Type", mime);
+            connection.setRequestProperty("Cookie", cookie);
+            connection.setRequestProperty("X-CSRF-Token", csrf);
+            connection.setRequestProperty("X-Awesome-Client", "android");
+            connection.setDoOutput(true);
+            connection.setFixedLengthStreamingMode(bytes.size());
+            try (OutputStream output = connection.getOutputStream()) { bytes.writeTo(output); }
+            if (connection.getResponseCode() != 201) return null;
+            try (InputStream input = connection.getInputStream()) {
+                String path = new JSONObject(readResponse(input)).getString("url");
+                if (!path.matches("/my-schedule/note-images/[0-9a-f]{64}[.](png|jpeg|gif|webp)")) return null;
+                return "![备注图片](" + path + ")";
+            }
+        } finally { connection.disconnect(); }
     }
 
     private String currentCsrf(String cookie) throws Exception {

@@ -31,7 +31,8 @@ final class NativeEventScreen extends LinearLayout {
         void save(String eventId, JSONObject payload, JSONObject original);
         void parse(String rawText);
         void delete(String eventId);
-        void complete(String eventId, boolean completed);
+        void complete(String eventId, boolean completed, String note);
+        void uploadImage(android.net.Uri uri, java.util.function.Consumer<String> result);
         void resolve(String eventId, String action, ZonedDateTime end);
         void openResume();
         java.time.LocalTime workTime(boolean starting);
@@ -859,6 +860,75 @@ final class NativeEventScreen extends LinearLayout {
         return result.toString();
     }
 
+    private void completionSheet(String target) {
+        NativeScheduleUi.sheet(getContext(), "备注完成", (dialog, panel) -> {
+            Button paste = NativeButtons.make(getContext(), "粘贴图片", NativeButtons.Role.OUTLINED);
+            Button save = NativeButtons.make(getContext(), "完成并保存", NativeButtons.Role.TONAL);
+            LinearLayout preview = NativeScheduleUi.vertical(getContext());
+            EditText input = new EditText(getContext()) {
+                @Override public boolean onTextContextMenuItem(int id) {
+                    if (id == android.R.id.paste) {
+                        var clipboard = getContext().getSystemService(android.content.ClipboardManager.class);
+                        var description = clipboard.getPrimaryClipDescription();
+                        if (description != null && description.hasMimeType("image/*")) return paste.performClick();
+                    }
+                    return super.onTextContextMenuItem(id);
+                }
+            };
+            input.setHint("记录完成情况，可粘贴图片");
+            input.setMinLines(3);
+            input.setMaxLines(7);
+            input.setGravity(Gravity.TOP | Gravity.START);
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100000)});
+            panel.addView(input);
+            panel.addView(preview);
+            noteImages.bindPreviews(input, preview);
+            LinearLayout buttons = new LinearLayout(getContext());
+            buttons.addView(paste, new LinearLayout.LayoutParams(0, dp(48), 1));
+            buttons.addView(save, new LinearLayout.LayoutParams(0, dp(48), 1));
+            panel.addView(buttons);
+            paste.setOnClickListener(v -> {
+                var clip = getContext().getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+                var uri = clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getUri();
+                if (uri == null || !"content".equals(uri.getScheme()) || !clip.getDescription().hasMimeType("image/*")) {
+                    input.setError("请先复制一张图片");
+                    return;
+                }
+                int at = Math.max(0, input.getSelectionEnd());
+                paste.setEnabled(false);
+                save.setEnabled(false);
+                input.setEnabled(false);
+                paste.setText("上传中…");
+                actions.uploadImage(uri, marker -> {
+                    if (!dialog.isShowing()) return;
+                    input.setEnabled(true);
+                    paste.setEnabled(true);
+                    save.setEnabled(true);
+                    paste.setText("粘贴图片");
+                    input.requestFocus();
+                    if (marker == null) {
+                        input.setError("上传失败，请检查登录、网络和图片大小（最多 8 MB）");
+                    } else if (input.length() + marker.length() > 100000) {
+                        input.setError("完成注释过长");
+                    } else {
+                        input.getText().insert(at, marker);
+                        input.setSelection(at + marker.length());
+                        input.post(() -> input.bringPointIntoView(input.getSelectionEnd()));
+                    }
+                });
+            });
+            save.setOnClickListener(v -> {
+                String value = input.getText().toString().trim();
+                if (value.isEmpty()) {
+                    input.setError("请填写完成注释或粘贴图片");
+                    return;
+                }
+                if (target.equals(eventId)) actions.complete(target, true, value);
+                dialog.dismiss();
+            });
+        });
+    }
+
     private void renderDetail() {
         boolean done = !event.isNull("completed_at") && !event.optString("completed_at").isEmpty();
         boolean cancelled = !event.isNull("cancelled_at");
@@ -891,20 +961,29 @@ final class NativeEventScreen extends LinearLayout {
         if (!cancelled) {
             Button complete = NativeButtons.make(getContext(), done ? "恢复未完成" : "✓ 标记完成",
                     done ? NativeButtons.Role.OUTLINED : NativeButtons.Role.TONAL);
-            complete.setOnClickListener(v -> actions.complete(eventId, !done));
+            complete.setOnClickListener(v -> actions.complete(eventId, !done, null));
+            if (!done && !series) {
+                Button annotate = NativeButtons.make(getContext(), "备注完成", NativeButtons.Role.OUTLINED);
+                String target = eventId;
+                annotate.setOnClickListener(v -> completionSheet(target));
+                LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(-2, dp(44));
+                slot.setMarginEnd(dp(6));
+                status.addView(annotate, slot);
+            }
             status.addView(complete, new LinearLayout.LayoutParams(-2, dp(44)));
         }
         addDetailCard(status, 12);
 
-        for (String key : new String[]{"position", "location_text", "note"}) {
+        for (String key : new String[]{"position", "location_text", "note", "completion_note"}) {
+            if (key.equals("completion_note") && !done) continue;
             String value = event.optString(key);
             if (!value.isEmpty() && !"null".equals(value)) {
                 LinearLayout card = detailCard();
-                TextView caption = text(key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : "备注",
+                TextView caption = text(key.equals("position") ? "应聘岗位" : key.equals("location_text") ? "地点" : key.equals("completion_note") ? "完成注释" : "备注",
                         12, true);
                 caption.setTextColor(NativeScheduleUi.MUTED);
                 card.addView(caption);
-                if (key.equals("note")) {
+                if (key.equals("note") || key.equals("completion_note")) {
                     noteImages.render(card, value, false);
                 } else {
                     TextView content = text(value, 16, false);

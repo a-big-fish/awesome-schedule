@@ -89,6 +89,9 @@ final class CalendarProjection {
         JSONObject completions = event.optJSONObject("repeat_completions");
         occurrence.put("completed_at", completions == null || completions.isNull(date.toString())
                 ? JSONObject.NULL : completions.getString(date.toString()));
+        JSONObject notes = event.optJSONObject("repeat_completion_notes");
+        occurrence.put("completion_note", notes == null || occurrence.isNull("completed_at")
+                || notes.isNull(date.toString()) ? JSONObject.NULL : notes.getString(date.toString()));
         return occurrence;
     }
 

@@ -222,3 +222,10 @@
 - 基线 059ceaf。日程表单与拖动改期保留原始可编辑字段，随 edit 发送 base_event，草稿恢复继续沿用原基线。原有六档提醒保持可回写，空备注显式保留。历史队列没有基线时沿用旧请求。412 保留失败草稿并提示冲突，不提供确认重叠选项。
 - JDK 21 下 gradlew.bat --offline assembleDebug lintDebug -PemulatorFixture=true 通过，lint 0 错误、51 警告、1 提示。用 android-json 0.0.20131108.vaadin1 编译 NativeOutbox.java 与 tests/NativeOutboxTest.java 后运行通过，覆盖序列化、提醒复制、412 与合并回执。调试包的 native-outbox 夹具增加加密存储回读断言。
 - 模拟器缺少 kernel-ranchu，USB 独立验收包安装返回 INSTALL_FAILED_USER_RESTRICTED，未完成设备运行、截图和真实跨端联验。未变更版本、未发布。
+
+## 2026-12-14 · Android 备注完成
+
+- 基线 ae7df1a。日程详情保留普通完成，新增「备注完成」弹窗，支持文字、图片粘贴与预览。图片上传需联网和有效账号，复用私有备注图片接口，已生成的标记与文字通过原加密队列同步。恢复未完成移除对应注释，重复实例按日期独立存储。预览和详情有注释时才展示。
+- 快速记录的「本机规则」现有链路使用服务端 events/interpret，无新增 Android 解析层。
+- JDK 21 下 gradlew.bat --offline assembleDebug lintDebug -PusbFixture=true 通过，lint 0 错误、51 警告、1 提示。以 android-json 0.0.20131108.vaadin1 编译 NativeOutbox、CalendarProjection、NativeOutboxTest 并运行通过，验证图片标记、本机重放、恢复、重复实例隔离和编辑回执。
+- Redmi 独立验收包安装返回 INSTALL_FAILED_USER_RESTRICTED，模拟器无可用系统镜像。未完成设备截图、真实上传及同步联验，未发布安装包。
