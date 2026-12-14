@@ -605,12 +605,6 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         var entity=await Repository.SaveEventQueuedAsync(payload,item.Id,baseEvent);
         await Repository.FlushSyncAsync();
         var rejected=Repository.FailedSyncItem(entity);
-        if(rejected is { Status:409, ConflictTitles.Count:>0 }){
-            if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然移动","取消")){ShowCalendar();return;}
-            await Repository.ConfirmOverlapAsync(rejected);
-            await Repository.FlushSyncAsync();
-            rejected=Repository.FailedSyncItem(entity);
-        }
         if(rejected!=null){
             Status.Text=rejected.Error??"移动未同步，请稍后重试。";return;
         }

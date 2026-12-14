@@ -128,12 +128,53 @@ public sealed partial class MainWindow : Window
         Panel.SetZIndex(ideaLayer, 30);
         shell.Children.Add(ideaLayer);
 
+        var overlapText = new TextBlock { Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 64, FontSize = 14 };
+        var notice = new Border { Child = overlapText, Background = Brush("#253958"), CornerRadius = new(10),
+            Padding = new(16, 10, 16, 10), Margin = new(16, 0, 16, 56), MaxWidth = 460,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+            Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        Grid.SetColumn(notice, 1);
+        Panel.SetZIndex(notice, 31);
+        shell.Children.Add(notice);
+        var dismiss = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        NativeApi? noticeSession = null;
+        void HideNotice()
+        {
+            dismiss.Stop();
+            noticeSession = null;
+            overlapText.Text = "";
+            notice.Visibility = Visibility.Collapsed;
+        }
+        dismiss.Tick += (_, _) => HideNotice();
+        void ShowNotice(string message)
+        {
+            var session = Repository.Api;
+            Dispatcher.InvokeAsync(() => {
+                if (!IsVisible || session != Repository.Api) return;
+                dismiss.Stop();
+                noticeSession = session;
+                overlapText.Text = message;
+                notice.Visibility = Visibility.Visible;
+                dismiss.Start();
+            });
+        }
+        void CheckNoticeSession()
+        {
+            if (!Dispatcher.CheckAccess()) { Dispatcher.InvokeAsync(CheckNoticeSession); return; }
+            if (noticeSession != null && noticeSession != Repository.Api) HideNotice();
+        }
+        Repository.Changed += CheckNoticeSession;
+        Repository.EditOverlapSaved += ShowNotice;
         desktop.Initialize(settings.ShowSettings);
         SetSidebarCollapsed(desktop.SidebarCollapsed);
         Repository.Changed += OnRepositoryChanged;
         Closed += (_, _) =>
         {
             Repository.Changed -= OnRepositoryChanged;
+            Repository.Changed -= CheckNoticeSession;
+            Repository.EditOverlapSaved -= ShowNotice;
+            HideNotice();
             Updates.Dispose();
             Repository.Dispose();
         };

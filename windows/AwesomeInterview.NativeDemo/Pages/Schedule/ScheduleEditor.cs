@@ -332,7 +332,7 @@ internal sealed partial class SchedulePages
                 var entity=await Repository.SaveEventQueuedAsync(payload,existing?.Id,baseEvent);
                 await Repository.FlushSyncAsync();
                 var rejected=Repository.FailedSyncItem(entity);
-                if(rejected is { Status:409, ConflictTitles.Count:>0 }){
+                if(rejected != null && Repository.CanConfirmOverlap(rejected)){
                     if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然保存","返回修改",dialog))return;
                     await Repository.ConfirmOverlapAsync(rejected);
                     rejected=Repository.FailedSyncItem(entity);

@@ -45,6 +45,7 @@ public sealed partial class WorkspaceRepository : IDisposable
     }
     public string Message { get; private set; } = "登录后查看你的日程与面经。";
     public event Action? Changed;
+    public event Action<string>? EditOverlapSaved;
     public WorkspaceRepository(AccountCache? cache = null, Func<string,NativeApi>? apiFactory = null)
     { this.cache = cache ?? new(); this.apiFactory = apiFactory ?? (server => new NativeApi(server)); }
 
@@ -432,22 +433,28 @@ public sealed partial class WorkspaceRepository : IDisposable
         syncTail = SyncNowAsync();
     }
     // A 409 wrote no receipt, so the same operation id may be replayed with confirm_overlap.
+    public bool CanConfirmOverlap(SyncQueueItem item) =>
+        item is { Endpoint: SyncQueueRules.EventEndpoint, State: SyncStates.Failed, Status: 409, ConflictTitles.Count: > 0 }
+        && ReadEventCommand(item) is { Action: "create", ConfirmOverlap: false };
+
     public async Task ConfirmOverlapAsync(SyncQueueItem item)
     {
-        if(item.Status!=409 || item.ConflictTitles.Count==0) return;
         await syncGate.WaitAsync();
         try {
-            var command = ReadEventCommand(item);
-            if(command == null) { item.State = SyncStates.Pending; item.NextAttempt = 0; item.Error = null; item.Status = null; }
-            else {
-                item.Command = JsonSerializer.SerializeToElement(command with { ConfirmOverlap = true }, Wire.Json);
-                item.State = SyncStates.Pending; item.NextAttempt = 0; item.Error = null; item.Status = null;
-            }
+            if (!outbox.Items.Contains(item) || !CanConfirmOverlap(item)) return;
+            QueueOverlapRetry(item, ReadEventCommand(item)!);
             RebuildProjection(); QueuePersist();
         }
         finally { syncGate.Release(); }
         Changed?.Invoke(); await SyncNowAsync();
     }
+
+    static void QueueOverlapRetry(SyncQueueItem item, CalendarSyncCommand command)
+    {
+        item.Command = JsonSerializer.SerializeToElement(command with { ConfirmOverlap = true }, Wire.Json);
+        item.State = SyncStates.Pending; item.NextAttempt = 0; item.Error = null; item.Status = null;
+    }
+
     void QueueEventLocked(string action,string entity,string operation,CalendarEventPayload? payload,string? occurrenceDay,
                           bool? completed,DateTimeOffset? endAt,bool confirmOverlap,int? priority=null,string? priorityOrder=null,
                           CalendarEventPayload? baseEvent=null,string? completionNote=null)
@@ -563,7 +570,24 @@ public sealed partial class WorkspaceRepository : IDisposable
                     reply = await Api.WriteAsync<JsonElement>(HttpMethod.Post, item.Endpoint + "/" + item.Id, item.Command);
                     anySuccess = true;
                 }
-                catch(ApiFailure failure) when(SyncQueueRules.IsPermanentRejection(failure.Status)) { flushError=failure; MarkSyncFailed(item,failure); continue; }
+                catch(ApiFailure failure) when(SyncQueueRules.IsPermanentRejection(failure.Status)) {
+                    // Persist the exact retry before sending, including edits replayed after going offline.
+                    if (failure is { Status: 409, ConflictTitles.Count: > 0 } &&
+                        item.Endpoint == SyncQueueRules.EventEndpoint &&
+                        ReadEventCommand(item) is { Action: "edit", ConfirmOverlap: false } edit) {
+                        item.ConflictTitles = failure.ConflictTitles.ToList();
+                        QueueOverlapRetry(item, edit);
+                        QueuePersist();
+                        await FlushCacheAsync();
+                        if (queuePersistenceError != null) {
+                            flushError = queuePersistenceError;
+                            Message = "本机队列尚未安全写盘，本次不发送，请检查磁盘后重试。";
+                            break;
+                        }
+                        continue;
+                    }
+                    flushError=failure; MarkSyncFailed(item,failure); continue;
+                }
                 catch(ApiFailure failure) {
                     flushError = failure;
                     item.Attempts++;
@@ -585,6 +609,9 @@ public sealed partial class WorkspaceRepository : IDisposable
                 catch(Exception error) when(Expected(error)) { flushError=error; RetrySyncLater(item,Explain(error)); break; }
                 if (!AcknowledgeSync(item, reply))
                     flushError ??= new InvalidDataException("Invalid sync receipt.");
+                else if (item.Endpoint == SyncQueueRules.EventEndpoint && item.ConflictTitles.Count > 0 &&
+                    ReadEventCommand(item) is { Action: "edit", ConfirmOverlap: true })
+                    EditOverlapSaved?.Invoke("修改后的日程与「" + string.Join("」、「", item.ConflictTitles) + "」有所重叠。");
             }
             if(anySuccess && !RequiresSignIn) { Online = true; Message = outbox.Items.Count == 0 ? "本机修改已全部同步。" : $"已同步 · 仍有 {outbox.Items.Count} 项待处理"; }
         }
