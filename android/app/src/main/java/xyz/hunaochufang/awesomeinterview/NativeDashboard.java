@@ -38,6 +38,7 @@ import java.util.List;
 final class NativeDashboard extends LinearLayout {
     interface Actions {
         void createTodo(LocalDate date);
+        default void createAt(LocalDate day, int minute) { }
         void completeTodo(String id, boolean completed);
         void openIdeas();
         void deleteTodo(String id, String title);
@@ -114,7 +115,12 @@ final class NativeDashboard extends LinearLayout {
     private static final class Drag {
         final CalendarProjection.Segment segment;
         final View card;
-        final float downX, downY;
+        float downX, downY;
+        final int height;
+        int end;
+        boolean waiting;
+        enum Motion { NONE, START, END, MOVE, PRIORITY }
+        Motion motion = Motion.NONE;
         final int baseStart, baseEnd, basePriority;
         final boolean series;
         int start, priority;
@@ -122,6 +128,8 @@ final class NativeDashboard extends LinearLayout {
         Drag(CalendarProjection.Segment segment, View card, float downX, float downY) {
             this.segment = segment;
             this.card = card;
+            this.height = card.getHeight();
+            this.end = segment.endMinute;
             this.downX = downX;
             this.downY = downY;
             this.baseStart = segment.startMinute;
@@ -133,7 +141,7 @@ final class NativeDashboard extends LinearLayout {
             this.priority = basePriority;
         }
 
-        boolean movedTime() { return start != baseStart; }
+        boolean movedTime() { return start != baseStart || end != baseEnd; }
 
         boolean movedPriority() { return priority != basePriority; }
     }
@@ -293,7 +301,18 @@ final class NativeDashboard extends LinearLayout {
         renderContents(false);
     }
 
+    private boolean landscape() {
+        return getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
+
+    void refreshLayout() {
+        controlsMode = null;
+        renderContents(true);
+    }
+
     private void renderContents(boolean keepTimelineOffset) {
+        clearDraft();
+        if (landscape() && isMonth()) mode = CalendarMode.DAY;
         // 后台刷新会重建视图；先取消进行中的拖动，避免手势状态残留或误提交。
         if (drag != null) finishDrag(false);
         draggingToday = false;
@@ -490,14 +509,20 @@ final class NativeDashboard extends LinearLayout {
         dateRow.addView(dateHeading, new LayoutParams(0, -2, 1));
         addPeriodArrow(dateRow, -1);
         addPeriodArrow(dateRow, 1);
-        calendarHeader.addView(dateRow);
 
         LinearLayout switcher = new LinearLayout(getContext());
         switcher.setBackground(background(Color.rgb(236, 244, 245), 12, Color.TRANSPARENT));
         addViewOption(switcher, "日视图", CalendarMode.DAY);
         addViewOption(switcher, "周视图", CalendarMode.WEEK);
-        addViewOption(switcher, "月视图", CalendarMode.MONTH);
-        calendarHeader.addView(switcher);
+        if (landscape()) {
+            dateHeading.setTextSize(16);
+            dateRow.addView(switcher, new LayoutParams(dp(148), -2));
+            calendarHeader.addView(dateRow);
+        } else {
+            addViewOption(switcher, "月视图", CalendarMode.MONTH);
+            calendarHeader.addView(dateRow);
+            calendarHeader.addView(switcher);
+        }
         if (mode == CalendarMode.FULL_MONTH)
             addResizeHandle(calendarHeader, "⌃", "收起全屏月视图", () -> changeMode(CalendarMode.MONTH));
         calendarHeader.addView(periodHeader, new LayoutParams(-1, -2));
@@ -783,6 +808,7 @@ final class NativeDashboard extends LinearLayout {
         FrameLayout timedColumn = new FrameLayout(getContext());
         timedColumn.setClipChildren(false);
         columns.addView(timedColumn, new LayoutParams(0, -1, 1));
+        enableDraft(timedColumn, selected);
         addTimelineCards(timedColumn, timed, false);
         if (!spanning.isEmpty()) {
             FrameLayout spanningColumn = new FrameLayout(getContext());
@@ -794,6 +820,7 @@ final class NativeDashboard extends LinearLayout {
                 rail.leftMargin = dp(3);
                 columns.addView(spanningColumn, rail);
             }
+            enableDraft(spanningColumn, selected);
             addTimelineCards(spanningColumn, spanning, !timed.isEmpty());
         }
         if (selected.equals(LocalDate.now(ZONE))) addCurrentTime(axes, false);
@@ -844,6 +871,7 @@ final class NativeDashboard extends LinearLayout {
             hasAllDay |= !allDay.isEmpty();
             addWeekAllDayCell(allDayRow, day, allDay);
             timed.sort(chronological);
+            enableDraft(column, day);
             addWeekCards(column, timed);
             columns.addView(column, new LayoutParams(0, -1, 1));
         }
@@ -951,10 +979,19 @@ final class NativeDashboard extends LinearLayout {
         String heading = entries.size() > 1 ? entries.size() + " 项日程" : firstTitle;
         card.setContentDescription(heading + (entries.size() > 1 ? "，" + firstTitle : "")
                 + "，" + formatTime(entries.get(0).startMinute));
-        card.setOnClickListener(view -> chooseSpanning(ordered, heading));
+
         FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-1, height);
         slot.setMargins(dp(1), top, dp(1), 0);
-        column.addView(card, slot);
+        FrameLayout frame = new FrameLayout(getContext());
+        frame.setBackground(card.getBackground());
+        card.setBackground(null);
+        frame.setContentDescription(card.getContentDescription());
+        frame.setOnClickListener(view -> chooseSpanning(ordered, heading));
+        if (ordered.size() == 1 && !showingDemo())
+            frame.setOnLongClickListener(view -> beginDrag(first, view));
+        frame.addView(card, new FrameLayout.LayoutParams(-1, -2));
+        pinLabel(frame, card, top);
+        column.addView(frame, slot);
     }
 
     private TextView weekCardTitle(String title, int color, boolean bold) {
@@ -1083,9 +1120,9 @@ final class NativeDashboard extends LinearLayout {
             card.setContentDescription(title + "，" + time + "，优先级 " + state.level()
                     + (state.urgent() ? "，" + detail : ""));
             card.setOnClickListener(view -> previewEvent(item.event));
-            if (!item.isSpanning() && !showingDemo()) {
+            if (!showingDemo()) {
                 card.setOnLongClickListener(view -> beginDrag(item, view));
-                card.setContentDescription(card.getContentDescription() + "，长按可拖动改时间");
+                card.setContentDescription(card.getContentDescription() + "，长按后上下改时间，左移提高优先级，右移降低");
             }
             FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(1, height);
             position.topMargin = top;
@@ -1120,12 +1157,7 @@ final class NativeDashboard extends LinearLayout {
                     extraTime ? label.getPaint().measureText(detail) * .8f : 0);
             desiredWidths[index] = Math.max(dp(62), Math.min(dp(100), (int) Math.ceil(textWidth) + 2 * padding));
 
-            if (spanning) {
-                Runnable pin = () -> words.setTranslationY(Math.max(0,
-                        Math.min(scroll.getScrollY() - top, card.getHeight() - words.getHeight())));
-                pinnedLabels.add(pin);
-                words.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> pin.run());
-            }
+            pinLabel(card, words, top);
         }
         int[] lanes = new int[entries.size()];
         var order = priorityOrder();
@@ -1160,15 +1192,82 @@ final class NativeDashboard extends LinearLayout {
 
     private int timelinePosition(int minute) { return dp(9 + minute * 52f / 60); }
 
+    private void pinLabel(View card, View words, int top) {
+        Runnable pin = () -> words.setTranslationY(Math.max(0,
+                Math.min(scroll.getScrollY() - top, card.getHeight() - words.getHeight())));
+        pinnedLabels.add(pin);
+        words.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> pin.run());
+    }
+
+    private TextView draft;
+
+    private void clearDraft() {
+        if (draft != null && draft.getParent() instanceof FrameLayout parent) parent.removeView(draft);
+        draft = null;
+    }
+
+    private void enableDraft(FrameLayout column, LocalDate day) {
+        if (showingDemo()) return;
+        final int[] pending = {480};
+        column.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                float y = event.getY() - timelinePosition(0);
+                pending[0] = Math.max(0, Math.min(1410, (int) (y * 2 / dp(52)) * 30));
+            }
+            return false;
+        });
+        column.setContentDescription(day + "，点按空白时段预览新日程");
+        column.setOnClickListener(v -> {
+            clearDraft();
+            int minute = pending[0];
+            draft = text(mode == CalendarMode.WEEK ? "＋" : " ＋ 新建日程  " + formatTime(minute), 13, INK, true);
+            draft.setGravity(Gravity.CENTER);
+            draft.setBackground(background(0xffdff5f5, 6, 0xff8acccc));
+            draft.setContentDescription(day + " " + formatTime(minute) + " 新建日程");
+            draft.setOnClickListener(button -> {
+                clearDraft();
+                actions.createAt(day, minute);
+            });
+            int duration = Math.min(60, 1440 - minute);
+            FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-1,
+                    timelinePosition(minute + duration) - timelinePosition(minute));
+            slot.topMargin = timelinePosition(minute);
+            column.addView(draft, 0, slot);
+        });
+    }
+
     // ---- drag a timeline card ------------------------------------------------
 
     private boolean beginDrag(CalendarProjection.Segment segment, View card) {
-        if (drag != null || segment.isSpanning()) return false;
+        if (drag != null) return false;
+        clearDraft();
         stopTimelineScroll();
         scroll.requestDisallowInterceptTouchEvent(true);
         drag = new Drag(segment, card, rawX, rawY);
         card.setPressed(false);
-        card.animate().scaleX(1.04f).scaleY(1.04f).setDuration(120).start();
+        card.setForeground(new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override public void draw(android.graphics.Canvas surface) {
+                int width = getBounds().width(), height = getBounds().height();
+                paint.setColor(0x38007980);
+                surface.drawRoundRect(0, 0, width, height, dp(6), dp(6), paint);
+                if (segment.event.optBoolean("all_day")) return;
+                if (!segment.before) handle(surface, width - dp(7), dp(7));
+                if (!segment.after) handle(surface, dp(7), height - dp(7));
+            }
+
+            private void handle(android.graphics.Canvas surface, int x, int y) {
+                paint.setColor(0xff007980);
+                surface.drawCircle(x, y, dp(7), paint);
+                paint.setColor(Color.WHITE);
+                surface.drawCircle(x, y, dp(5), paint);
+            }
+
+            @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
+            @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        });
         card.setElevation(dp(12));
         card.setTranslationZ(dp(12));
         dragHint.setText(dragLabel(drag));
@@ -1177,23 +1276,62 @@ final class NativeDashboard extends LinearLayout {
         return true;
     }
 
+    private boolean resumeDrag(Drag current) {
+        int[] location = new int[2];
+        scroll.getLocationOnScreen(location);
+        if (rawY < location[1] || rawY >= location[1] + scroll.getHeight()) return false;
+        current.card.getLocationOnScreen(location);
+        float x = rawX - location[0], y = rawY - location[1];
+        int w = current.card.getWidth(), h = current.height;
+        current.motion = Drag.Motion.NONE;
+        if (!current.segment.event.optBoolean("all_day")) {
+            if (!current.segment.before && Math.hypot(x - w + dp(7), y - dp(7)) <= dp(20))
+                current.motion = Drag.Motion.START;
+            else if (!current.segment.after && Math.hypot(x - dp(7), y - h + dp(7)) <= dp(20))
+                current.motion = Drag.Motion.END;
+        }
+        if (current.motion == Drag.Motion.NONE && (x < 0 || x > w || y < 0 || y > h)) return false;
+        current.downX = rawX;
+        current.downY = rawY;
+        current.waiting = false;
+        return true;
+    }
+
     private void updateDrag(MotionEvent event) {
         Drag current = drag;
         if (current == null) return;
         float dx = event.getRawX() - current.downX;
         float dy = event.getRawY() - current.downY;
-        current.card.setTranslationX(Math.max(-dp(96), Math.min(dp(96), dx)));
-        current.card.setTranslationY(dy);
-        int duration = current.baseEnd - current.baseStart;
-        int delta = Math.round(dy / (dp(52) / 60f) / 5f) * 5;
-        current.start = Math.max(0, Math.min(1440 - duration, current.baseStart + delta));
-        current.priority = CalendarPriority.clamp(current.basePriority + Math.round(dx / dp(14)));
+        if (current.motion == Drag.Motion.NONE) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < dp(7)) return;
+            current.motion = Math.abs(dx) > Math.abs(dy) ? Drag.Motion.PRIORITY : Drag.Motion.MOVE;
+        }
+        if (current.motion == Drag.Motion.PRIORITY) {
+            current.priority = CalendarPriority.clamp(current.basePriority - Math.round(dx / dp(14)));
+            current.card.setTranslationX(Math.max(-dp(96), Math.min(dp(96), dx)));
+        } else if (!current.segment.event.optBoolean("all_day")) {
+            int delta = Math.round(dy * 12 / dp(52)) * 5;
+            int limit = current.series ? 1439 : 1440;
+            switch (current.motion) {
+                case START -> current.start = Math.max(0, Math.min(current.baseEnd - 1, current.baseStart + delta));
+                case END -> current.end = Math.min(limit, Math.max(current.baseStart + 1, current.baseEnd + delta));
+                case MOVE -> {
+                    delta = Math.max(-current.baseStart, Math.min(limit - current.baseEnd, delta));
+                    current.start = current.baseStart + delta;
+                    current.end = current.baseEnd + delta;
+                }
+                default -> { }
+            }
+            current.card.setTranslationY(timelinePosition(current.start) - timelinePosition(current.baseStart));
+            var params = current.card.getLayoutParams();
+            params.height = Math.max(dp(26), timelinePosition(current.end) - timelinePosition(current.start));
+            current.card.setLayoutParams(params);
+        }
         dragHint.setText(dragLabel(current));
     }
 
     private String dragLabel(Drag current) {
-        String time = formatTime(current.start) + "–"
-                + formatTime(Math.min(1440, current.start + (current.baseEnd - current.baseStart)));
+        String time = formatTime(current.start) + "–" + formatTime(current.end);
         String priority = "优先级 " + current.priority;
         return current.series ? time + " · " + priority + " · 整组重复日程" : time + " · " + priority;
     }
@@ -1201,7 +1339,16 @@ final class NativeDashboard extends LinearLayout {
     private void finishDrag(boolean commit) {
         Drag current = drag;
         if (current == null) return;
+        scroll.requestDisallowInterceptTouchEvent(false);
+        if (commit && !current.movedTime() && !current.movedPriority()) {
+            current.waiting = true;
+            return;
+        }
         drag = null;
+        current.card.setForeground(null);
+        var params = current.card.getLayoutParams();
+        params.height = current.height;
+        current.card.setLayoutParams(params);
         dragHint.setVisibility(GONE);
         current.card.animate().translationX(0).translationY(0).scaleX(1).scaleY(1)
                 .setDuration(140).start();
@@ -1214,7 +1361,7 @@ final class NativeDashboard extends LinearLayout {
             java.time.ZonedDateTime start = current.segment.startsAt.atZone(zone)
                     .plusMinutes(current.start - current.baseStart);
             java.time.ZonedDateTime end = current.segment.endsAt.atZone(zone)
-                    .plusMinutes(current.start - current.baseStart);
+                    .plusMinutes(current.end - current.baseEnd);
             actions.reschedule(id, start, end);
         }
         if (current.movedPriority()) actions.setPriority(id, current.priority);
@@ -1335,6 +1482,7 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private CalendarMode resizedMode(float displacement) {
+        if (landscape()) return mode;
         if (displacement > 0 && mode == CalendarMode.WEEK) return CalendarMode.MONTH;
         if (displacement > 0 && mode == CalendarMode.MONTH) return CalendarMode.FULL_MONTH;
         if (displacement < 0 && mode == CalendarMode.FULL_MONTH) return CalendarMode.MONTH;
@@ -1454,7 +1602,13 @@ final class NativeDashboard extends LinearLayout {
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         rawX = event.getRawX();
         rawY = event.getRawY();
+        if (drag != null && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            if (drag.waiting && resumeDrag(drag)) return true;
+            finishDrag(false);
+        }
         if (drag != null) {
+            if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)
+                cancelChildGesture(event);
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_MOVE: updateDrag(event); break;
                 case MotionEvent.ACTION_UP: finishDrag(true); break;
