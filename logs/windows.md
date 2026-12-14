@@ -2,6 +2,12 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-14 · 复验 1.6.7 公网包
+
+- 基线 5e392a8，发布提交 dbb7700。Release 构建 0 错误、3 个警告。运行 dotnet run -c Release --project windows/AwesomeInterview.NativeChecks -p:NuGetAudit=false，303 项通过。
+- 使用本机 1.6.3 的更新目录与公钥，调用当前 SignedWindowsUpdateSource 验签并下载 1.6.7 完整包。85,934,069 字节，SHA-256 为 5C685E3B4461B903F3BBBE5E9B798217D6052DAF75C97BA7A516967F852B5DF3。
+- 在隔离数据目录载入公开包内的 WPF 程序集，合成跨天任务点击标记完成和恢复未完成，两次均核对本地状态。未安装到用户环境，未实测真实账号写回或断流切换。
+
 ## 2026-12-14 · 更新下载支持续传与镜像回退
 
 - 问题：用户多次尝试应用内更新都失败。诊断日志 `windows_update/update_download` 连续记录 `TaskCanceledException`，耗时正好 600000ms——`UpdateCoordinator.DownloadAsync` 用固定 10 分钟总超时，85MB 安装包在慢速网络下必然被取消。
