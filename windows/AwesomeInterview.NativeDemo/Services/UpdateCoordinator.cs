@@ -128,12 +128,17 @@ internal sealed class UpdateCoordinator : IDisposable
         Notify();
         try
         {
+            // A fixed total deadline cancels slow-but-healthy downloads (an 85 MB
+            // package on a slow link easily exceeds ten minutes). Watch for a stall
+            // instead: the download may take as long as it needs while it keeps moving.
+            using var deadline = new CancellationTokenSource();
+            using var stall = new Timer(_ => deadline.Cancel(), null, TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
             void ReportProgress(int value)
             {
+                stall.Change(TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
                 Progress = value;
                 Notify();
             }
-            using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(10));
             await Task.Run(() => updater.DownloadAsync(update, ReportProgress, deadline.Token))
                 .ConfigureAwait(false);
             measure.Complete();
