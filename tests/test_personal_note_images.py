@@ -70,7 +70,7 @@ def test_calendar_note_image_is_private_and_sync_keeps_its_position(tmp_path):
         edit = owner.get(f"/my-schedule/events/{event_id}/edit")
         assert note in detail.text and note in edit.text
         assert "<dt>完成注释</dt>" not in detail.text
-        remark = f"完成结果![截图]({url})"
+        remark = f"完成结果![备注图片]({url})"
         path = f"/my-schedule/calendar-sync/{uuid4()}"
         command = {"action": "completion", "event_id": event_id, "completed": True, "completion_note": remark}
         headers = {"X-CSRF-Token": csrf}

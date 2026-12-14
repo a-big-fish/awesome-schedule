@@ -76,3 +76,9 @@
 - 独立 PostgreSQL 测试库 pytest -q 631 通过，node --test tests/js/*.test.cjs 147 通过。uv build --wheel --python 3.12，独立目录安装后从源码外导入 personal_event 与共享时间模块通过，未包含 app/acceptance。
 - Windows Release、289 项 NativeChecks 和合成 WPF 表单检查通过。Android Debug、lint 和 NativeOutbox 主机回归通过。Redmi 系统多次拒绝验收包，模拟器缺少系统镜像，未验证真机。此次为 GitHub 源码修复，未发布原生安装包。
 - 主问题六项及部分附加建议已处理。后台进程恢复、提醒差量重排、增量协议和模拟面试体验建议不在本次修复范围。
+
+## 2026-12-14 · 图文完成注释与口语跨天解析
+
+- 基线 ae7df1a，服务端 4eddf8c，Web ec234e6，Windows a1af4fc，Android 938dc93。三端共用 completion_note、重复实例日期映射及私有图片 URL。恢复后清除当次注释，原任务备注不变。新增图片需要联网。
+- 隔离 PostgreSQL 下 pytest -q 636 项通过。增强图片与移动端规则请求断言后 31 项相关测试复验通过。node --test tests/js/*.test.cjs 149 项通过。合成浏览器弹窗、服务端模拟对象存储、移动快照及 291 项 Windows 原生检查通过。Android 编译、lint 和 JVM 回归通过，Redmi 拒绝 USB 安装，未真机验收。本次记录为代码整合，未分发原生包。
+- 明后天、明天后天按明天至后天，这两天按今天到明天，这周从今天到周日。未指定时间使用账号工作时段。性能仅统计与提单 https://github.com/a-big-fish/awesome-schedule/issues/10 ，未调整性能实现。

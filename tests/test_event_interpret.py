@@ -346,6 +346,15 @@ def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
                                 headers={"X-CSRF-Token": csrf, "X-Awesome-Parser": "rules"})
         assert rule_only.json()["engine"] == "rules"
         assert "fallback_reason" not in rule_only.json()
+        multi = client.post("/api/mobile/v1/events/interpret",
+                            json={"text": "明后天看一下额度能不能上调一点",
+                                  "workday_start": "09:30", "workday_end": "17:00"},
+                            headers={"X-CSRF-Token": csrf, "X-Awesome-Parser": "rules"})
+        assert multi.status_code == 200
+        draft = multi.json()["draft"]
+        assert draft["title"] == "看一下额度能不能上调一点"
+        assert draft["start_at"][11:16] == "09:30" and draft["end_at"][11:16] == "17:00"
+        assert not draft["repeat_weekdays"] and not draft["missing_fields"]
         ambiguous = client.post("/api/mobile/v1/events/interpret", json={"text": "七点到八点开会"},
                                 headers={"X-CSRF-Token": csrf})
         assert ambiguous.status_code == 422
