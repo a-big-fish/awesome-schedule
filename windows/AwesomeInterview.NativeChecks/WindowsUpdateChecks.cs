@@ -55,6 +55,29 @@ internal static class WindowsUpdateChecks
             int progress = 0;
             await source.DownloadReleaseEntry(null!, entry, target, value => progress = value);
             check(progress == 100 && File.ReadAllBytes(target).SequenceEqual(payload), "full Windows download verifies size and checksum");
+            foreach (bool ignoresRange in new[] { false, true })
+            {
+                int calls = 0;
+                using var interrupted = new HttpClient(new Routing(request =>
+                {
+                    calls++;
+                    if (calls == 1) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                        { Content = new ByteArrayContent(payload[..7]) });
+                    check(request.Headers.Range?.Ranges.Single().From == 7, "retry resumes from received bytes");
+                    if (calls == 2) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+                    check(request.RequestUri!.Host == "schedule.hunaochufang.xyz", "retry switches to the site mirror");
+                    if (ignoresRange) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                        { Content = new ByteArrayContent(payload) });
+                    var content = new ByteArrayContent(payload[7..]);
+                    content.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(7, payload.Length - 1, payload.Length);
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = content });
+                }));
+                var retry = new SignedWindowsUpdateSource(interrupted, new("https://cfr2.hunaochufang.xyz/win/"),
+                    signer.ExportSubjectPublicKeyInfo());
+                await retry.DownloadReleaseEntry(null!, entry, target, value => progress = value);
+                check(calls == 3 && progress == 100 && File.ReadAllBytes(target).SequenceEqual(payload),
+                    "interrupted update verifies final bytes even when Range is ignored");
+            }
             responseBody = (byte[])payload.Clone();
             responseBody[0] ^= 1;
             check(await RejectsAsync(() => source.DownloadReleaseEntry(null!, entry, target, _ => { })),

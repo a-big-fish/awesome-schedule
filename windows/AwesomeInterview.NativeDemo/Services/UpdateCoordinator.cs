@@ -15,6 +15,7 @@ internal sealed class UpdateCoordinator : IDisposable
     static readonly TimeSpan RegularInterval = TimeSpan.FromMinutes(30);
     static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(2);
 
+    readonly CancellationTokenSource lifetime = new();
     readonly WindowsUpdater updater;
     readonly Func<NativeApi?>? sessionApi;
     readonly Action<Action> dispatch;
@@ -128,18 +129,13 @@ internal sealed class UpdateCoordinator : IDisposable
         Notify();
         try
         {
-            // A fixed total deadline cancels slow-but-healthy downloads (an 85 MB
-            // package on a slow link easily exceeds ten minutes). Watch for a stall
-            // instead: the download may take as long as it needs while it keeps moving.
-            using var deadline = new CancellationTokenSource();
-            using var stall = new Timer(_ => deadline.Cancel(), null, TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
             void ReportProgress(int value)
             {
-                stall.Change(TimeSpan.FromMinutes(2), Timeout.InfiniteTimeSpan);
                 Progress = value;
                 Notify();
             }
-            await Task.Run(() => updater.DownloadAsync(update, ReportProgress, deadline.Token))
+            // The download source times out stalled reads, not a slow transfer making progress.
+            await Task.Run(() => updater.DownloadAsync(update, ReportProgress, lifetime.Token))
                 .ConfigureAwait(false);
             measure.Complete();
             Downloaded = true;
@@ -184,5 +180,6 @@ internal sealed class UpdateCoordinator : IDisposable
             disposed = true;
             timer?.Dispose();
         }
+        lifetime.Cancel();
     }
 }

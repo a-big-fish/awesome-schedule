@@ -173,15 +173,18 @@ internal sealed partial class SchedulePages
         edit.Background = Brush("#285DDD");
         edit.Foreground = Brush("#FFFFFF");
         edit.BorderBrush = Brush("#285DDD");
-        edits.Children.Add(edit);
-
         if (item.CancelledAt == null && (!repeat || isOccurrence))
         {
-            edits.Children.Add(DetailButton(item.CompletedAt == null ? "完成" : "恢复", () =>
-                Apply(async () => { await Repository.CompleteEventQueuedAsync(item); Finish(); })));
+            var complete = DetailButton(item.CompletedAt == null ? "标记完成" : "恢复未完成", () =>
+                Apply(async () => { await Repository.CompleteEventQueuedAsync(item); Finish(); }));
+            complete.Background = Brush("#13745C");
+            complete.BorderBrush = complete.Background;
+            complete.Foreground = Brush("#FFFFFF");
+            edits.Children.Add(complete);
             if (item.CompletedAt == null)
                 edits.Children.Add(DetailButton("备注完成", () => { if (ShowCompletionNote(item, dialog)) Finish(); }));
         }
+        edits.Children.Add(edit);
         if (repeat && item.RepeatClosedOn == null)
         {
             var endSeries = DetailButton("结束重复系列", () =>

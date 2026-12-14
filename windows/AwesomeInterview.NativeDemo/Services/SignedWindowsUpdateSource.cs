@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -79,25 +81,70 @@ internal sealed class SignedWindowsUpdateSource : IUpdateSource
         Action<int> progress, CancellationToken cancelToken = default)
     {
         ValidateAsset(entry);
-        using var response = await http.GetAsync(new Uri(directory, entry.FileName), HttpCompletionOption.ResponseHeadersRead, cancelToken);
-        response.EnsureSuccessStatusCode();
-        await using var input = await response.Content.ReadAsStreamAsync(cancelToken);
-        using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        long received = 0;
-        int previousProgress = -1;
-        byte[] buffer = new byte[128 * 1024];
         await using var output = File.Create(localFile);
-        for (int count; (count = await input.ReadAsync(buffer, cancelToken)) > 0;)
+        var buffer = new byte[128 * 1024];
+        int previous = -1;
+        for (int attempt = 0; ; attempt++)
         {
-            received += count;
-            if (received > entry.Size) throw new InvalidDataException("更新包超出清单标注大小。");
-            digest.AppendData(buffer, 0, count);
-            await output.WriteAsync(buffer.AsMemory(0, count), cancelToken);
-            int percent = (int)(received * 100.0 / entry.Size);
-            if (percent != previousProgress) progress(previousProgress = percent);
+            cancelToken.ThrowIfCancellationRequested();
+            // Only our production CDN has a trusted mirror. Both use the same signed feed.
+            var root = attempt >= 2 && attempt % 2 == 0 && directory.AbsoluteUri == "https://cfr2.hunaochufang.xyz/win/"
+                ? new Uri("https://schedule.hunaochufang.xyz/download/windows/updates/") : directory;
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(root, entry.FileName));
+                if (output.Position > 0) request.Headers.Range = new RangeHeaderValue(output.Position, null);
+                using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancelToken);
+                response.EnsureSuccessStatusCode();
+                if (response.StatusCode == HttpStatusCode.PartialContent)
+                {
+                    var range = response.Content.Headers.ContentRange;
+                    if (range?.Unit != "bytes" || range.From != output.Position ||
+                        range.Length != entry.Size || range.To != entry.Size - 1)
+                        throw new InvalidDataException("更新包续传范围不匹配。");
+                }
+                else if (response.StatusCode == HttpStatusCode.OK)
+                {
+                    // A proxy may ignore Range and return the full file.
+                    output.SetLength(0);
+                    output.Position = 0;
+                }
+                else throw new InvalidDataException("更新包响应无效。");
+
+                if (response.Content.Headers.ContentLength is long length && length > entry.Size - output.Position)
+                    throw new InvalidDataException("更新包超过清单标注大小。");
+                await using var input = await response.Content.ReadAsStreamAsync(cancelToken);
+                using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
+                while (output.Position < entry.Size)
+                {
+                    idle.CancelAfter(TimeSpan.FromSeconds(45));
+                    int count = await input.ReadAsync(buffer, idle.Token);
+                    idle.CancelAfter(Timeout.InfiniteTimeSpan);
+                    if (count == 0) throw new EndOfStreamException("更新包下载中断。");
+                    if (output.Position + count > entry.Size)
+                        throw new InvalidDataException("更新包超过清单标注大小。");
+                    await output.WriteAsync(buffer.AsMemory(0, count), cancelToken);
+                    int percent = (int)(output.Position * 99.0 / entry.Size);
+                    if (percent > previous) progress(previous = percent);
+                }
+                if (response.Content.Headers.ContentLength == null)
+                {
+                    idle.CancelAfter(TimeSpan.FromSeconds(45));
+                    if (await input.ReadAsync(buffer, idle.Token) != 0)
+                        throw new InvalidDataException("更新包超过清单标注大小。");
+                }
+                break;
+            }
+            catch (Exception error) when (attempt < 4 && !cancelToken.IsCancellationRequested &&
+                output.Position < entry.Size && error is IOException or HttpRequestException or OperationCanceledException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(400 * (attempt + 1)), cancelToken);
+            }
         }
-        if (received != entry.Size ||
-            !CryptographicOperations.FixedTimeEquals(digest.GetHashAndReset(), Convert.FromHexString(entry.SHA256)))
+        output.Position = 0;
+        byte[] digest = await SHA256.HashDataAsync(output, cancelToken);
+        if (!CryptographicOperations.FixedTimeEquals(digest, Convert.FromHexString(entry.SHA256)))
             throw new CryptographicException("更新包 SHA-256 校验失败。");
+        progress(100);
     }
 }
