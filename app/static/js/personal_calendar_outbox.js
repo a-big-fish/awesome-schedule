@@ -26,8 +26,18 @@
         if (e.repeat_weekdays?.length) {
           const day = c.occurrence_day;
           e.repeat_completions = {...e.repeat_completions};
-          if (c.completed) e.repeat_completions[day] = op.created_at; else delete e.repeat_completions[day];
-        } else e.completed_at = c.completed ? op.created_at : null;
+          e.repeat_completion_notes = {...e.repeat_completion_notes};
+          if (c.completed) {
+            e.repeat_completions[day] ??= op.created_at;
+            if (c.completion_note) e.repeat_completion_notes[day] = c.completion_note;
+          } else {
+            delete e.repeat_completions[day];
+            delete e.repeat_completion_notes[day];
+          }
+        } else {
+          e.completed_at = c.completed ? e.completed_at || op.created_at : null;
+          e.completion_note = c.completed ? c.completion_note || e.completion_note || null : null;
+        }
       }
       if (c.action === 'defer') e.end_at = c.end_at;
       if (c.action === 'cancel') { e.cancelled_at = op.created_at; e.reminder_offsets_minutes = []; }

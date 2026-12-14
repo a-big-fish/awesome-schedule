@@ -406,6 +406,7 @@
 
   // The normal save paths await serialization before creating FormData.
   window.awesomeInterviewPrepareEventNote = form => forms.get(form)?.();
+  document.addEventListener('personal:completion-dialog', initialize);
   document.addEventListener('personal:navigated', initialize);
   document.addEventListener('personal:event-dialog-rendered', initialize);
   document.addEventListener('close', event => {

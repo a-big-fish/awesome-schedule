@@ -106,6 +106,7 @@
             {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">{% endif %}
             <input type="hidden" name="completed" value="true"><input type="hidden" name="view" value="{{ selected_view }}"><input type="hidden" name="date_value" value="{{ selected_date.isoformat() }}"><input type="hidden" name="show_all" value="{{ '1' if show_all else '0' }}"><input type="hidden" name="show_completed" value="{{ 'true' if show_completed else 'false' }}">
             <button type="submit" class="personal-side-action">完成</button>
+            {% if not request.state.is_guest|default(false) %}<button type="button" class="personal-side-action" data-complete-note>备注完成</button>{% endif %}
           </form>
         </div>
         {% else %}<p class="muted-text">{{ '暂无后续安排' if show_all else '今天暂无待完成安排' }}</p>{% endfor %}
@@ -123,6 +124,7 @@
             <form action="/my-schedule/events/{{ item.id }}/completion" method="post">
               {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">{% endif %}
               <input type="hidden" name="completed" value="true"><button class="personal-side-action" type="submit">完成</button>
+            {% if not request.state.is_guest|default(false) %}<button type="button" class="personal-side-action" data-complete-note>备注完成</button>{% endif %}
             </form>
             <form action="/my-schedule/events/{{ item.id }}/overdue" method="post">
               {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">{% endif %}

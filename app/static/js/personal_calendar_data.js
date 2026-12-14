@@ -293,7 +293,7 @@
   }
   async function queueForm(form) {
     const path=new URL(form.action,location.href).pathname,match=path.match(/\/events\/([^/]+)\/(.+)$/);
-    if (!match || match[2] === 'edit') await window.awesomeInterviewPrepareEventNote?.(form);
+    if (!match || match[2] === 'edit' || form.dataset?.completionForm !== undefined) await window.awesomeInterviewPrepareEventNote?.(form);
     await requireSnapshot();
     const data=new FormData(form),get=name=>String(data.get(name)||'');
     const id=crypto.randomUUID(),target=match?decodeURIComponent(match[1]):null;
@@ -332,6 +332,12 @@
     }
     if(command.action==='completion'){
       command.completed=get('completed')==='true';
+      if (command.completed && data.has('completion_note')) {
+        const note = get('completion_note').trim();
+        if (!note) throw Error('请填写完成注释或粘贴图片。');
+        if (note.length > 100000) throw Error('完成注释过长，请精简后重试。');
+        command.completion_note = note;
+      }
       if(old?.repeat_weekdays?.length&&!command.occurrence_day)command.occurrence_day=model.parts(Date.now(),old.timezone).day;
     }
     if(command.action==='defer'){
@@ -459,6 +465,9 @@
       return section;
     }
     const esc=model.esc,safeLink=value=>{try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)?esc(url.href):''}catch{return ''}};
+    const completionNote = day && e.repeat_weekdays?.length
+      ? e.repeat_completions?.[day] && e.repeat_completion_notes?.[day]
+      : e.completed_at && e.completion_note;
     const priority = model.priorityNumber(e.priority,e.priority_scale??100);
     const control = document.querySelector('#local-event-form-template')?.content.querySelector('[data-priority-control]')?.cloneNode(true);
     showPriority(control, priority);
@@ -472,9 +481,27 @@
       (safeLink(e.meeting_url)?`<div><dt>会议链接</dt><dd><a class="btn" href="${safeLink(e.meeting_url)}" target="_blank" rel="noopener noreferrer">点击入会</a></dd></div>`:'')+
       (e.location_text||safeLink(e.location_url)?`<div><dt>地点</dt><dd>${esc(e.location_text||'')} ${safeLink(e.location_url)?`<a href="${safeLink(e.location_url)}" target="_blank" rel="noopener noreferrer">查看地图</a>`:''}</dd></div>`:'')+
       (e.reference_links?.length?'<div><dt>参考资料</dt><dd><ol class="personal-reference-list">'+e.reference_links.filter(link=>safeLink(link.url)).map((link,i)=>`<li><a href="${safeLink(link.url)}" target="_blank" rel="noopener noreferrer">${esc(link.title||'参考资料 '+(i+1))}</a><span>${esc(new URL(link.url).hostname)} · 新窗口打开</span></li>`).join('')+'</ol></dd></div>':'')+
-      `<div><dt>备注</dt><dd class="personal-summary-note">${esc(e.note||'未填写')}</dd></div></dl><div class="settings-actions"><a class="btn" href="/my-schedule/events/${parent}/edit">编辑日程</a><a class="btn secondary" href="/my-schedule">返回日程表</a></div>`+
+      `<div><dt>备注</dt><dd class="personal-summary-note">${esc(e.note||'未填写')}</dd></div>`+
+      (completionNote ? `<div><dt>完成注释</dt><dd class="personal-summary-note">${esc(completionNote)}</dd></div>` : '')+
+      `</dl><div class="settings-actions"><a class="btn" href="/my-schedule/events/${parent}/edit">编辑日程</a><a class="btn secondary" href="/my-schedule">返回日程表</a></div>`+
       (e.repeat_weekdays?.length&&!e.repeat_closed_on?`<form action="/my-schedule/events/${parent}/close-repeat" method="post"><button class="btn secondary" type="submit">关闭该重复任务</button></form>`:'')+'</div></section>';
   }
+  document.addEventListener('click', event => {
+    const trigger = event.target.closest('[data-complete-note]');
+    if (!trigger) return;
+    const dialog = document.getElementById('completion-note-template').content.querySelector('dialog').cloneNode(true);
+    const form = dialog.querySelector('form');
+    form.action = trigger.form.action;
+    dialog.querySelector('[data-completion-title]').textContent =
+      trigger.closest('.personal-side-row, .personal-overdue-row').querySelector('strong').textContent;
+    dialog.querySelector('[data-cancel]').onclick = () => { if (!form.dataset.calendarSaving) dialog.close(); };
+    dialog.oncancel = e => { if (form.dataset.calendarSaving) e.preventDefault(); };
+    const initialize = () => document.dispatchEvent(new Event('personal:completion-dialog'));
+    dialog.onclose = () => {dialog.remove(); initialize();};
+    document.body.append(dialog);
+    dialog.showModal();
+    initialize();
+  });
   // Gate logout before any other submit handler can clear private stores.
   let checkingLogout = false, approvedLogout = null;
   document.addEventListener('submit', async event => {

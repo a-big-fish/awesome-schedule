@@ -107,3 +107,20 @@ test('412 is an actionable edit conflict, not a network retry or overlap',async(
   assert.equal(item.status,412);
   assert.equal(item.error,'备注已变更');
 });
+
+test('completion remarks preserve the original note, restore clears only the selected occurrence',()=>{
+  const state=base();
+  state.confirmed_events[0].note='原始备注';
+  const note='已完成![备注图片](/my-schedule/note-images/'+'a'.repeat(64)+'.png)';
+  state.outbox=[operation('completion',{completed:true,completion_note:note})];
+  assert.equal(rebase(state).events[0].completion_note,note);
+  assert.equal(state.events[0].note,'原始备注');
+  state.outbox.push(operation('completion',{completed:false}));
+  assert.equal(rebase(state).events[0].completion_note,null);
+  const day='2026-11-13', other='2026-11-12';
+  Object.assign(state.confirmed_events[0],{repeat_weekdays:[3,4], repeat_completion_notes:{[other]:'昨日'}});
+  state.outbox=[operation('completion',{completed:true,completion_note:note,occurrence_day:day})];
+  assert.deepEqual(rebase(state).events[0].repeat_completion_notes,{[day]:note,[other]:'昨日'});
+  state.outbox.push(operation('completion',{completed:false,occurrence_day:day}));
+  assert.deepEqual(rebase(state).events[0].repeat_completion_notes,{[other]:'昨日'});
+});

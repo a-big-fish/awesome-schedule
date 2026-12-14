@@ -197,3 +197,11 @@ test('the editor round-trips all reminder options and allows clearing them',()=>
   values.delete('reminder_offsets_minutes');
   assert.equal(api.formValues({}).reminder_offsets_minutes.length,0);
 });
+
+test('completion dialog waits for image upload before queuing', async () => {
+  const error = Error('正在上传');
+  const app = harness(async () => { throw error; });
+  await assert.rejects(app.api.queueForm({
+    action:'/my-schedule/events/abc/completion', dataset:{completionForm:''}
+  }), reason=>reason===error);
+});

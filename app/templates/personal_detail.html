@@ -22,6 +22,7 @@
       {% if event.location_text or event.location_url %}<div><dt>地点</dt><dd>{{ event.location_text or '' }}{% if event.location_url %} <a href="{{ event.location_url }}" target="_blank" rel="noopener noreferrer">查看地图</a>{% endif %}</dd></div>{% endif %}
       {% if event.reference_links %}<div><dt>参考资料</dt><dd><ol class="personal-reference-list" data-reference-titles="{{ event.id }}">{% for link in event.reference_links %}<li><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" data-reference-index="{{ loop.index0 }}">{{ link.title or ('参考资料 ' ~ loop.index) }}</a><span>{{ link.url.host }} · 新窗口打开</span></li>{% endfor %}</ol></dd></div>{% endif %}
       <div><dt>备注</dt><dd class="personal-summary-note">{{ event.note or '未填写' }}</dd></div>
+      {% if event.completed_at and event.completion_note %}<div><dt>完成注释</dt><dd class="personal-summary-note">{{ event.completion_note }}</dd></div>{% endif %}
     </dl>
     <div class="settings-actions"><a class="btn" href="/my-schedule/events/{{ event.id }}/edit">编辑日程</a><a class="btn secondary" href="/my-schedule">返回日程表</a></div>
     {% if event.repeat_weekdays and not event.repeat_closed_on %}<form action="/my-schedule/events/{{ event.id }}/close-repeat" method="post">{% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">{% endif %}<button class="btn secondary" type="submit">关闭该重复任务</button></form>{% endif %}

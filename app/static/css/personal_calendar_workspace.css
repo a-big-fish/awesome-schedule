@@ -295,3 +295,11 @@
 
 .calendar-toolbar-end .personal-view-switch a{min-width:34px}
 @media(min-width:1151px) and (max-width:1350px){.calendar-workspace-toolbar{grid-template-columns:1fr 1fr}.calendar-date-navigation{grid-column:1/-1;grid-row:1}}
+
+.personal-side-row form:has([data-complete-note]) { display: grid; gap: 4px; grid-template-rows: 1fr 1fr; }
+.personal-overdue-actions, .personal-overdue-actions form { flex-wrap: wrap; gap: 6px; }
+.personal-side-action[data-complete-note] { background: var(--primary-soft); min-height: 30px; }
+.personal-side-action[data-complete-note]:hover { background: var(--primary); color: white; }
+.completion-note-dialog { width: min(620px, calc(100vw - 32px)); color: inherit; }
+.completion-note-dialog [data-completion-title] { overflow-wrap: anywhere; }
+.completion-note-dialog .personal-note-editor { margin-top: 8px; min-height: 150px; max-height: 45dvh; overflow: auto; }
