@@ -385,7 +385,9 @@ try {
             object replyEvent=payload==null
                 ?new{id=command.EventId,type="personal",title="每周复盘",start_at="2026-11-04T09:00:00+08:00",
                     end_at="2026-11-04T10:00:00+08:00",timezone="Asia/Shanghai",repeat_weekdays=new[]{2},
-                    repeat_completions=completions,reminder_offsets_minutes=Array.Empty<int>()}
+                    repeat_completions=completions,repeat_completion_notes=command.CompletionNote==null
+                        ? new Dictionary<string,string>() : new Dictionary<string,string>{{repeatDay,command.CompletionNote}},
+                    reminder_offsets_minutes=Array.Empty<int>()}
                 :new{id=command.EventId,type=payload.Type,title=payload.Title,start_at=payload.StartAt,end_at=payload.EndAt,
                     timezone=payload.Timezone,repeat_weekdays=payload.RepeatWeekdays,repeat_completions=completions,
                     reminder_offsets_minutes=payload.ReminderOffsetsMinutes};
@@ -434,13 +436,24 @@ try {
         await repo.DiscardSyncAsync(stale);
         eventBehaviour="ack";
         var occurrence=repo.Current!.Events.Single(item=>item.Id=="repeat").OnDay(DateTime.Parse(repeatDay))!;
-        await repo.CompleteEventQueuedAsync(occurrence);
+        const string remark="已核对\n![备注图片](/my-schedule/note-images/sample)";
+        await repo.CompleteEventQueuedAsync(occurrence,remark);
         await repo.FlushSyncAsync();
         var completion=JsonSerializer.Deserialize<CalendarSyncCommand>(eventCalls[^1].Body,Wire.Json)!;
         Check(completion.EventId=="repeat"&&completion.OccurrenceDay==repeatDay&&completion.Completed==true,
             "a repeat occurrence completion carries the parent id and the occurrence day");
         Check(repo.Current!.Events.Single(item=>item.Id=="repeat").RepeatCompletions.ContainsKey(repeatDay),
             "the occurrence completion is projected onto that day only");
+        var finished = repo.Current!.Events.Single(item=>item.Id=="repeat");
+        var dated = finished.OnDay(DateTime.Parse(repeatDay))!;
+        Check(completion.CompletionNote==remark && dated.CompletionNote==remark &&
+              finished.OnDay(DateTime.Parse(repeatDay).AddDays(7))!.CompletionNote==null,
+              "image markers and completion notes stay on one occurrence");
+        await repo.CompleteEventQueuedAsync(dated);
+        await repo.FlushSyncAsync();
+        Check(!eventCalls[^1].Body.Contains("completion_note") &&
+              repo.Current!.Events.Single(item=>item.Id=="repeat").RepeatCompletionNotes.Count==0,
+              "restoring removes the note and sends the legacy command");
         var ideaPayload=new CalendarEventPayload{Title="安排想法",Type="personal",SourceIdeaId="idea-1",
             StartAt=DateTimeOffset.Parse("2026-11-12T09:00:00+08:00"),EndAt=DateTimeOffset.Parse("2026-11-12T10:00:00+08:00")};
         var arranged=await repo.SaveEventQueuedAsync(ideaPayload,null);

@@ -18,6 +18,134 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SchedulePages
 {
+    bool ShowCompletionNote(EventData item, Window owner)
+    {
+        var dialog = ScheduleDialog("备注完成", owner, 600, 475, 400, 340);
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(DetailText(item.Title, 20, 2));
+        panel.Children.Add(Text("完成注释", 14, margin: new Thickness(0, 16, 0, 6)));
+        var note = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 164,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10) };
+        AutomationProperties.SetName(note, "完成注释");
+        panel.Children.Add(note);
+        var feedback = Text("可按 Ctrl+V 粘贴截图", 13, "#52647D", new Thickness(0, 8, 0, 8));
+        panel.Children.Add(feedback);
+        var preview = new WrapPanel();
+        panel.Children.Add(preview);
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = DetailButton("取消", dialog.Close);
+        cancel.IsCancel = true;
+        actions.Children.Add(cancel);
+        var save = DetailButton("完成", () => { });
+        save.Background = Brush("#285DDD");
+        save.Foreground = Brushes.White;
+        actions.Children.Add(save);
+        panel.Children.Add(actions);
+        bool saving = false;
+        void Busy(bool busy)
+        {
+            saving = busy;
+            note.IsReadOnly = busy;
+            actions.IsEnabled = !busy;
+        }
+        AttachNotePaste(note, preview, feedback, Busy);
+        dialog.Closing += (_, e) => e.Cancel = saving;
+        save.Click += async (_, _) =>
+        {
+            if (saving) return;
+            if (string.IsNullOrWhiteSpace(note.Text) || note.Text.Length > 100000)
+            {
+                feedback.Text = "请输入完成注释或粘贴图片，最多 100000 字。";
+                note.Focus();
+                return;
+            }
+            Busy(true);
+            try
+            {
+                await Repository.CompleteEventQueuedAsync(item, note.Text);
+                Busy(false);
+                dialog.DialogResult = true;
+            }
+            catch (Exception error) when (WorkspaceRepository.Expected(error))
+            {
+                feedback.Text = WorkspaceRepository.Explain(error);
+                Busy(false);
+            }
+        };
+        dialog.Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        dialog.Loaded += (_, _) => note.Focus();
+        return dialog.ShowDialog() == true;
+    }
+
+    void AttachNotePaste(TextBox note, WrapPanel notePreview, TextBlock feedback, Action<bool>? uploading = null)
+    {
+        void UploadNoteImage(byte[] bytes)
+        {
+            if (bytes.Length > 8 * 1024 * 1024) { feedback.Text = "单张备注图片不能超过 8 MB。"; return; }
+            Run(async () =>
+            {
+                uploading?.Invoke(true);
+                try
+                {
+                    feedback.Text = "正在上传备注图片…";
+                    var api = Repository.Api ?? throw new ApiFailure(401, "请先登录后插入图片。");
+                    string url = await api.UploadNoteImageAsync(bytes);
+                    if (!note.IsLoaded || Repository.Api != api) return;
+                    int caret = note.CaretIndex;
+                    string prefix = caret > 0 && note.Text[caret - 1] != '\n' ? "\n" : "";
+                    string marker = $"{prefix}![备注图片]({url})\n";
+                    note.Text = note.Text.Insert(caret, marker);
+                    note.CaretIndex = caret + marker.Length;
+                    notePreview.Children.Add(new Image
+                    {
+                        Source = NotePreview(bytes), MaxHeight = 110, Margin = new(0, 0, 8, 8),
+                        ToolTip = "已插入备注图片"
+                    });
+                    int line = note.GetLineIndexFromCharacterIndex(note.CaretIndex);
+                    if (line >= 0) note.ScrollToLine(line);
+                    note.Focus();
+                    feedback.Text = "已插入备注图片。";
+                }
+                catch (Exception error) when (WorkspaceRepository.Expected(error))
+                {
+                    feedback.Text = WorkspaceRepository.Explain(error);
+                }
+                finally { uploading?.Invoke(false); }
+            });
+        }
+
+        static BitmapSource NotePreview(byte[] bytes)
+        {
+            var image = new BitmapImage();
+            using var stream = new MemoryStream(bytes);
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.DecodePixelHeight = 110;
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+
+        note.PreviewKeyDown += (_, e) =>
+        {
+            if (note.IsReadOnly || e.Key != System.Windows.Input.Key.V ||
+                System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control ||
+                !System.Windows.Clipboard.ContainsImage()) return;
+            e.Handled = true;
+            try
+            {
+                var image = System.Windows.Clipboard.GetImage() ?? throw new InvalidDataException("剪贴板图片无法读取。");
+                UploadNoteImage(ScheduleNoteImages.EncodeClipboard(image));
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or System.Runtime.InteropServices.COMException)
+            {
+                feedback.Text = error.Message;
+            }
+        };
+
+    }
+
     internal void ShowAdd() => ShowAdd(selected);
 
     internal void ShowAdd(DateTime day) => Run(async () =>
@@ -166,66 +294,7 @@ internal sealed partial class SchedulePages
         supplementary.VerticalAlignment = VerticalAlignment.Top;
         fields.Children.Add(new ScheduleEditorColumns(schedulePanel, supplementary, 704, 3, 2, 16));
 
-        void UploadNoteImage(byte[] bytes)
-        {
-            if (bytes.Length > 8 * 1024 * 1024) { Status.Text = "单张备注图片不能超过 8 MB。"; return; }
-            Run(async () =>
-            {
-                try
-                {
-                    Status.Text = "正在上传备注图片…";
-                    var api = Repository.Api ?? throw new ApiFailure(401, "请先登录后插入图片。");
-                    string url = await api.UploadNoteImageAsync(bytes);
-                    int caret = note.CaretIndex;
-                    string prefix = caret > 0 && note.Text[caret - 1] != '\n' ? "\n" : "";
-                    string marker = $"{prefix}![备注图片]({url})\n";
-                    note.Text = note.Text.Insert(caret, marker);
-                    note.CaretIndex = caret + marker.Length;
-                    notePreview.Children.Add(new Image
-                    {
-                        Source = NotePreview(bytes), MaxHeight = 110, Margin = new(0, 0, 8, 8),
-                        ToolTip = "已插入备注图片"
-                    });
-                    MarkDirty();
-                    note.Focus();
-                    Status.Text = "已插入备注图片。";
-                }
-                catch (Exception error) when (WorkspaceRepository.Expected(error))
-                {
-                    Status.Text = WorkspaceRepository.Explain(error);
-                }
-            });
-        }
-
-        static BitmapSource NotePreview(byte[] bytes)
-        {
-            var image = new BitmapImage();
-            using var stream = new MemoryStream(bytes);
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.StreamSource = stream;
-            image.DecodePixelHeight = 110;
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
-
-        note.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key != System.Windows.Input.Key.V ||
-                System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control ||
-                !System.Windows.Clipboard.ContainsImage()) return;
-            e.Handled = true;
-            try
-            {
-                var image = System.Windows.Clipboard.GetImage() ?? throw new InvalidDataException("剪贴板图片无法读取。");
-                UploadNoteImage(ScheduleNoteImages.EncodeClipboard(image));
-            }
-            catch (Exception error) when (error is InvalidDataException or IOException)
-            {
-                Status.Text = error.Message;
-            }
-        };
+        AttachNotePaste(note, notePreview, Status);
 
         void ShowError(string message, Control? target = null)
         {

@@ -409,8 +409,9 @@ public sealed partial class WorkspaceRepository : IDisposable
         syncTail = SyncNowAsync();
     }
     internal CalendarSyncCommand? EventCommandFor(SyncQueueItem item) => ReadEventCommand(item);
-    public Task CompleteEventQueuedAsync(EventData item) =>
-        EnqueueEventMutationAsync("completion",item,null,item.CompletedAt==null,null);
+    public Task CompleteEventQueuedAsync(EventData item, string? completionNote = null) =>
+        EnqueueEventMutationAsync("completion",item,null,item.CompletedAt==null,null,
+            item.CompletedAt == null ? completionNote?.Trim() : null);
     public Task DeferEventQueuedAsync(EventData item,DateTimeOffset end) =>
         EnqueueEventMutationAsync("defer",item,null,null,end);
     public Task CancelEventQueuedAsync(EventData item) =>
@@ -419,13 +420,13 @@ public sealed partial class WorkspaceRepository : IDisposable
         EnqueueEventMutationAsync("close_repeat",item,null,null,null);
     public Task DeleteEventQueuedAsync(EventData item) =>
         EnqueueEventMutationAsync("delete",item,null,null,null);
-    async Task EnqueueEventMutationAsync(string action,EventData item,CalendarEventPayload? payload,bool? completed,DateTimeOffset? endAt)
+    async Task EnqueueEventMutationAsync(string action,EventData item,CalendarEventPayload? payload,bool? completed,DateTimeOffset? endAt,string? completionNote=null)
     {
         await syncGate.WaitAsync();
         try {
             RequireLoaded();
             var (parent,day) = SyncQueueRules.SplitOccurrence(item.Id);
-            QueueEventLocked(action,parent,Guid.NewGuid().ToString(),payload,day,completed,endAt,false);
+            QueueEventLocked(action,parent,Guid.NewGuid().ToString(),payload,day,completed,endAt,false,completionNote:completionNote);
         }
         finally { syncGate.Release(); Changed?.Invoke(); }
         syncTail = SyncNowAsync();
@@ -449,11 +450,11 @@ public sealed partial class WorkspaceRepository : IDisposable
     }
     void QueueEventLocked(string action,string entity,string operation,CalendarEventPayload? payload,string? occurrenceDay,
                           bool? completed,DateTimeOffset? endAt,bool confirmOverlap,int? priority=null,string? priorityOrder=null,
-                          CalendarEventPayload? baseEvent=null)
+                          CalendarEventPayload? baseEvent=null,string? completionNote=null)
     {
         if(outbox.Items.Count >= SyncQueueRules.Capacity) throw new ApiFailure(429,"待同步操作较多，请先联网同步。");
         var body = JsonSerializer.SerializeToElement(new CalendarSyncCommand(action, entity, occurrenceDay,
-            payload, completed, endAt, confirmOverlap, priority, 20, priorityOrder, baseEvent), Wire.Json);
+            payload, completed, endAt, confirmOverlap, priority, 20, priorityOrder, baseEvent, completionNote), Wire.Json);
         outbox.Items.Add(new SyncQueueItem { Id = operation, Endpoint = SyncQueueRules.EventEndpoint, EntityId = entity,
             Title = payload?.Title ?? SyncActionLabel(action), Command = body, CreatedAt = SyncQueueRules.CreateStamp() });
         RebuildProjection();
@@ -770,10 +771,14 @@ public sealed partial class WorkspaceRepository : IDisposable
             case "completion" when existing.RepeatWeekdays.Count > 0 && command.OccurrenceDay is string day:
                 var completions = new Dictionary<string,DateTimeOffset>(existing.RepeatCompletions);
                 if(command.Completed == true) completions[day] = stamp; else completions.Remove(day);
-                existing = existing with { RepeatCompletions = completions };
+                var notes = new Dictionary<string,string>(existing.RepeatCompletionNotes);
+                if(command.Completed != true) notes.Remove(day);
+                else if(command.CompletionNote != null) notes[day] = command.CompletionNote;
+                existing = existing with { RepeatCompletions = completions, RepeatCompletionNotes = notes };
                 break;
             case "completion":
-                existing = existing with { CompletedAt = command.Completed == true ? stamp : null };
+                existing = existing with { CompletedAt = command.Completed == true ? stamp : null,
+                    CompletionNote = command.Completed == true ? command.CompletionNote ?? existing.CompletionNote : null };
                 break;
             case "defer" when command.EndAt is DateTimeOffset end:
                 existing = existing with { EndAt = end };

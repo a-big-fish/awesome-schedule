@@ -47,6 +47,8 @@ public record EventData
     public List<int> RepeatWeekdays { get; init; } = new();
     public string? RepeatClosedOn { get; init; }
     public Dictionary<string, DateTimeOffset> RepeatCompletions { get; init; } = new();
+    public Dictionary<string, string> RepeatCompletionNotes { get; init; } = new();
+    public string? CompletionNote { get; init; }
     public int RepeatStreak { get; init; }
     public int RepeatMissed { get; init; }
     [JsonConverter(typeof(PriorityConverter))] public int Priority { get; init; } = 10;
@@ -84,6 +86,7 @@ public record EventData
                 (RepeatClosedOn != null && string.CompareOrdinal(day.ToString("yyyy-MM-dd"), RepeatClosedOn) >= 0)) return null;
             string key = day.ToString("yyyy-MM-dd");
             return this with { Id = Id + "~" + key, StartAt = OccurrenceTime(day + start.TimeOfDay), EndAt = OccurrenceTime(day + end.TimeOfDay),
+                CompletionNote = RepeatCompletionNotes.TryGetValue(key, out var note) ? note : null,
                 CompletedAt = RepeatCompletions.TryGetValue(key, out var completed) ? completed : null };
         }
         if (start >= day.AddDays(1) || end <= day || (SkipWeekends && day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)) return null;

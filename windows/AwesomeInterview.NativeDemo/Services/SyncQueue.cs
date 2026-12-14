@@ -91,7 +91,9 @@ public sealed record CalendarSyncCommand(string Action, string EventId, string? 
     CalendarEventPayload? Event = null, bool? Completed = null, DateTimeOffset? EndAt = null, bool ConfirmOverlap = false,
     int? Priority = null, int PriorityScale = 20, string? PriorityOrder = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    CalendarEventPayload? BaseEvent = null);
+    CalendarEventPayload? BaseEvent = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? CompletionNote = null);
 
 public static class SyncQueueRules
 {

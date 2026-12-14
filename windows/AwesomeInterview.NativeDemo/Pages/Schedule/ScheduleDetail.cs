@@ -68,13 +68,16 @@ internal sealed partial class SchedulePages
             links.Children.Add(DetailButton($"参考资料 · {item.ReferenceLinks.Count}", () => ShowDetailReferences(dialog, item)));
         if (links.Children.Count > 0) summary.Children.Add(links);
 
-        if (!string.IsNullOrWhiteSpace(item.Note))
+        AddRemarks("备注", item.Note);
+        if (item.CompletedAt != null) AddRemarks("完成注释", item.CompletionNote);
+        void AddRemarks(string label, string? value)
         {
+            if (string.IsNullOrWhiteSpace(value)) return;
             var note = new StackPanel();
             var noteBar = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
-            noteBar.Children.Add(Text("备注", 13, "#52647D", new Thickness(0, 6, 0, 0)));
-            var parts = ScheduleNoteImages.Parts(item.Note).ToArray();
-            var full = DetailButton("查看完整备注", () => ShowFullNote(dialog, item.Note));
+            noteBar.Children.Add(Text(label, 13, "#52647D", new Thickness(0, 6, 0, 0)));
+            var parts = ScheduleNoteImages.Parts(value).ToArray();
+            var full = DetailButton("查看完整" + label, () => ShowFullNote(dialog, value));
             full.HorizontalAlignment = HorizontalAlignment.Right;
             noteBar.Children.Add(full);
             note.Children.Add(noteBar);
@@ -172,6 +175,13 @@ internal sealed partial class SchedulePages
         edit.BorderBrush = Brush("#285DDD");
         edits.Children.Add(edit);
 
+        if (item.CancelledAt == null && (!repeat || isOccurrence))
+        {
+            edits.Children.Add(DetailButton(item.CompletedAt == null ? "完成" : "恢复", () =>
+                Apply(async () => { await Repository.CompleteEventQueuedAsync(item); Finish(); })));
+            if (item.CompletedAt == null)
+                edits.Children.Add(DetailButton("备注完成", () => { if (ShowCompletionNote(item, dialog)) Finish(); }));
+        }
         if (repeat && item.RepeatClosedOn == null)
         {
             var endSeries = DetailButton("结束重复系列", () =>

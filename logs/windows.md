@@ -230,3 +230,9 @@
 - 基线 059ceaf。Windows 编辑器与提醒调度共用 0、10、30、60、180、1440 分钟。编辑、拖动和离线重试携带打开时的 base_event，恢复失败草稿时沿用原基线。仅含冲突标题的 409 提供重叠确认，兼容顶层与 detail，412 保留草稿并提示核对。
 - .NET 10 Release 构建，dotnet run --project windows/AwesomeInterview.NativeChecks -c Release -p:NuGetAudit=false 通过 289 项。合成 WPF 编辑窗口 1020×820 实测六档可见，原 0、30、180 三档准确勾选。模拟 HTTP 覆盖改标题、重叠重试、主动清空与 412 拒绝。未测试多显示器或真实账号。
 - 需支持 base_event 的服务端先上线。旧队列无原始快照，按原协议发送。未改版本或发布。
+
+## 2026-12-14 · 备注完成
+
+- 基线 ae7df1a。今日待办、逾期日程、日程详情增设备注完成弹窗，复用已有 Ctrl+V 图文备注上传和详情图片预览。文本可离线排队，上传新图片需联网。
+- completion_note 与日常备注分开，重复实例按日期从 repeat_completion_notes 取值，恢复时仅清除对应日期注释。普通完成和恢复不发送新字段。
+- dotnet run --project windows/AwesomeInterview.NativeChecks -c Release 共 291 项通过。独立 WPF 合成窗口核对弹窗输入、无注释隐藏及有注释显示三项通过。未连接真实账号上传图片，未发布安装包。

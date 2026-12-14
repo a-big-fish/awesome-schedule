@@ -31,6 +31,8 @@ internal sealed partial class SchedulePages
     {
         var row=new DockPanel();var actions=new StackPanel{Orientation=Orientation.Horizontal};
         if(item.CancelledAt==null){var complete=Button(item.CompletedAt==null?"完成":"恢复",()=>Run(()=>Repository.CompleteEventQueuedAsync(item)));complete.IsEnabled=!Repository.Busy;actions.Children.Add(complete);}
+        if(item.CompletedAt==null && item.CancelledAt==null)
+            actions.Children.Add(Button("备注完成",()=>ShowCompletionNote(item,Owner)));
         DockPanel.SetDock(actions,Dock.Right);row.Children.Add(actions);
         var detail=Button(item.Title,()=>ShowEventDetail(item));detail.HorizontalContentAlignment=HorizontalAlignment.Left;detail.BorderBrush=Brushes.Transparent;detail.Background=Brushes.Transparent;detail.Padding=new(0,0,12,0);
         var body=new StackPanel();var title=Text(item.Title,16,item.CompletedAt!=null?"#68778A":"#192C46");title.FontWeight=FontWeights.SemiBold;
@@ -75,6 +77,7 @@ internal sealed partial class SchedulePages
         {
             var body=new StackPanel();body.Children.Add(Button(item.Title,()=>ShowEventDetail(item)));body.Children.Add(Text($"原结束 {item.Local(item.EndAt):yyyy-MM-dd HH:mm}",12,"#64748B",new(0,6,0,10)));
             var actions=new WrapPanel();var done=Button("完成",()=>Run(()=>Repository.CompleteEventQueuedAsync(item)));actions.Children.Add(done);
+            actions.Children.Add(Button("备注完成",()=>ShowCompletionNote(item,Owner)));
             if(item.RepeatWeekdays.Count==0){
                 var defer=Button("延期",()=>{
                     var initial=item.Local(DateTimeOffset.UtcNow.AddHours(1));var choice=timePicker.Pick("延期结束时间",initial,true,item.Timezone,true);if(choice==null)return;
