@@ -229,3 +229,7 @@
 - 快速记录的「本机规则」现有链路使用服务端 events/interpret，无新增 Android 解析层。
 - JDK 21 下 gradlew.bat --offline assembleDebug lintDebug -PusbFixture=true 通过，lint 0 错误、51 警告、1 提示。以 android-json 0.0.20131108.vaadin1 编译 NativeOutbox、CalendarProjection、NativeOutboxTest 并运行通过，验证图片标记、本机重放、恢复、重复实例隔离和编辑回执。
 - Redmi 独立验收包安装返回 INSTALL_FAILED_USER_RESTRICTED，模拟器无可用系统镜像。未完成设备截图、真实上传及同步联验，未发布安装包。
+
+## 2026-12-14 · 日历交互和重叠提醒
+
+- Redmi 独立包验证长按保留列宽、优先级从 10 到 4、二次点击空白带入时间、默认个人事项、直接查看详情及横屏日周。恢复设备原旋转设置，卸载测试包。修正旋转时旧布局、重复系列起始日及跨天日期。Gradle Debug、lint 与 NativeOutboxTest 通过。未用真实账号验证云端写入、系统菜单图标与全部端点。

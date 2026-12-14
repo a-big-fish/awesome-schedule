@@ -22,6 +22,16 @@ public final class NativeOutboxTest {
         if (!base.has("note") || !base.isNull("note") || !"旧标题".equals(base.getString("title"))
                 || !"[0,10,30,60,180,1440]".equals(base.getJSONArray("reminder_offsets_minutes").toString()))
             throw new AssertionError("Original fields changed after reload");
+        JSONObject retry = new JSONObject(pending.toString());
+        JSONArray conflicts = new JSONArray().put("会议");
+        if (NativeOutbox.retryOverlappingEdit(retry, 412, conflicts)
+                || NativeOutbox.retryOverlappingEdit(retry, 409, new JSONArray())
+                || !NativeOutbox.retryOverlappingEdit(retry, 409, conflicts)
+                || NativeOutbox.retryOverlappingEdit(retry, 409, conflicts))
+            throw new AssertionError("Only retry confirmed time overlaps once");
+        retry.put("command", new JSONObject().put("action", "create"));
+        if (NativeOutbox.retryOverlappingEdit(retry, 409, conflicts))
+            throw new AssertionError("Creating an event requires explicit confirmation");
         NativeOutbox.fail(restored, pending, 412, "日程修改冲突");
         if (NativeOutbox.next(restored) != null || pending.optInt("status") != 412
                 || pending.getJSONObject("command").has("confirm_overlap")

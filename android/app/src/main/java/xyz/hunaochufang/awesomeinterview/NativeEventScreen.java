@@ -971,7 +971,7 @@ final class NativeEventScreen extends LinearLayout {
         title.setTextIsSelectable(true);
         hero.addView(title);
         NativeScheduleUi.Timing timing = NativeScheduleUi.timing(event);
-        String when = timing.time().startsWith(timing.date()) ? timing.time() : timing.date() + "  " + timing.time();
+        String when = timing.time().contains("→") || timing.date().isEmpty() ? timing.time() : timing.date() + "  " + timing.time();
         hero.addView(heroLine(when, R.drawable.detail_clock));
         String location = NativeWorkspace.value(event, "location_text");
         if (!location.isEmpty()) {

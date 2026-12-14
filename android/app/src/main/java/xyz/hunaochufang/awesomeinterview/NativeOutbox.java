@@ -158,6 +158,15 @@ final class NativeOutbox {
             if (id.equals(queue.getJSONObject(i).optString("id"))) queue.remove(i);
     }
 
+    static boolean retryOverlappingEdit(JSONObject operation, int status, JSONArray titles) throws JSONException {
+        if (status != 409 || titles == null || titles.length() == 0 || !"events".equals(operation.optString("kind")))
+            return false;
+        JSONObject command = operation.getJSONObject("command");
+        if (!"edit".equals(command.optString("action")) || command.optBoolean("confirm_overlap")) return false;
+        command.put("confirm_overlap", true);
+        return true;
+    }
+
     static JSONObject next(JSONObject state) throws JSONException {
         JSONArray queue = operations(state);
         for (int i = 0; i < queue.length(); i++) {

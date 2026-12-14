@@ -153,12 +153,15 @@ public final class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int left = 0, right = 0;
             int top;
             int bottom;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets bars = insets.getInsets(
                         WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars() |
                                 WindowInsets.Type.displayCutout());
+                left = bars.left;
+                right = bars.right;
                 top = bars.top;
                 bottom = Math.max(bars.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom);
                 if (navigation != null && ((eventScreen != null && eventScreen.getVisibility() == View.VISIBLE)
@@ -180,7 +183,7 @@ public final class MainActivity extends Activity {
                 top = 0;
                 bottom = 0;
             }
-            view.setPadding(0, top, 0, bottom);
+            view.setPadding(left, top, right, bottom);
             return insets;
         });
         setContentView(root);
@@ -189,6 +192,17 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         noteImages = new NativeNoteImages(this, ORIGIN, () -> NativeWorkspace.value(currentSnapshot, "user_id"));
         dashboard = new NativeDashboard(this, noteImages, new NativeDashboard.Actions() {
+            @Override public void toggleNavigation() {
+                setCalendarBars(navigation.getVisibility() != View.VISIBLE);
+            }
+            @Override public void createAt(LocalDate day, int minute) {
+                if (dashboard.showingDemo()) { showNativeAuth("login"); return; }
+                activeTab = ADD_TAB;
+                failedEventOperation = null;
+                updateNavigation();
+                eventScreen.showNewAt(day, minute);
+                showEventScreen();
+            }
             @Override public void createTodo(LocalDate date) { promptCreateTodo(date); }
             @Override public void completeTodo(String id, boolean completed) { writeTodo("completion", id, null, null, completed); }
             @Override public void openIdeas() { showIdeas(false); }
@@ -873,6 +887,8 @@ public final class MainActivity extends Activity {
                         .put("end_at", (deadline ? now.plusHours(6).plusSeconds(20) : midnight.plusDays(1))
                                 .toOffsetDateTime().toString());
                 JSONObject fixture = new JSONObject().put("events", new JSONArray().put(event));
+                if (getPackageName().endsWith(".acceptance"))
+                    fixture.put("user_id", "calendar-fixture").put("server_time", now.toInstant().toString());
                 initialHomePending = false;
                 activeTab = CALENDAR_TAB;
                 updateNavigation();
@@ -1126,6 +1142,19 @@ public final class MainActivity extends Activity {
         }
         showAccountScreen();
     }
+    private void setCalendarBars(boolean visible) {
+        navigation.setVisibility(visible ? View.VISIBLE : View.GONE);
+        voiceEntry.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        dashboard.refreshLayout(config.orientation);
+        if (dashboard.getVisibility() == View.VISIBLE)
+            setCalendarBars(!dashboard.showingCalendar() ||
+                    config.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+    }
+
     private void showNative(boolean calendar) {
         hideGlmNotice();
         long started = android.os.SystemClock.elapsedRealtime();
@@ -1146,8 +1175,8 @@ public final class MainActivity extends Activity {
         dashboard.showCalendar(calendar);
         if (currentSnapshot != null) dashboard.post(() ->
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
-        navigation.setVisibility(View.VISIBLE);
-        voiceEntry.setVisibility(View.VISIBLE);
+        setCalendarBars(!calendar || getResources().getConfiguration().orientation
+                != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
         tintStatusBar(Color.WHITE);
         updateVoiceFab();
     }
@@ -1210,6 +1239,13 @@ public final class MainActivity extends Activity {
             return;
         }
         try {
+            // A recurring instance supplies wall times, never a new series start date.
+            if (id.contains("~")) {
+                LocalDate anchor = OffsetDateTime.parse(saved.getString("start_at"))
+                        .atZoneSameInstant(start.getZone()).toLocalDate();
+                start = anchor.atTime(start.toLocalTime()).atZone(start.getZone());
+                end = anchor.atTime(end.toLocalTime()).atZone(end.getZone());
+            }
             JSONObject payload = NativeOutbox.editBase(saved);
             payload.put("event_type", payload.remove("type"));
             payload.put("start_at", start.format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME));
@@ -1691,7 +1727,7 @@ public final class MainActivity extends Activity {
                 showEventFromSnapshot(occurrenceId);
             } else {
                 JSONObject event = command.optJSONObject("event");
-                if (event != null) {
+                if (event != null && dashboard.getVisibility() != View.VISIBLE) {
                     try {
                         dashboard.showSavedEvent(OffsetDateTime.parse(event.optString("start_at"))
                                 .atZoneSameInstant(CalendarProjection.DISPLAY_ZONE));
@@ -1703,7 +1739,9 @@ public final class MainActivity extends Activity {
                 updateNavigation();
                 showNative(true);
             }
-            Toast.makeText(this, "已保存到本机，等待同步", Toast.LENGTH_SHORT).show();
+            String message = "priority".equals(command.optString("action"))
+                    ? "优先级已调整为 " + command.optInt("priority") : "已保存到本机，等待同步";
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -1851,6 +1889,18 @@ public final class MainActivity extends Activity {
                         JSONObject detail = failure.optJSONObject("detail");
                         reason = detail == null ? failure.optString("detail") : detail.optString("message");
                         JSONArray conflicts = failure.optJSONArray("conflicts");
+                        if (NativeOutbox.retryOverlappingEdit(sent, status, conflicts)) {
+                            persistNative(next);
+                            java.util.List<String> titles = new java.util.ArrayList<>();
+                            for (int i = 0; i < Math.min(3, conflicts.length()); i++) titles.add(conflicts.optString(i));
+                            String notice = "修改后的日程与" + String.join("、", titles)
+                                    + (conflicts.length() > 3 ? "等" : "") + "有所重叠";
+                            runOnUiThread(() -> {
+                                if (currentSnapshot != null && owner.equals(currentSnapshot.optString("user_id")))
+                                    Toast.makeText(this, notice, Toast.LENGTH_LONG).show();
+                            });
+                            continue;
+                        }
                         if (conflicts != null) for (int i = 0; i < conflicts.length(); i++) reason += "\n" + conflicts.optString(i);
                     } catch (org.json.JSONException ignored) { }
                     if (status == 412 && reason.isEmpty()) reason = "其他设备已修改同一字段，请核对最新日程。";

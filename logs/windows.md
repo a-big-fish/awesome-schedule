@@ -236,3 +236,7 @@
 - 基线 ae7df1a。今日待办、逾期日程、日程详情增设备注完成弹窗，复用已有 Ctrl+V 图文备注上传和详情图片预览。文本可离线排队，上传新图片需联网。
 - completion_note 与日常备注分开，重复实例按日期从 repeat_completion_notes 取值，恢复时仅清除对应日期注释。普通完成和恢复不发送新字段。
 - dotnet run --project windows/AwesomeInterview.NativeChecks -c Release 共 291 项通过。独立 WPF 合成窗口核对弹窗输入、无注释隐藏及有注释显示三项通过。未连接真实账号上传图片，未发布安装包。
+
+## 2026-12-14 · 日历交互和重叠提醒
+
+- 编辑遇到有标题的时间冲突时自动确认一次，成功后短暂显示提示。新增仍需确认，保留 412 保护。Release 构建及 295 项 NativeChecks 通过，未连接真实账号。

@@ -82,3 +82,7 @@
 - 基线 ae7df1a，服务端 4eddf8c，Web ec234e6，Windows a1af4fc，Android 938dc93。三端共用 completion_note、重复实例日期映射及私有图片 URL。恢复后清除当次注释，原任务备注不变。新增图片需要联网。
 - 隔离 PostgreSQL 下 pytest -q 636 项通过。增强图片与移动端规则请求断言后 31 项相关测试复验通过。node --test tests/js/*.test.cjs 149 项通过。合成浏览器弹窗、服务端模拟对象存储、移动快照及 291 项 Windows 原生检查通过。Android 编译、lint 和 JVM 回归通过，Redmi 拒绝 USB 安装，未真机验收。本次记录为代码整合，未分发原生包。
 - 明后天、明天后天按明天至后天，这两天按今天到明天，这周从今天到周日。未指定时间使用账号工作时段。性能仅统计与提单 https://github.com/a-big-fish/awesome-schedule/issues/10 ，未调整性能实现。
+
+## 2026-12-14 · 日历交互和重叠提醒
+
+- 基线 dda838e，分支 codex/dec14cal-main。整合 Android 手势、详情、横屏及桌面图标，Web 当前时间定位，三端新建首次确认重叠、编辑改为非阻塞提示。Node 151 项、Windows 295 项、Android lint 和 JVM 测试通过，Redmi 使用独立包和合成数据，未执行真实账号跨端写入。

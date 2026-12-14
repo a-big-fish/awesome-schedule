@@ -38,6 +38,7 @@ import java.util.List;
 final class NativeDashboard extends LinearLayout {
     interface Actions {
         void createTodo(LocalDate date);
+        default void toggleNavigation() {}
         default void createAt(LocalDate day, int minute) { }
         void completeTodo(String id, boolean completed);
         void openIdeas();
@@ -233,7 +234,6 @@ final class NativeDashboard extends LinearLayout {
             scroll.scrollTo(0, 0);
         }
         calendar = value;
-        body.setPadding(0, 0, 0, dp(84));
         render();
     }
 
@@ -301,17 +301,20 @@ final class NativeDashboard extends LinearLayout {
         renderContents(false);
     }
 
+    private int orientation = getResources().getConfiguration().orientation;
     private boolean landscape() {
-        return getResources().getConfiguration().orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        return orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
     }
 
-    void refreshLayout() {
+    void refreshLayout(int newOrientation) {
+        orientation = newOrientation;
         controlsMode = null;
         renderContents(true);
     }
 
     private void renderContents(boolean keepTimelineOffset) {
         clearDraft();
+        body.setPadding(0, 0, 0, landscape() && calendar ? 0 : dp(84));
         if (landscape() && isMonth()) mode = CalendarMode.DAY;
         // 后台刷新会重建视图；先取消进行中的拖动，避免手势状态残留或误提交。
         if (drag != null) finishDrag(false);
@@ -517,6 +520,11 @@ final class NativeDashboard extends LinearLayout {
         if (landscape()) {
             dateHeading.setTextSize(16);
             dateRow.addView(switcher, new LayoutParams(dp(148), -2));
+            TextView menu = text("☰", 21, INK, true);
+            menu.setGravity(Gravity.CENTER);
+            menu.setContentDescription("显示或隐藏底部导航");
+            menu.setOnClickListener(v -> actions.toggleNavigation());
+            dateRow.addView(menu, new LayoutParams(dp(48), dp(48)));
             calendarHeader.addView(dateRow);
         } else {
             addViewOption(switcher, "月视图", CalendarMode.MONTH);
@@ -722,6 +730,10 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void previewEvent(JSONObject event) {
+        if (!showingDemo()) {
+            actions.openEvent(event.optString("id"));
+            return;
+        }
         NativeScheduleUi.sheet(getContext(), event.optString("title"), (dialog, content) -> {
             eventPreview = dialog;
             dialog.setOnDismissListener(ignored -> {
@@ -741,16 +753,6 @@ final class NativeDashboard extends LinearLayout {
             if (!remark.isEmpty() && !event.isNull("completed_at")) {
                 content.addView(text("完成注释", 14, INK, true));
                 noteImages.render(content, remark, true);
-            }
-            if (!showingDemo()) {
-                TextView details = NativeButtons.make(getContext(), "查看日程详情 ›", NativeButtons.Role.TONAL);
-                LayoutParams slot = new LayoutParams(-1, dp(48));
-                slot.topMargin = dp(12);
-                details.setOnClickListener(view -> {
-                    dialog.dismiss();
-                    actions.openEvent(event.optString("id"));
-                });
-                content.addView(details, slot);
             }
         });
     }
