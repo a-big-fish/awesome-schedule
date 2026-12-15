@@ -11,6 +11,7 @@
 - #10：只读复算 7 天 22,472 条性能样本并逐条 trace/日志对齐，确认长尾集中于应用→数据库网络瞬断与重启窗口，Windows `mobile` 19–35 秒主要是 SSE/版本通知而非快照；19–45 秒由借出连接检查阻塞、GET 只读 COMMIT 未计入阶段、启动期 admin/schema 锁竞争叠加。已合入主动数据库健康探测与快速失败、恢复重建池、GET 共享连接 autocommit 与 `db_release`、普通池 statement/lock 超时、SSE 单列 `mobile_stream`（错误/慢样本仍计入全局）、认证 schema 预热与 15 秒优雅停机；剩余外部 DB 网络风险与复测口径见 [性能排查记录](../governance/performance-review-2026-12-15.md)。#10 暂保留跟踪一个复测周期。
 - 验证：整合工作树全量 Python 657 通过、8 跳过；Node 168 通过；Windows Release 构建 0 错误、NativeChecks 391 项通过；Android 主机测试 48/21/45/35 + 既有 `NativeOutboxTest` 通过，`assembleDebug`/`assembleDebug -PusbFixture=true`/`lintDebug`（含 fixture）通过（0 error / 51 warning / 1 hint，无新增告警类型），Redmi 13C 干净构建 D（`60d2da3`）合成夹具 52 条断言/47 张截图；详见各端日志与 [Android 验收记录](../app/acceptance/2026-12-15/android-issues-13-16/README.md)。
 - 本次只做源码修复与主线整合；按既有 issue 修复先例，未构建/发布 Windows、Android 正式安装包，也未改版本号与 Tag。Web/服务端随现有部署进程热重载的实际状态与公网结果在交付记录中注明。
+- 部署状态：`main` 推送 `ed14c41` 后，本机 8291 生产进程自动热重载。旧 worker 于 23:28:14 进入 graceful shutdown，因旧代码尚无 15 秒上限被 SSE 连接拖住；为避免长时间 503，人工停止旧 worker，23:29:03 新 worker 启动，Calendar listener 与健康探测正常。公网 `/my-schedule`、`/auth/login` 返回 200；性能库已出现 `mobile_stream` 请求/鉴权/`db_release` 样本，后续热重载将由 15 秒上限约束。Windows/Android 安装包未发布。
 
 ## 2026-12-15 · 三端工作时间外自动取消仅上班时段显示
 
