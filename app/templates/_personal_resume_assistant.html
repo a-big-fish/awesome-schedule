@@ -171,8 +171,10 @@
                aria-describedby="resume-model-url-help">
       </label>
       <p class="muted-text" id="resume-model-url-help">填写支持模型列表和流式 Chat Completions 的公开 HTTPS 接口。</p>
+      <p class="muted-text" id="resume-model-key-help">API Key 会提交给应用服务器：点击「获取可用模型」时，服务器会将其转发到上面填写的 API URL；点击「保存模型」时，在服务端按账号加密持久化保存，页面不会回显。</p>
       <label>API Key
-        <input class="input" name="api_key" type="password" required maxlength="4096" autocomplete="off">
+        <input class="input" name="api_key" type="password" required maxlength="4096" autocomplete="off"
+               aria-describedby="resume-model-key-help">
       </label>
       <button class="btn secondary" type="button" data-resume-model-discover>获取可用模型</button>
       <label>选择模型

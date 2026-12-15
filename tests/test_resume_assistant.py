@@ -230,6 +230,124 @@ def test_custom_models_compare_identical_context_concurrently_and_keep_all_sugge
         assert owner.delete(f"{models}/{model_ids[0]}", headers=headers).status_code == 204
 
 
+def test_model_management_pages_disclose_key_transmission_and_server_storage(tmp_path):
+    app, users, _, _, _, _ = _public_fixture(tmp_path)
+    user = AuthUser(email="models-disclosure@example.test", password_hash=hash_password("test-password"),
+                    email_verified=True)
+    users.create_user(user)
+    pages = {
+        "/my-schedule/profile": ("resume-models-key-help", "data-resume-models-discover"),
+        "/my-schedule/interviews": ("resume-model-key-help", "data-resume-model-discover"),
+    }
+    with TestClient(app, base_url="https://testserver") as client:
+        _login(client, user.email, "test-password")
+        for path, (help_id, discover_marker) in pages.items():
+            page = client.get(path)
+            assert page.status_code == 200, path
+            html = page.text
+            for phrase in ("API Key 会提交给应用服务器", "转发到", "API URL",
+                           "按账号加密持久化", "服务端", "页面不会回显"):
+                assert phrase in html, (path, phrase)
+            for wrong in ("只在本机", "本机加密保存", "使用 .env 中的默认模型"):
+                assert wrong not in html, (path, wrong)
+            help_at = html.index(f'id="{help_id}"')
+            assert f'aria-describedby="{help_id}"' in html, path
+            assert help_at < html.index('name="api_key"'), path
+            assert help_at < html.index(discover_marker), path
+
+
+def test_model_list_default_state_follows_provider_configuration(tmp_path):
+    app, users, _, _, _, _ = _public_fixture(tmp_path)
+    store = ResumeModelStore(tmp_path / "models.sqlite3")
+    app.dependency_overrides[get_resume_model_store] = lambda: store
+    app.dependency_overrides[get_ai_interview_provider] = StaticAIInterviewProvider
+    user = AuthUser(email="models-state@example.test", password_hash=hash_password("test-password"),
+                    email_verified=True)
+    users.create_user(user)
+    models = "/my-schedule/resume/assistant/models"
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "test-password")
+        headers = {"X-CSRF-Token": csrf}
+        assert client.get(models).json() == {"models": []}
+
+        added = client.post(models, headers=headers, json={
+            "name": "Synthetic", "base_url": "https://provider.example/v1",
+            "api_key": "sk-synthetic-state-key", "model": "synthetic-model",
+        })
+        assert added.status_code == 201
+        custom_id = added.json()["id"]
+        custom_only = client.get(models).json()["models"]
+        assert custom_only == [{"id": custom_id, "name": "Synthetic", "model": "synthetic-model"}]
+        assert all(item["id"] != "default" for item in custom_only)
+
+        app.dependency_overrides[get_ai_interview_provider] = lambda: OpenAICompatibleProvider(
+            Settings(_env_file=None, ai_api_key="synthetic-default-key", ai_model="deepseek-v4.1-flash"),
+            httpx.MockTransport(lambda request: httpx.Response(500)), review_mode=True,
+        )
+        with_default = client.get(models).json()["models"]
+        assert with_default[0] == {"id": "default", "name": "DS", "model": "deepseek-v4.1-flash"}
+        assert with_default[1]["id"] == custom_id
+
+
+def test_custom_model_lifecycle_never_echoes_synthetic_key(tmp_path, monkeypatch):
+    app, users, _, _, _, _ = _public_fixture(tmp_path)
+    store = ResumeModelStore(tmp_path / "models.sqlite3")
+    app.dependency_overrides[get_resume_model_store] = lambda: store
+    app.dependency_overrides[get_ai_interview_provider] = StaticAIInterviewProvider
+    user = AuthUser(email="models-key@example.test", password_hash=hash_password("test-password"),
+                    email_verified=True)
+    users.create_user(user)
+    secret = "sk-synthetic-model-key-not-real"
+    forwarded = []
+
+    async def list_models(url, key):
+        forwarded.append((url, key))
+
+        def handler(request):
+            assert str(request.url) == "https://provider.example/v1/models"
+            assert request.headers["Authorization"] == f"Bearer {secret}"
+            return httpx.Response(200, json={"data": [{"id": "synthetic-chat"}, {"id": "synthetic-chat"}]})
+
+        return await discover_resume_models(url, key, httpx.MockTransport(handler))
+
+    monkeypatch.setattr(assistant_controller, "discover_resume_models", list_models)
+    models = "/my-schedule/resume/assistant/models"
+    credentials = {"base_url": "https://provider.example/v1", "api_key": secret}
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "test-password")
+        headers = {"X-CSRF-Token": csrf}
+        initial = client.get(models)
+        assert initial.json() == {"models": []}
+        assert secret not in initial.text
+
+        discovered = client.post(models + "/discover", headers=headers, json=credentials)
+        assert discovered.status_code == 200
+        assert discovered.json() == {"models": ["synthetic-chat"]}
+        assert secret not in discovered.text
+        assert forwarded == [("https://provider.example/v1", secret)]
+
+        added = client.post(models, headers=headers, json={
+            **credentials, "name": "Synthetic", "model": "synthetic-chat",
+        })
+        assert added.status_code == 201
+        assert secret not in added.text
+        model_id = added.json()["id"]
+        assert secret.encode() not in store.path.read_bytes()
+        stored = ResumeModelStore(store.path).get(user.id, model_id)
+        assert stored is not None and stored.api_key.get_secret_value() == secret
+
+        listing = client.get(models)
+        assert listing.json()["models"] == [{"id": model_id, "name": "Synthetic", "model": "synthetic-chat"}]
+        assert secret not in listing.text
+        assert "provider.example" not in listing.text
+
+        removed = client.delete(f"{models}/{model_id}", headers=headers)
+        assert removed.status_code == 204
+        assert secret not in removed.text
+        assert client.get(models).json() == {"models": []}
+        assert store.list(user.id) == []
+
+
 def test_review_stream_validates_complete_items_and_keeps_them_when_provider_interrupts():
     valid = {"category": "evidence", "page": 1, "original": "Built a cache",
              "issue": '保留引号 "参考" 和括号 }。', "rewrite": "Improved by 90%"}

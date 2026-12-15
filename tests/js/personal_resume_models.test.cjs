@@ -72,6 +72,73 @@ function browser(initialModels, waitForModels = Promise.resolve()) {
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+function renderedText(app) {
+  const collect = node => [node.textContent || '', ...node.children.flatMap(collect)];
+  return [
+    app.status.textContent,
+    ...collect(app.list),
+    ...app.select.children.map(option => `${option.text || ''} ${option.value || ''}`),
+  ].join(' ');
+}
+
+test('settings name the real default model only when the API returns one', async () => {
+  const app = browser([
+    {id: 'default', name: 'DS', model: 'deepseek-v4.1-flash'},
+    {id: 'custom-1', name: '我的网关', model: 'gateway-model'},
+  ]);
+  await tick();
+  assert.match(app.status.textContent, /当前默认模型：DS（deepseek-v4\.1-flash）/);
+  assert.doesNotMatch(app.status.textContent, /未配置默认模型|\.env|本机/);
+});
+
+test('an empty model list reports that no default model is configured', async () => {
+  const app = browser([]);
+  await tick();
+  assert.match(app.status.textContent, /未配置默认模型/);
+  assert.doesNotMatch(app.status.textContent, /当前默认模型|\.env|本机/);
+  assert.equal(app.empty.hidden, false);
+  assert.equal(app.list.children.length, 0);
+});
+
+test('a custom-only model list does not claim an .env default model', async () => {
+  const app = browser([{id: 'custom-1', name: '我的网关', model: 'gateway-model'}]);
+  await tick();
+  assert.match(app.status.textContent, /未配置默认模型/);
+  assert.match(app.status.textContent, /自定义模型/);
+  assert.doesNotMatch(app.status.textContent, /当前默认模型|\.env|本机/);
+  assert.equal(app.empty.hidden, true);
+  assert.equal(app.list.children.length, 1);
+  assert.equal(app.list.children[0].children.at(-1).textContent, '移除');
+});
+
+test('discover, save and remove send the synthetic key to the server without rendering it', async () => {
+  const secret = 'sk-synthetic-js-key-not-real';
+  const app = browser([]);
+  await tick();
+  app.add.listeners.click();
+  app.form.elements.base_url.value = 'https://api.example.com/v1';
+  app.form.elements.api_key.value = secret;
+  await app.discover.listeners.click();
+  await tick();
+  assert.equal(app.calls.find(call => call.url.endsWith('/discover')).body.api_key, secret);
+  assert.equal(renderedText(app).includes(secret), false);
+  app.select.value = 'alpha';
+  app.select.listeners.change();
+  await app.form.listeners.submit({preventDefault() {}});
+  await tick();
+  assert.equal(app.calls.at(-1).method, 'POST');
+  assert.equal(app.calls.at(-1).body.api_key, secret);
+  assert.equal(renderedText(app).includes(secret), false);
+  assert.equal(app.list.children.length, 1);
+  const remove = app.list.children[0].children.at(-1);
+  await remove.listeners.click();
+  await tick();
+  assert.equal(app.calls.at(-1).method, 'DELETE');
+  assert.equal(renderedText(app).includes(secret), false);
+  assert.equal(app.list.children.length, 0);
+  assert.match(app.status.textContent, /未配置默认模型/);
+});
+
 test('settings lists configured models and removes a custom one', async () => {
   const app = browser([
     {id: 'default', name: 'DS', model: 'deepseek-v4.1-flash'},

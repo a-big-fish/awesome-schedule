@@ -1,6 +1,6 @@
 <section class="card account-profile-card" data-resume-models aria-labelledby="resume-models">
   <h2 id="resume-models" tabindex="-1">模型配置</h2>
-  <p class="account-profile-hint">用于简历分析与模拟面试。API Key 只在本机加密保存，页面不会回显；未添加时使用 .env 中的默认模型。</p>
+  <p class="account-profile-hint">用于简历分析与模拟面试。API Key 会提交给应用服务器：获取模型列表时由服务器转发到您填写的 API URL；保存后按账号加密持久化在服务端，页面不会回显。</p>
   <div class="resume-model-list-placeholder" data-resume-models-placeholder aria-hidden="true"></div>
   <ul class="resume-model-manage-list" data-resume-models-list aria-busy="true"></ul>
   <p class="account-profile-hint" data-resume-models-empty hidden>还没有添加自定义模型。</p>
@@ -23,8 +23,10 @@
                placeholder="https://api.example.com/v1">
       </label>
       <p class="account-profile-hint">填写支持模型列表和流式 Chat Completions 的公开 HTTPS 接口。</p>
+      <p class="account-profile-hint" id="resume-models-key-help">API Key 会提交给应用服务器：点击「获取可用模型」时，服务器会将其转发到上面填写的 API URL；点击「保存模型」时，在服务端按账号加密持久化保存，页面不会回显。</p>
       <label>API Key
-        <input class="input" name="api_key" type="password" required maxlength="4096" autocomplete="off">
+        <input class="input" name="api_key" type="password" required maxlength="4096" autocomplete="off"
+               aria-describedby="resume-models-key-help">
       </label>
       <button class="btn secondary" type="button" data-resume-models-discover>获取可用模型</button>
       <label>选择模型

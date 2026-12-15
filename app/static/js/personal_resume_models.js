@@ -68,7 +68,7 @@
         await request('/' + encodeURIComponent(entry.id), 'DELETE');
         models = models.filter(item => item.id !== entry.id);
         render();
-        message('模型已移除。');
+        message('模型已移除。' + defaultState());
       } catch (error) {
         message(error.message, true);
         remove.disabled = false;
@@ -83,6 +83,14 @@
     empty.hidden = models.length > 0;
   }
 
+  function defaultState() {
+    const fallback = models.find(item => item.id === 'default');
+    if (fallback) return `当前默认模型：${fallback.name}（${fallback.model}）。`;
+    return models.length
+      ? '未配置默认模型；当前仅有已添加的自定义模型。'
+      : '未配置默认模型，请添加模型。';
+  }
+
   async function load() {
     add.disabled = true;
     empty.hidden = true;
@@ -93,7 +101,7 @@
     try {
       ({models} = await request());
       render();
-      message(models.length > 1 ? '' : '未添加自定义模型时，使用 .env 中的默认模型。');
+      message(defaultState());
     } catch (error) {
       message(error.message, true);
     } finally {
