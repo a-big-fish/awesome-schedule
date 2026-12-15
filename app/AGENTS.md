@@ -8,7 +8,7 @@
 
 ~~~sh
 uv sync
-uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8291
+uv run awesome-schedule
 uv run pytest -q
 node --test tests/js/*.test.cjs
 ~~~
@@ -26,4 +26,4 @@ node --test tests/js/*.test.cjs
 
 ## 交付
 
-由已验收的 Web 线确定 SHA 部署。Web 的自建配置、HTTPS、持久存储和日志见 [自建说明](../README.md#自建-web) 与 [Web 运维](README.md)。使用现有部署服务和监督器，部署前核对源版本、配置、数据库备份和回退版本；有迁移时查阅 [脚本约束](../scripts/AGENTS.md)。开发模式的 `--reload` 供本地调试。需要 ASR 时按 [sidecar 手册](../speech-node/README.md) 检查依赖。部署后验证入口、登录、日程保存及受影响的客户端 API，并记录实际运行版本与公网结果。
+由已验收的 Web 线确定 SHA 部署。Web 的自建配置、HTTPS、持久存储和日志见 [自建说明](../README.md#自建-web) 与 [Web 运维](README.md)。使用现有部署服务和监督器，部署前核对源版本、配置、数据库备份和回退版本；有迁移时查阅 [脚本约束](../scripts/AGENTS.md)。仅在本地调试时用 `uv run awesome-schedule --reload` 监视 app 目录。需要 ASR 时按 [sidecar 手册](../speech-node/README.md) 检查依赖。部署后验证入口、登录、日程保存及受影响的客户端 API，并记录实际运行版本与公网结果。

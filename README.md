@@ -87,8 +87,10 @@ Windows 和 Android 在同一仓库维护，各自构建和发布。下载页显
 ```bash
 cp .env.example .env
 uv sync
-uv run uvicorn app.main:app --reload --host 127.0.0.1 --port 8291
+uv run awesome-schedule
 ```
+
+常驻运行使用上面的单进程命令，按 Ctrl+C 停止。已有启动脚本若直接调用 Uvicorn，请去掉 `--reload`。本地开发需要热重载时用 `uv run awesome-schedule --reload`，只扫描 `app/`。热重载模式下看到 `Finished server process` 仅说明工作进程已结束，还需等到 `Stopping reloader process` 才释放端口。
 
 PowerShell 使用 `Copy-Item .env.example .env`。打开 [本机日程表](http://127.0.0.1:8291/my-schedule)。示例配置使用 `APP_MODE=local` 与 `STORAGE_BACKEND=memory`，重启会清除内存记录。需要持久化时使用 PostgreSQL，也可以配合 RustFS 或 MinIO 保存简历等文件。
 

@@ -1,7 +1,10 @@
 from pathlib import Path
 
+import argparse
 import asyncio
 import logging
+import os
+import sys
 from contextlib import asynccontextmanager
 from time import perf_counter
 from uuid import uuid4
@@ -117,6 +120,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             await baidu_speech.close()
             await sensevoice_speech.close()
             close_pools()
+            logger.info("Application resources closed, flushing logs (pid=%s)", os.getpid())
             application_logs.stop()
 
     application = FastAPI(
@@ -307,7 +311,18 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
 app = create_app()
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     import uvicorn
 
-    uvicorn.run("app.main:app", host="127.0.0.1", port=8291, reload=True)
+    parser = argparse.ArgumentParser(description="Awesome Schedule Web")
+    parser.add_argument("--port", type=int, default=8291)
+    parser.add_argument("--reload", action="store_true", help="开发调试时监视 app 目录的 Python 文件")
+    args = parser.parse_args(argv)
+    if args.reload and sys.platform == "win32":
+        from app.windows_reload import supervise
+
+        supervise(BASE_DIR, args.port)
+        return
+
+    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port,
+                reload=args.reload, reload_dirs=[str(BASE_DIR)] if args.reload else None)
