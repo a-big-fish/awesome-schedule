@@ -9,7 +9,7 @@
 
 ## 设备、构建与合成数据
 
-- 设备：Redmi 23124RN87C（`HIKVYTYLX84PBMIV`），Android 13（API 33），720×1600 / 320dpi。
+- 设备：Redmi 23124RN87C（设备序列号已脱敏），Android 13（API 33），720×1600 / 320dpi。
 - 最终验收包（构建 D）：`xyz.hunaochufang.awesomeinterview.acceptance`，`-PusbFixture=true -PmockPersonalAsr=true -PmockPersonalGlm=true`，从干净工作树 `60d2da3` 构建；`versionCode 1501`，`versionName 1.4.0-alpha4.501-60d2da3.20261215231755`，APK SHA-256 `A8608E10C65DDF0F153472F2688FE584ABFD0F37A2F70052F35C73F84AC52EDD`。
 - 构建与截图对应：`01–18` 来自 22:21 构建（versionCode 1493，基于未提交工作树 `1a60368`；versionName/SHA 未单独留存）；`19–23、25–38` 来自 `1.4.0-alpha4.493-1a60368.20261215223451`（22:34:51，1493，旧 24 可见）；`39–41` 来自 `1.4.0-alpha4.493-1a60368.20261215224729`（22:47:29，1493，SHA `B504E4EE…`）；**`24` 与 `42–48` 来自构建 D**。`24` 已用构建 D 重拍，底部显示 `1.4.0-alpha4.501-60d2da3.20261215231755 / 1501`；其余旧截图画面不显示版本号，B3 相关流程以 `42–48` 与构建 D 为准。旧构建基于未提交工作树且 APK 未保留，特此更正早先“全部截图均来自 1493 / B504”的记录。
 - 数据全部合成：两个合成账号（`fixture@example.com` 账号 A / `fixture-b@example.com` 账号 B）、合成会话 Cookie 与 CSRF、合成测试 Key、合成日程/收藏题卡/转写文本。语音直连使用 1 秒 440Hz 合成 PCM，未采集真人录音；个人 ASR 与个人 GLM 地址均指向本机 `127.0.0.1:8879`，没有向真实智谱/百度或真实账号发请求。

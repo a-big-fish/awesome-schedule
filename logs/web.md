@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-15 · 性能长尾观测与数据库故障快速失败
+
+- GitHub #10：只读复算最近 7 天 22,472 条性能样本并与服务端日志、逐条 trace 对齐，确认 Windows `mobile` 的 19–35 秒主要是 SSE/版本通知接口而非快照；Android 日历 37–45 秒与 Windows 503 集中在应用→数据库网络瞬断和 12-11 重启窗口。19–45 秒由三层叠加：借出连接时 `check_connection` 的无界往返、GET 共享连接只读 `COMMIT` 未计入阶段，以及重启时 admin/bootstrap/auth schema 锁竞争。完整证据与复算口径见 [性能排查记录](../governance/performance-review-2026-12-15.md)。
+- 指标：`/api/mobile/v1/sync/events` 单列为 `mobile_stream`，仍按 `request` 计入错误、趋势与 slow；`mobile` 分组不再混入 SSE，但建流错误和慢样本不会被隐藏。经独立复现，BaseHTTPMiddleware 的 `call_next()` 只等到建流/响应头，因此该样本表示建流前等待，不是连接寿命。Windows `telemetry_overflow`/`telemetry_send` 纳入客户端指标，避免被遥测接口 422 丢弃。
+- 快速失败与恢复：新增独立数据库健康探测（约每秒一次，`connect_timeout=2s`、`statement_timeout=2s`，连续 3 秒无成功即不可用），不可用时请求直接 503，恢复时关闭旧池并重建；启动阶段最多等待 2.5 秒初探。GET/HEAD 共享连接改用 autocommit 池，只读释放不再 `COMMIT`；`db_release` 计入阶段并调整中间件顺序覆盖连接归还。数据库存在性检查等待锁 0.5 秒、admin 查询 `statement_timeout=10s`；认证 schema 初始化锁 1 秒；普通池连接 `statement_timeout=8s`、`lock_timeout=2s`、`idle_in_transaction_session_timeout=15s`。认证 schema 纳入后台预热；Uvicorn 正常/Windows 开发重载停机上限 15 秒。
+- 验证：`tests/test_database_health.py`、`tests/test_postgres_pool.py`、`tests/test_postgres_database.py`、`tests/test_performance.py`、`tests/test_server_entrypoint.py` 覆盖探测、快速失败、autocommit、指标分离和停机配置；集成结果全量 Python 657 通过、8 跳过，Node 168 通过，Windows Release 构建与 NativeChecks 391 项通过。生产性能库尚未体现补丁（`mobile_stream=0`），线上趋势待下一个复测窗口确认；外部数据库网络抖动仍是残余风险。未执行 Windows/Android 安装包发布。
+- 关联提交：`84ba982`、`324480d`、`9351fb2`、`4274e97`（最终 main SHA 以交付记录为准）。
+
 ## 2026-12-15 · 修正简历模型密钥说明与默认模型提示
 
 - GitHub #11：个人设置「模型配置」与简历助手「添加 API 模型」弹窗不再声称 API Key“只在本机加密保存”。现在明确说明 API Key 会提交给应用服务器；点击获取列表时由服务器转发到所填 API URL；保存后按账号在服务端加密持久化，页面不会回显。说明位于 API Key 输入框和「获取可用模型」按钮之前，并以 `aria-describedby` 关联输入框。

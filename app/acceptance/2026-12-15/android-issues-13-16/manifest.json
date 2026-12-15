@@ -2,7 +2,7 @@
   "date": "2026-12-15",
   "scenario": "GitHub #13–#16 Android 原生验收：个人直连 ASR 失败冷却、同步面板分类与收藏队列、离线入队 vs 会话过期保存、语音原文显式附带",
   "data": "全部合成：两个合成账号（fixture@example.com / fixture-b@example.com）、合成会话与测试 Key、合成日程/收藏题卡/转写文本/1 秒 440Hz PCM；未使用真实账号、真实录音或付费 ASR/GLM；个人 ASR 与个人 GLM 地址均指向本机 127.0.0.1:8879 模拟服务；B3 额外场景：校验期间立即保存、校验失败/跨账号、会话中途变更均不写入",
-  "device": "Redmi 23124RN87C (HIKVYTYLX84PBMIV)",
+  "device": "Redmi 23124RN87C (serial redacted)",
   "android_api": 33,
   "screen": "720x1600 / 320dpi",
   "variant": "usbFixture debug (-PusbFixture=true -PmockPersonalAsr=true -PmockPersonalGlm=true)",

@@ -2,6 +2,16 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-15 · GitHub #10–#16 修复与验收
+
+- 基线 `1a60368`（本地与 `origin/main` 一致）。在独立工作树按端修复并重放到整合分支 `codex/github-issues-20261215`：Web 提交 `62fe527`（#11）、Windows 提交 `5ba578b`（#12）、服务端性能提交 `84ba982`/`324480d`/`9351fb2`/`4274e97`（#10）、Android 提交 `7dd6f91`/`13c943d`/`60d2da3`/`c9e4601`（#13–#16）；日志与性能报告作为后续文档提交。主工作区原有 iOS 未提交改动未触碰。
+- #11：模型配置页与简历助手弹窗改为准确披露密钥会提交服务器、获取时转发 API URL、保存后按账号加密持久化；默认模型提示依据接口实际 `default` 项，不再误称 `.env` 默认。
+- #12：Windows 队列保存提示区分断网与会话过期；恢复网络未重登不发送、同账号重登立即补传且每个 operation id 只提交一次；修复本地 `RequireOnline` 401 被误判会话失效。
+- #13–#16：Android 直连 ASR 仅对真实 HTTP 错误/超时/空结果写入 30 分钟冷却；同步面板按日程/待办与八股收藏分别统计并覆盖无快照/无待提交/待同步/失败/已确认，收藏列表给出 50 条上限；会话过期只读、保存明确未保存、取消/同账号登录保留草稿且不自动入队、跨账号丢弃；登录后先校验账号再同步，校验期间禁止保存/入队，未验证/跨账号/cookie 变更均 fail-closed 丢弃草稿；语音原文默认不写入备注，勾选才附带并在预览提示，手动填写保留校对文本。独立复核发现的预热异常、SSE 观测口径与上述登录竞态均已在合并前修正。
+- #10：只读复算 7 天 22,472 条性能样本并逐条 trace/日志对齐，确认长尾集中于应用→数据库网络瞬断与重启窗口，Windows `mobile` 19–35 秒主要是 SSE/版本通知而非快照；19–45 秒由借出连接检查阻塞、GET 只读 COMMIT 未计入阶段、启动期 admin/schema 锁竞争叠加。已合入主动数据库健康探测与快速失败、恢复重建池、GET 共享连接 autocommit 与 `db_release`、普通池 statement/lock 超时、SSE 单列 `mobile_stream`（错误/慢样本仍计入全局）、认证 schema 预热与 15 秒优雅停机；剩余外部 DB 网络风险与复测口径见 [性能排查记录](../governance/performance-review-2026-12-15.md)。#10 暂保留跟踪一个复测周期。
+- 验证：整合工作树全量 Python 657 通过、8 跳过；Node 168 通过；Windows Release 构建 0 错误、NativeChecks 391 项通过；Android 主机测试 48/21/45/35 + 既有 `NativeOutboxTest` 通过，`assembleDebug`/`assembleDebug -PusbFixture=true`/`lintDebug`（含 fixture）通过（0 error / 51 warning / 1 hint，无新增告警类型），Redmi 13C 干净构建 D（`60d2da3`）合成夹具 52 条断言/47 张截图；详见各端日志与 [Android 验收记录](../app/acceptance/2026-12-15/android-issues-13-16/README.md)。
+- 本次只做源码修复与主线整合；按既有 issue 修复先例，未构建/发布 Windows、Android 正式安装包，也未改版本号与 Tag。Web/服务端随现有部署进程热重载的实际状态与公网结果在交付记录中注明。
+
 ## 2026-12-15 · 三端工作时间外自动取消仅上班时段显示
 
 - 基线 `b01d806`（任务期间 `main` 并发合入 README 效果图提交；任务分支已重放到该基线）。Web 提交 `bd867f7`、Windows 提交 `9e63733`、Android 提交 `ebe2936`，在任务分支 `codex/calendar-workday-only-auto-uncheck` 上依次提交并快进 `main`。

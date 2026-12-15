@@ -31,7 +31,7 @@
   - 新增纯 Java helper：`PersonalKey`、`PersonalAsrPolicy`、`VoiceNote`、`SyncStatus`、`OfflineSavePolicy`；主机测试 `PersonalAsrPolicyTest` 48、`VoiceNoteTest` 21、`SyncStatusTest` 45、`OfflineSavePolicyTest` 21→35 条（B3 扩充）及既有 `NativeOutboxTest` 通过（JDK 21 + android-json 0.0.20131108.vaadin1）。
 - 验证：
   - `gradlew.bat --offline assembleDebug`、`assembleDebug -PusbFixture=true`、`lintDebug` 均通过；`lintDebug` 与 `lintDebug -PusbFixture=true` 均为 0 error / 51 warning / 1 hint（52 项，全部既有类型；新增 6 个纯 Java 文件无 lint 项；与基线记录的 0 error / 52 warning / 1 note 相比无新增告警类型）。
-  - 初轮验收使用基于未提交工作树 `1a60368` 的 1493 构建（22:21 / 22:34:51 / 22:47:29 三次；旧构建 APK 未保留，24 曾显示 `…223451`，39–41 对应 SHA `B504E4EE…`），配合 `android/tests/issues_13_16_fixture.py`（合成 API `8878` + 合成 ASR/GLM `8879`）。Redmi 23124RN87C（`HIKVYTYLX84PBMIV`，Android 13）完成 46 条断言 / 40 张截图：`#13` 503/空结果/超时均写入冷却并拦截下一句、取消不冷却、更新 Key 后恢复直连；`#14` 仅收藏待同步、收藏失败/已确认、日程失败/重试、无快照、51 条溢出与 50 条分页；`#15` 断网入队自动补传、过期只读、保存拦截、取消登录保留表单、同账号登录不自动入队且再次确认保存、跨账号丢弃草稿、手建入口文案；`#16` 默认不附带、勾选附带、备注中删除、手填带入校对文本（可附带原文）、本机与云端解析保留解析备注、取消不写入。B3 修复后以干净提交 `60d2da3` 构建 1501（`1.4.0-alpha4.501-60d2da3.20261215231755`，SHA-256 `A8608E10…`）补充 42–48、重拍 24，合计 52 条断言 / 47 张截图；构建与截图归属见 README/manifest 的 `builds`。证据见 [验收记录](../app/acceptance/2026-12-15/android-issues-13-16/README.md)。
+  - 初轮验收使用基于未提交工作树 `1a60368` 的 1493 构建（22:21 / 22:34:51 / 22:47:29 三次；旧构建 APK 未保留，24 曾显示 `…223451`，39–41 对应 SHA `B504E4EE…`），配合 `android/tests/issues_13_16_fixture.py`（合成 API `8878` + 合成 ASR/GLM `8879`）。Redmi 23124RN87C（设备序列号已脱敏，Android 13）完成 46 条断言 / 40 张截图：`#13` 503/空结果/超时均写入冷却并拦截下一句、取消不冷却、更新 Key 后恢复直连；`#14` 仅收藏待同步、收藏失败/已确认、日程失败/重试、无快照、51 条溢出与 50 条分页；`#15` 断网入队自动补传、过期只读、保存拦截、取消登录保留表单、同账号登录不自动入队且再次确认保存、跨账号丢弃草稿、手建入口文案；`#16` 默认不附带、勾选附带、备注中删除、手填带入校对文本（可附带原文）、本机与云端解析保留解析备注、取消不写入。B3 修复后以干净提交 `60d2da3` 构建 1501（`1.4.0-alpha4.501-60d2da3.20261215231755`，SHA-256 `A8608E10…`）补充 42–48、重拍 24，合计 52 条断言 / 47 张截图；构建与截图归属见 README/manifest 的 `builds`。证据见 [验收记录](../app/acceptance/2026-12-15/android-issues-13-16/README.md)。
   - 验收使用合成账号/会话/Key/文本/1 秒合成 PCM，所有个人 ASR 与个人 GLM 请求均指向本机模拟服务；未使用真实账号、真人录音或付费服务。验收后卸载 `.acceptance` 包、移除 `adb reverse`、恢复设备状态，正式包未改动。
 - 未验证/已知边界：30 分钟自然到期未在设备等待（主机测试覆盖边界）；超长/无效 Key 预检仅主机测试；系统 JobScheduler 调度延迟/重启/Doze 补偿未等待验证，设备验证了前台重试与手动立即同步；设置对话框因 `FLAG_SECURE` 无法截图，说明文字以 uiautomator 文本断言为准；#14 无快照状态由调试夹具暂停后台同步后渲染（否则后台同步会先恢复缓存快照）；未验证真实服务端最终保存语义。
 
@@ -54,7 +54,7 @@
   - `NativeAccountScreen.Actions.saveProfile` 增加 `Consumer<String> failed` 参数，失败时恢复 `save.setEnabled(true)` 并 toast；`MainActivity` 的实现在未登录或 `workspaceBusy` 时直接回调失败，避免回调不触发导致按钮一直禁用。
   - `LauncherEntries.pinAgenda` 的 `catch (IllegalStateException)` 放宽为 `RuntimeException`；`SyncJobService.schedule` 改为返回 `boolean`，整体 `try/catch (RuntimeException)` 并 `Log.w`。
 - 验证：`assembleDebug -PemulatorFixture=true`、`lintDebug -PemulatorFixture=true` 通过（lint 53 条，均为既有类型，无新增告警类型）。模拟器 `emulator-5580` 装 `app-debug.apk`（包名 `xyz.hunaochufang.awesomeinterview.acceptance`）后启动、返回、再启动两轮，`logcat -b crash -d` 为空，进程存活；日历页、我的页、面经页、八股广场均正常渲染；我的页点「保存设置」后按钮先禁用、请求失败后恢复可点（失败回调生效）。
-- 已知限制：真机 `HIKVYTYLX84PBMIV` 本轮开始时未连接（安装时已重新出现，但按任务要求只在模拟器验证）；PDF 导出预览的 OOM 分支、日历拖动中刷新、账号切换弹窗、`JobScheduler` 失败分支均只经代码审查，未构造对应场景实测；`MainActivity` 其余 `executor.execute` 调用点（如 `syncSnapshot`、`workspaceRequest`、`baguRequest`）本轮未纳入统一包装，销毁后仍存在同类风险。
+- 已知限制：真机（设备序列号已脱敏）本轮开始时未连接（安装时已重新出现，但按任务要求只在模拟器验证）；PDF 导出预览的 OOM 分支、日历拖动中刷新、账号切换弹窗、`JobScheduler` 失败分支均只经代码审查，未构造对应场景实测；`MainActivity` 其余 `executor.execute` 调用点（如 `syncSnapshot`、`workspaceRequest`、`baguRequest`）本轮未纳入统一包装，销毁后仍存在同类风险。
 
 ## 2026-12-11 · 八股随机浏览及离线收藏
 
