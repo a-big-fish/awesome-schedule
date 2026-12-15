@@ -4,6 +4,21 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-15 · GitHub #13–#16 语音冷却、同步面板、会话过期与语音备注
+
+- 基线 `1a60368`，源修复提交 `f94d04f`（`fix(android/issues)`），验收记录随后的文档提交。
+- 解决的问题与做法：
+  - **#13 个人直连 ASR 冷却**：`NativeGlmVoice.transcribe` 改为返回 `PersonalAsrPolicy.Outcome`，区分成功/失败/取消/无效输入；HTTP 非 200、超时、空结果触发 `markPersonalAsrFailure`（30 分钟），取消、无效/超长 PCM、无 Key/无效 Key 不触发。`MainActivity` 抽出 `voicePlan` 与 `handleCapturedPcm` 供真实录音与验收夹具共用；设置页说明改为「HTTP 错误、超时或空结果」触发冷却、取消/无效/超长不触发、更新或移除 Key 可立即重试；账号页个人 Key 状态显示「冷却中」。
+  - **#14 同步状态**：新增纯逻辑 `SyncStatus` 与 `OfflineStore` 同步标记；账号页同步区分「日程与待办」和「八股收藏」，状态覆盖无快照/无待提交/待同步/失败/已确认；`showPendingChanges` 合并收藏队列并按 `NativeBaguStore.BATCH` 给出 50 条分页提示；后台调度文案改为尽力而为、可能延迟或合并、打开应用/立即同步可补传；同步完成后原地刷新面板。退出/清缓存/跨账号时一并清理收藏队列与同步标记。
+  - **#15 离线与过期**：`displayOffline` 区分有会话（可入队）与会话过期（只读缓存），新增只读横幅与账号页只读说明；保存入口在无会话时弹出「登录已过期，当前修改尚未保存」并记录 `PendingSave`（表单/操作、按钮标签、原属账号），不自动入队；取消登录保留表单；同账号登录后提示再次确认保存且不自动入队；跨账号登录丢弃旧草稿并切回日历，不写入新账号；`displayOffline` 与缓存态同步失败日志/提示均使用准确文案，不再出现过期却承诺「联网后同步」。
+  - **#16 语音备注**：新增纯逻辑 `VoiceNote`；快速记录增加默认不勾选的「将语音原文附到备注并同步」及说明，`setTranscript` 时显示；预览卡明确提示原文是否已附到备注；本机规则与云端解析均用 `VoiceNote.compose` 保留解析备注、仅勾选时追加 `[语音识别结果]：`；手动填写改为带入校对后的输入文本（可再附带原文）；取消/返回不写入。
+  - 新增纯 Java helper：`PersonalKey`、`PersonalAsrPolicy`、`VoiceNote`、`SyncStatus`、`OfflineSavePolicy`；主机测试 `PersonalAsrPolicyTest` 48、`VoiceNoteTest` 21、`SyncStatusTest` 45、`OfflineSavePolicyTest` 21 条及既有 `NativeOutboxTest` 通过（JDK 21 + android-json 0.0.20131108.vaadin1）。
+- 验证：
+  - `gradlew.bat --offline assembleDebug`、`assembleDebug -PusbFixture=true`、`lintDebug` 均通过；`lintDebug` 与 `lintDebug -PusbFixture=true` 均为 0 error / 51 warning / 1 hint（52 项，全部既有类型；新增 6 个纯 Java 文件无 lint 项；与基线记录的 0 error / 52 warning / 1 note 相比无新增告警类型）。
+  - 验收包 `-PusbFixture=true -PmockPersonalAsr=true -PmockPersonalGlm=true`（versionCode 1493，SHA-256 `B504E4EE…`），配合 `android/tests/issues_13_16_fixture.py`（合成 API `8878` + 合成 ASR/GLM `8879`）。Redmi 23124RN87C（`HIKVYTYLX84PBMIV`，Android 13）完成 46 条断言 / 40 张截图：`#13` 503/空结果/超时均写入冷却并拦截下一句、取消不冷却、更新 Key 后恢复直连；`#14` 仅收藏待同步、收藏失败/已确认、日程失败/重试、无快照、51 条溢出与 50 条分页；`#15` 断网入队自动补传、过期只读、保存拦截、取消登录保留表单、同账号登录不自动入队且再次确认保存、跨账号丢弃草稿、手建入口文案；`#16` 默认不附带、勾选附带、备注中删除、手填带入校对文本（可附带原文）、本机与云端解析保留解析备注、取消不写入。证据见 [验收记录](../app/acceptance/2026-12-15/android-issues-13-16/README.md)。
+  - 验收使用合成账号/会话/Key/文本/1 秒合成 PCM，所有个人 ASR 与个人 GLM 请求均指向本机模拟服务；未使用真实账号、真人录音或付费服务。验收后卸载 `.acceptance` 包、移除 `adb reverse`、恢复设备状态，正式包未改动。
+- 未验证/已知边界：30 分钟自然到期未在设备等待（主机测试覆盖边界）；超长/无效 Key 预检仅主机测试；系统 JobScheduler 调度延迟/重启/Doze 补偿未等待验证，设备验证了前台重试与手动立即同步；设置对话框因 `FLAG_SECURE` 无法截图，说明文字以 uiautomator 文本断言为准；#14 无快照状态由调试夹具暂停后台同步后渲染（否则后台同步会先恢复缓存快照）；未验证真实服务端最终保存语义。
+
 ## 2026-12-15 · 工作时间外选择时间自动取消仅工作时间显示
 
 - 问题：日程编辑器主动选择账号工作时段外的开始或结束时间（含跨午夜）时，“仅工作时间显示”仍保持勾选，保存后事件会被裁剪或隐藏；快速记录/邀请解析的新草稿也可能带着 `workday_only=true` 进入表单。
