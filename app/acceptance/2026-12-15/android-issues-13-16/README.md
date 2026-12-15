@@ -10,10 +10,10 @@
 ## 设备、构建与合成数据
 
 - 设备：Redmi 23124RN87C（`HIKVYTYLX84PBMIV`），Android 13（API 33），720×1600 / 320dpi。
-- 验收包：`xyz.hunaochufang.awesomeinterview.acceptance`，`-PusbFixture=true -PmockPersonalAsr=true -PmockPersonalGlm=true` 调试构建。
-- 截图对应版本：`versionCode 1493`，`versionName 1.4.0-alpha4.493-1a60368.20261215224729`，APK SHA-256 `B504E4EE81F78C0EB69E00430821C0F21E83B52E9ABB2CDDDC1BCA079113EEBA`。
+- 最终验收包（构建 D）：`xyz.hunaochufang.awesomeinterview.acceptance`，`-PusbFixture=true -PmockPersonalAsr=true -PmockPersonalGlm=true`，从干净工作树 `60d2da3` 构建；`versionCode 1501`，`versionName 1.4.0-alpha4.501-60d2da3.20261215231755`，APK SHA-256 `A8608E10C65DDF0F153472F2688FE584ABFD0F37A2F70052F35C73F84AC52EDD`。
+- 构建与截图对应：`01–18` 来自 22:21 构建（versionCode 1493，基于未提交工作树 `1a60368`；versionName/SHA 未单独留存）；`19–23、25–38` 来自 `1.4.0-alpha4.493-1a60368.20261215223451`（22:34:51，1493，旧 24 可见）；`39–41` 来自 `1.4.0-alpha4.493-1a60368.20261215224729`（22:47:29，1493，SHA `B504E4EE…`）；**`24` 与 `42–48` 来自构建 D**。`24` 已用构建 D 重拍，底部显示 `1.4.0-alpha4.501-60d2da3.20261215231755 / 1501`；其余旧截图画面不显示版本号，B3 相关流程以 `42–48` 与构建 D 为准。旧构建基于未提交工作树且 APK 未保留，特此更正早先“全部截图均来自 1493 / B504”的记录。
 - 数据全部合成：两个合成账号（`fixture@example.com` 账号 A / `fixture-b@example.com` 账号 B）、合成会话 Cookie 与 CSRF、合成测试 Key、合成日程/收藏题卡/转写文本。语音直连使用 1 秒 440Hz 合成 PCM，未采集真人录音；个人 ASR 与个人 GLM 地址均指向本机 `127.0.0.1:8879`，没有向真实智谱/百度或真实账号发请求。
-- 夹具：`android/tests/issues_13_16_fixture.py`（api `8878` + asr/glm `8879`，`adb reverse` 连接）。支持 `/__control` 切换 `asr`（ok/empty/503/timeout/slow）、`snapshot`（ok/down）、`calendar_sync`（ok/reject/down）、`bagu_sync`（ok/ignore/fail），`/__state` 记录请求次数。`/chat/completions` 固定返回 503，仅用于确认客户端未走真实个人 GLM。
+- 夹具：`android/tests/issues_13_16_fixture.py`（api `8878` + asr/glm `8879`，`adb reverse` 连接）。支持 `/__control` 切换 `asr`（ok/empty/503/timeout/slow）、`snapshot`（ok/down）、`calendar_sync`（ok/reject/down）、`bagu_sync`（ok/ignore/fail）、`session`（ok/fail/slow，slow 为下一次 `/session` 延迟 6 秒），`/__state` 记录请求次数与模式。`/chat/completions` 固定返回 503，仅用于确认客户端未走真实个人 GLM。
 - 正式包 `xyz.hunaochufang.awesomeinterview`（1.4.5 / 1335）未安装、未改动；验收结束后已卸载 `.acceptance` 包、移除 `adb reverse`、清理 `/sdcard` 临时文件，设备旋转/字体保持验收前状态（`accelerometer_rotation=0`、`user_rotation=0`、`font_scale=1.0`）。
 
 ## 主机测试与构建
@@ -23,7 +23,7 @@
 | `PersonalAsrPolicyTest`（#13 结果分类、冷却窗口、路由拦截/恢复） | 48 条通过 |
 | `VoiceNoteTest`（#16 标记、默认不附带、手动填写、幂等、保留解析备注） | 21 条通过 |
 | `SyncStatusTest`（#14 分类状态、汇总、无快照优先、key 隔离） | 45 条通过 |
-| `OfflineSavePolicyTest`（#15 文案、草稿归属、按钮标签） | 21 条通过 |
+| `OfflineSavePolicyTest`（#15 文案、草稿归属、按钮标签、B3 门闩与 fail-closed） | 35 条通过 |
 | `NativeOutboxTest`（既有回归） | 通过 |
 | `gradlew.bat --offline assembleDebug` | BUILD SUCCESSFUL |
 | `gradlew.bat --offline assembleDebug -PusbFixture=true` | BUILD SUCCESSFUL |
@@ -88,6 +88,24 @@ VoiceCooldown: cancelled; cooldown=false
 9. **跨账号**：过期保存 → 去登录 → 用账号 B 登录：logcat `post-login owner mismatch: draft dropped, not queued`；表单被丢弃并回到日历，`calendar_sync=0` ([29](29-cross-account-draft-dropped.png))；我的页显示 `fixture-b@example.com / 合成用户B`，未继承账号 A 草稿 ([30](30-account-B-after-switch.png))。
 10. **手建入口**：`issues-session-expire` → `issues-new-event`，输入合成标题并点「保存日程」：弹窗「登录已过期，当前修改尚未保存。请重新登录后回到此表单，再次点击「保存日程」。」([31](31-manual-save-expired-dialog.png))；logcat `label=保存日程`。
 
+### #15 B3：登录后跨账号保存竞态（`60d2da3` 修复，构建 D 验收）
+
+复核发现的竞态：旧实现登录成功后先 `syncSnapshot`、后校验 `/session`；窗口内点「确认并保存」会按已替换成账号 B 的 `currentSnapshot` 把账号 A 的草稿入队，且 `verified=false` 时 fail-open。修复后：
+
+- 登录成功且存在 `PendingSave` 时，先置 `pendingSaveChecking=true`、清空内存快照，并用 `/session` 校验账号；校验完成前不启动 `syncSnapshot`，`writeEventRequest` 与 `enqueueNative` 均拒绝保存/入队并提示「正在确认登录账号，请稍候再保存」。
+- 校验失败（`verified=false`）、账号不匹配、校验期间 cookie 被替换或草稿被取消时一律 fail-closed：清除表单/操作与 latch、切回日历、不写队列；表单场景提示无法确认账号或已放弃草稿，非表单场景提示操作未保存。
+- 同账号校验通过后才提示再次确认保存并启动同步；取消登录、切页、返回日历等清除 `pendingSave` 的路径同步清除 checking 标志，避免永久阻塞。
+
+构建 D（干净工作树 `60d2da3`，1501 / `1.4.0-alpha4.501-60d2da3.20261215231755`）实测：
+
+1. **校验未完成时立即保存（跨账号 B，`session=slow`）**：过期保存 → 去登录 → 账号 B → 登录后约 1.3 秒内点「确认并保存」。表单仍在，弹出 Toast「正在确认登录账号，请稍候再保存」([42](42-login-checking-save-blocked.png))；logcat `save blocked: pending owner check in progress, queued=false`；夹具 `calendar_sync=0`（没有按 B 快照入队）。
+2. 校验返回账号 B 后：logcat `post-login owner mismatch: draft dropped, not queued`；表单被丢弃并回到日历 ([43](43-login-mismatch-check-draft-dropped.png))；`calendar_sync` 仍为 0；我的页显示账号 B ([44](44-account-B-after-b3.png))。
+3. **校验失败（`session=fail`）**：过期保存 → 去登录 → 账号 A 登录，但 `/session` 返回 503。弹出「无法确认登录账号 / 无法确认登录账号，当前草稿已放弃，不会写入本机或同步。请重新登录后再编辑。」([45](45-login-verify-failed-draft-dropped.png))；logcat `post-login owner unverified: draft dropped, not queued`；`calendar_sync=0`，表单不保留。
+4. **同账号校验窗口**：账号 A 登录（`session=slow`）后立即点保存，同样被拦截并提示 ([46](46-login-checking-same-owner-blocked.png))；校验返回后弹「登录成功 / 当前修改尚未保存…」且表单保留 ([47](47-login-same-owner-checked-form-kept.png))；此时 `calendar_sync=0`，再次点「确认并保存」才发送并收到 200（`create 合成保存验证, note=""`）([48](48-login-same-owner-save-after-check.png))。
+5. 构建与版本一致性：`24-account-readonly.png` 已用构建 D 重拍，底部显示 `1.4.0-alpha4.501-60d2da3.20261215231755 / 1501`；此前旧 24 显示的 `…223451` 来自 B3 修复前的构建 B，早先文档误记为 `…224729 / B504`，已在本 README 与 `manifest.json` 更正。
+
+说明：早先的 `25–30` 截图拍摄于 B3 修复前构建（文案与表单保留行为仍有效），登录后的顺序与竞态行为以构建 D 的 `42–48` 为准。`verified=false` 的非表单场景与「校验期间 cookie 被替换」分支未在设备上精确注入：前者由 `OfflineSavePolicyTest`（`ownerConfirmed` fail-closed、未验证文案）与代码路径覆盖，后者由 `onPendingSaveLogin` 的 cookie 不一致分支（日志 `post-login session changed mid-check: draft dropped, not queued` + 清空草稿/回日历）覆盖，二者均复用了与表单场景相同的丢弃与不写入路径。
+
 ### #16 语音备注
 
 1. `issues-voice-quick-record`：快速记录显示校对后的输入「明天上午九点讨论香蕉」，原始转写为「明天上午九点讨论苹果」；勾选项默认未勾选，说明「原文会随备注一起保存并同步；默认不附带，可在备注中修改或删除。」([06](06-voice-quick-record-default-off.png))。
@@ -100,7 +118,7 @@ VoiceCooldown: cancelled; cooldown=false
 
 ## 截图
 
-共 40 张，文件与对应场景见上表及 `manifest.json`；`04` 因设置对话框 `FLAG_SECURE` 无法截图而留空（该说明已由 uiautomator 文本断言覆盖）。
+共 47 张，文件与对应场景/构建归属见上表、`manifest.json` 的 `builds` / `screenshots_by_build`；`04` 因设置对话框 `FLAG_SECURE` 无法截图而留空（该说明已由 uiautomator 文本断言覆盖）。构建 D 对应 `24` 与 `42–48`；`01–18`、`19–23/25–38`、`39–41` 分别来自 22:21、22:34:51、22:47:29 的旧 1493 构建（详见「设备、构建与合成数据」）。
 
 ## 未验证 / 边界说明
 
@@ -110,3 +128,5 @@ VoiceCooldown: cancelled; cooldown=false
 - #14 的「无快照」状态由调试夹具在暂停后台同步后渲染；真实运行中后台同步会先恢复缓存快照，因此该状态只在无缓存或同步尚未恢复时短暂存在。
 - 未使用真实账号/真实服务端/真实付费 ASR 或 GLM；所有面板、同步、转写与备注结果均基于本机合成夹具，未验证生产服务端最终保存语义。
 - 账号 A/B 的登录、过期、草稿归属和跨账号隔离均使用合成账号与合成会话 Cookie；真实登录页的记住密码、找回密码等未在本轮回归。
+- B3：设备覆盖了「校验期间立即保存」「校验返回跨账号」「校验失败」「同账号校验后再次保存」；校验期间 cookie 被替换与非表单场景未在设备精确注入，由 `OfflineSavePolicyTest` 与对应 fail-closed 代码路径覆盖（见 B3 节说明）。
+- 除构建 D 的 `24` 与 `42–48` 外，`01–41` 截图拍摄于 B3 修复前的三个基于未提交工作树 `1a60368` 的构建（1493）；旧构建 APK 未保留。旧截图中仅原 `24` 显示过版本号，现已用构建 D 重拍；其余画面不显示版本号，行为与当前实现一致，B3 相关流程以 `42–48` 为准。

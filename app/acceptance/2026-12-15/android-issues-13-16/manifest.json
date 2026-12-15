@@ -1,64 +1,278 @@
 {
   "date": "2026-12-15",
   "scenario": "GitHub #13–#16 Android 原生验收：个人直连 ASR 失败冷却、同步面板分类与收藏队列、离线入队 vs 会话过期保存、语音原文显式附带",
-  "data": "全部合成：两个合成账号（fixture@example.com / fixture-b@example.com）、合成会话与测试 Key、合成日程/收藏题卡/转写文本/1 秒 440Hz PCM；未使用真实账号、真实录音或付费 ASR/GLM；个人 ASR 与个人 GLM 地址均指向本机 127.0.0.1:8879 模拟服务",
+  "data": "全部合成：两个合成账号（fixture@example.com / fixture-b@example.com）、合成会话与测试 Key、合成日程/收藏题卡/转写文本/1 秒 440Hz PCM；未使用真实账号、真实录音或付费 ASR/GLM；个人 ASR 与个人 GLM 地址均指向本机 127.0.0.1:8879 模拟服务；B3 额外场景：校验期间立即保存、校验失败/跨账号、会话中途变更均不写入",
   "device": "Redmi 23124RN87C (HIKVYTYLX84PBMIV)",
   "android_api": 33,
   "screen": "720x1600 / 320dpi",
   "variant": "usbFixture debug (-PusbFixture=true -PmockPersonalAsr=true -PmockPersonalGlm=true)",
   "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
-  "version_code": 1493,
-  "version_name": "1.4.0-alpha4.493-1a60368.20261215224729",
-  "apk_sha256": "B504E4EE81F78C0EB69E00430821C0F21E83B52E9ABB2CDDDC1BCA079113EEBA",
+  "version_code": 1501,
+  "version_name": "1.4.0-alpha4.501-60d2da3.20261215231755",
+  "apk_sha256": "A8608E10C65DDF0F153472F2688FE584ABFD0F37A2F70052F35C73F84AC52EDD",
   "fixture": "android/tests/issues_13_16_fixture.py（api 8878 + asr/glm 8879，adb reverse）",
-  "checks_passed": 46,
+  "checks_passed": 52,
   "checks": [
-    {"check": "#13 first capture (ASR 503) routes PERSONAL", "expected": "PERSONAL", "actual": "PERSONAL"},
-    {"check": "#13 HTTP 503 marks failure and arms cooldown", "expected": "FAILURE/503/cooldown=true", "actual": "FAILURE/503/cooldown=true"},
-    {"check": "#13 direct request count after 503", "expected": 1, "actual": 1},
-    {"check": "#13 next capture is intercepted by cooldown", "expected": "COOLING", "actual": "COOLING"},
-    {"check": "#13 next capture sends no direct request", "expected": 1, "actual": 1},
-    {"check": "#13 account key row shows cooling state", "expected": "冷却中", "actual": "冷却中"},
-    {"check": "#13 settings disclosure covers HTTP/timeout/empty, cancel/invalid/long, key update", "expected": "text present", "actual": "text present (uiautomator; FLAG_SECURE blocks screenshot)"},
-    {"check": "#13 updating key clears cooldown", "expected": "PERSONAL", "actual": "PERSONAL"},
-    {"check": "#13 direct success after key update", "expected": "SUCCESS/200 明天上午九点讨论香蕉", "actual": "SUCCESS/200 明天上午九点讨论香蕉"},
-    {"check": "#13 empty 200 result is failure 422 and arms cooldown", "expected": "FAILURE/422/cooldown=true", "actual": "FAILURE/422/cooldown=true"},
-    {"check": "#13 empty-result cooldown blocks next capture", "expected": "COOLING, no new request", "actual": "COOLING, ASR count unchanged"},
-    {"check": "#13 timeout is failure 408 and arms cooldown", "expected": "FAILURE/408/cooldown=true", "actual": "FAILURE/408/cooldown=true (~4.5s)"},
-    {"check": "#13 timeout cooldown blocks next capture", "expected": "COOLING, no new request", "actual": "COOLING, ASR count unchanged"},
-    {"check": "#13 user cancel does not arm cooldown", "expected": "CANCELLED, cooldown=false", "actual": "CANCELLED, cooldown=false"},
-    {"check": "#13 capture after cancel goes direct", "expected": "PERSONAL + SUCCESS", "actual": "PERSONAL + SUCCESS/200"},
-    {"check": "#14 bagu-only pending panel", "expected": "待同步修改 1 条 / 日程与待办 无待提交 / 八股收藏 待同步 1 条", "actual": "待同步修改 1 条 / 日程与待办 无待提交 / 八股收藏 待同步 1 条"},
-    {"check": "#14 pending dialog includes bagu queue", "expected": "八股收藏 · 合成收藏题 1 · 待同步", "actual": "八股收藏 · 合成收藏题 1 · 待同步"},
-    {"check": "#14 bagu upload failure state", "expected": "八股收藏 失败 1 条", "actual": "八股收藏 失败 1 条"},
-    {"check": "#14 bagu confirmed state", "expected": "八股收藏 已确认", "actual": "八股收藏 已确认"},
-    {"check": "#14 calendar failure state", "expected": "日程与待办 失败 1 条", "actual": "日程与待办 失败 1 条"},
-    {"check": "#14 failed outbox dialog", "expected": "合成保存验证 · 失败：合成拒绝：用于验收失败状态", "actual": "same"},
-    {"check": "#14 retry failed outbox", "expected": "200 receipt → 日程与待办 已确认", "actual": "422→200, 已确认"},
-    {"check": "#14 no snapshot never reports global confirmed", "expected": "待同步修改 无快照 / 日程与待办 无快照 / 八股收藏 已确认", "actual": "same; stable after 5s"},
-    {"check": "#14 bagu queue over 50 shows full count", "expected": "待同步 51 条", "actual": "待同步 51 条"},
-    {"check": "#14 pending dialog pagination hint", "expected": "还有 1 条待同步（最多列出 50 条）", "actual": "还有 1 条待同步（最多列出 50 条）"},
-    {"check": "#14 background sync caption is best-effort", "expected": "后台任务由系统调度，可能延迟或合并；打开应用或点此可立即同步补传。", "actual": "same"},
-    {"check": "#15 offline cached view with valid session logs queueable message", "expected": "queueable: 已打开本机缓存；当前会话有效，修改会先保存在本机，联网后自动同步", "actual": "same (cached view)"},
-    {"check": "#15 offline save with valid session never asks for login", "expected": "no login, pending 1", "actual": "no login; 待同步修改 1 条 / 日程与待办 待同步 1 条"},
-    {"check": "#15 offline pending dialog lists calendar op", "expected": "合成保存验证 · 待同步", "actual": "合成保存验证 · 待同步"},
-    {"check": "#15 offline queue recovers after retry", "expected": "200 → 已确认", "actual": "503×6 then 200 → 已确认"},
-    {"check": "#15 expireSession switches cache to read-only", "expected": "read-only log + 只读缓存 banner", "actual": "read-only: 登录已过期，当前为本机只读缓存；保存修改前需要重新登录 + banner"},
-    {"check": "#15 account page explains read-only cache", "expected": "登录已过期，当前为本机只读缓存…", "actual": "same"},
-    {"check": "#15 expired save entry says edit is unsaved", "expected": "登录已过期，当前修改尚未保存…再次点击「确认并保存」", "actual": "same; queued=false; label=确认并保存"},
-    {"check": "#15 cancelling login keeps the form", "expected": "form kept", "actual": "form kept with 合成保存验证"},
-    {"check": "#15 same-owner login keeps draft without auto-queueing", "expected": "dialog + post-login owner match; calendar_sync=0", "actual": "dialog; log owner match; calendar_sync=0"},
-    {"check": "#15 explicit second save after login succeeds", "expected": "calendar-sync create 合成保存验证", "actual": "create 合成保存验证, note empty, 200"},
-    {"check": "#15 cross-account login drops old draft", "expected": "owner mismatch log; form gone; calendar_sync=0; account B email", "actual": "owner mismatch: draft dropped, not queued; calendar_sync=0; fixture-b@example.com"},
-    {"check": "#15 manual create entry names its own save button", "expected": "登录已过期，当前修改尚未保存…再次点击「保存日程」", "actual": "same; label=保存日程"},
-    {"check": "#16 raw transcript not attached by default", "expected": "unchecked; preview 未附到备注; note empty", "actual": "same; create note empty"},
-    {"check": "#16 explicit opt-in appends marker", "expected": "[语音识别结果]：明天上午九点讨论苹果", "actual": "same; preview 已附到备注"},
-    {"check": "#16 note text can be deleted before saving", "expected": "note empty; create note empty", "actual": "same"},
-    {"check": "#16 manual fill carries corrected text", "expected": "校对内容 (raw absent when unchecked)", "actual": "校对内容"},
-    {"check": "#16 manual fill with opt-in carries corrected + raw", "expected": "校对内容\\n\\n[语音识别结果]：明天上午九点讨论苹果", "actual": "same"},
-    {"check": "#16 cloud parse preserves parsed note", "expected": "合成解析备注：带项目复盘 (unchecked)", "actual": "same; create note preserved"},
-    {"check": "#16 cloud parse with opt-in appends raw after parsed note", "expected": "合成解析备注：带项目复盘\\n\\n[语音识别结果]：明天上午九点讨论苹果", "actual": "same; create note preserved + marker"},
-    {"check": "#16 cancelling preview writes nothing", "expected": "calendar_sync stays 3", "actual": "3 → 3"}
+    {
+      "check": "#13 first capture (ASR 503) routes PERSONAL",
+      "expected": "PERSONAL",
+      "actual": "PERSONAL"
+    },
+    {
+      "check": "#13 HTTP 503 marks failure and arms cooldown",
+      "expected": "FAILURE/503/cooldown=true",
+      "actual": "FAILURE/503/cooldown=true"
+    },
+    {
+      "check": "#13 direct request count after 503",
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "check": "#13 next capture is intercepted by cooldown",
+      "expected": "COOLING",
+      "actual": "COOLING"
+    },
+    {
+      "check": "#13 next capture sends no direct request",
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "check": "#13 account key row shows cooling state",
+      "expected": "冷却中",
+      "actual": "冷却中"
+    },
+    {
+      "check": "#13 settings disclosure covers HTTP/timeout/empty, cancel/invalid/long, key update",
+      "expected": "text present",
+      "actual": "text present (uiautomator; FLAG_SECURE blocks screenshot)"
+    },
+    {
+      "check": "#13 updating key clears cooldown",
+      "expected": "PERSONAL",
+      "actual": "PERSONAL"
+    },
+    {
+      "check": "#13 direct success after key update",
+      "expected": "SUCCESS/200 明天上午九点讨论香蕉",
+      "actual": "SUCCESS/200 明天上午九点讨论香蕉"
+    },
+    {
+      "check": "#13 empty 200 result is failure 422 and arms cooldown",
+      "expected": "FAILURE/422/cooldown=true",
+      "actual": "FAILURE/422/cooldown=true"
+    },
+    {
+      "check": "#13 empty-result cooldown blocks next capture",
+      "expected": "COOLING, no new request",
+      "actual": "COOLING, ASR count unchanged"
+    },
+    {
+      "check": "#13 timeout is failure 408 and arms cooldown",
+      "expected": "FAILURE/408/cooldown=true",
+      "actual": "FAILURE/408/cooldown=true (~4.5s)"
+    },
+    {
+      "check": "#13 timeout cooldown blocks next capture",
+      "expected": "COOLING, no new request",
+      "actual": "COOLING, ASR count unchanged"
+    },
+    {
+      "check": "#13 user cancel does not arm cooldown",
+      "expected": "CANCELLED, cooldown=false",
+      "actual": "CANCELLED, cooldown=false"
+    },
+    {
+      "check": "#13 capture after cancel goes direct",
+      "expected": "PERSONAL + SUCCESS",
+      "actual": "PERSONAL + SUCCESS/200"
+    },
+    {
+      "check": "#14 bagu-only pending panel",
+      "expected": "待同步修改 1 条 / 日程与待办 无待提交 / 八股收藏 待同步 1 条",
+      "actual": "待同步修改 1 条 / 日程与待办 无待提交 / 八股收藏 待同步 1 条"
+    },
+    {
+      "check": "#14 pending dialog includes bagu queue",
+      "expected": "八股收藏 · 合成收藏题 1 · 待同步",
+      "actual": "八股收藏 · 合成收藏题 1 · 待同步"
+    },
+    {
+      "check": "#14 bagu upload failure state",
+      "expected": "八股收藏 失败 1 条",
+      "actual": "八股收藏 失败 1 条"
+    },
+    {
+      "check": "#14 bagu confirmed state",
+      "expected": "八股收藏 已确认",
+      "actual": "八股收藏 已确认"
+    },
+    {
+      "check": "#14 calendar failure state",
+      "expected": "日程与待办 失败 1 条",
+      "actual": "日程与待办 失败 1 条"
+    },
+    {
+      "check": "#14 failed outbox dialog",
+      "expected": "合成保存验证 · 失败：合成拒绝：用于验收失败状态",
+      "actual": "same"
+    },
+    {
+      "check": "#14 retry failed outbox",
+      "expected": "200 receipt → 日程与待办 已确认",
+      "actual": "422→200, 已确认"
+    },
+    {
+      "check": "#14 no snapshot never reports global confirmed",
+      "expected": "待同步修改 无快照 / 日程与待办 无快照 / 八股收藏 已确认",
+      "actual": "same; stable after 5s"
+    },
+    {
+      "check": "#14 bagu queue over 50 shows full count",
+      "expected": "待同步 51 条",
+      "actual": "待同步 51 条"
+    },
+    {
+      "check": "#14 pending dialog pagination hint",
+      "expected": "还有 1 条待同步（最多列出 50 条）",
+      "actual": "还有 1 条待同步（最多列出 50 条）"
+    },
+    {
+      "check": "#14 background sync caption is best-effort",
+      "expected": "后台任务由系统调度，可能延迟或合并；打开应用或点此可立即同步补传。",
+      "actual": "same"
+    },
+    {
+      "check": "#15 offline cached view with valid session logs queueable message",
+      "expected": "queueable: 已打开本机缓存；当前会话有效，修改会先保存在本机，联网后自动同步",
+      "actual": "same (cached view)"
+    },
+    {
+      "check": "#15 offline save with valid session never asks for login",
+      "expected": "no login, pending 1",
+      "actual": "no login; 待同步修改 1 条 / 日程与待办 待同步 1 条"
+    },
+    {
+      "check": "#15 offline pending dialog lists calendar op",
+      "expected": "合成保存验证 · 待同步",
+      "actual": "合成保存验证 · 待同步"
+    },
+    {
+      "check": "#15 offline queue recovers after retry",
+      "expected": "200 → 已确认",
+      "actual": "503×6 then 200 → 已确认"
+    },
+    {
+      "check": "#15 expireSession switches cache to read-only",
+      "expected": "read-only log + 只读缓存 banner",
+      "actual": "read-only: 登录已过期，当前为本机只读缓存；保存修改前需要重新登录 + banner"
+    },
+    {
+      "check": "#15 account page explains read-only cache",
+      "expected": "登录已过期，当前为本机只读缓存…",
+      "actual": "same"
+    },
+    {
+      "check": "#15 expired save entry says edit is unsaved",
+      "expected": "登录已过期，当前修改尚未保存…再次点击「确认并保存」",
+      "actual": "same; queued=false; label=确认并保存"
+    },
+    {
+      "check": "#15 cancelling login keeps the form",
+      "expected": "form kept",
+      "actual": "form kept with 合成保存验证"
+    },
+    {
+      "check": "#15 same-owner login keeps draft without auto-queueing",
+      "expected": "dialog + post-login owner match; calendar_sync=0",
+      "actual": "dialog; log owner match; calendar_sync=0"
+    },
+    {
+      "check": "#15 explicit second save after login succeeds",
+      "expected": "calendar-sync create 合成保存验证",
+      "actual": "create 合成保存验证, note empty, 200"
+    },
+    {
+      "check": "#15 cross-account login drops old draft",
+      "expected": "owner mismatch log; form gone; calendar_sync=0; account B email",
+      "actual": "owner mismatch: draft dropped, not queued; calendar_sync=0; fixture-b@example.com"
+    },
+    {
+      "check": "#15 manual create entry names its own save button",
+      "expected": "登录已过期，当前修改尚未保存…再次点击「保存日程」",
+      "actual": "same; label=保存日程"
+    },
+    {
+      "check": "#16 raw transcript not attached by default",
+      "expected": "unchecked; preview 未附到备注; note empty",
+      "actual": "same; create note empty"
+    },
+    {
+      "check": "#16 explicit opt-in appends marker",
+      "expected": "[语音识别结果]：明天上午九点讨论苹果",
+      "actual": "same; preview 已附到备注"
+    },
+    {
+      "check": "#16 note text can be deleted before saving",
+      "expected": "note empty; create note empty",
+      "actual": "same"
+    },
+    {
+      "check": "#16 manual fill carries corrected text",
+      "expected": "校对内容 (raw absent when unchecked)",
+      "actual": "校对内容"
+    },
+    {
+      "check": "#16 manual fill with opt-in carries corrected + raw",
+      "expected": "校对内容\\n\\n[语音识别结果]：明天上午九点讨论苹果",
+      "actual": "same"
+    },
+    {
+      "check": "#16 cloud parse preserves parsed note",
+      "expected": "合成解析备注：带项目复盘 (unchecked)",
+      "actual": "same; create note preserved"
+    },
+    {
+      "check": "#16 cloud parse with opt-in appends raw after parsed note",
+      "expected": "合成解析备注：带项目复盘\\n\\n[语音识别结果]：明天上午九点讨论苹果",
+      "actual": "same; create note preserved + marker"
+    },
+    {
+      "check": "#16 cancelling preview writes nothing",
+      "expected": "calendar_sync stays 3",
+      "actual": "3 → 3"
+    },
+    {
+      "check": "B3 pending owner check blocks an immediate save with a valid cookie",
+      "expected": "toast 正在确认登录账号，请稍候再保存; log save blocked; calendar_sync=0",
+      "actual": "same; log 'save blocked: pending owner check in progress, queued=false'; calendar_sync=0"
+    },
+    {
+      "check": "B3 mismatched owner after slow /session drops the draft and returns to calendar",
+      "expected": "log owner mismatch; form gone; calendar_sync=0",
+      "actual": "log 'post-login owner mismatch: draft dropped, not queued'; form gone; calendar_sync=0"
+    },
+    {
+      "check": "B3 account page after mismatch stays on account B",
+      "expected": "fixture-b@example.com / 合成用户B",
+      "actual": "fixture-b@example.com"
+    },
+    {
+      "check": "B3 /session verification failure fails closed",
+      "expected": "dialog 无法确认登录账号; draft dropped; calendar_sync=0",
+      "actual": "dialog '无法确认登录账号，当前草稿已放弃，不会写入本机或同步。'; log owner unverified; calendar_sync=0"
+    },
+    {
+      "check": "B3 same-owner slow check blocks immediate save, then releases and explicit save succeeds",
+      "expected": "blocked during check; dialog; form kept; calendar_sync 0 -> 1",
+      "actual": "blocked log; dialog 登录成功; form kept; calendar_sync 0 -> 1 (create 合成保存验证, 200)"
+    },
+    {
+      "check": "B3 screenshot 24 shows the clean build version",
+      "expected": "1.4.0-alpha4.501-60d2da3.20261215231755 / 1501",
+      "actual": "1.4.0-alpha4.501-60d2da3.20261215231755 / 1501"
+    }
   ],
   "screenshots": [
     "01-voice-503-local-fallback.png",
@@ -100,6 +314,170 @@
     "38-calendar-failed-retried.png",
     "39-no-snapshot-panel.png",
     "40-bagu-overflow-panel.png",
-    "41-bagu-overflow-dialog.png"
+    "41-bagu-overflow-dialog.png",
+    "42-login-checking-save-blocked.png",
+    "43-login-mismatch-check-draft-dropped.png",
+    "44-account-B-after-b3.png",
+    "45-login-verify-failed-draft-dropped.png",
+    "46-login-checking-same-owner-blocked.png",
+    "47-login-same-owner-checked-form-kept.png",
+    "48-login-same-owner-save-after-check.png"
+  ],
+  "fix_commit": "60d2da3",
+  "build": "clean worktree at 60d2da3 (-PusbFixture=true -PmockPersonalAsr=true -PmockPersonalGlm=true)",
+  "builds": [
+    {
+      "id": "A",
+      "built_at": "2026-12-15 22:21",
+      "tree": "dirty worktree on 1a60368",
+      "version_code": 1493,
+      "version_name": null,
+      "apk_sha256": null,
+      "screenshots": [
+        "01",
+        "02",
+        "03",
+        "05",
+        "06",
+        "07",
+        "08",
+        "09",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18"
+      ],
+      "note": "初始验收构建（覆盖 #13/#16）；versionName 未单独记录，APK 未保留"
+    },
+    {
+      "id": "B",
+      "built_at": "2026-12-15 22:34:51",
+      "tree": "dirty worktree on 1a60368",
+      "version_code": 1493,
+      "version_name": "1.4.0-alpha4.493-1a60368.20261215223451",
+      "apk_sha256": null,
+      "screenshots": [
+        "19",
+        "20",
+        "21",
+        "22",
+        "23",
+        "25",
+        "26",
+        "27",
+        "28",
+        "29",
+        "30",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38"
+      ],
+      "note": "版本名见旧 24 截图；APK 未保留。旧 24 已由构建 D 重拍"
+    },
+    {
+      "id": "C",
+      "built_at": "2026-12-15 22:47:29",
+      "tree": "dirty worktree on 1a60368",
+      "version_code": 1493,
+      "version_name": "1.4.0-alpha4.493-1a60368.20261215224729",
+      "apk_sha256": "B504E4EE81F78C0EB69E00430821C0F21E83B52E9ABB2CDDDC1BCA079113EEBA",
+      "screenshots": [
+        "39",
+        "40",
+        "41"
+      ],
+      "note": "加入无快照夹具暂停后台同步后的构建"
+    },
+    {
+      "id": "D",
+      "built_at": "2026-12-15 23:17:55",
+      "tree": "clean worktree at 60d2da3",
+      "version_code": 1501,
+      "version_name": "1.4.0-alpha4.501-60d2da3.20261215231755",
+      "apk_sha256": "A8608E10C65DDF0F153472F2688FE584ABFD0F37A2F70052F35C73F84AC52EDD",
+      "screenshots": [
+        "24",
+        "42",
+        "43",
+        "44",
+        "45",
+        "46",
+        "47",
+        "48"
+      ],
+      "note": "B3 修复的干净验收构建；24 重拍以显示本次版本；42–48 为 B3 证据"
+    }
+  ],
+  "screenshots_by_build": {
+    "A": [
+      "01",
+      "02",
+      "03",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18"
+    ],
+    "B": [
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38"
+    ],
+    "C": [
+      "39",
+      "40",
+      "41"
+    ],
+    "D": [
+      "24",
+      "42",
+      "43",
+      "44",
+      "45",
+      "46",
+      "47",
+      "48"
+    ]
+  },
+  "notes": [
+    "截图 01–18、19–23/25–38、39–41 分别来自 22:21、22:34:51、22:47:29 三个基于未提交工作树（1a60368）的验收构建；旧构建 APK 未保留，除 24（已用构建 D 重拍）外画面未显示版本号。",
+    "24 与 42–48 来自提交 60d2da3 的干净构建（构建 D）；24 底部可见 1.4.0-alpha4.501-60d2da3.20261215231755 / 1501。",
+    "原 46 条断言/40 张截图在 B3 修复后更新为 52 条断言/47 张截图（新增 42–48，重拍 24）。"
   ]
 }
