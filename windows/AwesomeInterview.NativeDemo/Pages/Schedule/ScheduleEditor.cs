@@ -197,6 +197,8 @@ internal sealed partial class SchedulePages
         var position=new TextBox{Text=existing?.Position??""};
         var note=new TextBox{Text=existing?.Note??source?.Note??"",MinHeight=108,MaxHeight=175,AcceptsReturn=true,
             TextWrapping=TextWrapping.Wrap,VerticalContentAlignment=VerticalAlignment.Top,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Margin=new(0,8,0,0)};
+        var skip=new CheckBox{Content="任务跳过周末",IsChecked=existing?.SkipWeekends??editorDate.DayOfWeek is not(DayOfWeek.Saturday or DayOfWeek.Sunday),VerticalAlignment=VerticalAlignment.Center};
+        var workOnly=new CheckBox{Content="仅在默认工作时段显示",IsChecked=existing?.WorkdayOnly??false,Margin=new(0,0,0,14)};
         StackPanel Labeled(string caption, UIElement input)
         {
             var field = new StackPanel();
@@ -214,7 +216,7 @@ internal sealed partial class SchedulePages
         var invitationBox=new StackPanel();invitationBox.Children.Add(Labeled("粘贴会议邀请", invitation));
         var parseInvitation=Button("解析并填入",()=>Run(async()=>{
             var parsed=await Repository.Api!.WriteAsync<EventData>(HttpMethod.Post,"api/mobile/v1/events/parse",new{raw_text=invitation.Text});
-            raw=invitation.Text;title.Text=parsed.Title;start.Text=parsed.Local(parsed.StartAt).ToString("yyyy-MM-dd HH:mm");end.Text=parsed.Local(parsed.EndAt).ToString("yyyy-MM-dd HH:mm");meetingUrl.Text=parsed.MeetingUrl??"";room.Text=parsed.RoomNumber??"";platform=parsed.Platform;MarkDirty();
+            raw=invitation.Text;title.Text=parsed.Title;start.Text=parsed.Local(parsed.StartAt).ToString("yyyy-MM-dd HH:mm");end.Text=parsed.Local(parsed.EndAt).ToString("yyyy-MM-dd HH:mm");meetingUrl.Text=parsed.MeetingUrl??"";room.Text=parsed.RoomNumber??"";platform=parsed.Platform;MarkDirty();UncheckOutsideWorkday();
         }));
         parseInvitation.IsEnabled=Repository.Online;
         invitationBox.Children.Add(parseInvitation);
@@ -229,11 +231,16 @@ internal sealed partial class SchedulePages
         AutomationProperties.SetName(priority, "优先级");
         var priorityLabel=Text($"优先级 {priority.Value:0} / 20",13,"#52647D",new(0,0,0,7));
         priority.ValueChanged+=(_,_)=>{priorityLabel.Text=$"优先级 {priority.Value:0} / 20";MarkDirty();};
-        var skip=new CheckBox{Content="任务跳过周末",IsChecked=existing?.SkipWeekends??editorDate.DayOfWeek is not(DayOfWeek.Saturday or DayOfWeek.Sunday),VerticalAlignment=VerticalAlignment.Center};
-        var workOnly=new CheckBox{Content="仅在默认工作时段显示",IsChecked=existing?.WorkdayOnly??false,Margin=new(0,0,0,14)};
         bool ValidTime(string text,out DateTime value)=>DateTime.TryParseExact(text,"yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out value);
         var weekdays=Enumerable.Range(0,7).Select(i=>new CheckBox{Content=new[]{"周一","周二","周三","周四","周五","周六","周日"}[i],IsChecked=existing?.RepeatWeekdays.Contains(i)??false,Margin=new(0,5,14,5)}).ToArray();
         void SyncWeekend(){if(ValidTime(start.Text,out var value)){bool weekend=value.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;skip.IsEnabled=!weekend&&!weekdays.Any(d=>d.IsChecked==true);if(!skip.IsEnabled)skip.IsChecked=false;}}
+        void UncheckOutsideWorkday()
+        {
+            if(workOnly.IsChecked!=true||!ValidTime(start.Text,out var from)||!ValidTime(end.Text,out var to))return;
+            if(!ScheduleTime.OutsideWorkday(from,to,WorkTime(false),WorkTime(true)))return;
+            workOnly.IsChecked=false;
+            MarkDirty();
+        }
         string previousStart=start.Text;
         UIElement TimeInput(TextBox input,bool isEnd)
         {
@@ -241,15 +248,17 @@ internal sealed partial class SchedulePages
                 if(!ValidTime(input.Text,out var initial))initial=editorDate.Add(WorkTime(isEnd));
                 var choice=timePicker.Pick(isEnd?"结束时间":"开始时间",initial,isEnd,existing?.Timezone??"Asia/Shanghai",existing!=null,dialog);
                 if(choice is not ScheduleTimeChoice picked)return;
+                var beforeStart=start.Text;var beforeEnd=end.Text;
                 input.Text=picked.Value.ToString("yyyy-MM-dd HH:mm");
                 if(!isEnd){if(existing==null)end.Text=ScheduleTime.SuggestedEnd(picked,WorkTime(true)).ToString("yyyy-MM-dd HH:mm");previousStart=start.Text;SyncWeekend();}
+                if(start.Text!=beforeStart||end.Text!=beforeEnd)UncheckOutsideWorkday();
                 MarkDirty();
             });choose.MinHeight=36;choose.Padding=new(8,5,8,5);choose.Margin=new(6,5,0,10);input.Margin=new(0,5,0,10);input.Padding=new(9,8,9,8);System.Windows.Automation.AutomationProperties.SetName(choose,isEnd?"选择结束日期和时间":"选择开始日期和时间");DockPanel.SetDock(choose,Dock.Right);row.Children.Add(choose);row.Children.Add(input);return row;
         }
         scheduleFields.Children.Add(new ScheduleEditorColumns(Labeled("开始时间", TimeInput(start, false)),
             Labeled("结束时间", TimeInput(end, true)), 416, gap: 12));
         scheduleFields.Children.Add(Text($"只选日期使用 {WorkTime(false):hh\\:mm}–{WorkTime(true):hh\\:mm}，可在设置中修改。",12,"#64748B"));
-        start.LostFocus+=(_,_)=>{if(ValidTime(start.Text,out var from)){if(existing==null&&start.Text!=previousStart)end.Text=from.AddHours(1).ToString("yyyy-MM-dd HH:mm");SyncWeekend();previousStart=start.Text;}};
+        start.LostFocus+=(_,_)=>{if(ValidTime(start.Text,out var from)){bool autoSuggested=existing==null&&start.Text!=previousStart;if(autoSuggested)end.Text=from.AddHours(1).ToString("yyyy-MM-dd HH:mm");SyncWeekend();previousStart=start.Text;if(autoSuggested)UncheckOutsideWorkday();}};
         var options = new WrapPanel { Margin = new(0, 4, 0, 8) };
         skip.Margin = new(0, 0, 12, 0); workOnly.Margin = new(0);
         options.Children.Add(skip); options.Children.Add(workOnly);
@@ -286,6 +295,7 @@ internal sealed partial class SchedulePages
         supplementary.Children.Add(Surface(Labeled("备注", noteBox), new(14)));
         supplementary.Children.Add(Surface(Labeled("参考资料（最多 20 条）", links), new(14)));
         foreach(var pair in new[]{(title,"事件标题"),(start,"开始时间"),(end,"结束时间"),(location,"地点"),(map,"地图链接"),(position,"应聘岗位"),(note,"备注"),(invitation,"会议邀请原文"),(meetingUrl,"入会链接"),(room,"会议号")}){AutomationProperties.SetName(pair.Item1,pair.Item2);pair.Item1.TextChanged+=(_,_)=>MarkDirty();}
+        start.TextChanged+=(_,_)=>UncheckOutsideWorkday();end.TextChanged+=(_,_)=>UncheckOutsideWorkday();
         skip.Click+=(_,_)=>MarkDirty();workOnly.Click+=(_,_)=>MarkDirty();SyncWeekend();
         var error=Text("",14,"#B42332",new(0,0,0,12));error.Visibility=Visibility.Collapsed;
         fields.Children.Insert(0,error);

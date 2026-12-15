@@ -2,6 +2,13 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-15 · 工作时间外选择时间自动取消仅上班时段显示
+
+- 问题：日程编辑器主动把开始或结束时间改到账号工作时段外（例如 17:58–18:58，或跨午夜 23:00→次日 00:30）时，“仅在默认工作时段显示”仍保持勾选，保存后事件会被裁剪或隐藏。
+- 方法：`ScheduleTime.OutsideWorkday` 比较事件本地起止时分与账号工作时段；任一端早于上班或晚于下班即取消勾选，边界 08:00/18:00 保留，跨午夜两端分别比较。编辑器在起止文本框输入、时间选择器确认、开始时间失焦自动推断结束时间、邀请解析回填后调用；仅当前已勾选时取消，不自动重新勾选；打开已有日程/草稿不触发；跳过周末逻辑不变。
+- 验证：使用便携 SDK 10.0.405（`E:\Practice\awesome-sync-validation-tools\windows-bagu-sdk\dotnet.exe`；本机默认 `C:\Program Files\dotnet` 无 SDK）构建 NativeDemo 与 NativeChecks Release，0 错误；`dotnet run --project windows/AwesomeInterview.NativeChecks -c Release` 共 311 项通过，新增 8 项覆盖边界、起止越界、跨午夜和跨天都在时段内的用例。未做真实 WPF 窗口交互（输入/选择器/解析按钮）与 DPI/多显示器/托盘验收。
+- 已知边界：日历时间轴拖动改期不经过编辑表单，沿用原 `WorkdayOnly` 值；延期动作在当前 Windows UI 未接入。
+
 ## 2026-12-14 · 复验 1.6.7 公网包
 
 - 基线 5e392a8，发布提交 dbb7700。Release 构建 0 错误、3 个警告。运行 dotnet run -c Release --project windows/AwesomeInterview.NativeChecks -p:NuGetAudit=false，303 项通过。

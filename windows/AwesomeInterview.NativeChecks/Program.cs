@@ -40,6 +40,15 @@ var dateOnly=ScheduleTime.Select(new DateTime(2026,11,7,23,59,0),true,TimeSpan.F
 Check(dateOnly==new DateTime(2026,11,7,9,30,0)&&dateOnly.Kind==DateTimeKind.Unspecified,"date-only selection uses account work time without timezone conversion");
 Check(ScheduleTime.SuggestedEnd(new(new DateTime(2026,11,7,23,45,0),false),TimeSpan.FromHours(18))==new DateTime(2026,11,8,0,45,0),"precise start suggests one hour end across midnight");
 Check(ScheduleTime.SuggestedEnd(new(dateOnly,true),TimeSpan.FromHours(19))==new DateTime(2026,11,7,19,0,0),"date-only start suggests account end on selected date");
+var workdayStart=new TimeSpan(8,0,0);var workdayEnd=new TimeSpan(18,0,0);
+Check(!ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,9,0,0),new DateTime(2026,11,5,17,0,0),workdayStart,workdayEnd),"times inside the account workday stay inside work-only hours");
+Check(ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,9,0,0),new DateTime(2026,11,5,18,30,0),workdayStart,workdayEnd),"an end after the account workday end is outside work-only hours");
+Check(ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,7,30,0),new DateTime(2026,11,5,10,0,0),workdayStart,workdayEnd),"a start before the account workday start is outside work-only hours");
+Check(!ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,8,0,0),new DateTime(2026,11,5,18,0,0),workdayStart,workdayEnd),"exact workday boundaries stay inside work-only hours");
+Check(ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,23,0,0),new DateTime(2026,11,6,0,30,0),workdayStart,workdayEnd),"a cross-midnight range outside the workday is outside work-only hours");
+Check(ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,23,0,0),new DateTime(2026,11,6,10,0,0),workdayStart,workdayEnd),"a cross-day start after the workday end is outside work-only hours");
+Check(ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,10,0,0),new DateTime(2026,11,6,0,30,0),workdayStart,workdayEnd),"a cross-day end before the workday start is outside work-only hours");
+Check(!ScheduleTime.OutsideWorkday(new DateTime(2026,11,5,10,0,0),new DateTime(2026,11,6,10,0,0),workdayStart,workdayEnd),"a cross-day range with both wall-clock times inside keeps work-only hours");
 var seed = """
 {"schema_version":1,"user_id":"a","server_time":"2026-11-05T03:00:00Z","events":[{"id":"e","owner_id":"a","type":"personal","title":"contract fixture","start_at":"2026-11-05T23:00:00+08:00","end_at":"2026-11-07T01:00:00+08:00","skip_weekends":true,"timezone":"Asia/Shanghai","future_field":{"enabled":true}}],"experiences":[],"todos":[]}
 """;
