@@ -74,6 +74,24 @@
     return input;
   }
 
+  function wallTime(value) {
+    const match = /^\d{4}-\d{2}-\d{2}T(\d{2}:\d{2})/.exec(value || '');
+    return match ? match[1] : '';
+  }
+
+  function syncWorkdayOnly(form) {
+    const workdayOnly = form?.querySelector?.('[name="workday_only"]');
+    if (!workdayOnly?.checked) return;
+    const start = wallTime(form.querySelector('[name="start_at"]')?.value);
+    const end = wallTime(form.querySelector('[name="end_at"]')?.value);
+    if (!start || !end) return;
+    const workStart = document.querySelector('meta[name="workday-start"]')?.content || '08:00';
+    const workEnd = document.querySelector('meta[name="workday-end"]')?.content || '18:00';
+    if (!/^\d{2}:\d{2}$/.test(workStart) || !/^\d{2}:\d{2}$/.test(workEnd)) return;
+    const outside = time => time < workStart || time > workEnd;
+    if (outside(start) || outside(end)) workdayOnly.checked = false;
+  }
+
   function applyInvitation(form, event) {
     const type = setFormValue(form, 'event_type', event.event_type);
     // Keep the position field and invitation panel in step with the parsed type.
@@ -189,6 +207,13 @@
     const panel = event.target.form?.querySelector('[data-invitation-form]');
     if (panel && !panel.hidden) setInviteOpen(panel, true);
   });
+  for (const type of ['input', 'change']) {
+    document.addEventListener(type, event => {
+      if (!event.target.matches?.('[name="start_at"], [name="end_at"]')) return;
+      const form = event.target.form ?? event.target.closest?.('.personal-workspace-form');
+      if (form) syncWorkdayOnly(form);
+    });
+  }
   document.addEventListener('submit', event => {
     const form = event.target;
     const button = event.submitter;

@@ -8,12 +8,22 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function field(name, value = '') {
   return {
-    name, value, hidden: false, disabled: false, tagName: 'INPUT', events: [],
-    dispatchEvent(event) { this.events.push(event.type); return true; },
+    name, value, hidden: false, disabled: false, checked: false, form: null, tagName: 'INPUT', events: [], _listeners: null,
+    matches(selector) {
+      if (selector === '[data-event-type]') return this.name === 'event_type';
+      if (selector === '[name="start_at"], [name="end_at"]') return this.name === 'start_at' || this.name === 'end_at';
+      return false;
+    },
+    dispatchEvent(event) {
+      this.events.push(event.type);
+      for (const callback of this._listeners?.[event.type] || []) callback({type: event.type, target: this});
+      return true;
+    },
   };
 }
 
-function harness(response) {
+function harness(response, {workStart = '08:00', workEnd = '18:00'} = {}) {
+  const listeners = {};
   const fields = {
     raw_text: field('raw_text', '会议主题：示例\n会议时间：2026/12/16 09:00-10:00'),
     title: field('title', '先填的标题'),
@@ -27,7 +37,9 @@ function harness(response) {
     source: field('source', 'manual'),
     note: field('note', '先填的备注'),
     source_idea_id: field('source_idea_id', 'idea-1'),
+    workday_only: field('workday_only'),
   };
+  fields.workday_only.checked = true;
   const body = {hidden: false};
   const applied = {hidden: true};
   const error = {hidden: true, textContent: '', tabIndex: 0, focus() {}, scrollIntoView() {}};
@@ -56,15 +68,22 @@ function harness(response) {
       return null;
     },
   };
-  const listeners = {};
   const document = {
-    querySelector: () => null,
+    querySelector(selector) {
+      const meta = /^meta\[name="([^"]+)"\]$/.exec(selector);
+      if (meta) return {content: meta[1] === 'workday-start' ? workStart : workEnd};
+      return null;
+    },
     querySelectorAll: () => [],
     createElement: () => ({className: '', dataset: {}, setAttribute() {}, append() {}}),
     addEventListener(type, callback, capture) {
       (listeners[(capture ? 'capture:' : '') + type] ||= []).push(callback);
     },
   };
+  for (const value of Object.values(fields)) {
+    value.form = form;
+    value._listeners = listeners;
+  }
   const fetchCalls = [];
   const context = {
     document,
@@ -83,6 +102,11 @@ function harness(response) {
   };
   vm.runInNewContext(source, context);
   return {fields, body, applied, error, toggles, result, ideaNote, form, listeners, fetchCalls};
+}
+
+function change(app, name, value) {
+  app.fields[name].value = value;
+  app.fields[name].dispatchEvent({type: 'change'});
 }
 
 function submit(app, action = '/my-schedule/parse') {
@@ -124,6 +148,7 @@ test('failed invitation parse stays on the page and keeps every entered field', 
   assert.equal(app.fields.start_at.value, '2026-12-16T08:00');
   assert.equal(app.fields.source.value, 'manual');
   assert.equal(app.fields.source_idea_id.disabled, false);
+  assert.equal(app.fields.workday_only.checked, true);
 });
 
 test('successful invitation parse fills the existing form without navigation', async () => {
@@ -153,6 +178,62 @@ test('successful invitation parse fills the existing form without navigation', a
   assert.equal(app.applied.hidden, false);
   assert.equal(app.fields.source_idea_id.disabled, true);
   assert.equal(app.ideaNote.removed, true);
+  assert.equal(app.fields.workday_only.checked, true);
+});
+
+test('choosing an end after work hours unchecks workday-only display', async () => {
+  const app = harness(response(true, 200, {event: {}}));
+  change(app, 'start_at', '2026-12-15T17:58');
+  change(app, 'end_at', '2026-12-15T20:58');
+  assert.equal(app.fields.workday_only.checked, false);
+});
+
+test('choosing a start before work hours also unchecks workday-only display', async () => {
+  const app = harness(response(true, 200, {event: {}}));
+  change(app, 'start_at', '2026-12-15T07:00');
+  change(app, 'end_at', '2026-12-15T09:00');
+  assert.equal(app.fields.workday_only.checked, false);
+});
+
+test('work-hour boundaries keep workday-only checked and a later end clears it', async () => {
+  const app = harness(response(true, 200, {event: {}}));
+  change(app, 'start_at', '2026-12-15T17:58');
+  change(app, 'end_at', '2026-12-15T18:00');
+  assert.equal(app.fields.workday_only.checked, true);
+  change(app, 'end_at', '2026-12-15T18:01');
+  assert.equal(app.fields.workday_only.checked, false);
+});
+
+test('workday-only uses account work hours from page metadata', () => {
+  const app = harness(response(true, 200, {event: {}}), {workStart: '09:30', workEnd: '17:30'});
+  change(app, 'start_at', '2026-12-15T09:00');
+  change(app, 'end_at', '2026-12-15T10:00');
+  assert.equal(app.fields.workday_only.checked, false);
+});
+
+test('cross-midnight ranges outside work hours uncheck workday-only', () => {
+  const app = harness(response(true, 200, {event: {}}));
+  change(app, 'start_at', '2026-12-15T23:00');
+  change(app, 'end_at', '2026-12-16T00:30');
+  assert.equal(app.fields.workday_only.checked, false);
+});
+
+test('multi-day ranges whose clock times stay inside keep workday-only checked', () => {
+  const app = harness(response(true, 200, {event: {}}));
+  change(app, 'start_at', '2026-12-15T10:00');
+  change(app, 'end_at', '2026-12-16T10:00');
+  assert.equal(app.fields.workday_only.checked, true);
+});
+
+test('an out-of-hours parsed invitation unchecks workday-only', async () => {
+  const app = harness(response(true, 200, {event: {
+    title: '晚间面试', event_type: 'interview',
+    start_at: '2026-12-15T17:58', end_at: '2026-12-15T20:58', timezone: 'Asia/Shanghai',
+    platform: '腾讯会议', meeting_url: 'https://meeting.tencent.com/x', position: '后端',
+  }}));
+  submit(app);
+  await tick();
+  assert.equal(app.fields.workday_only.checked, false);
 });
 
 test('empty invitation text reports inline without posting', async () => {
