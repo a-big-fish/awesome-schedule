@@ -84,29 +84,42 @@ def test_without_a_request_scope_every_borrow_is_released_immediately(fake_pool)
     assert fake_pool.scopes[0].__exit__.call_count == 1
 
 
-def test_pool_timeout_retires_the_pool_and_fast_fails_for_a_short_cooldown(monkeypatch):
-    dsn = "postgresql://user:secret@db-cooldown.local:5432/interview-system"
-    acquired = []
+def test_unhealthy_database_gate_fails_fast_without_borrowing(fake_pool, monkeypatch):
+    class Health:
+        healthy = False
 
-    class StalledPool:
-        def connection(self, timeout=3):
-            acquired.append(timeout)
-            scope = MagicMock()
-            scope.__enter__ = MagicMock(side_effect=PoolTimeout("database stalled"))
-            return scope
+        def applies(self, conninfo):
+            return True
+
+    health = Health()
+    monkeypatch.setattr(postgres_pool, "_health", health)
+    with pytest.raises(PoolTimeout):
+        with connection(DSN, row_factory=dict):
+            pass
+    assert fake_pool.borrows == 0
+    health.healthy = True
+    with connection(DSN, row_factory=dict):
+        pass
+    assert fake_pool.borrows == 1
+
+
+def test_pool_connections_bound_statement_and_lock_waits(monkeypatch):
+    captured = {}
+
+    class FakePool:
+        closed = False
+
+    def factory(conninfo, **kwargs):
+        captured.update(kwargs)
+        return FakePool()
 
     monkeypatch.setattr(postgres_pool, "_pools", {})
-    monkeypatch.setattr(postgres_pool, "_unavailable_until", {})
-    monkeypatch.setattr(postgres_pool, "get_pool",
-                        lambda *args, **kwargs: (acquired.append(("pool", kwargs)), StalledPool())[1])
-    with pytest.raises(PoolTimeout):
-        with connection(dsn, row_factory=dict):
-            pass
-    assert acquired == [("pool", {"row_factory": dict}), 3]
-    with pytest.raises(PoolTimeout):
-        with connection(dsn, row_factory=dict):
-            pass
-    assert acquired == [("pool", {"row_factory": dict}), 3]  # fast fail: no second pool acquisition
+    monkeypatch.setattr(postgres_pool, "ConnectionPool", factory)
+    postgres_pool.get_pool(DSN, row_factory=dict)
+    options = captured["kwargs"]["options"]
+    assert "statement_timeout=8000" in options
+    assert "lock_timeout=2000" in options
+    assert "idle_in_transaction_session_timeout=15000" in options
 
 
 def test_write_requests_keep_their_own_connection(fake_pool):
@@ -154,6 +167,22 @@ def test_schema_warm_up_builds_every_cached_mapper(monkeypatch):
     main._warm_metadata_schema()
     assert calls == ["get_personal_event_mapper", "get_personal_idea_mapper",
                      "get_my_resume_mapper", "get_interview_experience_mapper"]
+
+
+def test_schema_warm_up_includes_the_auth_schema(monkeypatch):
+    import app.main as main
+    calls = []
+    for name in ("get_personal_event_mapper", "get_personal_idea_mapper",
+                 "get_my_resume_mapper", "get_interview_experience_mapper",
+                 "get_bagu_review_mapper"):
+        monkeypatch.setattr(main, name, functools.partial(calls.append, name))
+
+    class AuthMapper:
+        def prepare_schema(self):
+            calls.append("auth")
+
+    main._warm_metadata_schema(AuthMapper())
+    assert calls[-1] == "auth" and len(calls) == 6
 
 
 def test_tests_do_not_warm_the_deployment_schema(monkeypatch, tmp_path):

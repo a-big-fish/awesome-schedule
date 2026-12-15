@@ -42,7 +42,7 @@ NATIVE_ONLY_NODES = {
     "windows_portable", "windows_telemetry", "mobile_stream",
 }
 METRIC_LABELS = {
-    "request": "请求", "auth": "会话鉴权",
+    "request": "请求", "stream": "实时同步流寿命", "auth": "会话鉴权",
     "db_pool_wait": "数据库连接池借用等待",
     "db_query": "数据库执行/提交", "db_release": "数据库连接归还",
     "ttfb": "首字节 TTFB", "load": "页面加载",
@@ -93,6 +93,7 @@ METRIC_LABELS = {
     "sync_calendar": "日历同步与本地投影", "sync_outbox": "提交离线队列与应用回执",
     "update_check": "检查更新", "update_download": "下载与校验更新",
     "update_prepare": "更新前保存本机数据", "update_apply": "交接更新安装",
+    "telemetry_overflow": "监控样本丢弃", "telemetry_send": "监控上报",
     "pdf_extract": "PDF 文本提取", "pdf_render": "PDF 排版生成", "markdown_render": "Markdown 导出生成",
 }
 DRAFT_CORRECTION = "draft_correction"
@@ -111,6 +112,7 @@ WINDOWS_CLIENT_METRICS = {
     "local_read", "local_write", "image_decode", "image_render",
     "portable_open", "portable_render", "contrast_sample",
     "update_check", "update_download", "update_prepare", "update_apply",
+    "telemetry_overflow", "telemetry_send",
 }
 CLIENT_METRICS |= WINDOWS_CLIENT_METRICS
 

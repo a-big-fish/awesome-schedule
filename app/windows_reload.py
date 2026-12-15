@@ -6,7 +6,7 @@ from multiprocessing import get_context
 from pathlib import Path
 from threading import Thread
 
-GRACEFUL_SHUTDOWN_SECONDS = 8
+GRACEFUL_SHUTDOWN_SECONDS = 15
 
 
 def _sources(root: Path) -> dict[Path, int]:

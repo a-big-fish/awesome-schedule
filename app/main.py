@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from time import perf_counter
 from uuid import uuid4
 from psycopg import OperationalError
-from psycopg.errors import ConnectionTimeout
+from psycopg.errors import ConnectionTimeout, LockNotAvailable, QueryCanceled
 from psycopg_pool import PoolTimeout
 
 from fastapi import Depends, FastAPI, Request
@@ -37,6 +37,7 @@ from app.controller import (
 )
 from app.core.auth_guard import AuthRequired, InvalidCsrf, browser_session_key, require_current_user
 from app.core.config import Settings, get_settings
+from app.core.database_health import DatabaseHealthMonitor
 from app.core.dependencies import (
     get_bagu_review_mapper,
     get_interview_experience_mapper,
@@ -45,7 +46,7 @@ from app.core.dependencies import (
     get_personal_idea_mapper,
 )
 from app.core.performance import RequestTimings, node_for_path, request_timings, channel_for_request, request_trace_id
-from app.core.postgres_pool import SharedScope, close_pools, shared_connection
+from app.core.postgres_pool import SharedScope, close_pools, set_database_health, shared_connection
 from app.core.logging_setup import ApplicationLogs
 from app.mapper.postgres_auth_mapper import PostgresAuthMapper
 from app.service.android_release_service import AndroidReleaseFeed
@@ -60,15 +61,17 @@ BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
 PERSISTENT_STORAGE = {"postgres", "rustfs", "minio"}
 # Keep long-lived streams (calendar SSE) from delaying a deploy/reload for minutes.
-GRACEFUL_SHUTDOWN_SECONDS = 8
+GRACEFUL_SHUTDOWN_SECONDS = 15
 
 
-def _warm_metadata_schema() -> None:
+def _warm_metadata_schema(auth_mapper=None) -> None:
     """Create missing metadata tables before the first visitor, not inside their request."""
     for factory in (get_personal_event_mapper, get_personal_idea_mapper,
                     get_my_resume_mapper, get_interview_experience_mapper,
                     get_bagu_review_mapper):
         factory()
+    if auth_mapper is not None:
+        auth_mapper.prepare_schema()
 
 
 async def _warm_metadata_in_background() -> None:
@@ -105,7 +108,16 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
     @asynccontextmanager
     async def lifespan(_application):
         application_logs.start()
-        warmup = (asyncio.create_task(_warm_metadata_in_background())
+        database_health = None
+        if deployment and settings.storage_backend in PERSISTENT_STORAGE:
+            database_health = DatabaseHealthMonitor(settings.postgres_dsn, on_recover=close_pools)
+            set_database_health(database_health)
+            database_health.start()
+            if not await run_in_threadpool(database_health.wait_ready, 2.5):
+                logger.warning("Database health probe not ready; requests will fail fast")
+        auth_service = getattr(_application.state, "auth_service", None)
+        auth_mapper = getattr(auth_service, "mapper", None)
+        warmup = (asyncio.create_task(run_in_threadpool(_warm_metadata_schema, auth_mapper))
                   if deployment and settings.storage_backend in PERSISTENT_STORAGE else None)
         calendar_listener = asyncio.create_task(calendar_changes.run()) if calendar_changes else None
         performance.start()
@@ -121,6 +133,9 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             reference_titles.close()
             await baidu_speech.close()
             await sensevoice_speech.close()
+            if database_health is not None:
+                database_health.stop()
+                set_database_health(None)
             close_pools()
             logger.info("Application resources closed, flushing logs (pid=%s)", os.getpid())
             application_logs.stop()
@@ -145,9 +160,10 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         logger.error("Database temporarily unavailable request_id=%s node=%s error=%s",
                        getattr(request.state, "request_id", "unknown"),
                        node_for_path(request.url.path, request.method), type(exc).__name__)
-        detail = ("数据库连接超时" if isinstance(exc, (ConnectionTimeout, PoolTimeout))
+        timed_out = isinstance(exc, (ConnectionTimeout, PoolTimeout, QueryCanceled, LockNotAvailable))
+        detail = ("数据库连接超时" if timed_out
                   else "数据库连接暂时不可用")
-        unavailable = "timeout" if isinstance(exc, (ConnectionTimeout, PoolTimeout)) else "1"
+        unavailable = "timeout" if timed_out else "1"
         headers = {"Retry-After": "30", "Cache-Control": "no-store", "X-Database-Unavailable": unavailable}
         path = request.url.path
         if (request.method == "GET" and "text/html" in request.headers.get("accept", "")
@@ -185,41 +201,6 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         """Answer the browser's implicit favicon request instead of logging a 404."""
         return FileResponse(BASE_DIR / "static" / "img" / "logo2.png", media_type="image/png")
 
-    @application.middleware("http")
-    async def measure_personal_requests(request: Request, call_next):
-        path = request.url.path
-        search = path.rstrip("/") in {"/my-schedule/experiences/plaza", "/api/mobile/v1/plaza"} and any(
-            request.query_params.get(key, "").strip() for key in ("q", "title", "company", "technology")
-        )
-        channel = channel_for_request(request)
-        voice = channel == "android" and request.headers.get("x-awesome-capture") == "voice"
-        node = node_for_path(path, request.method, search=search, voice=voice)
-        if node is None:
-            return await call_next(request)
-        started = perf_counter()
-        trace_id = request_trace_id(request, channel)
-        timings = RequestTimings()
-        token = request_timings.set(timings)
-        status = 500
-        try:
-            response = await call_next(request)
-            status = response.status_code
-            elapsed_ms = (perf_counter() - started) * 1000
-            legacy_metric = "experience" if request.url.path.startswith("/my-schedule/experiences") else "personal"
-            response.headers["Server-Timing"] = ", ".join(
-                [f"app;dur={elapsed_ms:.1f}", f"{legacy_metric};dur={elapsed_ms:.1f}"] +
-                [f"{name};dur={duration:.1f}" for name, duration in timings.values.items()])
-            return response
-        finally:
-            elapsed_ms = (perf_counter() - started) * 1000
-            performance.record(node, "server", "request", elapsed_ms, status, channel=channel, trace_id=trace_id)
-            for name, duration in timings.values.items():
-                performance.record(node, "server", name, duration, timings.statuses.get(name, status),
-                                   channel=channel, trace_id=trace_id)
-            request_timings.reset(token)
-            if elapsed_ms >= 500:
-                logger.warning("Slow request node=%s method=%s status=%s duration_ms=%.1f",
-                               node, request.method, status, elapsed_ms)
     @application.middleware("http")
     async def log_http_requests(request: Request, call_next):
         request_id = uuid4().hex
@@ -307,6 +288,44 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         finally:
             shared_connection.reset(token)
             scope.close()
+
+    @application.middleware("http")
+    async def measure_personal_requests(request: Request, call_next):
+        """Outermost application middleware: keep db_release inside the measured request."""
+        path = request.url.path
+        search = path.rstrip("/") in {"/my-schedule/experiences/plaza", "/api/mobile/v1/plaza"} and any(
+            request.query_params.get(key, "").strip() for key in ("q", "title", "company", "technology")
+        )
+        channel = channel_for_request(request)
+        voice = channel == "android" and request.headers.get("x-awesome-capture") == "voice"
+        node = node_for_path(path, request.method, search=search, voice=voice)
+        if node is None:
+            return await call_next(request)
+        started = perf_counter()
+        trace_id = request_trace_id(request, channel)
+        timings = RequestTimings()
+        token = request_timings.set(timings)
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            elapsed_ms = (perf_counter() - started) * 1000
+            legacy_metric = "experience" if request.url.path.startswith("/my-schedule/experiences") else "personal"
+            response.headers["Server-Timing"] = ", ".join(
+                [f"app;dur={elapsed_ms:.1f}", f"{legacy_metric};dur={elapsed_ms:.1f}"] +
+                [f"{name};dur={duration:.1f}" for name, duration in timings.values.items()])
+            return response
+        finally:
+            elapsed_ms = (perf_counter() - started) * 1000
+            metric = "stream" if node == "mobile_stream" else "request"
+            performance.record(node, "server", metric, elapsed_ms, status, channel=channel, trace_id=trace_id)
+            for name, duration in timings.values.items():
+                performance.record(node, "server", name, duration, timings.statuses.get(name, status),
+                                   channel=channel, trace_id=trace_id)
+            request_timings.reset(token)
+            if elapsed_ms >= 500:
+                logger.warning("Slow request node=%s method=%s status=%s duration_ms=%.1f",
+                               node, request.method, status, elapsed_ms)
     return application
 
 

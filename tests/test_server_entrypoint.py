@@ -10,14 +10,14 @@ def test_normal_server_has_no_reload_supervisor():
     with patch("uvicorn.run") as run:
         main([])
     run.assert_called_once_with("app.main:app", host="127.0.0.1", port=8291,
-                                reload=False, reload_dirs=None, timeout_graceful_shutdown=8)
+                                reload=False, reload_dirs=None, timeout_graceful_shutdown=15)
 
 
 def test_dev_server_watches_only_application_sources():
     with patch("app.main.sys.platform", "linux"), patch("uvicorn.run") as run:
         main(["--reload", "--port", "8292"])
     run.assert_called_once_with("app.main:app", host="127.0.0.1", port=8292,
-                                reload=True, reload_dirs=[str(BASE_DIR)], timeout_graceful_shutdown=8)
+                                reload=True, reload_dirs=[str(BASE_DIR)], timeout_graceful_shutdown=15)
 
 
 def test_reload_worker_bounds_graceful_shutdown_for_long_lived_streams():
@@ -28,7 +28,7 @@ def test_reload_worker_bounds_graceful_shutdown_for_long_lived_streams():
         server.return_value.started = True
         windows_reload._serve(8292, object())
     config.assert_called_once_with("app.main:app", host="127.0.0.1", port=8292,
-                                   timeout_graceful_shutdown=8)
+                                   timeout_graceful_shutdown=15)
     server.return_value.run.assert_called_once_with()
     thread.return_value.start.assert_called_once_with()
 

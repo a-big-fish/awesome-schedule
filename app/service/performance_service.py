@@ -232,7 +232,9 @@ class PerformanceService:
             if metric == "longtask":
                 result["longtasks"] += 1
             threshold = 2500 if metric == "lcp" else 200 if metric == "longtask" else 1000
-            if duration >= threshold or status == 0 or status >= 400:
+            # Stream lifetime is expected to be long; count it in its own group but do not
+            # let it crowd out genuine slow-request evidence.
+            if metric != "stream" and (duration >= threshold or status == 0 or status >= 400):
                 slow.append({"received": received, "node": NODE_LABELS.get(node, node),
                              "channel": client_channel, "channel_label": CHANNEL_LABELS.get(client_channel, "历史未分类"),
                              "source": source, "metric": METRIC_LABELS.get(metric, metric), "metric_key": metric,
