@@ -20,9 +20,17 @@ Awesome Schedule is an open-source personal calendar. Use the Web app to read an
 
 工作时把当天的安排留在桌面一角，抬眼就能看到当前时间和接下来的任务。悬浮日程支持置顶、透明度调节和空闲时鼠标穿透，点击下层窗口可以照常工作。要操作日程时，再临时解锁。 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows) · [Windows 使用说明](windows/README.md)
 
+![Windows 桌面随身日程：半透明浮窗叠在桌面壁纸上，显示 12 月 15 日的时间轴和待办。](assets/readme/windows-floating-calendar.jpg)
+
 ### Android · 随手说一句，核对后排进日历
 
-手机端优先做好现场记录。按住说出时间和事项，松手后核对转写，再预览并确认日程。断网或云端识别失败时，手机上的 Zipformer 可以接手音频转文字。已缓存的日程可以查看，支持的修改先保存在本机，恢复联网后同步。中文口语时间、原生日历和系统提醒也按手机场景优化。 [下载 Android 版](https://schedule.hunaochufang.xyz/download/android) · [Android 使用与构建](android/README.md)
+手机端优先做好现场记录。按住说出时间和事项，松手后核对转写，再预览并确认日程。断网或云端识别失败时，手机上的 Zipformer 可以接手音频转文字；核对后的文字默认在本机按规则解析，也可以切到云端模型。已缓存的日程可以查看，支持的修改先保存在本机，恢复联网后同步。完成日程时可以补充图文备注，日程详情按顺序显示备注图片。中文口语时间、原生日历和系统提醒也按手机场景优化。 [下载 Android 版](https://schedule.hunaochufang.xyz/download/android) · [Android 使用与构建](android/README.md)
+
+<p align="center">
+  <img src="assets/readme/android-calendar-day.jpg" width="270" alt="Android 日历日视图：切换日、周、月，时间轴展示跨天事项，底部按住说话新建日程">
+  <img src="assets/readme/android-event-detail.jpg" width="270" alt="Android 日程详情：备注图片、提醒设置和备注完成入口，备注示例已模糊处理">
+  <img src="assets/readme/android-quick-record.jpg" width="270" alt="Android 快速记录：核对转写文字后解析并预览日程">
+</p>
 
 ## Web 日程与待安排
 
@@ -60,7 +68,7 @@ Windows 和 Android 在同一仓库维护，各自构建和发布。下载页显
 
 ### 已完成
 
-- **日历与日程编辑**　日、周、月视图支持跨天展示、重叠并排和快速跳日。已接入邀请解析、参考资料、个人工作时段、跳过周末、重复任务，以及完成、恢复和逾期处理。
+- **日历与日程编辑**　日、周、月视图支持跨天展示、重叠并排和快速跳日。已接入邀请解析、参考资料、个人工作时段、跳过周末、重复任务，以及完成、恢复和逾期处理。完成时可补充图文备注，重复日程按日期单独记录，恢复时只清除当次备注。
 - **优先级与待安排**　日程可设置 1–20 级优先级，日视图支持长按调整优先级和同级顺序。待安排浮窗可拖动并记住位置，idea 可直接排入日历。
 - **本地读取与后台同步**　Web 日历和待安排从 IndexedDB 读取已有数据，修改先显示，再由队列提交。增加幂等回执、失败退回和断线恢复。数据库暂时不可用时，网页可打开并继续使用已有缓存。Web、服务端和原生客户端用共享样例检查日视图行为。
 - **面试与面经**　面试列表支持搜索、筛选和分页。面经支持多级追问、全文解析、文件导入和 Markdown／PDF 导出，公开面经可按公司浏览。
@@ -68,7 +76,7 @@ Windows 和 Android 在同一仓库维护，各自构建和发布。下载页显
 - **简历分析与示范改进**　简历助手只保留「模拟面试」「简历分析」两个入口。分析建议可定位原文页，空泛项目提供醒目的参考示范，但不冒充用户真实经历；分析历史按简历隔离。
 - **真实模型追问验收**　用合成简历跑完 3 场景 ×10 轮真实模型测试，修复 C2 通用改写覆盖具体追问的问题；最终重复问题 0、严重跑偏 0。 [Web 开发日志](logs/web.md)
 - **Windows 桌面随身日程**　原生悬浮时间表可置顶、调透明度、空闲穿透和临时解锁，支持托盘运行与应用内更新。
-- **Android 快速记录**　支持语音转写、核对文本、预览日程和确认保存。端侧语音识别、加密待同步队列和系统提醒已有验收记录。 [语音验收](app/acceptance/2026-12-03/android-baidu-asr/README.md) · [提醒验收](app/acceptance/2026-12-02/android-reminders-usb/README.md)
+- **Android 快速记录**　支持语音转写、核对文本、本机规则解析、预览日程和确认保存。端侧语音识别、加密待同步队列和系统提醒已有验收记录。 [语音验收](app/acceptance/2026-12-03/android-baidu-asr/README.md) · [提醒验收](app/acceptance/2026-12-02/android-reminders-usb/README.md)
 - **性能排查**　增加按页面和客户端区分的请求监测，记录简历助手首条建议的耗时。面经列表在一次查询中读取摘要、题目数和总数。
 
 ### 待完成
