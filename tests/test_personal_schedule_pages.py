@@ -689,3 +689,74 @@ def test_wecom_preview_preserves_retry_and_does_not_create_event():
             assert not service.list_events()
     finally:
         app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_invitation_parse_json_stays_in_place_and_does_not_create_event():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    raw = "会议主题：12.15AI开发实习生-测试\n会议时间：2026/12/15 10:00-10:30\n"
+    form = {
+        "raw_text": raw,
+        "event_type": "meeting",
+        "title": "先填的标题",
+        "note": "先填的备注",
+        "start_at": "2026-12-16T09:00",
+        "end_at": "2026-12-16T10:00",
+        "timezone": "Asia/Shanghai",
+        "priority": "12",
+        "reminder_offsets_minutes": ["10", "30"],
+    }
+    try:
+        with TestClient(app) as client:
+            preview = client.post("/my-schedule/parse", data=form, headers={"Accept": "application/json"})
+            assert preview.status_code == 200
+            assert preview.headers["cache-control"] == "no-store"
+            event = preview.json()["event"]
+            assert event["title"] == "12.15AI开发实习生-测试"
+            assert event["event_type"] == "meeting"
+            assert event["start_at"] == "2026-12-15T10:00"
+            assert event["end_at"] == "2026-12-15T10:30"
+            assert event["timezone"] == "Asia/Shanghai"
+            assert "source" not in event and "raw_text" not in event
+
+            failed = client.post("/my-schedule/parse", data={**form, "raw_text": "缺少时间"},
+                                 headers={"Accept": "application/json"})
+            assert failed.status_code == 422
+            assert failed.headers["cache-control"] == "no-store"
+            assert "未识别到会议时间" in failed.json()["detail"]
+            assert service.list_events() == []
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_invitation_parse_failure_html_keeps_submitted_fields():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            failed = client.post("/my-schedule/parse", data={
+                "raw_text": "缺少时间",
+                "event_type": "interview",
+                "title": "先填的标题",
+                "note": "先填的备注",
+                "start_at": "2026-12-16T09:00",
+                "end_at": "2026-12-16T10:00",
+                "timezone": "Asia/Shanghai",
+                "priority": "12",
+                "reminder_offsets_minutes": ["10", "30"],
+                "reference_title": "参考资料",
+                "reference_url": "https://example.com/a",
+            })
+            assert failed.status_code == 422
+            page = failed.text.split('<template id="local-event-form-template">')[0]
+            assert "缺少时间" in page
+            assert 'value="先填的标题"' in page
+            assert "先填的备注" in page
+            assert 'name="start_at" value="2026-12-16T09:00"' in page
+            assert 'name="priority" min="1" max="20" step="1" value="12"' in page
+            assert 'value="10" checked' in page and 'value="30" checked' in page
+            assert 'value="参考资料"' in page and 'value="https://example.com/a"' in page
+            assert "未识别到会议时间" in page
+            assert service.list_events() == []
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)

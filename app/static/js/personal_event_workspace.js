@@ -32,6 +32,110 @@
     });
   }
 
+  const INVITE_PARSE_ACTION = '/my-schedule/parse';
+
+  function isInviteParse(button) {
+    return button?.getAttribute?.('formaction') === INVITE_PARSE_ACTION;
+  }
+
+  function invitePanel(form) {
+    return form?.querySelector?.('[data-invitation-form]') ?? null;
+  }
+
+  function clearInviteError(panel) {
+    const error = panel?.querySelector?.('[data-invite-error]');
+    if (!error) return;
+    error.hidden = true;
+    error.textContent = '';
+  }
+
+  function showInviteError(panel, message) {
+    if (!panel) return;
+    setInviteOpen(panel, true);
+    let error = panel.querySelector('[data-invite-error]');
+    if (!error) {
+      error = document.createElement('p');
+      error.className = 'parse-tip error personal-invite-error';
+      error.setAttribute('role', 'alert');
+      error.dataset.inviteError = '';
+      panel.querySelector('[data-invite-body]')?.append(error);
+    }
+    error.hidden = false;
+    error.textContent = message;
+    error.tabIndex = -1;
+    error.focus?.({preventScroll: true});
+    error.scrollIntoView?.({block: 'center', behavior: 'smooth'});
+  }
+
+  function setFormValue(form, name, value) {
+    const input = form.querySelector(`[name="${name}"]`);
+    if (!input) return null;
+    input.value = value ?? '';
+    return input;
+  }
+
+  function applyInvitation(form, event) {
+    const type = setFormValue(form, 'event_type', event.event_type);
+    // Keep the position field and invitation panel in step with the parsed type.
+    type?.dispatchEvent(new Event('change', {bubbles: true}));
+    setFormValue(form, 'title', event.title);
+    setFormValue(form, 'timezone', event.timezone);
+    setFormValue(form, 'platform', event.platform);
+    setFormValue(form, 'meeting_url', event.meeting_url);
+    setFormValue(form, 'position', event.position);
+    setFormValue(form, 'source', 'invitation');
+    for (const name of ['start_at', 'end_at']) {
+      setFormValue(form, name, event[name])?.dispatchEvent(new Event('change', {bubbles: true}));
+    }
+    const resultFields = form.querySelector('[data-invite-result-fields]');
+    if (resultFields) resultFields.hidden = false;
+    // The server preview path starts a new invitation event; an arranged idea is not linked.
+    const idea = form.querySelector('[name="source_idea_id"]');
+    if (idea) {
+      idea.disabled = true;
+      form.querySelector('[data-source-idea-note]')?.remove?.();
+    }
+  }
+
+  async function parseInvitation(form, button, panel) {
+    const raw = form.querySelector('[name="raw_text"]');
+    if (raw && !raw.value.trim()) {
+      showInviteError(panel, '请先粘贴邀请文本');
+      raw.focus?.();
+      return;
+    }
+    clearInviteError(panel);
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = '解析中…';
+    try {
+      const response = await fetch(INVITE_PARSE_ACTION, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: {Accept: 'application/json', 'X-Requested-With': 'fetch'},
+        body: new FormData(form),
+      });
+      const data = await response.json().catch(() => null);
+      if (response.redirected && new URL(response.url, location.href).pathname.startsWith('/auth/')) {
+        throw new Error('登录状态已过期，请重新登录后再解析。');
+      }
+      if (!response.ok || !data?.event) {
+        const detail = typeof data?.detail === 'string' ? data.detail : '';
+        const expired = response.status === 401 || response.status === 403;
+        throw new Error(detail || (expired ? '登录状态已过期，请刷新页面后重试。' : '解析失败，请检查邀请内容。'));
+      }
+      applyInvitation(form, data.event);
+      setInviteOpen(panel, false);
+    } catch (error) {
+      const message = error?.name === 'TypeError' ? '网络异常，请稍后重试。' : error?.message;
+      showInviteError(panel, message || '解析失败，请稍后重试。');
+    } finally {
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
   function initInvitePanels(root = document) {
     root.querySelectorAll('[data-invitation-form]').forEach(panel => {
       if (panel.__inviteBound) return;
@@ -89,6 +193,15 @@
     const form = event.target;
     const button = event.submitter;
     if (!form.matches?.('.personal-workspace-form') || !button) return;
+    if (isInviteParse(button)) {
+      const panel = invitePanel(form);
+      if (panel) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void parseInvitation(form, button, panel);
+        return;
+      }
+    }
     // Calendar dialogs and the local outbox manage their own in-flight state.
     setTimeout(() => {
       if (event.defaultPrevented || !button.isConnected) return;

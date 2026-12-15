@@ -113,6 +113,22 @@ def _reference_form(form) -> list[dict[str, str]]:
             if str(title).strip() or str(url).strip()]
 
 
+def _event_form_values(form) -> dict[str, Any]:
+    """Normalize a submitted event form so a retry page can keep every field."""
+    values = {key: str(value) for key, value in form.items()}
+    values["repeat_weekdays"] = (
+        [int(day) for day in form.getlist("repeat_weekdays") if str(day).isdigit()]
+        if form.get("repeat_enabled") == "true" else []
+    )
+    if form.get("repeat_enabled") == "true" and not values["repeat_weekdays"]:
+        values["repeat_weekdays"] = [-1]
+    values["skip_weekends"] = form.get("skip_weekends") == "true"
+    values["workday_only"] = form.get("workday_only") == "true"
+    values["reference_links"] = _reference_form(form)
+    values["reminder_offsets_minutes"] = form.getlist("reminder_offsets_minutes")
+    return values
+
+
 def _form_priority(value: str | int) -> int:
     try:
         priority = int(normalize_legacy_priority(value))
@@ -663,13 +679,19 @@ async def parse_personal_invitation(
 ):
     form = await request.form()
     raw_text = str(form.get("raw_text", ""))
+    wants_json = "application/json" in request.headers.get("accept", "").lower()
     try:
         event = service.from_invitation(raw_text)
     except (MeetingParseError, ValidationError, ValueError) as exc:
+        if wants_json:
+            return JSONResponse({"detail": str(exc)}, status_code=422,
+                                headers={"Cache-Control": "no-store"})
         event_type = "interview" if form.get("event_type") == "interview" else "meeting"
-        return _new_page(request, error=str(exc), values={"raw_text": raw_text, "event_type": event_type},
-                         status_code=422)
-    return _new_page(request, preview=True, values={
+        values = _event_form_values(form)
+        values["raw_text"] = raw_text
+        values["event_type"] = event_type
+        return _new_page(request, error=str(exc), values=values, status_code=422)
+    parsed = {
         "source": "invitation",
         "raw_text": raw_text,
         "title": event.title,
@@ -680,7 +702,12 @@ async def parse_personal_invitation(
         "platform": event.platform or "",
         "meeting_url": str(event.meeting_url) if event.meeting_url else "",
         "position": event.position or "",
-    })
+    }
+    if wants_json:
+        return JSONResponse({"event": {key: value for key, value in parsed.items()
+                                        if key not in {"source", "raw_text"}}},
+                            headers={"Cache-Control": "no-store"})
+    return _new_page(request, preview=True, values=parsed)
 
 
 @router.post("/events", response_class=HTMLResponse)
@@ -690,14 +717,7 @@ async def create_personal_event(
     ideas: PersonalIdeaService = Depends(get_personal_idea_service),
 ):
     form = await request.form()
-    values = {key: str(value) for key, value in form.items()}
-    values["repeat_weekdays"] = [int(day) for day in form.getlist("repeat_weekdays") if str(day).isdigit()] if form.get("repeat_enabled") == "true" else []
-    if form.get("repeat_enabled") == "true" and not values["repeat_weekdays"]:
-        values["repeat_weekdays"] = [-1]
-    values["skip_weekends"] = form.get("skip_weekends") == "true"
-    values["workday_only"] = form.get("workday_only") == "true"
-    values["reference_links"] = _reference_form(form)
-    values["reminder_offsets_minutes"] = form.getlist("reminder_offsets_minutes")
+    values = _event_form_values(form)
     preview = values.get("source") == "invitation"
     source_idea_id = values.get("source_idea_id")
     if source_idea_id:

@@ -164,6 +164,9 @@
 .personal-invite-body textarea { min-height: 96px; max-height: 200px; resize: vertical; }
 .personal-invite-body .muted-text { margin: 0; font-size: 12px; }
 .personal-invite-actions { display: flex; justify-content: flex-end; }
+.personal-invite-error { margin-top: 0; padding: 8px 10px; font-size: 12px; }
+.personal-invite-error[hidden] { display: none; }
+.personal-workspace .personal-invite-result[hidden] { display: none; }
 .personal-invite-applied { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; color: var(--muted); font-size: 12px; }
 .personal-invite-applied[hidden] { display: none; }
 

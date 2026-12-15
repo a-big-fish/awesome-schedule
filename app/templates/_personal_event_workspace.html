@@ -17,7 +17,7 @@
         action="{{ '/my-schedule/events/' ~ event.id ~ '/edit' if editing else '/my-schedule/events' }}" method="post" class="personal-event-form personal-workspace-form">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
     {% if not editing %}<input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">{% endif %}
-    {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip">保存日程后，原点子仍会保留。<a href="/my-schedule/ideas">返回新点子</a></p>{% endif %}
+    {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip" data-source-idea-note>保存日程后，原点子仍会保留。<a href="/my-schedule/ideas">返回新点子</a></p>{% endif %}
     {% if editing or warnings %}<input type="hidden" name="confirm_overlap" value="true">{% endif %}
 
     <header class="personal-workspace-head">
@@ -59,8 +59,9 @@
           <div class="personal-invite-actions">
             <button class="btn secondary small" type="submit" formaction="/my-schedule/parse" formnovalidate>解析并预览</button>
           </div>
+          <p class="parse-tip error personal-invite-error" data-invite-error role="alert" hidden></p>
         </div>
-        {% if preview %}<div class="personal-invite-applied" data-invite-applied><span aria-hidden="true">✓</span> 解析结果已填入表单，请核对后保存。 <button class="personal-invite-toggle" type="button" data-invite-toggle>重新展开</button></div>{% endif %}
+        <div class="personal-invite-applied" data-invite-applied {% if not preview %}hidden{% endif %}><span aria-hidden="true">✓</span> 解析结果已填入表单，请核对后保存。 <button class="personal-invite-toggle" type="button" data-invite-toggle>重新展开</button></div>
       </section>
       {% endif %}
 
@@ -114,12 +115,10 @@
             </div>
           </div>
 
-          {% if preview %}
-          <div class="personal-form-pair">
+          <div class="personal-form-pair personal-invite-result" data-invite-result-fields {% if not preview %}hidden{% endif %}>
             <label>会议平台 <input class="input" name="platform" value="{{ values.platform or '' }}"></label>
             <label>会议链接 <input class="input" name="meeting_url" value="{{ values.meeting_url or '' }}"></label>
           </div>
-          {% endif %}
         </div>
       </section>
 
