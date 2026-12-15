@@ -231,7 +231,7 @@
     doc.querySelector('[name="end_at"]').value = day + 'T' + snapshot.workday_end;
     return doc;
   }
-  const handlesMutation=form=>form.method?.toUpperCase()==='POST'&&/^\/my-schedule\/events(?:\/[^/]+\/(?:edit|priority|completion|delete|overdue|close-repeat))?$/.test(new URL(form.action,location.href).pathname);
+  const handlesMutation=(form,submitter)=>form.method?.toUpperCase()==='POST'&&/^\/my-schedule\/events(?:\/[^/]+\/(?:edit|priority|completion|delete|overdue|close-repeat))?$/.test(new URL(submitter?.getAttribute?.('formaction') || form.action,location.href).pathname);
   // The sidebar lists are server-rendered, so a queued completion/defer/cancel must also leave the DOM
   // immediately; otherwise the local-first write looks like it did nothing until the next refresh.
   function reflectLocalRow(form) {
@@ -455,6 +455,8 @@
       const section = doc.querySelector('.personal-form-page'), form = section.querySelector('.personal-event-form');
       normalizeQuickDates(section);
       section.classList.add('personal-edit-workspace');
+      // The cached template is shared with creation. Parsing starts a new event.
+      section.querySelector('[data-invitation-form]')?.remove();
       section.querySelectorAll('[data-time-mode]').forEach(field => {
         field.dataset.timeMode = 'time';
         field.querySelector('[data-time-value]').dataset.timeRequired = '1';
@@ -548,7 +550,7 @@
   }, true);
   document.addEventListener('submit',async event=>{
     const form=event.target;
-    if(event.defaultPrevented||!handlesMutation(form)||form.closest('[data-event-dialog]'))return;
+    if(event.defaultPrevented||!handlesMutation(form,event.submitter)||form.closest('[data-event-dialog]'))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(form.dataset.calendarSaving)return;form.dataset.calendarSaving='1';
     const button=event.submitter||form.querySelector('button[type=submit], button:not([type])');if(button)button.disabled=true;

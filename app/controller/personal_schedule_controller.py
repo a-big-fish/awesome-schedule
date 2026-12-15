@@ -666,7 +666,9 @@ async def parse_personal_invitation(
     try:
         event = service.from_invitation(raw_text)
     except (MeetingParseError, ValidationError, ValueError) as exc:
-        return _new_page(request, error=str(exc), values={"raw_text": raw_text}, status_code=422)
+        event_type = "interview" if form.get("event_type") == "interview" else "meeting"
+        return _new_page(request, error=str(exc), values={"raw_text": raw_text, "event_type": event_type},
+                         status_code=422)
     return _new_page(request, preview=True, values={
         "source": "invitation",
         "raw_text": raw_text,

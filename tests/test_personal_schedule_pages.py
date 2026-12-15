@@ -662,3 +662,30 @@ def test_skip_weekends_form_and_calendar_roundtrip():
             assert len(_dashboard_context(service, date(2026,11,7))["entries"]) == 2
     finally:
         app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_wecom_preview_preserves_retry_and_does_not_create_event():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            calendar = client.get("/my-schedule").text
+            local_form = calendar.split('<template id="local-event-form-template">', 1)[1].split("</template>", 1)[0]
+            assert 'formaction="/my-schedule/parse"' in local_form
+            for escaped in (False, True):
+                sep = "\\\r\n" if escaped else "\n"
+                url = "https://work.weixin.qq.com/webapp/tm/example"
+                raw = sep.join(["会议主题：12.15AI开发实习生-测试", "会议时间：2026/12/15 10:00-10:30",
+                                "发起人：示例", "", "点击链接加入会议或直接入会：",
+                                url.replace(":", "\\:") if escaped else url])
+                preview = client.post("/my-schedule/parse", data={"raw_text": raw, "event_type": "meeting"})
+                assert preview.status_code == 200
+                for value in ("12.15AI开发实习生-测试", "2026-12-15T10:00", "2026-12-15T10:30", "企业微信会议", url):
+                    assert f'value="{value}"' in preview.text
+            failed = client.post("/my-schedule/parse", data={"raw_text": "缺少时间", "event_type": "meeting"})
+            assert failed.status_code == 422
+            assert 'data-invitation-form hidden' not in failed.text.split('<template id="local-event-form-template">')[0]
+            assert "缺少时间" in failed.text
+            assert not service.list_events()
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)

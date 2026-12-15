@@ -40,6 +40,7 @@
     if (form && ['start_at', 'end_at', 'reviewed_start', 'reviewed_end', 'repeat_enabled'].includes(event.target.name)) validate(form);
   });
   document.addEventListener('submit', event => {
+    if (event.submitter?.matches?.('[formaction="/my-schedule/parse"]')) return;
     const form = event.target;
     const valid = validate(form);
     const start = form.querySelector('[name="start_at"], [name="reviewed_start"]');

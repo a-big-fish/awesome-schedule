@@ -45,7 +45,7 @@
     </div>
 
     <div class="personal-workspace-grid">
-      {% if not editing and not local_template %}
+      {% if not editing %}
       <section class="personal-invite-panel" data-invitation-form {% if (values.event_type or 'personal') not in ['interview', 'meeting'] %}hidden{% endif %} aria-label="解析会议邀请">
         <header class="personal-invite-head">
           <span class="personal-invite-icon" aria-hidden="true">▤</span>

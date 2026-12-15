@@ -219,3 +219,12 @@ test('only an unconfirmed new event asks before accepting an overlap', async () 
     assert.equal(prompts, count);
   }
 });
+
+test('preview uses the submit button action and never queues a new event', async () => {
+  const {api, context} = harness();
+  const form = {method: 'post', action: '/my-schedule/events', closest: () => null};
+  const submitter = {getAttribute: name => name === 'formaction' ? '/my-schedule/parse' : null};
+  assert.equal(api.handlesMutation(form), true);
+  assert.equal(api.handlesMutation(form, submitter), false);
+  await context.document.listeners.submit({target: form, submitter, preventDefault: () => assert.fail('preview intercepted')});
+});

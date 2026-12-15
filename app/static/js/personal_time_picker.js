@@ -428,6 +428,7 @@ if (typeof MutationObserver === 'function') new MutationObserver(records => {
      node.querySelector?.('input[type="datetime-local"], .personal-time-field'))))) initTimePicker();
 }).observe(document.documentElement, {childList: true, subtree: true});
 document.addEventListener('submit', event => {
+  if (event.submitter?.matches?.('[formaction="/my-schedule/parse"]')) return;
   const missing = [...event.target.querySelectorAll('[data-time-required="1"]')].find(input => !input.value);
   if (missing) {
     event.preventDefault();

@@ -60,7 +60,9 @@ class InvitationParser:
         if not raw_text.strip():
             raise MeetingParseError("会议邀请文本不能为空")
 
-        text = raw_text.strip()
+        # Markdown clipboard exports may escape line breaks and the URL scheme.
+        text = re.sub(r"\\(?=\r?\n)", "", raw_text).strip()
+        text = re.sub(r"(\bhttps?)\\://", r"\1://", text, flags=re.IGNORECASE)
 
         bytedance_facts = self._parse_bytedance_template(text)
         if bytedance_facts is not None:
