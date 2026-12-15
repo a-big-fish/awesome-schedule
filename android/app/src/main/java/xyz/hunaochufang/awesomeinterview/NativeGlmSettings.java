@@ -48,18 +48,18 @@ final class NativeGlmSettings {
                 .edit().putBoolean("asr-cloud", value).apply();
     }
 
-    /** After one direct-ASR failure, keep using the on-device model for 30 minutes. */
+    /** After one real direct-ASR request failure, keep using the on-device model for 30 minutes. */
     static boolean personalAsrCooling(Context context, String owner) {
         if (owner == null || owner.isEmpty()) return false;
         long until = context.getSharedPreferences("glm-options", Context.MODE_PRIVATE)
                 .getLong("asr-cooldown-" + owner, 0L);
-        return until > System.currentTimeMillis();
+        return PersonalAsrPolicy.cooling(until, System.currentTimeMillis());
     }
 
     static void markPersonalAsrFailure(Context context, String owner) {
         if (owner == null || owner.isEmpty()) return;
         context.getSharedPreferences("glm-options", Context.MODE_PRIVATE).edit()
-                .putLong("asr-cooldown-" + owner, System.currentTimeMillis() + 30 * 60_000L).apply();
+                .putLong("asr-cooldown-" + owner, PersonalAsrPolicy.cooldownUntil(System.currentTimeMillis())).apply();
     }
 
     static void clearPersonalAsrCooldown(Context context, String owner) {
@@ -116,7 +116,7 @@ final class NativeGlmSettings {
         directAsr.setChecked(usesPersonalAsr(activity, owner));
         body.addView(directAsr);
         TextView disclosure = new TextView(activity);
-        disclosure.setText("开启后录音直接发给智谱，ASR 可能产生费用。失败一次后 30 分钟内改用本机 Zipformer；更新 Key 可立即重试。");
+        disclosure.setText("开启后录音直接发给智谱，ASR 可能产生费用。直连请求失败（HTTP 错误、超时或空结果）后 30 分钟内改用本机 Zipformer；取消、无效或超长录音不会触发冷却，更新或移除 Key 可立即重试。");
         disclosure.setTextSize(12);
         disclosure.setPadding(0, 0, 0, dp(activity, 6));
         body.addView(disclosure);

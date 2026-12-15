@@ -81,12 +81,21 @@ final class OfflineStore {
     }
 
     static void clear(Context context) {
-        NativeBaguStore.clearCache(context, prefs(context).getString("user_id", ""));
+        NativeBaguStore.clearAll(context, prefs(context).getString("user_id", ""));
         File cached = file(context);
         if (cached.exists() && !cached.delete()) throw new IllegalStateException("无法清除本地缓存");
         clearResume(context);
         prefs(context).edit().clear().apply();
         AgendaWidget.refresh(context);
+    }
+
+    /** Lightweight owner-scoped flags backing the account panel's confirmed/failed sync states. */
+    static boolean syncFlag(Context context, String key) {
+        return prefs(context).getBoolean(key, false);
+    }
+
+    static void setSyncFlag(Context context, String key, boolean value) {
+        prefs(context).edit().putBoolean(key, value).apply();
     }
 
     static void saveResume(Context context, byte[] content) throws Exception {
@@ -116,6 +125,10 @@ final class OfflineStore {
 
     static void clearBaguCache(Context context, String owner) throws java.io.IOException {
         if (!owner.isEmpty()) Files.deleteIfExists(baguFile(context, owner, false).toPath());
+    }
+
+    static void clearBaguQueue(Context context, String owner) throws java.io.IOException {
+        if (!owner.isEmpty()) Files.deleteIfExists(baguFile(context, owner, true).toPath());
     }
 
     private static File personalGlmFile(Context context, String owner) {

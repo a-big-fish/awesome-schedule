@@ -85,6 +85,8 @@ final class NativeDashboard extends LinearLayout {
     private final TextView[] hourLabels = new TextView[25];
     private JSONObject snapshot;
     private Runnable demoLogin;
+    private Runnable readOnlyLogin;
+    private boolean readOnly;
     private final java.util.Map<LocalDate, List<CalendarProjection.Segment>> segmentsByDay =
             new java.util.LinkedHashMap<>();
     private long priorityNow;
@@ -218,6 +220,17 @@ final class NativeDashboard extends LinearLayout {
     void setDemo(JSONObject value, Runnable login) { setSnapshot(value, login); }
     boolean showingDemo() { return demoLogin != null; }
     boolean showingCalendar() { return calendar; }
+
+    /** Marks the cached calendar as read-only after the session expired; login is required to save. */
+    void setReadOnly(boolean value, Runnable login) {
+        readOnlyLogin = login;
+        if (readOnly == value) return;
+        readOnly = value;
+        controlsMode = null;
+        render();
+    }
+
+    boolean showingReadOnly() { return readOnly; }
 
     private void setSnapshot(JSONObject value, Runnable login) {
         if (eventPreview != null && (value == null || !NativeWorkspace.value(snapshot, "user_id")
@@ -499,6 +512,16 @@ final class NativeDashboard extends LinearLayout {
             banner.addView(text("示例日程", 13, INK, true), new LayoutParams(0, -2, 1));
             View login = NativeButtons.make(getContext(), "登录", NativeButtons.Role.TEXT);
             login.setOnClickListener(view -> { if (demoLogin != null) demoLogin.run(); });
+            banner.addView(login, new LayoutParams(-2, dp(44)));
+            calendarHeader.addView(banner, new LayoutParams(-1, -2));
+        } else if (readOnly) {
+            LinearLayout banner = new LinearLayout(getContext());
+            banner.setGravity(Gravity.CENTER_VERTICAL);
+            banner.setPadding(dp(12), 0, dp(4), 0);
+            banner.setBackground(background(PALE, 12, Color.TRANSPARENT));
+            banner.addView(text("只读缓存 · 登录后可保存修改", 13, INK, true), new LayoutParams(0, -2, 1));
+            View login = NativeButtons.make(getContext(), "登录", NativeButtons.Role.TEXT);
+            login.setOnClickListener(view -> { if (readOnlyLogin != null) readOnlyLogin.run(); });
             banner.addView(login, new LayoutParams(-2, dp(44)));
             calendarHeader.addView(banner, new LayoutParams(-1, -2));
         }

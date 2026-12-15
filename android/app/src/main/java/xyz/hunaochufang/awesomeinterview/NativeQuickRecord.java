@@ -26,6 +26,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -58,6 +59,8 @@ final class NativeQuickRecord {
     private TextView status;
     private TextView micLabel;
     private LinearLayout micBar;
+    private LinearLayout attachGroup;
+    private CheckBox attachBox;
     private Button parseButton;
     private Button manualButton;
     private java.util.function.Consumer<String> manualEntry;
@@ -171,6 +174,26 @@ final class NativeQuickRecord {
         statusParams.topMargin = dp(8);
         sheet.addView(status, statusParams);
 
+        // Raw speech text is opt-in: never attach it silently, and say where it goes.
+        attachGroup = new LinearLayout(activity);
+        attachGroup.setOrientation(LinearLayout.VERTICAL);
+        attachGroup.setPadding(dp(2), dp(6), dp(2), dp(2));
+        attachBox = new CheckBox(activity);
+        attachBox.setText("将语音原文附到备注并同步");
+        attachBox.setTextSize(14);
+        attachBox.setTextColor(INK);
+        attachBox.setButtonTintList(ColorStateList.valueOf(TEAL));
+        attachBox.setChecked(false);
+        attachBox.setContentDescription("将语音原文附到备注并同步，默认不附带");
+        attachGroup.addView(attachBox);
+        TextView attachHint = text("原文会随备注一起保存并同步；默认不附带，可在备注中修改或删除。", 12, false);
+        attachHint.setTextColor(MUTED);
+        attachHint.setLineSpacing(dp(2), 1);
+        attachHint.setPadding(0, 0, 0, dp(4));
+        attachGroup.addView(attachHint);
+        attachGroup.setVisibility(View.GONE);
+        sheet.addView(attachGroup, new LinearLayout.LayoutParams(-1, -2));
+
         micBar = new LinearLayout(activity);
         micBar.setOrientation(LinearLayout.HORIZONTAL);
         micBar.setGravity(Gravity.CENTER);
@@ -210,7 +233,8 @@ final class NativeQuickRecord {
         manualButton = NativeButtons.make(activity, "手动填写", NativeButtons.Role.OUTLINED);
         manualButton.setVisibility(View.GONE);
         manualButton.setOnClickListener(view -> {
-            String note = voiceTranscript.isEmpty() ? input.getText().toString() : addVoiceNote("", voiceTranscript);
+            String corrected = input == null ? "" : input.getText().toString().trim();
+            String note = VoiceNote.manual(corrected, voiceTranscript, attachTranscript());
             dismissNow();
             if (manualEntry != null) manualEntry.accept(note);
         });
@@ -286,13 +310,6 @@ final class NativeQuickRecord {
 
     void showLocalTranscription() { status("正在使用本机转写…", MUTED); }
 
-    static String addVoiceNote(String note, String transcript) {
-        String result = "[语音识别结果]：" + transcript;
-        if (note.trim().isEmpty() || note.equals(transcript)) return result;
-        if (note.endsWith(result)) return note;
-        return note + "\n\n" + result;
-    }
-
     boolean setTranscript(String text, String recognizer) {
         if (dialog == null || !dialog.isShowing()) return false;
         voiceTranscript = text == null ? "" : text;
@@ -304,6 +321,8 @@ final class NativeQuickRecord {
             input.setText(text);
             input.setSelection(input.getText().length());
         }
+        if (attachBox != null) attachBox.setChecked(false);
+        showAttachOption(voiceTranscript);
         status(text == null || text.isEmpty() ? "没有听清，请重试或直接输入。" :
                         recognizer + "转写完成，请核对后解析。",
                 text == null || text.isEmpty() ? DANGER : MUTED);
@@ -312,6 +331,30 @@ final class NativeQuickRecord {
 
     String voiceTranscript() { return voiceTranscript; }
     String voiceTrace() { return voiceTrace; }
+
+    /** True only when a raw transcript exists and the user explicitly checked the option. */
+    boolean attachTranscript() {
+        return attachBox != null && attachBox.isChecked()
+                && voiceTranscript != null && !voiceTranscript.trim().isEmpty();
+    }
+
+    /**
+     * Debug acceptance only: injects a synthetic raw transcript and the user's edited text, using
+     * the same completion path as a real recognition callback.
+     */
+    void acceptanceTranscript(String raw, String edited) {
+        setTranscript(raw, "合成");
+        if (input != null && edited != null) {
+            input.setText(edited);
+            input.setSelection(input.getText().length());
+        }
+    }
+
+    private void showAttachOption(String raw) {
+        if (attachGroup == null) return;
+        boolean hasTranscript = raw != null && !raw.trim().isEmpty();
+        attachGroup.setVisibility(hasTranscript ? View.VISIBLE : View.GONE);
+    }
 
     void showError(String message) {
         setBusy(false);
@@ -467,6 +510,9 @@ final class NativeQuickRecord {
             }
             input.setText(value);
             input.setSelection(input.getText().length());
+            voiceTranscript = value;
+            if (attachBox != null) attachBox.setChecked(false);
+            showAttachOption(voiceTranscript);
             status("正在解析…", MUTED);
             input.postDelayed(NativeQuickRecord.this::submit, 180);
         }

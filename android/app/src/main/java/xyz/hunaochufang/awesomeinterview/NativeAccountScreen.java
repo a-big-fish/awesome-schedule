@@ -65,6 +65,9 @@ final class NativeAccountScreen {
     private Button installUpdate;
     private TextView calendarOptionValue;
     private TextView widgetValue;
+    private TextView syncPendingValue;
+    private TextView calendarSyncValue;
+    private TextView baguSyncValue;
 
     NativeAccountScreen(Activity activity, Actions actions) {
         this.activity = activity;
@@ -88,7 +91,9 @@ final class NativeAccountScreen {
 
         if (!loggedIn) {
             LinearLayout account = group("账号");
-            addCaption(account, "尚未登录。登录后可以同步日程、待办与面经。");
+            addCaption(account, snapshot == null
+                    ? "尚未登录。登录后可以同步日程、待办与面经。"
+                    : "登录已过期，当前为本机只读缓存。保存修改前需要重新登录；重新登录后未保存的表单草稿仍会保留，可再次确认保存。");
             Button login = NativeButtons.make(activity, "登录", NativeButtons.Role.PRIMARY);
             login.setOnClickListener(v -> actions.login());
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
@@ -199,15 +204,13 @@ final class NativeAccountScreen {
                 NativeGlmSettings.usesCloudParser(activity),
                 checked -> NativeGlmSettings.setUsesCloudParser(activity, checked));
         addDivider(card);
-        boolean configured = OfflineStore.hasPersonalGlmKey(activity, owner);
-        String personal = configured ? "已配置" : "未配置";
-        if (configured && NativeGlmSettings.personalAsrCooling(activity, owner)) personal = "冷却中";
         final TextView[] personalState = new TextView[1];
-        personalState[0] = addLinkRow(card, "个人 GLM Key", "语音与文字解析共用；Key 只加密保存在本机。",
-                personal, () -> NativeGlmSettings.show(activity, owner, () -> {
+        personalState[0] = addLinkRow(card, "个人 GLM Key",
+                "语音与文字解析共用；Key 只加密保存在本机。语音直连失败后冷却 30 分钟，更新 Key 可立即重试。",
+                personalKeyState(owner), () -> NativeGlmSettings.show(activity, owner, () -> {
                     TextView state = personalState[0];
                     if (state == null) return;
-                    state.setText(OfflineStore.hasPersonalGlmKey(activity, owner) ? "已配置" : "未配置");
+                    state.setText(personalKeyState(owner));
                 }));
         addDivider(card);
         addLinkRow(card, "简历助手模型", "与网页版共用同一份配置。", "管理", actions::openModels);
@@ -334,22 +337,64 @@ final class NativeAccountScreen {
 
     private void addSyncGroup(JSONObject snapshot) {
         LinearLayout card = group("同步");
-        int pending = snapshot == null || snapshot.optJSONArray("outbox") == null
-                ? 0 : snapshot.optJSONArray("outbox").length();
-        addLinkRow(card, "立即同步", "后台任务约每 1 分钟同步，系统可能延迟。", "", actions::syncNow);
+        SyncStatus.Summary summary = syncSummary(snapshot);
+        if (BuildConfig.DEBUG) android.util.Log.i("SyncPanel", "snapshot=" + (snapshot != null)
+                + " calendar=" + summary.calendar().value() + " bagu=" + summary.bagu().value()
+                + " summary=" + summary.value());
+        addLinkRow(card, "立即同步",
+                "后台任务由系统调度，可能延迟或合并；打开应用或点此可立即同步补传。", "", actions::syncNow);
         addDivider(card);
-        addLinkRow(card, "待同步修改", "查看尚未推送或推送失败的操作。",
-                pending > 0 ? pending + " 条" : "全部已同步", actions::pendingChanges);
+        syncPendingValue = addLinkRow(card, "待同步修改",
+                "查看日程/待办与八股收藏中尚未推送或失败的操作。", summary.value(), actions::pendingChanges);
+        addDivider(card);
+        calendarSyncValue = addStatusRow(card, "日程与待办",
+                "快速记录、编辑日程与待办产生的本机队列。", summary.calendar().value());
+        addDivider(card);
+        baguSyncValue = addStatusRow(card, "八股收藏",
+                "收藏题卡产生的独立队列，与日程分开计数。", summary.bagu().value());
         addDivider(card);
         addLinkRow(card, "本机与同步", "最近同步时间、通知与精确提醒状态。", "", actions::deviceStatus);
         addDivider(card);
-        addLinkRow(card, "清空本机缓存", "清除本机日历、面经与简历，不会退出登录。", "", actions::clearCache);
+        addLinkRow(card, "清空本机缓存", "清除本机日历、面经、八股与简历，不会退出登录。", "", actions::clearCache);
         body.addView(card);
+    }
+
+    /** Re-read the outbox and bagu queue after a sync without rebuilding the whole page. */
+    void refreshSync(JSONObject snapshot) {
+        if (syncPendingValue == null) return;
+        SyncStatus.Summary summary = syncSummary(snapshot);
+        updateSyncValue(syncPendingValue, "待同步修改", summary.value());
+        updateSyncValue(calendarSyncValue, "日程与待办", summary.calendar().value());
+        updateSyncValue(baguSyncValue, "八股收藏", summary.bagu().value());
+    }
+
+    private void updateSyncValue(TextView value, String title, String text) {
+        if (value == null) return;
+        if (!text.contentEquals(value.getText())) value.setText(text);
+        if (value.getParent() instanceof View row) row.setContentDescription(title + "，" + text);
+    }
+
+    private SyncStatus.Summary syncSummary(JSONObject snapshot) {
+        String owner = snapshot == null ? "" : value(snapshot, "user_id");
+        if (owner.isEmpty()) owner = OfflineStore.prefs(activity).getString("user_id", "");
+        boolean ownerKnown = !owner.isEmpty();
+        int baguPending = ownerKnown ? NativeBaguStore.pendingCount(activity, owner) : 0;
+        boolean baguFailed = ownerKnown && OfflineStore.syncFlag(activity, SyncStatus.baguFailedKey(owner));
+        boolean calendarConfirmed = ownerKnown && OfflineStore.syncFlag(activity, SyncStatus.calendarConfirmedKey(owner));
+        boolean baguConfirmed = ownerKnown && OfflineStore.syncFlag(activity, SyncStatus.baguConfirmedKey(owner));
+        JSONArray outbox = snapshot == null ? null : snapshot.optJSONArray("outbox");
+        return SyncStatus.summarize(snapshot != null, outbox, ownerKnown, baguPending, baguFailed,
+                calendarConfirmed, baguConfirmed);
+    }
+
+    private String personalKeyState(String owner) {
+        if (!OfflineStore.hasPersonalGlmKey(activity, owner)) return "未配置";
+        return NativeGlmSettings.personalAsrCooling(activity, owner) ? "冷却中" : "已配置";
     }
 
     private void addSignOutGroup() {
         LinearLayout card = group("账号");
-        TextView caption = addCaption(card, "退出会清除本机缓存，保留已记住的账号密码。");
+        TextView caption = addCaption(card, "退出会清除本机缓存与尚未同步的日程、收藏修改，保留已记住的账号密码。");
         caption.setPadding(dp(16), dp(10), dp(16), dp(4));
         Button logout = NativeButtons.make(activity, "退出登录", NativeButtons.Role.DANGER);
         logout.setOnClickListener(view -> actions.logout());
@@ -472,6 +517,42 @@ final class NativeAccountScreen {
         row.addView(arrow, arrowParams);
         row.setContentDescription(title + (value == null || value.isEmpty() ? "" : "，" + value));
         row.setOnClickListener(view -> action.run());
+        card.addView(row);
+        return state;
+    }
+
+    /** A read-only status row: state on the right, explanation on the left, no arrow. */
+    private TextView addStatusRow(LinearLayout card, String title, String caption, String value) {
+        LinearLayout row = row(false);
+        LinearLayout words = new LinearLayout(activity);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView label = new TextView(activity);
+        label.setText(title);
+        label.setTextColor(INK);
+        label.setTextSize(16);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        words.addView(label);
+        if (caption != null && !caption.isEmpty()) {
+            TextView hint = new TextView(activity);
+            hint.setText(caption);
+            hint.setTextColor(MUTED);
+            hint.setTextSize(12);
+            hint.setLineSpacing(dp(2), 1);
+            hint.setPadding(0, dp(3), 0, 0);
+            words.addView(hint);
+        }
+        row.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView state = new TextView(activity);
+        state.setText(value);
+        state.setTextColor(MUTED);
+        state.setTextSize(13);
+        state.setMaxLines(2);
+        state.setGravity(Gravity.END);
+        state.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(-2, -2);
+        stateParams.leftMargin = dp(10);
+        row.addView(state, stateParams);
+        row.setContentDescription(title + "，" + value);
         card.addView(row);
         return state;
     }

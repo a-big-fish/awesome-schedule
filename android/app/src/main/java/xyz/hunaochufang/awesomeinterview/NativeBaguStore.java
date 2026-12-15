@@ -49,6 +49,19 @@ final class NativeBaguStore {
         catch (Exception error) { android.util.Log.w("NativeBaguStore", "Cannot clear card cache", error); }
     }
 
+    /** Sign-out and full cache clears drop both the cached cards and the pending favorite intents. */
+    static synchronized void clearAll(Context context, String owner) {
+        clearCache(context, owner);
+        try { OfflineStore.clearBaguQueue(context, owner); }
+        catch (Exception error) { android.util.Log.w("NativeBaguStore", "Cannot clear favorite queue", error); }
+    }
+
+    static synchronized int pendingCount(Context context, String owner) {
+        if (owner == null || owner.isEmpty()) return 0;
+        try { return OfflineStore.loadBagu(context, owner, true).length(); }
+        catch (Exception error) { return 0; }
+    }
+
     static PageResult cachePage(Context context, PageRequest request, JSONObject page) {
         List<JSONObject> fresh = cards(page.optJSONArray("cards"));
         List<JSONObject> combined = new ArrayList<>(request.previous());

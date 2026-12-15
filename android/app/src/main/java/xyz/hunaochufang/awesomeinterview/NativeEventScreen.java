@@ -68,6 +68,7 @@ final class NativeEventScreen extends LinearLayout {
     private String interpretationSource;
     private View reminderControl;
     private android.widget.Switch workdayControl;
+    private boolean editing;
 
     NativeEventScreen(Context context, NativeNoteImages noteImages, Actions actions) {
         super(context);
@@ -100,6 +101,12 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     String editingEventId() { return eventId; }
+
+    /** True while the new/edit form (not the detail view) fills the screen. */
+    boolean isEditingForm() { return editing; }
+
+    /** Primary save button label for the current form, used in login/retry wording. */
+    String saveLabel() { return interpretation == null ? "保存日程" : "确认并保存"; }
 
     FrameLayout editorArea() { return editorArea; }
 
@@ -150,6 +157,7 @@ final class NativeEventScreen extends LinearLayout {
 
     void showEvent(JSONObject value) {
         dateOnly = false;
+        editing = false;
         event = value;
         eventId = value.optString("id");
         rawInvitation = null;
@@ -491,6 +499,7 @@ final class NativeEventScreen extends LinearLayout {
      *        events and restored offline drafts keep their saved workday-only choice on open.
      */
     private void showForm(JSONObject initial, boolean clearWorkdayOnOpen) {
+        editing = true;
         detailHeader.setVisibility(GONE);
         body.setPadding(dp(20), dp(16), dp(20), dp(16));
         workdayControl = null;
@@ -840,6 +849,17 @@ final class NativeEventScreen extends LinearLayout {
             source.setEllipsize(android.text.TextUtils.TruncateAt.END);
             source.setPadding(0, dp(6), 0, 0);
             card.addView(source);
+        }
+        String voiceTranscript = interpretation.optString("voice_transcript", "");
+        if (!voiceTranscript.isEmpty()) {
+            boolean attached = interpretation.optBoolean("voice_attach", false);
+            TextView voice = text(attached
+                            ? "语音原文：已附到备注，随日程保存并同步；可在备注中修改或删除。"
+                            : "语音原文：未附到备注，仅用于解析；如需保留请在快速记录中勾选附带。",
+                    12, false);
+            voice.setTextColor(attached ? Color.rgb(0, 122, 127) : Color.rgb(97, 115, 131));
+            voice.setPadding(0, dp(6), 0, 0);
+            card.addView(voice);
         }
         for (String line : lines(interpretation.optJSONArray("assumptions"))) {
             TextView note = text("· " + line, 12, false);

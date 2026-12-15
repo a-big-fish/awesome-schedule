@@ -23,7 +23,7 @@ final class NativePersonalGlm {
     private NativePersonalGlm() { }
 
     static boolean validKey(String value) {
-        return value.length() <= 512 && value.matches("[!-~]+");
+        return PersonalKey.valid(value);
     }
 
     static JSONObject parse(String key, String text) throws Exception {

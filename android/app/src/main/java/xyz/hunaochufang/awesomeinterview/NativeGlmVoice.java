@@ -14,16 +14,19 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
-/** A bounded WAV upload directly to the owner's GLM account. */
+/**
+ * A bounded WAV upload directly to the owner's GLM account. The caller receives a classified
+ * {@link PersonalAsrPolicy.Outcome} so only a real upload failure arms the 30 minute cooldown.
+ */
 final class NativeGlmVoice {
-    private static final int MAX_PCM = PcmRecorder.RATE * 2 * 30;
+    private static final int MAX_PCM = PersonalAsrPolicy.MAX_PCM_BYTES;
     private static final int MAX_RESPONSE = 32 * 1024;
     private NativeGlmVoice() { }
 
-    static String transcribe(byte[] pcm, String key, String trace, NativePerformance performance,
-                             BooleanSupplier cancelled) {
-        if (!NativePersonalGlm.validKey(key) || pcm.length == 0 || pcm.length > MAX_PCM
-                || (pcm.length & 1) != 0 || cancelled.getAsBoolean()) return "";
+    static PersonalAsrPolicy.Outcome transcribe(byte[] pcm, String key, String trace, NativePerformance performance,
+                                                 BooleanSupplier cancelled) {
+        PersonalAsrPolicy.Outcome rejected = PersonalAsrPolicy.precheck(key, pcm, stopped(cancelled));
+        if (rejected != null) return rejected;
         HttpURLConnection connection = null;
         long started = SystemClock.elapsedRealtime(), stepStarted = started;
         String step = "asr_glm_upload";
@@ -39,15 +42,15 @@ final class NativeGlmVoice {
             connection = (HttpURLConnection) new URL(BuildConfig.PERSONAL_ASR_URL).openConnection();
             connection.setRequestMethod("POST");
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(1500);
-            connection.setReadTimeout(4500);
+            connection.setConnectTimeout(PersonalAsrPolicy.CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(PersonalAsrPolicy.READ_TIMEOUT_MS);
             connection.setRequestProperty("Authorization", "Bearer " + key);
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
             connection.setRequestProperty("Accept", "application/json");
             connection.setDoOutput(true);
             connection.setFixedLengthStreamingMode(prefix.length + header.length + pcm.length + tail.length);
             try (var output = connection.getOutputStream()) {
-                if (cancelled.getAsBoolean()) return "";
+                if (stopped(cancelled)) return PersonalAsrPolicy.cancelled();
                 output.write(prefix);
                 output.write(header);
                 output.write(pcm);
@@ -57,7 +60,8 @@ final class NativeGlmVoice {
             stepStarted = SystemClock.elapsedRealtime();
             step = "asr_glm_response";
             status = connection.getResponseCode();
-            if (status != 200 || cancelled.getAsBoolean()) return "";
+            if (stopped(cancelled)) return PersonalAsrPolicy.cancelled();
+            if (status != 200) return PersonalAsrPolicy.failure(status);
             ByteArrayOutputStream body = new ByteArrayOutputStream();
             try (var input = connection.getInputStream()) {
                 byte[] buffer = new byte[2048];
@@ -66,20 +70,28 @@ final class NativeGlmVoice {
                     body.write(buffer, 0, n);
                 }
             }
+            if (stopped(cancelled)) return PersonalAsrPolicy.cancelled();
             String text = NativeWorkspace.value(new JSONObject(body.toString("UTF-8")), "text").trim();
-            if (text.isEmpty()) status = 422;
-            return text;
+            if (text.isEmpty()) {
+                status = 422;
+                return PersonalAsrPolicy.failure(422);
+            }
+            return PersonalAsrPolicy.success(text);
         } catch (SocketTimeoutException timeout) {
             status = 408;
-            return "";
+            return PersonalAsrPolicy.transportFailure(stopped(cancelled), status);
         } catch (Exception failure) {
             if (status == 200) status = 422;
-            return "";
+            return PersonalAsrPolicy.transportFailure(stopped(cancelled), status);
         } finally {
             if (connection != null) connection.disconnect();
             performance.record("speech", step, stepStarted, status, trace);
             performance.record("speech", "asr_glm_direct", started, status, trace);
         }
+    }
+
+    private static boolean stopped(BooleanSupplier cancelled) {
+        return cancelled != null && cancelled.getAsBoolean();
     }
 
     private static byte[] wavHeader(int size) {

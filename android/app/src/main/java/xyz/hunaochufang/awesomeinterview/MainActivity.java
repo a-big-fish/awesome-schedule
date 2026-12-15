@@ -67,6 +67,10 @@ public final class MainActivity extends Activity {
     private static final int NATIVE_UPLOAD_REQUEST = 16;
     private static final int VOICE_MIC_REQUEST = 22;
     private static final int CALENDAR_TAB = 0, ADD_TAB = 1, EXPERIENCES_TAB = 2, ACCOUNT_TAB = 3;
+    private static final String ACCEPTANCE_OWNER = "3f1d6a52-8f4e-4b57-9a11-2c6d0e5b7a90";
+    private static final String ACCEPTANCE_SESSION = "synthetic-session-a";
+    private static final String ACCEPTANCE_CSRF = "synthetic-csrf-a";
+    private static final String ACCEPTANCE_KEY = "synthetic-personal-key-0001";
 
     private NativeQuickRecord quickRecord;
     private NativeAccountScreen accountScreen;
@@ -141,6 +145,12 @@ public final class MainActivity extends Activity {
     private boolean offlineVisible;
     private String pendingEventId;
     private String failedEventOperation;
+    private PendingSave pendingSave;
+    /** Debug acceptance only: keeps the no-snapshot fixture from being refilled by the background job. */
+    private boolean acceptanceHoldSync;
+
+    /** An unsaved form/action waiting for a fresh login; never auto-submitted after login. */
+    private record PendingSave(String owner, boolean formOpen, String saveLabel) { }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -640,6 +650,12 @@ public final class MainActivity extends Activity {
         authScreen.close();
         navigation.setVisibility(View.VISIBLE);
         updateVoiceFab();
+        if (pendingSave != null && pendingSave.formOpen() && eventScreen.getVisibility() == View.VISIBLE) {
+            // The unsaved form stays behind the login page; backing out of login must not discard it.
+            Toast.makeText(this, "尚未登录，当前修改仍未保存", Toast.LENGTH_LONG).show();
+            return;
+        }
+        pendingSave = null;
         if (activeTab == ACCOUNT_TAB) showAccountScreen();
         else if (activeTab == EXPERIENCES_TAB) showExperienceHub();
         else showNative(true);
@@ -669,6 +685,7 @@ public final class MainActivity extends Activity {
                     boolean keep = mode == NativeAuthScreen.Mode.LOGIN && remember;
                     boolean clear = mode == NativeAuthScreen.Mode.LOGIN && !remember;
                     runOnUiThread(() -> {
+                        PendingSave pending = pendingSave;
                         if (keep) rememberSignIn(identifier, password);
                         else if (clear) NativeCredentialStore.clear(this);
                         authScreen.close();
@@ -683,6 +700,7 @@ public final class MainActivity extends Activity {
                         syncSnapshot(true);
                         startBackgroundSync();
                         startForegroundCalendar();
+                        if (pending != null) verifyPendingSave(pending);
                     });
                 } else {
                     String message = reply.optString("detail", reset ? "密码已更新，请重新登录"
@@ -694,6 +712,63 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> failure.accept(message == null || message.isEmpty() ? "请求失败，请稍后重试" : message));
             }
         });
+    }
+
+    /**
+     * After a login triggered by an unsaved edit, confirm which account actually signed in. The form
+     * is never submitted automatically; the same account sees a reminder to tap save again and a
+     * different account drops the old draft instead of carrying it across accounts.
+     */
+    private void verifyPendingSave(PendingSave pending) {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        if (!hasSessionCookie(cookie)) return;
+        executor.execute(() -> {
+            try {
+                JSONObject session = readNativeJson("/api/mobile/v1/session", cookie, NativePerformance.traceId());
+                String owner = session.optString("user_id", "");
+                runOnUiThread(() -> onPendingSaveLogin(pending, cookie, owner, true));
+            } catch (Exception error) {
+                runOnUiThread(() -> onPendingSaveLogin(pending, cookie, "", false));
+            }
+        });
+    }
+
+    private void onPendingSaveLogin(PendingSave pending, String cookie, String owner, boolean verified) {
+        if (isFinishing() || isDestroyed()) return;
+        if (!java.util.Objects.equals(cookie, CookieManager.getInstance().getCookie(ORIGIN))) return;
+        if (pendingSave != null && pendingSave != pending) return;
+        if (pendingSave == pending) pendingSave = null;
+        boolean sameOwner = !verified || OfflineSavePolicy.draftMatchesOwner(pending.owner(), owner);
+        if (pending.formOpen() && eventScreen.getVisibility() == View.VISIBLE) {
+            if (!verified) {
+                new AlertDialog.Builder(this).setTitle("无法确认登录账号")
+                        .setMessage("登录成功，但暂时无法确认当前账号；当前修改尚未保存。\n请核对账号后再点击「"
+                                + pending.saveLabel() + "」。")
+                        .setPositiveButton("知道了", null).show();
+                return;
+            }
+            if (!sameOwner) {
+                // Do not carry the previous account's draft into the new account.
+                activeTab = CALENDAR_TAB;
+                updateNavigation();
+                showNative(true);
+                if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                        "post-login owner mismatch: draft dropped, not queued");
+                Toast.makeText(this, OfflineSavePolicy.afterLoginMessage(true, false, pending.saveLabel()),
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
+            new AlertDialog.Builder(this).setTitle("登录成功")
+                    .setMessage(OfflineSavePolicy.afterLoginDialog(pending.saveLabel()))
+                    .setPositiveButton("知道了", null).show();
+            if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                    "post-login owner match: draft kept unsaved, not auto-queued");
+            return;
+        }
+        String message = verified
+                ? OfflineSavePolicy.afterLoginMessage(pending.formOpen(), sameOwner, pending.saveLabel())
+                : "登录成功；当前修改尚未保存，请核对后重试";
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
     }
 
     private void rememberSignIn(String identifier, String password) {
@@ -759,6 +834,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean showAcceptanceFixture(String screen) {
+        if (screen != null && screen.startsWith("issues-")) return showIssues1316Fixture(screen);
         if (screen != null && screen.startsWith("event-workday-")) return showEventWorkdayFixture(screen);
         if (screen != null && (screen.startsWith("launcher-widget-") || "launcher-agenda".equals(screen))
                 && BuildConfig.APPLICATION_ID.endsWith(".acceptance")) {
@@ -1114,6 +1190,268 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Debug-only fixtures for GitHub #13–#16. Every account, event, card, key and PCM buffer here is
+     * synthetic; the fixtures only drive the real routing, store, sync and note paths for acceptance.
+     */
+    private boolean showIssues1316Fixture(String screen) {
+        try {
+            switch (screen) {
+                case "issues-seed-session": return issuesSeedSession();
+                case "issues-voice-reset": return issuesVoiceFixture(false);
+                case "issues-voice-capture": return issuesVoiceFixture(true);
+                case "issues-voice-cancel": return issuesRunSyntheticCapture(true);
+                case "issues-session-expire": return issuesSessionExpireFixture();
+                case "issues-quick-record":
+                case "issues-voice-quick-record":
+                case "issues-voice-quick-record-manual":
+                    return issuesQuickRecordFixture(screen);
+                case "issues-new-event": return issuesNewEventFixture();
+                case "issues-bagu-pending": return issuesBaguFixture(1);
+                case "issues-bagu-overflow": return issuesBaguFixture(51);
+                case "issues-sync-no-snapshot": return issuesNoSnapshotFixture();
+                default: return false;
+            }
+        } catch (Exception error) {
+            android.util.Log.e("IssuesFixture", "Could not open synthetic fixture " + screen, error);
+            return false;
+        }
+    }
+
+    /** Seeds the synthetic account A session cookie, cached snapshot and clean sync state. */
+    private boolean issuesSeedSession() throws Exception {
+        JSONObject snapshot = issuesSnapshot(ACCEPTANCE_OWNER, "fixture@example.com", "合成用户A");
+        CookieManager.getInstance().setCookie(ORIGIN,
+                "schedule_session=" + ACCEPTANCE_SESSION + "; Path=/; HttpOnly");
+        CookieManager.getInstance().flush();
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        OfflineStore.save(this, snapshot);
+        NativeBaguStore.clearAll(this, ACCEPTANCE_OWNER);
+        OfflineStore.setSyncFlag(this, SyncStatus.calendarConfirmedKey(ACCEPTANCE_OWNER), false);
+        OfflineStore.setSyncFlag(this, SyncStatus.baguConfirmedKey(ACCEPTANCE_OWNER), false);
+        OfflineStore.setSyncFlag(this, SyncStatus.baguFailedKey(ACCEPTANCE_OWNER), false);
+        getSharedPreferences("glm-options", MODE_PRIVATE).edit().putBoolean("parser-cloud", false).apply();
+        currentSnapshot = snapshot;
+        sessionOwner = ACCEPTANCE_OWNER;
+        sessionCookie = cookie;
+        sessionCsrf = ACCEPTANCE_CSRF;
+        initialHomePending = false;
+        activeTab = CALENDAR_TAB;
+        updateNavigation();
+        dashboard.setSnapshot(snapshot);
+        showNative(true);
+        android.util.Log.i("IssuesFixture", "seeded synthetic session A, cookiePresent="
+                + hasSessionCookie(cookie) + " owner=" + ACCEPTANCE_OWNER);
+        return true;
+    }
+
+    private JSONObject issuesCachedSnapshot() {
+        JSONObject snapshot = currentSnapshot;
+        if (snapshot != null) return snapshot;
+        try { return OfflineStore.load(this); }
+        catch (Exception ignored) { return null; }
+    }
+
+    private JSONObject issuesSnapshot(String owner, String email, String name) throws Exception {
+        var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE).withSecond(0).withNano(0);
+        var day = now.toLocalDate().plusDays(1);
+        JSONObject profile = new JSONObject().put("user_id", owner).put("email", email)
+                .put("display_name", name).put("workday_start", "09:00").put("workday_end", "18:00");
+        JSONObject event = new JSONObject().put("id", "synthetic-issues-seed")
+                .put("title", "合成种子日程").put("type", "personal")
+                .put("start_at", day.atTime(10, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                .put("end_at", day.atTime(11, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                .put("timezone", CalendarProjection.DISPLAY_ZONE.getId()).put("all_day", false)
+                .put("workday_only", false).put("skip_weekends", false)
+                .put("repeat_weekdays", new JSONArray()).put("reminder_offsets_minutes", new JSONArray())
+                .put("reference_links", new JSONArray()).put("note", JSONObject.NULL)
+                .put("location_text", JSONObject.NULL).put("completed_at", JSONObject.NULL)
+                .put("cancelled_at", JSONObject.NULL).put("created_at", now.toOffsetDateTime().toString())
+                .put("updated_at", now.toOffsetDateTime().toString());
+        return new JSONObject().put("schema_version", 1).put("user_id", owner)
+                .put("server_time", now.toOffsetDateTime().toString())
+                .put("calendar_server_time", now.toOffsetDateTime().toString())
+                .put("profile", profile).put("events", new JSONArray().put(event))
+                .put("todos", new JSONArray()).put("ideas", new JSONArray())
+                .put("experiences", new JSONArray()).put("outbox", new JSONArray());
+    }
+
+    /** Installs a synthetic personal key and enables direct ASR/cloud toggles for the cached owner. */
+    private boolean issuesPrepareVoice(boolean resetCooldown) throws Exception {
+        JSONObject snapshot = issuesCachedSnapshot();
+        if (snapshot == null) return false;
+        String owner = snapshot.optString("user_id", "");
+        if (owner.isEmpty()) return false;
+        if (resetCooldown || !OfflineStore.hasPersonalGlmKey(this, owner))
+            OfflineStore.savePersonalGlmKey(this, owner, ACCEPTANCE_KEY);
+        getSharedPreferences("glm-options", MODE_PRIVATE).edit()
+                .putBoolean(owner, true).putBoolean("asr-cloud", true)
+                .putBoolean("parser-cloud", false).apply();
+        if (resetCooldown) NativeGlmSettings.clearPersonalAsrCooldown(this, owner);
+        return true;
+    }
+
+    private boolean issuesVoiceFixture(boolean capture) throws Exception {
+        if (!issuesPrepareVoice(!capture)) return false;
+        if (capture) return issuesRunSyntheticCapture(false);
+        JSONObject snapshot = issuesCachedSnapshot();
+        String owner = snapshot == null ? "" : snapshot.optString("user_id", "");
+        currentSnapshot = snapshot;
+        initialHomePending = false;
+        activeTab = CALENDAR_TAB;
+        updateNavigation();
+        if (snapshot != null) dashboard.setSnapshot(snapshot);
+        showNative(true);
+        android.util.Log.i("VoiceCooldownFixture", "voice reset owner=" + owner
+                + " keyPresent=" + OfflineStore.hasPersonalGlmKey(this, owner)
+                + " cooldown=" + NativeGlmSettings.personalAsrCooling(this, owner));
+        return true;
+    }
+
+    /** Feeds one synthetic 1 second PCM buffer through the real post-capture routing path. */
+    private boolean issuesRunSyntheticCapture(boolean cancel) throws Exception {
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        JSONObject snapshot = issuesCachedSnapshot();
+        if (snapshot == null || !hasSessionCookie(cookie)) {
+            android.util.Log.e("VoiceCooldownFixture", "capture needs the synthetic session cookie and cached snapshot");
+            return false;
+        }
+        String owner = snapshot.optString("user_id", "");
+        currentSnapshot = snapshot;
+        sessionOwner = owner;
+        sessionCookie = cookie;
+        sessionCsrf = ACCEPTANCE_CSRF;
+        if (!issuesPrepareVoice(false)) return false;
+        initialHomePending = false;
+        activeTab = CALENDAR_TAB;
+        updateNavigation();
+        dashboard.setSnapshot(snapshot);
+        showNative(false);
+        NativeQuickRecord target = openQuickRecord("", null);
+        String trace = NativePerformance.traceId();
+        target.beginTranscription(trace, this::cancelVoiceInput);
+        byte[] pcm = issuesPcm(1.0);
+        VoicePlan plan = voicePlan(owner, true);
+        java.util.function.BooleanSupplier cancelled;
+        if (cancel) {
+            AtomicBoolean flag = new AtomicBoolean(false);
+            syncHandler.postDelayed(() -> flag.set(true), 250);
+            cancelled = flag::get;
+        } else {
+            cancelled = () -> false;
+        }
+        long now = SystemClock.elapsedRealtime();
+        android.util.Log.i("VoiceCooldownFixture", "capture mode=" + (cancel ? "cancel" : "normal")
+                + " pcmBytes=" + pcm.length + " route=" + plan.route()
+                + " cooldownBefore=" + NativeGlmSettings.personalAsrCooling(this, owner));
+        handleCapturedPcm(pcm, null, target, cookie, trace, now, now, plan.glmOwner(), plan.forceLocal(), cancelled);
+        return true;
+    }
+
+    private static byte[] issuesPcm(double seconds) {
+        int samples = (int) (PcmRecorder.RATE * seconds);
+        byte[] pcm = new byte[samples * 2];
+        for (int i = 0; i < samples; i++) {
+            short value = (short) (Math.sin(2 * Math.PI * 440 * i / PcmRecorder.RATE) * 6000);
+            pcm[2 * i] = (byte) (value & 0xff);
+            pcm[2 * i + 1] = (byte) ((value >> 8) & 0xff);
+        }
+        return pcm;
+    }
+
+    private boolean issuesSessionExpireFixture() throws Exception {
+        JSONObject snapshot = issuesSnapshot(ACCEPTANCE_OWNER, "fixture@example.com", "合成用户A");
+        OfflineStore.save(this, snapshot);
+        currentSnapshot = snapshot;
+        dashboard.setSnapshot(snapshot);
+        sessionCsrf = null;
+        sessionCookie = null;
+        sessionOwner = null;
+        initialHomePending = false;
+        android.util.Log.i("OfflineState", "fixture: expiring the synthetic session with cached data present");
+        expireSession();
+        return true;
+    }
+
+    private boolean issuesQuickRecordFixture(String screen) {
+        JSONObject snapshot = issuesCachedSnapshot();
+        if (snapshot == null) return false;
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        boolean signedIn = hasSessionCookie(cookie);
+        currentSnapshot = snapshot;
+        sessionOwner = signedIn ? snapshot.optString("user_id", "") : null;
+        sessionCookie = signedIn ? cookie : null;
+        sessionCsrf = signedIn ? ACCEPTANCE_CSRF : null;
+        initialHomePending = false;
+        activeTab = CALENDAR_TAB;
+        updateNavigation();
+        dashboard.setSnapshot(snapshot);
+        if (signedIn) {
+            showNative(false);
+        } else {
+            dashboard.setReadOnly(true, () -> showNativeAuth("login"));
+            showNative(true);
+        }
+        NativeQuickRecord target = openQuickRecord("明天上午十点合成保存验证", null);
+        if ("issues-voice-quick-record".equals(screen))
+            target.acceptanceTranscript("明天上午九点讨论苹果", "明天上午九点讨论香蕉");
+        else if ("issues-voice-quick-record-manual".equals(screen))
+            target.acceptanceTranscript("明天上午九点讨论苹果", "校对内容");
+        return true;
+    }
+
+    private boolean issuesNewEventFixture() {
+        JSONObject snapshot = issuesCachedSnapshot();
+        if (snapshot == null) return false;
+        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
+        boolean signedIn = hasSessionCookie(cookie);
+        currentSnapshot = snapshot;
+        sessionOwner = signedIn ? snapshot.optString("user_id", "") : null;
+        sessionCookie = signedIn ? cookie : null;
+        initialHomePending = false;
+        activeTab = ADD_TAB;
+        updateNavigation();
+        dashboard.setSnapshot(snapshot);
+        eventScreen.showNew();
+        showEventScreen();
+        return true;
+    }
+
+    private boolean issuesBaguFixture(int count) throws Exception {
+        JSONObject snapshot = issuesCachedSnapshot();
+        if (snapshot == null) return false;
+        String owner = snapshot.optString("user_id", "");
+        if (owner.isEmpty()) return false;
+        NativeBaguStore.clearAll(this, owner);
+        OfflineStore.setSyncFlag(this, SyncStatus.baguFailedKey(owner), false);
+        OfflineStore.setSyncFlag(this, SyncStatus.baguConfirmedKey(owner), false);
+        for (int i = 1; i <= count; i++) {
+            JSONObject card = new JSONObject().put("card_id", "synthetic-issues-bagu-" + i)
+                    .put("question", "合成收藏题 " + i + "：用于验收待同步队列").put("marked", true)
+                    .put("category", "fundamentals").put("technology", "mysql")
+                    .put("topic", "index").put("difficulty", "medium");
+            NativeBaguStore.setFavorite(this, owner, card, true);
+        }
+        currentSnapshot = snapshot;
+        sessionOwner = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)) ? owner : null;
+        dashboard.setSnapshot(snapshot);
+        initialHomePending = false;
+        showAccountScreen();
+        android.util.Log.i("IssuesFixture", "seeded " + count + " synthetic favorite intents");
+        return true;
+    }
+
+    private boolean issuesNoSnapshotFixture() {
+        acceptanceHoldSync = true;
+        stopBackgroundSync();
+        currentSnapshot = null;
+        initialHomePending = false;
+        showAccountScreen();
+        android.util.Log.i("IssuesFixture", "sync panel fixture: snapshot=null loggedIn="
+                + hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
+        return true;
+    }
+
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + .5f);
     }
@@ -1181,6 +1519,7 @@ public final class MainActivity extends Activity {
     private void selectTab(int index) {
         if (isDestroyed()) return;
         hideGlmNotice();
+        pendingSave = null;
         if (authScreen.showing()) authScreen.close();
         if (exportScreen.getVisibility() == View.VISIBLE) leaveExport();
         boolean returningToCalendar = index == CALENDAR_TAB && activeTab == CALENDAR_TAB
@@ -1221,6 +1560,7 @@ public final class MainActivity extends Activity {
 
     private void showNative(boolean calendar) {
         hideGlmNotice();
+        pendingSave = null;
         long started = android.os.SystemClock.elapsedRealtime();
         hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
@@ -1230,12 +1570,17 @@ public final class MainActivity extends Activity {
         eventScreen.setVisibility(View.GONE);
         exportScreen.setVisibility(View.GONE);
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
+        boolean session = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
         dashboard.setVisibility(View.VISIBLE);
-        if (currentSnapshot == null && !hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+        if (currentSnapshot == null && !session) {
+            dashboard.setReadOnly(false, () -> showNativeAuth("login"));
             if (!dashboard.showingDemo())
                 dashboard.setDemo(DemoCalendar.snapshot(java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE)),
                         () -> showNativeAuth("login"));
-        } else if (dashboard.showingDemo()) dashboard.setSnapshot(currentSnapshot);
+        } else if (dashboard.showingDemo()) {
+            dashboard.setSnapshot(currentSnapshot);
+        }
+        if (session || currentSnapshot == null) dashboard.setReadOnly(false, () -> showNativeAuth("login"));
         dashboard.showCalendar(calendar);
         if (currentSnapshot != null) dashboard.post(() ->
                 performance.record(calendar ? "calendar" : "home", "cache_render", started, 200));
@@ -1247,6 +1592,7 @@ public final class MainActivity extends Activity {
 
     private void showEventScreen() {
         hideGlmNotice();
+        pendingSave = null;
         hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
@@ -1427,17 +1773,35 @@ public final class MainActivity extends Activity {
         if (voiceFab != null) voiceFab.setVisibility(View.GONE);
         boolean signedIn = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
         String owner = signedIn ? sessionOwner : null;
-        boolean cloudAsr = NativeGlmSettings.usesCloudAsr(this);
-        boolean personal = cloudAsr && NativeGlmSettings.usesPersonalAsr(this, owner);
-        boolean cooling = personal && NativeGlmSettings.personalAsrCooling(this, owner);
-        voiceForceLocal = !cloudAsr || cooling;
-        voiceGlmOwner = personal && !cooling ? owner : null;
-        voiceCapture.begin(y, !cloudAsr ? "云端语音已关闭，使用本机 Zipformer 转写" :
-                cooling ? "个人直连刚失败，先用本机 Zipformer 转写" :
-                voiceGlmOwner != null ? "松手后在手机上直连智谱，失败时使用本机转写" :
-                signedIn ? "松手后经应用服务器发送至百度云转写，失败时使用本机转写" : "本机转写");
+        VoicePlan plan = voicePlan(owner, signedIn);
+        voiceForceLocal = plan.forceLocal();
+        voiceGlmOwner = plan.glmOwner();
+        voiceCapture.begin(y, switch (plan.route()) {
+            case CLOUD_DISABLED -> "云端语音已关闭，使用本机 Zipformer 转写";
+            case COOLING -> "个人直连失败后冷却中，先用本机 Zipformer 转写";
+            case PERSONAL -> "松手后在手机上直连智谱，失败时使用本机转写";
+            case BAIDU -> "松手后经应用服务器发送至百度云转写，失败时使用本机转写";
+            case LOCAL_SIGNED_OUT -> "本机转写";
+        });
         syncHandler.post(voiceLevelTick);
         return true;
+    }
+
+    private record VoicePlan(PersonalAsrPolicy.Route route, boolean forceLocal, String glmOwner) { }
+
+    /** One routing plan shared by real voice capture and the debug acceptance fixture. */
+    private VoicePlan voicePlan(String owner, boolean signedIn) {
+        boolean cloudAsr = NativeGlmSettings.usesCloudAsr(this);
+        boolean personal = cloudAsr && signedIn && NativeGlmSettings.usesPersonalAsr(this, owner);
+        boolean cooling = personal && NativeGlmSettings.personalAsrCooling(this, owner);
+        PersonalAsrPolicy.Route route = PersonalAsrPolicy.route(cloudAsr, personal, cooling, signedIn);
+        boolean forceLocal = route == PersonalAsrPolicy.Route.CLOUD_DISABLED
+                || route == PersonalAsrPolicy.Route.COOLING
+                || route == PersonalAsrPolicy.Route.LOCAL_SIGNED_OUT;
+        String glmOwner = route == PersonalAsrPolicy.Route.PERSONAL ? owner : null;
+        if (BuildConfig.DEBUG) android.util.Log.i("VoiceCooldown",
+                "route=" + route + " signedIn=" + signedIn + " cooling=" + cooling + " personal=" + personal);
+        return new VoicePlan(route, forceLocal, glmOwner);
     }
 
     private void releaseVoiceCapture() {
@@ -1461,46 +1825,102 @@ public final class MainActivity extends Activity {
         session.stop();
         session.finished.whenComplete((pcm, error) -> runOnUiThread(() -> {
             if (voiceSession != session || !captureIsCurrent(target, cookie)) return;
-            boolean signedIn = hasSessionCookie(cookie);
-            if (signedIn) performance.recordDuration("speech", "asr_audio_capture", releasedAt - recordedAt,
-                    error == null ? 200 : 0, trace);
-            if (error != null || pcm.length < PcmRecorder.RATE * 2 / 5) {
-                voiceSession = null;
-                target.showError(error != null ? "录音中断，请重试。" : "录音太短，请再说一次。");
-                recordCaptureResult("speech", "speech_result", releasedAt, error == null ? 422 : 0, cookie, trace);
-                return;
-            }
             java.util.function.BooleanSupplier cancelled = () -> voiceSession != session ||
                     !java.util.Objects.equals(cookie, CookieManager.getInstance().getCookie(ORIGIN));
-            if (forceLocal || !signedIn || getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
-                transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
-                return;
-            }
-            voiceNetwork.execute(() -> {
-                if (cancelled.getAsBoolean()) return;
-                String result = "";
-                if (glmOwner == null) {
-                    result = baiduVoice.transcribe(pcm, cookie, trace, cancelled);
-                } else if (glmOwner.equals(sessionOwner) && NativeGlmSettings.usesPersonalAsr(this, glmOwner)) {
-                    try {
-                        result = NativeGlmVoice.transcribe(pcm, OfflineStore.loadPersonalGlmKey(this, glmOwner),
-                                trace, performance, cancelled);
-                    } catch (Exception ignored) {
-                        NativeGlmSettings.markPersonalAsrFailure(this, glmOwner);
-                    }
-                }
-                String text = result;
+            handleCapturedPcm(pcm, error, target, cookie, trace, releasedAt, recordedAt, glmOwner, forceLocal, cancelled);
+        }));
+    }
+
+    /**
+     * Runs after PCM exists. Kept as one path for real capture and the debug fixture so routing,
+     * classified direct-ASR results, cooldown marking and local fallback cannot drift apart.
+     */
+    private void handleCapturedPcm(byte[] pcm, Throwable error, NativeQuickRecord target, String cookie, String trace,
+                                   long releasedAt, long recordedAt, String glmOwner, boolean forceLocal,
+                                   java.util.function.BooleanSupplier cancelled) {
+        boolean signedIn = hasSessionCookie(cookie);
+        if (signedIn) performance.recordDuration("speech", "asr_audio_capture", releasedAt - recordedAt,
+                error == null ? 200 : 0, trace);
+        if (error != null || pcm == null || pcm.length < PcmRecorder.RATE * 2 / 5) {
+            voiceSession = null;
+            target.showError(error != null ? "录音中断，请重试。" : "录音太短，请再说一次。");
+            recordCaptureResult("speech", "speech_result", releasedAt, error == null ? 422 : 0, cookie, trace);
+            return;
+        }
+        if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
+        if (forceLocal || !signedIn || getSystemService(android.net.ConnectivityManager.class).getActiveNetwork() == null) {
+            transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
+            return;
+        }
+        voiceNetwork.execute(() -> {
+            if (cancelled.getAsBoolean()) return;
+            if (glmOwner == null) {
+                String result = baiduVoice.transcribe(pcm, cookie, trace, cancelled);
                 runOnUiThread(() -> {
                     if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
-                    if (text.isEmpty()) transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
+                    if (result.isEmpty()) transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
                     else {
                         voiceSession = null;
-                        if (target.setTranscript(text, glmOwner == null ? "百度云" : "智谱直连"))
+                        if (target.setTranscript(result, "百度云"))
                             recordCaptureResult("speech", "speech_result", releasedAt, 200, cookie, trace);
                     }
                 });
+                return;
+            }
+            if (!glmOwner.equals(sessionOwner) || !NativeGlmSettings.usesPersonalAsr(this, glmOwner)) {
+                runOnUiThread(() -> {
+                    if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
+                    transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
+                });
+                return;
+            }
+            String key;
+            try {
+                key = OfflineStore.loadPersonalGlmKey(this, glmOwner);
+            } catch (Exception failure) {
+                // A local key read failure never reached the provider, so it must not arm the cooldown.
+                runOnUiThread(() -> {
+                    if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
+                    transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
+                });
+                return;
+            }
+            PersonalAsrPolicy.Outcome outcome;
+            try {
+                outcome = NativeGlmVoice.transcribe(pcm, key, trace, performance, cancelled);
+            } catch (Exception failure) {
+                outcome = cancelled.getAsBoolean() ? PersonalAsrPolicy.cancelled() : PersonalAsrPolicy.failure(0);
+            }
+            if (cancelled.getAsBoolean() || outcome.kind() == PersonalAsrPolicy.Kind.CANCELLED) {
+                if (BuildConfig.DEBUG) android.util.Log.i("VoiceCooldown",
+                        "cancelled; cooldown=" + NativeGlmSettings.personalAsrCooling(this, glmOwner));
+                return;
+            }
+            if (outcome.triggersCooldown()) {
+                NativeGlmSettings.markPersonalAsrFailure(this, glmOwner);
+            } else if (outcome.kind() == PersonalAsrPolicy.Kind.INVALID_INPUT) {
+                if (BuildConfig.DEBUG) android.util.Log.i("VoiceCooldown",
+                        "invalid status=" + outcome.status() + "; cooldown=" + NativeGlmSettings.personalAsrCooling(this, glmOwner));
+            }
+            if (BuildConfig.DEBUG) android.util.Log.i("VoiceCooldown",
+                    "outcome=" + outcome.kind() + " status=" + outcome.status()
+                            + " cooldown=" + NativeGlmSettings.personalAsrCooling(this, glmOwner));
+            if (outcome.success()) {
+                final String recognized = outcome.text();
+                runOnUiThread(() -> {
+                    if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
+                    voiceSession = null;
+                    if (target.setTranscript(recognized, "智谱直连"))
+                        recordCaptureResult("speech", "speech_result", releasedAt, 200, cookie, trace);
+                });
+                return;
+            }
+            // Failure (cooldown armed) and invalid input both fall back to the on-device model.
+            runOnUiThread(() -> {
+                if (cancelled.getAsBoolean() || !captureIsCurrent(target, cookie)) return;
+                transcribeLocally(pcm, cancelled, target, releasedAt, cookie, trace);
             });
-        }));
+        });
     }
 
     private void transcribeLocally(byte[] pcm, java.util.function.BooleanSupplier cancelled, NativeQuickRecord target,
@@ -1542,6 +1962,7 @@ public final class MainActivity extends Activity {
         NativeQuickRecord capture = quickRecord;
         String transcript = capture == null ? "" : capture.voiceTranscript();
         boolean fromVoice = !transcript.isEmpty();
+        boolean attach = fromVoice && capture != null && capture.attachTranscript();
         String trace = fromVoice && capture.voiceTrace() != null ? capture.voiceTrace() : NativePerformance.traceId();
         String node = fromVoice ? "voice_interpret" : "event_interpret";
         boolean cloudParser = NativeGlmSettings.usesCloudParser(this);
@@ -1551,7 +1972,7 @@ public final class MainActivity extends Activity {
         String workEnd = NativeDashboard.workTime(profile, "workday_end", "18:00").toString();
         java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
         if (!cloudParser || !hasSessionCookie(cookie)) {
-            previewLocal(text, now, workStart, workEnd, capture, transcript, node, cloudParser);
+            previewLocal(text, now, workStart, workEnd, capture, transcript, attach, node, cloudParser);
             return;
         }
         executor.execute(() -> {
@@ -1627,9 +2048,10 @@ public final class MainActivity extends Activity {
                         ? response.optString("fallback_reason", "") : "";
                 JSONObject meta = new JSONObject(draft.toString()).put("engine", engine)
                         .put("capture_node", node);
+                if (fromVoice) meta.put("voice_transcript", transcript).put("voice_attach", attach);
                 JSONObject form = new JSONObject(draft.toString());
                 form.put("type", draft.optString("event_type", "personal"));
-                if (fromVoice) form.put("note", NativeQuickRecord.addVoiceNote(NativeWorkspace.value(draft, "note"), transcript));
+                if (fromVoice) form.put("note", VoiceNote.compose(NativeWorkspace.value(draft, "note"), transcript, attach));
                 runOnUiThread(() -> {
                     if (!captureIsCurrent(capture, cookie)) return;
                     if (capture != null) capture.dismissNow();
@@ -1647,7 +2069,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     if (!captureIsCurrent(capture, cookie)) return;
                     if (failure == 0 || failure == 401 || failure == 403 || failure == 429 || failure >= 500) {
-                        previewLocal(text, now, workStart, workEnd, capture, transcript, node, true);
+                        previewLocal(text, now, workStart, workEnd, capture, transcript, attach, node, true);
                         return;
                     }
                     if (capture != null) capture.showError(message == null
@@ -1666,14 +2088,18 @@ public final class MainActivity extends Activity {
 
     // The local route runs independently of the network executor (which can be blocked on sync).
     private void previewLocal(String text, java.time.ZonedDateTime now, String workStart, String workEnd,
-                              NativeQuickRecord capture, String transcript, String node, boolean fallback) {
+                              NativeQuickRecord capture, String transcript, boolean attach, String node, boolean fallback) {
         String owner = sessionOwner;
         submit(localWrites, () -> {
             try {
                 JSONObject draft = LocalEventParser.parse(text, now, workStart, workEnd);
                 JSONObject meta = new JSONObject(draft.toString()).put("engine", "local_rules").put("capture_node", node);
+                if (!transcript.isEmpty()) meta.put("voice_transcript", transcript).put("voice_attach", attach);
                 draft.put("type", draft.getString("event_type"));
-                if (!transcript.isEmpty()) draft.put("note", NativeQuickRecord.addVoiceNote("", transcript));
+                if (!transcript.isEmpty()) {
+                    String note = VoiceNote.compose(NativeWorkspace.value(draft, "note"), transcript, attach);
+                    if (!note.isEmpty()) draft.put("note", note);
+                }
                 runOnUiThread(() -> {
                     if (!localCaptureCurrent(capture, owner)) return;
                     capture.dismissNow();
@@ -1755,7 +2181,7 @@ public final class MainActivity extends Activity {
 
     private void writeEventRequest(String method, String id, JSONObject payload, JSONObject original) {
         if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
-            showNativeAuth("login");
+            requireLoginForUnsavedChange();
             return;
         }
         JSONObject snapshot = currentSnapshot;
@@ -1804,6 +2230,29 @@ public final class MainActivity extends Activity {
         } catch (Exception error) {
             Toast.makeText(this, "无法准备日程修改", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /**
+     * The save entry point when no session exists: say clearly that the edit is not saved, keep any
+     * open form, and only open the login page after the user chooses to sign in.
+     */
+    private void requireLoginForUnsavedChange() {
+        boolean formOpen = eventScreen != null && eventScreen.getVisibility() == View.VISIBLE
+                && eventScreen.isEditingForm();
+        String saveLabel = formOpen ? eventScreen.saveLabel() : "";
+        JSONObject snapshot = currentSnapshot;
+        String owner = snapshot == null ? "" : snapshot.optString("user_id", "");
+        if (owner.isEmpty()) owner = OfflineStore.prefs(this).getString("user_id", "");
+        if (owner.isEmpty() && sessionOwner != null) owner = sessionOwner;
+        pendingSave = new PendingSave(owner, formOpen, saveLabel);
+        if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                "save blocked: session expired, formOpen=" + formOpen + ", label=" + saveLabel + ", queued=false");
+        new AlertDialog.Builder(this)
+                .setTitle(OfflineSavePolicy.UNSAVED_TITLE)
+                .setMessage(OfflineSavePolicy.unsavedMessage(formOpen, saveLabel))
+                .setNegativeButton("取消", null)
+                .setPositiveButton("去登录", (dialog, which) -> showNativeAuth("login"))
+                .show();
     }
 
     private static String deterministicId(String operation) throws Exception {
@@ -1867,6 +2316,7 @@ public final class MainActivity extends Activity {
                     if (replacing != null) NativeOutbox.remove(next, replacing);
                     NativeOutbox.enqueue(next, operation, resource, command);
                     persistNative(next);
+                    refreshSyncPanel();
                 }
                 runOnUiThread(() -> {
                     JSONObject current = currentSnapshot;
@@ -1975,6 +2425,8 @@ public final class MainActivity extends Activity {
                         throw new java.io.IOException("回执与操作不匹配");
                     NativeOutbox.acknowledge(next, sent, receipt);
                     persistNative(next);
+                    OfflineStore.setSyncFlag(this, SyncStatus.calendarConfirmedKey(owner), true);
+                    refreshSyncPanel();
                     continue;
                 }
                 if (status == 401 || status == 403 || status == 303) {
@@ -2008,6 +2460,7 @@ public final class MainActivity extends Activity {
                     if (status == 412 && reason.isEmpty()) reason = "其他设备已修改同一字段，请核对最新日程。";
                     NativeOutbox.fail(next, sent, status, reason);
                     persistNative(next);
+                    refreshSyncPanel();
                     JSONObject failedCommand = sent.getJSONObject("command");
                     if ("events".equals(sent.optString("kind")) && failedCommand.has("event"))
                         runOnUiThread(() -> showCalendarSaveFailure(owner, sent));
@@ -2080,6 +2533,7 @@ public final class MainActivity extends Activity {
     }
 
     private void startBackgroundSync() {
+        if (acceptanceHoldSync) return;
         if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
             stopBackgroundSync();
             return;
@@ -2111,20 +2565,96 @@ public final class MainActivity extends Activity {
     }
 
     private void showPendingChanges() {
-        JSONArray queue = currentSnapshot == null ? null : currentSnapshot.optJSONArray("outbox");
-        if (queue == null || queue.length() == 0) {
-            new AlertDialog.Builder(this).setMessage("没有待同步修改").setPositiveButton("关闭", null).show();
+        JSONObject snapshot = currentSnapshot;
+        JSONArray queue = snapshot == null ? null : snapshot.optJSONArray("outbox");
+        String owner = syncOwner(snapshot);
+        JSONArray baguItems = new JSONArray();
+        if (!owner.isEmpty()) {
+            try { baguItems = NativeBaguStore.batch(this, owner); }
+            catch (Exception ignored) { }
+        }
+        final JSONArray bagu = baguItems;
+        int outboxCount = queue == null ? 0 : queue.length();
+        int baguCount = bagu.length();
+        int baguTotal = Math.max(baguCount, owner.isEmpty() ? 0 : NativeBaguStore.pendingCount(this, owner));
+        int remainingBagu = Math.max(0, baguTotal - baguCount);
+        if (outboxCount == 0 && baguTotal == 0) {
+            // Only claim nothing is pending when the calendar snapshot and the favorite queue are known.
+            String message = snapshot == null
+                    ? "本机尚无日历快照，暂时无法确认待同步修改。"
+                    : "没有待同步修改。日程/待办与八股收藏均无待提交项。";
+            new AlertDialog.Builder(this).setMessage(message).setPositiveButton("关闭", null).show();
             return;
         }
-        String[] labels = new String[queue.length()];
-        for (int i = 0; i < queue.length(); i++) {
+        String[] labels = new String[outboxCount + baguCount + (remainingBagu > 0 ? 1 : 0)];
+        for (int i = 0; i < outboxCount; i++) {
             JSONObject op = queue.optJSONObject(i), command = op.optJSONObject("command");
             JSONObject event = command.optJSONObject("event");
             String title = event == null ? command.optString("title", "本地修改") : event.optString("title");
-            labels[i] = title + " · " + op.optString("error", "待同步");
+            boolean failed = "failed".equals(op.optString("state"));
+            String error = op.optString("error", "");
+            labels[i] = title + " · " + (failed ? "失败" + (error.isEmpty() ? "" : "：" + error) : "待同步");
         }
+        for (int i = 0; i < baguCount; i++) {
+            JSONObject intent = bagu.optJSONObject(i);
+            JSONObject card = intent == null ? null : intent.optJSONObject("card");
+            String title = card == null ? "收藏变更" : card.optString("question", "收藏变更");
+            labels[outboxCount + i] = "八股收藏 · " + title + " · 待同步";
+        }
+        if (remainingBagu > 0)
+            labels[outboxCount + baguCount] = "八股收藏 · 还有 " + remainingBagu + " 条待同步（最多列出 "
+                    + NativeBaguStore.BATCH + " 条）";
         new AlertDialog.Builder(this).setTitle("待同步修改").setNegativeButton("关闭", null)
-                .setItems(labels, (dialog, which) -> managePending(queue.optJSONObject(which))).show();
+                .setItems(labels, (dialog, which) -> {
+                    if (which < outboxCount) managePending(queue.optJSONObject(which));
+                    else if (which < outboxCount + baguCount)
+                        showBaguPendingDetail(bagu.optJSONObject(which - outboxCount));
+                    else showBaguOverflow(remainingBagu);
+                }).show();
+    }
+
+    private void showBaguOverflow(int remaining) {
+        new AlertDialog.Builder(this).setTitle("八股收藏待同步")
+                .setMessage("当前列表最多详细列出 " + NativeBaguStore.BATCH + " 条收藏变更；其余 " + remaining
+                        + " 条同样已保存在本机，联网后会自动上传，也可以立即同步。")
+                .setNegativeButton("关闭", null)
+                .setPositiveButton("立即同步", (dialog, which) -> {
+                    flushBaguFavorites();
+                    pushNativeChanges();
+                    Toast.makeText(this, "正在同步…", Toast.LENGTH_SHORT).show();
+                }).show();
+    }
+
+    private void showBaguPendingDetail(JSONObject intent) {
+        JSONObject card = intent == null ? null : intent.optJSONObject("card");
+        String question = card == null ? "收藏变更" : card.optString("question", "收藏变更");
+        boolean marked = intent == null || intent.optBoolean("marked", true);
+        new AlertDialog.Builder(this).setTitle("八股收藏待同步")
+                .setMessage(question + "\n\n" + (marked ? "已收藏" : "已取消收藏")
+                        + "：变更已保存在本机，联网后会自动上传；也可以立即同步。")
+                .setNegativeButton("关闭", null)
+                .setPositiveButton("立即同步", (dialog, which) -> {
+                    flushBaguFavorites();
+                    pushNativeChanges();
+                    Toast.makeText(this, "正在同步…", Toast.LENGTH_SHORT).show();
+                }).show();
+    }
+
+    /** Owner for local queue reads: current snapshot first, then the persisted cache owner. */
+    private String syncOwner(JSONObject snapshot) {
+        String owner = snapshot == null ? "" : snapshot.optString("user_id", "");
+        if (owner.isEmpty()) owner = OfflineStore.prefs(this).getString("user_id", "");
+        return owner;
+    }
+
+    /** Keep the account page's per-category sync rows current while it is visible. */
+    private void refreshSyncPanel() {
+        if (isFinishing() || isDestroyed()) return;
+        runOnUiThread(() -> {
+            if (!isDestroyed() && accountScreen != null
+                    && accountScreen.view().getVisibility() == View.VISIBLE)
+                accountScreen.refreshSync(currentSnapshot);
+        });
     }
 
     private void managePending(JSONObject selected) {
@@ -2204,6 +2734,7 @@ public final class MainActivity extends Activity {
                     }
                     NativeOutbox.project(next);
                     persistNative(next);
+                    refreshSyncPanel();
                     pushNativeChanges();
                     break;
                 }
@@ -2480,6 +3011,7 @@ public final class MainActivity extends Activity {
 
     private void syncSnapshot(boolean force) {
         if (isDestroyed()) return;
+        if (acceptanceHoldSync) return;
         long now = System.currentTimeMillis();
         if (!force && now - lastSyncAttempt < 30_000 &&
                 (currentSnapshot == null || currentSnapshot.optJSONArray("outbox") == null ||
@@ -2607,11 +3139,15 @@ public final class MainActivity extends Activity {
                     if (currentSnapshot != snapshot) return;
                     administrator = snapshot.optBoolean("is_admin");
                     if (!administrator) workspace.closeAdmin();
+                    offlineUnlockOffered = false;
                     dashboard.setSnapshot(snapshot);
+                    dashboard.setReadOnly(false, () -> showNativeAuth("login"));
                     if (offlineVisible) showNative(true);
                     if (experienceHub.getVisibility() == View.VISIBLE)
                         experienceHub.setOwner(snapshot.optString("user_id"));
                     flushBaguFavorites();
+                    if (accountScreen != null && accountScreen.view().getVisibility() == View.VISIBLE)
+                        accountScreen.refreshSync(currentSnapshot);
                     if (experienceList != null && experienceList.getVisibility() == View.VISIBLE)
                         experienceList.setSnapshot(snapshot);
                     if (pendingEventId != null) {
@@ -2661,6 +3197,15 @@ public final class MainActivity extends Activity {
                         offerOffline();
                     } else if (currentSnapshot == null && !OfflineStore.prefs(this).contains("user_id")) {
                         showOfflineMessage("无法连接服务器，本机暂无可用缓存。");
+                    } else if (!offlineUnlockOffered) {
+                        // The cached snapshot is already on screen; state the offline/session mode once.
+                        offlineUnlockOffered = true;
+                        boolean signedIn = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
+                        if (!signedIn) dashboard.setReadOnly(true, () -> showNativeAuth("login"));
+                        String message = OfflineSavePolicy.offlineMessage(signedIn);
+                        if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                                (signedIn ? "queueable: " : "read-only: ") + message + " (cached view)");
+                        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
                     }
                 });
             } finally {
@@ -2694,9 +3239,14 @@ public final class MainActivity extends Activity {
     private void confirmLogout() {
         JSONObject snapshot = currentSnapshot;
         JSONArray operations = snapshot == null ? null : snapshot.optJSONArray("outbox");
-        int count = operations == null ? 0 : operations.length();
+        int outbox = operations == null ? 0 : operations.length();
+        String owner = syncOwner(snapshot);
+        int bagu = owner.isEmpty() ? 0 : NativeBaguStore.pendingCount(this, owner);
+        int count = outbox + bagu;
         new AlertDialog.Builder(this).setTitle("退出登录？")
-                .setMessage(count == 0 ? "退出会清除本机缓存。" : "还有 " + count + " 条本机修改。退出会舍弃这些修改并清除缓存。")
+                .setMessage(count == 0 ? "退出会清除本机缓存与八股收藏缓存。"
+                        : "还有 " + count + " 条本机修改（日程/待办 " + outbox + " 条、八股收藏 " + bagu
+                        + " 条）。退出会舍弃这些修改并清除缓存。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("退出", (confirmation, button) -> nativeLogout()).show();
     }
@@ -2706,8 +3256,8 @@ public final class MainActivity extends Activity {
         if (isFinishing() || isDestroyed()) return;
         clearSessionState();
         if (OfflineStore.hasData(this)) {
-            displayOffline();
-            Toast.makeText(this, "登录已过期，正在离线查看；重新登录后可同步", Toast.LENGTH_LONG).show();
+            // Expired means read-only: displayOffline(false) never promises an automatic sync.
+            displayOffline(false);
             return;
         }
         syncHandler.postDelayed(this::showLoggedOutAccount, 120);
@@ -2771,6 +3321,8 @@ public final class MainActivity extends Activity {
         sessionCsrf = null;
         sessionCookie = null;
         sessionOwner = null;
+        pendingSave = null;
+        if (dashboard != null) dashboard.setReadOnly(false, () -> showNativeAuth("login"));
         dashboard.setSnapshot(null);
         dashboard.setVisibility(View.GONE);
         eventScreen.setVisibility(View.GONE);
@@ -2788,14 +3340,29 @@ public final class MainActivity extends Activity {
         runOnUiThread(this::displayOffline);
     }
 
+    /** Offline entry that derives queueability from the current session. */
     private void displayOffline() {
+        displayOffline(hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN)));
+    }
+
+    /**
+     * @param canQueue true only when a valid session still exists, so edits may be queued for later
+     *                 sync; false when the session expired and cached data is read-only until login.
+     */
+    private void displayOffline(boolean canQueue) {
         try {
             JSONObject snapshot = OfflineStore.load(this);
             currentSnapshot = snapshot;
             dashboard.setSnapshot(snapshot);
+            dashboard.setReadOnly(!canQueue, () -> showNativeAuth("login"));
             showNative(true);
-            Toast.makeText(this, "已打开本机缓存，修改将在联网后同步", Toast.LENGTH_LONG).show();
+            String message = OfflineSavePolicy.offlineMessage(canQueue);
+            if (BuildConfig.DEBUG)
+                android.util.Log.i("OfflineState", (canQueue ? "queueable: " : "read-only: ") + message);
+            offlineUnlockOffered = true;
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         } catch (Exception error) {
+            dashboard.setReadOnly(false, () -> showNativeAuth("login"));
             showOfflineMessage("无法连接服务器，且本机暂无可用的离线内容。");
         }
     }
@@ -2821,7 +3388,7 @@ public final class MainActivity extends Activity {
         if (hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
             offlineUnlockOffered = false;
             syncSnapshot(true);
-        } else if (OfflineStore.hasData(this)) displayOffline();
+        } else if (OfflineStore.hasData(this)) displayOffline(false);
         else showLoggedOutAccount();
     }
 
@@ -2878,6 +3445,7 @@ public final class MainActivity extends Activity {
 
     private void showAccountScreen() {
         hideGlmNotice();
+        pendingSave = null;
         hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
@@ -2980,10 +3548,14 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmClearCache() {
-        int pending = currentSnapshot == null || currentSnapshot.optJSONArray("outbox") == null
-                ? 0 : currentSnapshot.optJSONArray("outbox").length();
-        String message = "会清除本地日历、面经、简历和导出临时文件，不会退出登录，也不会删除个人 GLM Key。"
-                + (pending > 0 ? "\n\n还有 " + pending + " 条待同步修改，清空会一并丢弃。" : "");
+        JSONObject snapshot = currentSnapshot;
+        int outbox = snapshot == null || snapshot.optJSONArray("outbox") == null
+                ? 0 : snapshot.optJSONArray("outbox").length();
+        String owner = syncOwner(snapshot);
+        int bagu = owner.isEmpty() ? 0 : NativeBaguStore.pendingCount(this, owner);
+        String message = "会清除本地日历、面经、八股缓存、简历和导出临时文件，不会退出登录，也不会删除个人 GLM Key。"
+                + (outbox + bagu > 0 ? "\n\n还有 " + (outbox + bagu) + " 条待同步修改（日程/待办 " + outbox
+                + " 条、八股收藏 " + bagu + " 条），清空会一并丢弃。" : "");
         new AlertDialog.Builder(this).setTitle("清空本机缓存？")
                 .setMessage(message)
                 .setNegativeButton("取消", null)
@@ -3022,6 +3594,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showExperienceList() {
+        pendingSave = null;
         showNative(false);
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
@@ -3034,6 +3607,7 @@ public final class MainActivity extends Activity {
 
     private void showExperienceHub() {
         hideGlmNotice();
+        pendingSave = null;
         offlineVisible = false;
         offline.setVisibility(View.GONE);
         retry.setVisibility(View.GONE);
@@ -3119,6 +3693,7 @@ public final class MainActivity extends Activity {
             try {
                 if (owner.equals(NativeWorkspace.value(currentSnapshot, "user_id"))) {
                     NativeBaguStore.setFavorite(this, owner, card, marked);
+                    OfflineStore.setSyncFlag(this, SyncStatus.baguFailedKey(owner), false);
                     saved = true;
                 }
             } catch (Exception ignored) { }
@@ -3127,6 +3702,7 @@ public final class MainActivity extends Activity {
                 if (isDestroyed()) return;
                 complete.accept(persisted);
                 if (persisted) {
+                    refreshSyncPanel();
                     syncHandler.removeCallbacks(retryBaguFavorites);
                     syncHandler.postDelayed(retryBaguFavorites, 650);
                 }
@@ -3150,22 +3726,41 @@ public final class MainActivity extends Activity {
         }
         executor.execute(() -> {
             boolean changed = false;
+            boolean failed = false;
             try {
                 JSONArray batch = NativeBaguStore.batch(this, owner);
                 if (batch.length() == 0 || !baguSessionCurrent(cookie, owner)) return;
+                OfflineStore.setSyncFlag(this, SyncStatus.baguFailedKey(owner), false);
                 String csrf = currentCsrf(cookie);
-                if (csrf == null || !owner.equals(sessionOwner)) return;
+                if (csrf == null || !owner.equals(sessionOwner)) {
+                    failed = true;
+                    return;
+                }
                 while (batch.length() > 0 && baguSessionCurrent(cookie, owner)) {
                     JSONObject reply = sendBaguFavorites(cookie, csrf, batch);
-                    if (reply == null || !baguSessionCurrent(cookie, owner)) break;
+                    if (reply == null || !baguSessionCurrent(cookie, owner)) {
+                        failed = true;
+                        break;
+                    }
                     if (!NativeBaguStore.acknowledge(this, owner, batch, reply)) break;
                     changed = true;
                     batch = NativeBaguStore.batch(this, owner);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception error) {
                 // The same target values remain queued for the next reconnect or background check.
+                failed = true;
             } finally {
+                int remaining = NativeBaguStore.pendingCount(this, owner);
+                if (remaining == 0 && changed) {
+                    OfflineStore.setSyncFlag(this, SyncStatus.baguConfirmedKey(owner), true);
+                    OfflineStore.setSyncFlag(this, SyncStatus.baguFailedKey(owner), false);
+                } else if (failed && remaining > 0) {
+                    OfflineStore.setSyncFlag(this, SyncStatus.baguFailedKey(owner), true);
+                } else if (remaining > 0) {
+                    OfflineStore.setSyncFlag(this, SyncStatus.baguFailedKey(owner), false);
+                }
                 baguSyncQueued.set(false);
+                refreshSyncPanel();
                 if (changed) runOnUiThread(() -> {
                     if (!isDestroyed() && baguSessionCurrent(cookie, owner)) experienceHub.refreshBaguFavorites(owner);
                 });
@@ -3610,7 +4205,7 @@ public final class MainActivity extends Activity {
             if (result == RESULT_OK && data != null && data.getData() != null && path != null && received != null)
                 workspaceRequest("POST", path, data.getData(), received);
         } else if (request == UNLOCK_REQUEST && result == RESULT_OK) {
-            displayOffline();
+            displayOffline(false);
         } else if (request == DOWNLOAD_REQUEST && result == RESULT_OK && data != null && downloadUrl != null) {
             Uri destination = data.getData();
             String source = downloadUrl;
