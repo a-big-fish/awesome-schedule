@@ -17,6 +17,7 @@ Modes can be switched at runtime with ``POST /__control`` and inspected with ``G
     snapshot: ok | down
     calendar_sync: ok | reject | down
     bagu_sync: ok | ignore | fail
+    session: ok | fail | slow   (fail: /session 503; slow: delay the next /session once by 6s)
 
 Accepted synthetic sign-ins: fixture@example.com / synthetic-pass-123 (account A) and
 fixture-b@example.com / synthetic-pass-456 (account B).
@@ -56,6 +57,7 @@ MODE_DEFAULT = {
     "snapshot": "ok",
     "calendar_sync": "ok",
     "bagu_sync": "ok",
+    "session": "ok",
 }
 
 
@@ -247,6 +249,17 @@ class ApiHandler(BaseHTTPRequestHandler):
             snapshot["outbox"] = []
             self.send(200, snapshot)
         elif path == "/api/mobile/v1/session":
+            mode = STATE.modes["session"]
+            if mode == "fail":
+                self.send(503, {"detail": "合成：会话校验不可用"})
+                return
+            if mode == "slow":
+                with STATE.lock:
+                    slow = STATE.modes["session"] == "slow"
+                    if slow:
+                        STATE.modes["session"] = "ok"
+                if slow:
+                    time.sleep(6.0)
             self.send(200, {"user_id": owner, "csrf_token": account["csrf"], "is_admin": False})
         elif path == "/api/mobile/v1/experiences":
             self.send(200, {"items": [], "total": 0, "page": 1, "pages": 1})

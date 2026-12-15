@@ -146,11 +146,19 @@ public final class MainActivity extends Activity {
     private String pendingEventId;
     private String failedEventOperation;
     private PendingSave pendingSave;
+    /** True while a post-login /session owner check is in flight; saves are blocked until it settles. */
+    private volatile boolean pendingSaveChecking;
     /** Debug acceptance only: keeps the no-snapshot fixture from being refilled by the background job. */
     private boolean acceptanceHoldSync;
 
     /** An unsaved form/action waiting for a fresh login; never auto-submitted after login. */
     private record PendingSave(String owner, boolean formOpen, String saveLabel) { }
+
+    /** Clears both the unsaved draft marker and the owner-check latch in one place. */
+    private void clearPendingSave() {
+        pendingSave = null;
+        pendingSaveChecking = false;
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -652,10 +660,11 @@ public final class MainActivity extends Activity {
         updateVoiceFab();
         if (pendingSave != null && pendingSave.formOpen() && eventScreen.getVisibility() == View.VISIBLE) {
             // The unsaved form stays behind the login page; backing out of login must not discard it.
+            pendingSaveChecking = false;
             Toast.makeText(this, "尚未登录，当前修改仍未保存", Toast.LENGTH_LONG).show();
             return;
         }
-        pendingSave = null;
+        clearPendingSave();
         if (activeTab == ACCOUNT_TAB) showAccountScreen();
         else if (activeTab == EXPERIENCES_TAB) showExperienceHub();
         else showNative(true);
@@ -690,17 +699,26 @@ public final class MainActivity extends Activity {
                         else if (clear) NativeCredentialStore.clear(this);
                         authScreen.close();
                         navigation.setVisibility(View.VISIBLE);
+                        if (pending != null) {
+                            // Verify who actually signed in BEFORE syncing a snapshot or allowing a save.
+                            // A draft from the expired account must never be queued against account B.
+                            pendingSaveChecking = true;
+                            // Do not expose the previous account's cached snapshot while the signed-in
+                            // owner is still unverified; finishLoginSync() restores the right one.
+                            currentSnapshot = null;
+                            dashboard.setSnapshot(null);
+                            if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                                    "post-login owner check started; saves blocked until verified");
+                            verifyPendingSave(pending);
+                            return;
+                        }
                         if (activeTab != ADD_TAB || eventScreen.getVisibility() != View.VISIBLE) {
                             activeTab = CALENDAR_TAB;
                             updateNavigation();
                             showNative(true);
                             dashboard.showToday();
                         }
-                        resumePendingNow.set(true);
-                        syncSnapshot(true);
-                        startBackgroundSync();
-                        startForegroundCalendar();
-                        if (pending != null) verifyPendingSave(pending);
+                        finishLoginSync();
                     });
                 } else {
                     String message = reply.optString("detail", reset ? "密码已更新，请重新登录"
@@ -714,14 +732,26 @@ public final class MainActivity extends Activity {
         });
     }
 
+    /** Starts foreground/background sync once login (and any owner check) has settled. */
+    private void finishLoginSync() {
+        resumePendingNow.set(true);
+        syncSnapshot(true);
+        startBackgroundSync();
+        startForegroundCalendar();
+    }
+
     /**
-     * After a login triggered by an unsaved edit, confirm which account actually signed in. The form
-     * is never submitted automatically; the same account sees a reminder to tap save again and a
-     * different account drops the old draft instead of carrying it across accounts.
+     * After a login triggered by an unsaved edit, confirm which account actually signed in before
+     * any snapshot sync or save. The form is never submitted automatically; the same account sees a
+     * reminder to tap save again, while a different or unverifiable account drops the old draft.
      */
     private void verifyPendingSave(PendingSave pending) {
         String cookie = CookieManager.getInstance().getCookie(ORIGIN);
-        if (!hasSessionCookie(cookie)) return;
+        if (!hasSessionCookie(cookie)) {
+            // No readable session: fail closed rather than leaving the save latch stuck.
+            runOnUiThread(() -> onPendingSaveLogin(pending, cookie, "", false));
+            return;
+        }
         executor.execute(() -> {
             try {
                 JSONObject session = readNativeJson("/api/mobile/v1/session", cookie, NativePerformance.traceId());
@@ -735,40 +765,64 @@ public final class MainActivity extends Activity {
 
     private void onPendingSaveLogin(PendingSave pending, String cookie, String owner, boolean verified) {
         if (isFinishing() || isDestroyed()) return;
-        if (!java.util.Objects.equals(cookie, CookieManager.getInstance().getCookie(ORIGIN))) return;
-        if (pendingSave != null && pendingSave != pending) return;
-        if (pendingSave == pending) pendingSave = null;
-        boolean sameOwner = !verified || OfflineSavePolicy.draftMatchesOwner(pending.owner(), owner);
-        if (pending.formOpen() && eventScreen.getVisibility() == View.VISIBLE) {
+        if (pendingSave != pending) {
+            // The draft was cancelled or superseded while checking; never write under an unknown owner.
+            if (pendingSave == null) pendingSaveChecking = false;
+            finishLoginSync();
+            return;
+        }
+        if (!java.util.Objects.equals(cookie, CookieManager.getInstance().getCookie(ORIGIN))) {
+            // The session changed mid-check (another login/cookie replaced it): fail closed, release
+            // the latch, drop the form and never let the old draft be saved into the new session.
+            if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                    "post-login session changed mid-check: draft dropped, not queued");
+            clearPendingSave();
+            currentSnapshot = null;
+            dashboard.setSnapshot(null);
+            activeTab = CALENDAR_TAB;
+            updateNavigation();
+            showNative(true);
+            Toast.makeText(this, OfflineSavePolicy.SESSION_CHANGED_MESSAGE, Toast.LENGTH_LONG).show();
+            finishLoginSync();
+            return;
+        }
+        boolean formOpen = pending.formOpen() && eventScreen.getVisibility() == View.VISIBLE;
+        boolean sameOwner = OfflineSavePolicy.ownerConfirmed(verified, pending.owner(), owner);
+        clearPendingSave();
+        if (!verified || !sameOwner) {
+            // Fail closed: drop the draft/action instead of retaining something that could later be
+            // saved against the current snapshot (possibly the other account).
+            if (BuildConfig.DEBUG) android.util.Log.i("OfflineState", verified
+                    ? "post-login owner mismatch: draft dropped, not queued"
+                    : "post-login owner unverified: draft dropped, not queued");
+            currentSnapshot = null;
+            dashboard.setSnapshot(null);
+            activeTab = CALENDAR_TAB;
+            updateNavigation();
+            showNative(true);
             if (!verified) {
                 new AlertDialog.Builder(this).setTitle("无法确认登录账号")
-                        .setMessage("登录成功，但暂时无法确认当前账号；当前修改尚未保存。\n请核对账号后再点击「"
-                                + pending.saveLabel() + "」。")
+                        .setMessage(formOpen ? OfflineSavePolicy.UNVERIFIED_FORM_MESSAGE
+                                : OfflineSavePolicy.UNVERIFIED_ACTION_MESSAGE)
                         .setPositiveButton("知道了", null).show();
-                return;
-            }
-            if (!sameOwner) {
-                // Do not carry the previous account's draft into the new account.
-                activeTab = CALENDAR_TAB;
-                updateNavigation();
-                showNative(true);
-                if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
-                        "post-login owner mismatch: draft dropped, not queued");
-                Toast.makeText(this, OfflineSavePolicy.afterLoginMessage(true, false, pending.saveLabel()),
+            } else {
+                Toast.makeText(this, OfflineSavePolicy.afterLoginMessage(formOpen, false, pending.saveLabel()),
                         Toast.LENGTH_LONG).show();
-                return;
             }
+            finishLoginSync();
+            return;
+        }
+        if (formOpen) {
             new AlertDialog.Builder(this).setTitle("登录成功")
                     .setMessage(OfflineSavePolicy.afterLoginDialog(pending.saveLabel()))
                     .setPositiveButton("知道了", null).show();
             if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
                     "post-login owner match: draft kept unsaved, not auto-queued");
-            return;
+        } else {
+            Toast.makeText(this, OfflineSavePolicy.afterLoginMessage(false, true, pending.saveLabel()),
+                    Toast.LENGTH_LONG).show();
         }
-        String message = verified
-                ? OfflineSavePolicy.afterLoginMessage(pending.formOpen(), sameOwner, pending.saveLabel())
-                : "登录成功；当前修改尚未保存，请核对后重试";
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        finishLoginSync();
     }
 
     private void rememberSignIn(String identifier, String password) {
@@ -1519,7 +1573,7 @@ public final class MainActivity extends Activity {
     private void selectTab(int index) {
         if (isDestroyed()) return;
         hideGlmNotice();
-        pendingSave = null;
+        clearPendingSave();
         if (authScreen.showing()) authScreen.close();
         if (exportScreen.getVisibility() == View.VISIBLE) leaveExport();
         boolean returningToCalendar = index == CALENDAR_TAB && activeTab == CALENDAR_TAB
@@ -1560,7 +1614,7 @@ public final class MainActivity extends Activity {
 
     private void showNative(boolean calendar) {
         hideGlmNotice();
-        pendingSave = null;
+        clearPendingSave();
         long started = android.os.SystemClock.elapsedRealtime();
         hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
@@ -1592,7 +1646,7 @@ public final class MainActivity extends Activity {
 
     private void showEventScreen() {
         hideGlmNotice();
-        pendingSave = null;
+        clearPendingSave();
         hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
@@ -2180,7 +2234,15 @@ public final class MainActivity extends Activity {
     }
 
     private void writeEventRequest(String method, String id, JSONObject payload, JSONObject original) {
-        if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+        boolean hasSession = hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN));
+        OfflineSavePolicy.SaveDecision decision = OfflineSavePolicy.saveDecision(pendingSaveChecking, hasSession);
+        if (decision == OfflineSavePolicy.SaveDecision.WAIT_FOR_CHECK) {
+            if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                    "save blocked: pending owner check in progress, queued=false");
+            Toast.makeText(this, "正在确认登录账号，请稍候再保存", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (decision == OfflineSavePolicy.SaveDecision.LOGIN) {
             requireLoginForUnsavedChange();
             return;
         }
@@ -2244,6 +2306,7 @@ public final class MainActivity extends Activity {
         String owner = snapshot == null ? "" : snapshot.optString("user_id", "");
         if (owner.isEmpty()) owner = OfflineStore.prefs(this).getString("user_id", "");
         if (owner.isEmpty() && sessionOwner != null) owner = sessionOwner;
+        pendingSaveChecking = false;
         pendingSave = new PendingSave(owner, formOpen, saveLabel);
         if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
                 "save blocked: session expired, formOpen=" + formOpen + ", label=" + saveLabel + ", queued=false");
@@ -2307,9 +2370,20 @@ public final class MainActivity extends Activity {
     }
 
     private void enqueueNative(String owner, String operation, String resource, JSONObject command, String replacing, Runnable displayed) {
+        if (pendingSaveChecking) {
+            if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                    "enqueue blocked: pending owner check in progress");
+            runOnUiThread(() -> Toast.makeText(this, "正在确认登录账号，请稍候再操作", Toast.LENGTH_SHORT).show());
+            return;
+        }
         submit(localWrites, () -> {
             try {
                 synchronized (nativeStateLock) {
+                    if (pendingSaveChecking) {
+                        if (BuildConfig.DEBUG) android.util.Log.i("OfflineState",
+                                "enqueue blocked under lock: pending owner check in progress");
+                        return;
+                    }
                     JSONObject base = currentSnapshot;
                     if (base == null || !owner.equals(base.optString("user_id"))) return;
                     JSONObject next = new JSONObject(base.toString());
@@ -3321,7 +3395,7 @@ public final class MainActivity extends Activity {
         sessionCsrf = null;
         sessionCookie = null;
         sessionOwner = null;
-        pendingSave = null;
+        clearPendingSave();
         if (dashboard != null) dashboard.setReadOnly(false, () -> showNativeAuth("login"));
         dashboard.setSnapshot(null);
         dashboard.setVisibility(View.GONE);
@@ -3445,7 +3519,7 @@ public final class MainActivity extends Activity {
 
     private void showAccountScreen() {
         hideGlmNotice();
-        pendingSave = null;
+        clearPendingSave();
         hideExperienceHub();
         if (experienceList != null) experienceList.setVisibility(View.GONE);
         offlineVisible = false;
@@ -3594,7 +3668,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showExperienceList() {
-        pendingSave = null;
+        clearPendingSave();
         showNative(false);
         if (accountScreen != null) accountScreen.view().setVisibility(View.GONE);
         if (voiceEntry != null) voiceEntry.setVisibility(View.GONE);
@@ -3607,7 +3681,7 @@ public final class MainActivity extends Activity {
 
     private void showExperienceHub() {
         hideGlmNotice();
-        pendingSave = null;
+        clearPendingSave();
         offlineVisible = false;
         offline.setVisibility(View.GONE);
         retry.setVisibility(View.GONE);

@@ -46,9 +46,47 @@ public final class OfflineSavePolicyTest {
                 "different-owner login says the draft is discarded");
         check(OfflineSavePolicy.afterLoginMessage(false, true, "").equals("登录成功，请重试刚才的操作"),
                 "non-form login asks to retry the action");
+        check(OfflineSavePolicy.afterLoginMessage(false, false, "").contains("其他账号")
+                        && OfflineSavePolicy.afterLoginMessage(false, false, "").contains("不会写入新账号"),
+                "non-form mismatch drops the old action instead of retrying it under the new account");
         check(OfflineSavePolicy.afterLoginDialog("保存日程").contains("保存日程"),
                 "post-login dialog names the current save button");
-        System.out.println("PASS: 21 offline save wording and draft-owner checks");
+
+        // B3: while the post-login owner check is pending, saving is always blocked, even with a cookie.
+        check(OfflineSavePolicy.saveDecision(true, true) == OfflineSavePolicy.SaveDecision.WAIT_FOR_CHECK,
+                "pending owner check blocks saving with a valid cookie");
+        check(OfflineSavePolicy.saveDecision(true, false) == OfflineSavePolicy.SaveDecision.WAIT_FOR_CHECK,
+                "pending owner check wins over the missing-session branch");
+        check(OfflineSavePolicy.saveDecision(false, true) == OfflineSavePolicy.SaveDecision.SAVE,
+                "a verified/settled session may save");
+        check(OfflineSavePolicy.saveDecision(false, false) == OfflineSavePolicy.SaveDecision.LOGIN,
+                "no session and no pending check requires login");
+
+        // B3: an unverified login must fail closed rather than matching a draft by accident.
+        check(!OfflineSavePolicy.ownerConfirmed(false, "owner-a", "owner-a"),
+                "unverified login does not match the same owner");
+        check(!OfflineSavePolicy.ownerConfirmed(false, "", "owner-b"),
+                "unverified login does not match a fresh local form");
+        check(!OfflineSavePolicy.ownerConfirmed(false, "owner-a", "owner-b"),
+                "unverified login never matches another owner");
+        check(OfflineSavePolicy.ownerConfirmed(true, "owner-a", "owner-a"),
+                "verified same owner matches");
+        check(OfflineSavePolicy.ownerConfirmed(true, "", "owner-b"),
+                "verified fresh local form is allowed");
+        check(!OfflineSavePolicy.ownerConfirmed(true, "owner-a", "owner-b"),
+                "verified different owner does not match");
+
+        check(OfflineSavePolicy.UNVERIFIED_FORM_MESSAGE.contains("无法确认登录账号")
+                        && OfflineSavePolicy.UNVERIFIED_FORM_MESSAGE.contains("不会写入")
+                        && OfflineSavePolicy.UNVERIFIED_FORM_MESSAGE.contains("放弃"),
+                "unverified form message says the draft was dropped and not written");
+        check(OfflineSavePolicy.UNVERIFIED_ACTION_MESSAGE.contains("无法确认登录账号")
+                        && OfflineSavePolicy.UNVERIFIED_ACTION_MESSAGE.contains("不会写入"),
+                "unverified action message says the action was not written");
+        check(OfflineSavePolicy.SESSION_CHANGED_MESSAGE.contains("草稿已放弃")
+                        && OfflineSavePolicy.SESSION_CHANGED_MESSAGE.contains("不会写入"),
+                "mid-check session change message says the draft was dropped and not written");
+        System.out.println("PASS: 35 offline save wording, draft-owner and fail-closed checks");
     }
 
     private static void check(boolean condition, String label) {
