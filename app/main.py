@@ -70,7 +70,7 @@ def _warm_metadata_schema(auth_mapper=None) -> None:
                     get_my_resume_mapper, get_interview_experience_mapper,
                     get_bagu_review_mapper):
         factory()
-    if auth_mapper is not None:
+    if auth_mapper is not None and hasattr(auth_mapper, "prepare_schema"):
         auth_mapper.prepare_schema()
 
 
