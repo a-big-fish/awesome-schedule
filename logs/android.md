@@ -233,3 +233,9 @@
 ## 2026-12-14 · 日历交互和重叠提醒
 
 - Redmi 独立包验证长按保留列宽、优先级从 10 到 4、二次点击空白带入时间、默认个人事项、直接查看详情及横屏日周。恢复设备原旋转设置，卸载测试包。修正旋转时旧布局、重复系列起始日及跨天日期。Gradle Debug、lint 与 NativeOutboxTest 通过。未用真实账号验证云端写入、系统菜单图标与全部端点。
+
+## 2026-12-15 · 快速记录本机解析
+
+- 基线 1400f08。关闭云端解析时直接从输入及缓存工作时间生成草稿，不请求 Cookie、CSRF 或远端解析。无会话与部分云端失败也回退设备规则。保存仍遵守原账号策略。多事项、重复规则和歧义时间可手动填写。
+- JDK 17 编译并运行 android/tests/LocalEventParserTest.java（Android org.json），40 条共享语料 + 16 条扩展用例通过。成功样例核对起止、标题、地点和全天，非成功样例检查未错误生成草稿。
+- gradlew.bat --offline assembleDebug lintDebug -PusbFixture=true 通过，lint 0 错误、52 警告、1 提示。[Redmi 合成输入及预览](../app/acceptance/2026-12-15/android-local-parser/README.md) 未登录通过。未用真实账号保存，未测试音频。其他问题跟踪 GitHub #11–#16。

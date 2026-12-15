@@ -1480,9 +1480,14 @@ public final class MainActivity extends Activity {
         boolean fromVoice = !transcript.isEmpty();
         String trace = fromVoice && capture.voiceTrace() != null ? capture.voiceTrace() : NativePerformance.traceId();
         String node = fromVoice ? "voice_interpret" : "event_interpret";
-        String cookie = CookieManager.getInstance().getCookie(ORIGIN);
-        if (!hasSessionCookie(cookie)) {
-            if (quickRecord != null) quickRecord.showError("请登录后解析日程，也可将文字带入手动表单。");
+        boolean cloudParser = NativeGlmSettings.usesCloudParser(this);
+        String cookie = cloudParser ? CookieManager.getInstance().getCookie(ORIGIN) : null;
+        JSONObject profile = currentSnapshot == null ? null : currentSnapshot.optJSONObject("profile");
+        String workStart = NativeDashboard.workTime(profile, "workday_start", "08:00").toString();
+        String workEnd = NativeDashboard.workTime(profile, "workday_end", "18:00").toString();
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
+        if (!cloudParser || !hasSessionCookie(cookie)) {
+            previewLocal(text, now, workStart, workEnd, capture, transcript, node, cloudParser);
             return;
         }
         executor.execute(() -> {
@@ -1493,8 +1498,7 @@ public final class MainActivity extends Activity {
                 String csrf = currentCsrf(cookie, 8000, trace);
                 if (csrf == null) throw new IllegalStateException("登录已过期");
                 String owner = sessionOwner;
-                boolean cloudParser = NativeGlmSettings.usesCloudParser(this);
-                boolean configured = cloudParser && OfflineStore.hasPersonalGlmKey(this, owner);
+                boolean configured = OfflineStore.hasPersonalGlmKey(this, owner);
                 JSONObject personal = null;
                 if (configured && cookie.equals(CookieManager.getInstance().getCookie(ORIGIN))) {
                     long personalStarted = SystemClock.elapsedRealtime();
@@ -1515,7 +1519,7 @@ public final class MainActivity extends Activity {
                 connection.setRequestProperty("X-CSRF-Token", csrf);
                 connection.setRequestProperty("X-Awesome-Client", "android");
                 NativePerformance.attachTrace(connection, trace);
-                if (!cloudParser || personal != null) connection.setRequestProperty("X-Awesome-Parser", "rules");
+                if (personal != null) connection.setRequestProperty("X-Awesome-Parser", "rules");
                 if (fromVoice) connection.setRequestProperty("X-Awesome-Capture", "voice");
                 connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 connection.setConnectTimeout(10000);
@@ -1524,13 +1528,9 @@ public final class MainActivity extends Activity {
                 JSONObject body = new JSONObject()
                         .put("text", text)
                         .put("timezone", "Asia/Shanghai")
-                        .put("now", java.time.OffsetDateTime.now(
-                                java.time.ZoneId.of("Asia/Shanghai")).toString());
-                JSONObject profile = currentSnapshot == null ? null : currentSnapshot.optJSONObject("profile");
-                if (profile != null) {
-                    body.put("workday_start", profile.optString("workday_start", "08:00"));
-                    body.put("workday_end", profile.optString("workday_end", "18:00"));
-                }
+                        .put("now", now.toOffsetDateTime().toString())
+                        .put("workday_start", workStart)
+                        .put("workday_end", workEnd);
                 try (OutputStream output = connection.getOutputStream()) {
                     output.write(body.toString().getBytes(StandardCharsets.UTF_8));
                 }
@@ -1574,7 +1574,7 @@ public final class MainActivity extends Activity {
                     eventScreen.showInterpreted(form, "快速记录", meta);
                     showEventScreen();
                     if (enhanced) Toast.makeText(this, "已使用本机配置的个人 GLM", Toast.LENGTH_SHORT).show();
-                    else if (cloudParser && !fallback.isEmpty()) showGlmFallback(owner, configured, fallback);
+                    else if (!fallback.isEmpty()) showGlmFallback(owner, configured, fallback);
                     recordCaptureResult(node, "draft_result", started, 200, cookie, trace);
                 });
             } catch (Exception error) {
@@ -1582,6 +1582,10 @@ public final class MainActivity extends Activity {
                 int failure = status >= 400 ? status : 0;
                 runOnUiThread(() -> {
                     if (!captureIsCurrent(capture, cookie)) return;
+                    if (failure == 0 || failure == 401 || failure == 403 || failure == 429 || failure >= 500) {
+                        previewLocal(text, now, workStart, workEnd, capture, transcript, node, true);
+                        return;
+                    }
                     if (capture != null) capture.showError(message == null
                             ? "暂时无法解析，请改用表单" : message);
                     else Toast.makeText(this, message == null ? "解析失败，请重试" : message,
@@ -1594,6 +1598,40 @@ public final class MainActivity extends Activity {
                 if (connection != null) connection.disconnect();
             }
         });
+    }
+
+    // The local route runs independently of the network executor (which can be blocked on sync).
+    private void previewLocal(String text, java.time.ZonedDateTime now, String workStart, String workEnd,
+                              NativeQuickRecord capture, String transcript, String node, boolean fallback) {
+        String owner = sessionOwner;
+        submit(localWrites, () -> {
+            try {
+                JSONObject draft = LocalEventParser.parse(text, now, workStart, workEnd);
+                JSONObject meta = new JSONObject(draft.toString()).put("engine", "local_rules").put("capture_node", node);
+                draft.put("type", draft.getString("event_type"));
+                if (!transcript.isEmpty()) draft.put("note", NativeQuickRecord.addVoiceNote("", transcript));
+                runOnUiThread(() -> {
+                    if (!localCaptureCurrent(capture, owner)) return;
+                    capture.dismissNow();
+                    activeTab = ADD_TAB;
+                    updateNavigation();
+                    eventScreen.showInterpreted(draft, "快速记录", meta);
+                    showEventScreen();
+                    if (fallback) Toast.makeText(this, "云端不可用，已使用本机规则", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (localCaptureCurrent(capture, owner))
+                        capture.showError(error instanceof IllegalArgumentException ? error.getMessage()
+                                : "无法识别这段安排，请核对文字或手动填写。");
+                });
+            }
+        });
+    }
+
+    private boolean localCaptureCurrent(NativeQuickRecord capture, String owner) {
+        return !isFinishing() && !isDestroyed() && java.util.Objects.equals(owner, sessionOwner)
+                && capture != null && capture == quickRecord && capture.isShowing();
     }
 
     private boolean captureIsCurrent(NativeQuickRecord capture, String cookie) {

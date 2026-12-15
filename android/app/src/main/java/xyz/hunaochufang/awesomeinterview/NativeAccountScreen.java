@@ -195,7 +195,7 @@ final class NativeAccountScreen {
         addSwitchRow(card, "云端语音识别", "关闭后只用本机 Zipformer 转写。开启时共享 Key 经应用服务器转发。",
                 NativeGlmSettings.usesCloudAsr(activity), checked -> NativeGlmSettings.setUsesCloudAsr(activity, checked));
         addDivider(card);
-        addSwitchRow(card, "云端 GLM 解析", "关闭时走本机 JioNLP 规则，默认且更快；开启后才请求共享或个人 GLM。",
+        addSwitchRow(card, "云端 GLM 解析", "关闭时走设备端规则，断网也可解析；开启后才请求共享或个人 GLM。",
                 NativeGlmSettings.usesCloudParser(activity),
                 checked -> NativeGlmSettings.setUsesCloudParser(activity, checked));
         addDivider(card);

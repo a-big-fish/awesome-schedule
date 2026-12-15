@@ -1,0 +1,15 @@
+{
+  "device": "Redmi 23124RN87C",
+  "version": "1.4.0-alpha4.483-1400f08.20261214213221",
+  "variant": "usbFixture debug",
+  "sha256": "6871EC9879CBC7A50297458EA6660C49DCE46842E19D310530380362F6D528CF",
+  "synthetic": true,
+  "screen": "quick-record",
+  "screenshots": [
+    "input.png",
+    "preview.png",
+    "reminder.png"
+  ],
+  "requestsBeforeParse": 1,
+  "requestsAfterPreview": 1
+}
