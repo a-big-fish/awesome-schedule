@@ -21,6 +21,9 @@ public sealed partial class WorkspaceRepository : IDisposable
     bool cachePersistenceFailed;
     bool outboxUnavailable;
     bool signingOut;
+    const string OfflineQueuedNotice = "已保存到本机，联网后自动同步。";
+    const string ExpiredSyncNotice = "登录已过期，请用同一账号重新登录后自动同步。";
+    const string ExpiredQueuedNotice = "登录已过期，已保存到本机；请用同一账号重新登录后自动同步。";
     SavedConnection? identity;
     int epoch;
     SyncOutbox outbox = new() { UserId = "" };
@@ -146,6 +149,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             syncGate.Release();
             Changed?.Invoke();
         }
+        await FlushAfterLoginAsync();
     }
 
     public async Task LoginAsync(string server, string name, string password, bool rememberPassword = false)
@@ -158,6 +162,15 @@ public sealed partial class WorkspaceRepository : IDisposable
             syncGate.Release();
             Changed?.Invoke();
         }
+        await FlushAfterLoginAsync();
+    }
+
+    // A re-login to the same account resumes queued edits immediately instead of waiting for a timer.
+    async Task FlushAfterLoginAsync()
+    {
+        if (!Online || RequiresSignIn || !HasPendingSync) return;
+        syncTail = SyncNowAsync();
+        await syncTail;
     }
 
     async Task LoginCoreAsync(string server, string name, string password, bool rememberPassword, string? expectedUser = null)
@@ -187,7 +200,9 @@ public sealed partial class WorkspaceRepository : IDisposable
             identity = saved;
             outbox = queue;
             outboxUnavailable = false;
-            foreach (var item in outbox.Items.Where(item => item.State is SyncStates.Auth or SyncStates.Sending))
+            // An explicit sign-in retries every non-failed queued edit immediately, including
+            // items that were waiting on an offline retry backoff before the session expired.
+            foreach (var item in outbox.Items.Where(item => item.State != SyncStates.Failed))
             {
                 item.State = SyncStates.Pending;
                 item.NextAttempt = 0;
@@ -220,7 +235,7 @@ public sealed partial class WorkspaceRepository : IDisposable
     {
         Online = false;
         if (error is ApiFailure { Status: 401 or 403 }) RequiresSignIn = true;
-        Message = (RequiresSignIn ? "登录已过期，请重新登录。" : Explain(error)) +
+        Message = (RequiresSignIn ? ExpiredSyncNotice : Explain(error)) +
             (Current != null ? " 当前可查看本机缓存。" : "");
     }
     // Capture record lists before serializing off the dispatcher. Writes stay ordered.
@@ -465,9 +480,10 @@ public sealed partial class WorkspaceRepository : IDisposable
         outbox.Items.Add(new SyncQueueItem { Id = operation, Endpoint = SyncQueueRules.EventEndpoint, EntityId = entity,
             Title = payload?.Title ?? SyncActionLabel(action), Command = body, CreatedAt = SyncQueueRules.CreateStamp() });
         RebuildProjection();
-        Message = Online ? "已保存到本机，正在同步…" : "已保存到本机，联网后自动同步。";
+        Message = QueuedNotice();
         QueuePersist();
     }
+    string QueuedNotice() => RequiresSignIn ? ExpiredQueuedNotice : Online ? "已保存到本机，正在同步…" : OfflineQueuedNotice;
     static string SyncActionLabel(string action) => action switch {
         "completion" => "完成日程", "defer" => "延期日程", "cancel" => "废除日程",
         "close_repeat" => "结束重复系列", "delete" => "删除日程", "edit" => "修改日程", _ => "新建日程" };
@@ -508,7 +524,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             outbox.Items.Add(new SyncQueueItem { Id = operation, Endpoint = SyncQueueRules.IdeaEndpoint,
                 EntityId = entity, Title = title, Command = body, CreatedAt = SyncQueueRules.CreateStamp() });
             RebuildProjection();
-            Message = Online ? "已保存到本机，正在同步…" : "已保存到本机，联网后自动同步。";
+            Message = QueuedNotice();
             QueuePersist();
         }
         finally { syncGate.Release(); Changed?.Invoke(); }
@@ -531,7 +547,9 @@ public sealed partial class WorkspaceRepository : IDisposable
         await syncGate.WaitAsync();
         try {
             outbox.Items.RemoveAll(entry => entry.EntityId == item.EntityId && entry.State == SyncStates.Failed);
-            RebuildProjection(); Message = "已放弃本次本机更改。"; QueuePersist();
+            RebuildProjection();
+            Message = RequiresSignIn ? "已放弃本次本机更改。" + ExpiredSyncNotice : "已放弃本次本机更改。";
+            QueuePersist();
         }
         finally { syncGate.Release(); }
         Changed?.Invoke();
@@ -593,7 +611,7 @@ public sealed partial class WorkspaceRepository : IDisposable
                     item.Attempts++;
                     if(failure.Status is 401 or 403) {
                         item.State = SyncStates.Auth; item.Error = failure.Message; Online = false; RequiresSignIn = true;
-                        Message = "登录已过期，本机修改已保留；重新登录后自动同步。";
+                        Message = "登录已过期，本机修改已保留；请用同一账号重新登录后自动同步。";
                         RebuildProjection(); QueuePersist(); break;
                     }
                     RetrySyncLater(item,failure.Message); Online = false;
@@ -603,7 +621,8 @@ public sealed partial class WorkspaceRepository : IDisposable
                 catch(Exception error) when(error is HttpRequestException or OperationCanceledException) {
                     flushError = error;
                     RetrySyncLater(item,Explain(error)); Online = false;
-                    Message = "网络不可用，本机修改仍在队列中，恢复后自动重试。";
+                    // A save that already promised reconnect sync keeps that exact notice.
+                    if (Message != OfflineQueuedNotice) Message = "网络不可用，本机修改仍在队列中；联网后自动同步。";
                     break;
                 }
                 catch(Exception error) when(Expected(error)) { flushError=error; RetrySyncLater(item,Explain(error)); break; }
@@ -619,6 +638,7 @@ public sealed partial class WorkspaceRepository : IDisposable
         {
             flushError = error;
             if (error is ApiFailure { Status: 401 or 403 }) OnConnectionFailure(error);
+            else if (error is HttpRequestException or OperationCanceledException) { Online = false; if (Message != OfflineQueuedNotice) Message = "网络不可用，本机修改仍在队列中；联网后自动同步。"; }
             else Message = Explain(error);
         }
         // SyncNowAsync is also fire-and-forget from a save, so it must never surface an exception.
@@ -832,13 +852,22 @@ public sealed partial class WorkspaceRepository : IDisposable
     async Task<T> MutateAsync<T>(Func<Task<T>> write,Action<T> patch)
     {
         if(!await syncGate.WaitAsync(0))throw new ApiFailure(429,"正在同步或保存，请稍候。");
+        bool offline = false;
         try {
+            offline = !Online || Api?.Session == null;
             RequireOnline(); Busy=true;
             var value=await write(); patch(value); Message="已保存到服务器。"; QueuePersist(); return value;
         }
         catch(Exception error) when(Expected(error)) {
             if(error is HttpRequestException or OperationCanceledException || error is ApiFailure{Status:401 or 403 or 503}) Online=false;
-            if (error is ApiFailure { Status: 401 } && Api?.Session != null) RequiresSignIn = true;
+            // RequireOnline's local 401 only reports that this device is offline. Only an
+            // authoritative server 401/403 expires the session, and a prior expiry notice must
+            // not be replaced by a later offline rejection.
+            if (RequiresSignIn || (!offline && error is ApiFailure { Status: 401 or 403 })) {
+                RequiresSignIn = true;
+                Message = ExpiredSyncNotice;
+            }
+            else Message = Explain(error);
             throw;
         }
         finally { Busy=false;syncGate.Release();Changed?.Invoke(); }
@@ -864,7 +893,7 @@ public sealed partial class WorkspaceRepository : IDisposable
                 Message="已退出，账号缓存与待同步队列已清除。";syncGate.Release();Changed?.Invoke();}
         }
     }
-    void RequireOnline(){if(!Online||Api?.Session==null)throw new ApiFailure(401,"离线状态仅能查看缓存，请连接后重试。");}
+    void RequireOnline(){if(!Online||Api?.Session==null)throw new ApiFailure(401,RequiresSignIn?ExpiredSyncNotice:"离线状态仅能查看缓存，请连接后重试。");}
     public static bool Expected(Exception error)=>error is ApiFailure or HttpRequestException or System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or OperationCanceledException or System.Security.Cryptography.CryptographicException or UnauthorizedAccessException or ArgumentException or TimeZoneNotFoundException or InvalidTimeZoneException;
     public static string Explain(Exception error)=>error switch{ApiFailure=>error.Message,ArgumentException=>error.Message,OperationCanceledException=>"连接超时，请等待状态更新后再检查操作结果。",HttpRequestException=>"无法连接服务器，请检查网络或 VPN。",_=>"数据格式或本机缓存异常，已保留现有内容。需要时可重新登录。"};
     public void Dispose(){Api?.Dispose();}

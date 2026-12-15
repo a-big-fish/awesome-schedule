@@ -2,6 +2,16 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-15 · 修复会话过期保存提示与离线 401 竞态
+
+- 问题（GitHub #12）：会话过期（`RequiresSignIn`）后保存日程、优先级、完成状态、点子等队列操作仍提示“已保存到本机，联网后自动同步”，覆盖过期提示；401 后恢复网络也不会补传。待办 `MutateAsync` 把 `RequireOnline` 的本地离线 401 误判为会话失效，离线操作可能被置为过期；真正服务端 401/403 才应要求重新登录。
+- 方法：
+  - `WorkspaceRepository` 统一队列保存提示：会话有效但断网为“已保存到本机，联网后自动同步。”；`RequiresSignIn` 为“登录已过期，已保存到本机；请用同一账号重新登录后自动同步。”。日程新建与改期、优先级、完成、点子新建与放弃等入口，以及后续放弃、同步失败等提示均保留过期语义，不再被“联网后自动同步”覆盖。
+  - `LoginAsync` / `LoginRememberedAsync` 成功后立即自动补传队列；登录时清除非失败项的退避等待，同账号重登后每个 operation id 只提交一次。`SynchronizeInBackgroundAsync`、`SyncNowAsync` 在 `RequiresSignIn` 时仍跳过队列，恢复网络但未重登不会误发。
+  - `MutateAsync` 仅在确认服务端返回 401/403 时置 `RequiresSignIn` 并写入同账号重登提示；`RequireOnline` 本地抛出的 401 只报离线，不改变会话，已过期时仍保留过期提示；503 等其他服务端失败不置过期。`RequireOnline` 在过期时也提示用同一账号重新登录。
+- 验证：便携 SDK 10.0.405（`E:\Practice\awesome-sync-validation-tools\windows-bagu-sdk\dotnet.exe`）构建 NativeDemo Release 0 错误（3 个既有警告）、NativeChecks Release 0 警告 0 错误；从仓库根运行 `dotnet run --project windows/AwesomeInterview.NativeChecks/AwesomeInterview.NativeChecks.csproj -c Release` 共 391 项通过（基线 311 项），新增 80 项 `SessionExpiryChecks`。全部使用隔离缓存、合成账号 `fixture` 与 mock `HttpMessageHandler`，不连接真实服务：覆盖断网/HTTP 401 的保存消息与队列、恢复网络未重登不发送、同账号重登（手动与已保存密码）自动补传且每个 operation id 只提交一次、写入 401、待办离线本地 401 与真实 401/403/503 的状态和提示。新增用例在 `1a60368` 基线代码上失败（离线队列失败后的提示断言），修复后通过。
+- 未验证：真实 WPF 窗口/桌面交互（按钮禁用、状态栏、账号页过期横幅）与真实账号服务；未发布、未改版本号。基线 `1a60368`，分支 `codex/issue-12-windows`。
+
 ## 2026-12-15 · 工作时间外选择时间自动取消仅上班时段显示
 
 - 问题：日程编辑器主动把开始或结束时间改到账号工作时段外（例如 17:58–18:58，或跨午夜 23:00→次日 00:30）时，“仅在默认工作时段显示”仍保持勾选，保存后事件会被裁剪或隐藏。
