@@ -32,18 +32,20 @@ NODE_LABELS = {
     "resume_reviews": "简历分析记录",
     "windows_download": "Windows 下载", "windows_update": "Windows 更新",
     "mobile_session": "客户端会话校验", "mobile_snapshot": "客户端工作区快照",
+    "mobile_stream": "客户端实时同步流",
     "windows_startup": "Windows 启动", "windows_sync": "Windows 工作区同步",
     "windows_outbox": "Windows 离线队列", "windows_cache": "Windows 本地缓存",
     "windows_portable": "Windows 随身日程", "windows_telemetry": "Windows 监控上报",
 }
 NATIVE_ONLY_NODES = {
     "windows_startup", "windows_sync", "windows_outbox", "windows_cache",
-    "windows_portable", "windows_telemetry",
+    "windows_portable", "windows_telemetry", "mobile_stream",
 }
 METRIC_LABELS = {
     "request": "请求", "auth": "会话鉴权",
     "db_pool_wait": "数据库连接池借用等待",
-    "db_query": "数据库执行/提交", "ttfb": "首字节 TTFB", "load": "页面加载",
+    "db_query": "数据库执行/提交", "db_release": "数据库连接归还",
+    "ttfb": "首字节 TTFB", "load": "页面加载",
     "lcp": "最大内容绘制 LCP", "longtask": "主线程长任务", "cache_render": "缓存页面呈现",
     "parse_text": "文本规则解析", "parse_markdown": "Markdown 结构解析",
     "resume_storage": "简历文件存储读取",
@@ -155,6 +157,8 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
         return "windows_download"
     if path.startswith("/api/mobile/v1/"):
         tail = path[len("/api/mobile/v1"):]
+        if tail == "/sync/events":
+            return "mobile_stream"
         if tail == "/session":
             return "mobile_session"
         if tail == "/snapshot":

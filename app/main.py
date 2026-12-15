@@ -59,6 +59,8 @@ from app.service.reference_title_service import ReferenceTitleService
 BASE_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
 PERSISTENT_STORAGE = {"postgres", "rustfs", "minio"}
+# Keep long-lived streams (calendar SSE) from delaying a deploy/reload for minutes.
+GRACEFUL_SHUTDOWN_SECONDS = 8
 
 
 def _warm_metadata_schema() -> None:
@@ -325,4 +327,5 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     uvicorn.run("app.main:app", host="127.0.0.1", port=args.port,
-                reload=args.reload, reload_dirs=[str(BASE_DIR)] if args.reload else None)
+                reload=args.reload, reload_dirs=[str(BASE_DIR)] if args.reload else None,
+                timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS)

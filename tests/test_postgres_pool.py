@@ -4,6 +4,7 @@ import functools
 from unittest.mock import MagicMock
 
 import pytest
+from psycopg_pool import PoolTimeout
 
 from app.core import postgres_pool
 from app.core.postgres_pool import SharedScope, connection, shared_connection
@@ -81,6 +82,31 @@ def test_without_a_request_scope_every_borrow_is_released_immediately(fake_pool)
         borrowed.execute("SELECT 1")
     assert fake_pool.borrows == 1
     assert fake_pool.scopes[0].__exit__.call_count == 1
+
+
+def test_pool_timeout_retires_the_pool_and_fast_fails_for_a_short_cooldown(monkeypatch):
+    dsn = "postgresql://user:secret@db-cooldown.local:5432/interview-system"
+    acquired = []
+
+    class StalledPool:
+        def connection(self, timeout=3):
+            acquired.append(timeout)
+            scope = MagicMock()
+            scope.__enter__ = MagicMock(side_effect=PoolTimeout("database stalled"))
+            return scope
+
+    monkeypatch.setattr(postgres_pool, "_pools", {})
+    monkeypatch.setattr(postgres_pool, "_unavailable_until", {})
+    monkeypatch.setattr(postgres_pool, "get_pool",
+                        lambda *args, **kwargs: (acquired.append(("pool", kwargs)), StalledPool())[1])
+    with pytest.raises(PoolTimeout):
+        with connection(dsn, row_factory=dict):
+            pass
+    assert acquired == [("pool", {"row_factory": dict}), 3]
+    with pytest.raises(PoolTimeout):
+        with connection(dsn, row_factory=dict):
+            pass
+    assert acquired == [("pool", {"row_factory": dict}), 3]  # fast fail: no second pool acquisition
 
 
 def test_write_requests_keep_their_own_connection(fake_pool):

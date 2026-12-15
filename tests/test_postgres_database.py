@@ -1,7 +1,11 @@
-﻿from psycopg.conninfo import conninfo_to_dict
+import time
+
+import psycopg
+from psycopg.conninfo import conninfo_to_dict
 
 from app.core import postgres
 from app.core.config import Settings
+from app.mapper.postgres_auth_mapper import PostgresAuthMapper
 
 
 def test_postgres_dsn_quotes_database_name():
@@ -77,3 +81,34 @@ def test_ensure_postgres_database_creates_missing_database_once(monkeypatch):
 
     assert len(connections) == 1
     assert created
+    assert "statement_timeout" in connections[0]
+
+
+def test_database_bootstrap_does_not_queue_behind_a_stalled_admin_connection(monkeypatch):
+    settings = Settings(_env_file=None, pg_dbname="interview-system")
+    monkeypatch.setattr(postgres, "_prepared_databases", set())
+    calls = []
+    monkeypatch.setattr(postgres.psycopg, "connect", lambda *args, **kwargs: calls.append(args))
+    assert postgres._prepared_database_lock.acquire(timeout=0.1)
+    try:
+        started = time.monotonic()
+        postgres.ensure_postgres_database(settings)
+        assert time.monotonic() - started < 1.0
+        assert calls == []
+    finally:
+        postgres._prepared_database_lock.release()
+
+
+def test_auth_schema_initialization_does_not_wait_for_a_stalled_initializer():
+    mapper = PostgresAuthMapper(defer_schema=True)
+    assert mapper._schema_lock.acquire(timeout=0.1)
+    try:
+        started = time.monotonic()
+        try:
+            mapper.prepare_schema()
+            raise AssertionError("stalled initializer should fail fast")
+        except psycopg.OperationalError as error:
+            assert "initialization is in progress" in str(error)
+        assert time.monotonic() - started >= 0.9
+    finally:
+        mapper._schema_lock.release()

@@ -14,6 +14,12 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.core.dependencies import get_event_interpret_service
 from app.core.performance import RequestTimings, node_for_path, request_timings, timed_postgres_connect
+from app.core.postgres_pool import (
+    SharedScope,
+    connection,
+    release_shared_connection,
+    shared_connection,
+)
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
 from app.service.event_text_parser import EventInterpretService
@@ -132,6 +138,8 @@ def test_empty_performance_dashboard_has_an_explicit_healthy_empty_state(tmp_pat
     ("/my-schedule/events/private-id/completion", "POST", "event_write"),
     ("/my-schedule/admin/performance", "GET", None),
     ("/my-schedule/telemetry", "POST", None),
+    ("/api/mobile/v1/sync/events", "GET", "mobile_stream"),
+    ("/api/mobile/v1/sync/version", "GET", "mobile"),
     ("/my-schedule/note-images/private-id", "GET", "note_image"),
     ("/my-schedule/resume/assistant/models/private-id", "DELETE", "resume_models"),
     ("/my-schedule/resume/assistant/reviews/private-id", "GET", "resume_reviews"),
@@ -170,6 +178,61 @@ def test_database_phases_include_failed_queries_without_retaining_sql(monkeypatc
         request_timings.reset(token)
     assert set(timings.values) == {"db_pool_wait", "db_query"}
     assert all(duration >= 0 for duration in timings.values.values())
+
+
+def test_shared_read_connection_is_autocommit_and_release_is_measured(monkeypatch):
+    calls = []
+
+    class Scope:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *args):
+            time.sleep(0.02)
+            return False
+
+    class Pool:
+        def connection(self, timeout):
+            return Scope()
+
+    monkeypatch.setattr("app.core.postgres_pool.get_pool",
+                        lambda *args, **kwargs: calls.append(kwargs) or Pool())
+    timings = RequestTimings()
+    token = request_timings.set(timings)
+    shared = SharedScope()
+    shared_token = shared_connection.set(shared)
+    try:
+        with connection("not-a-real-dsn", row_factory=dict) as borrowed:
+            assert borrowed is not None
+        release_shared_connection()
+    finally:
+        shared_connection.reset(shared_token)
+        request_timings.reset(token)
+    assert calls == [{"autocommit": True, "row_factory": dict}]
+    assert "db_pool_wait" in timings.values and "db_release" in timings.values
+    assert timings.values["db_release"] >= 15
+    assert "db_query" not in timings.values
+
+
+def test_write_connections_keep_transaction_semantics(monkeypatch):
+    calls = []
+
+    class Scope:
+        def __enter__(self):
+            return object()
+
+        def __exit__(self, *args):
+            return False
+
+    class Pool:
+        def connection(self, timeout):
+            return Scope()
+
+    monkeypatch.setattr("app.core.postgres_pool.get_pool",
+                        lambda *args, **kwargs: calls.append(kwargs) or Pool())
+    with connection("not-a-real-dsn", row_factory=dict):
+        pass
+    assert calls == [{"row_factory": dict}]
 
 
 def test_performance_ingestion_permissions_validation_and_no_self_collection(tmp_path):

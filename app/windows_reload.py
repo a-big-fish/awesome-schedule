@@ -6,6 +6,8 @@ from multiprocessing import get_context
 from pathlib import Path
 from threading import Thread
 
+GRACEFUL_SHUTDOWN_SECONDS = 8
+
 
 def _sources(root: Path) -> dict[Path, int]:
     files = {}
@@ -48,7 +50,8 @@ def supervise(root: Path, port: int) -> None:
 def _serve(port: int, reader) -> None:
     import uvicorn
 
-    server = uvicorn.Server(uvicorn.Config("app.main:app", host="127.0.0.1", port=port))
+    server = uvicorn.Server(uvicorn.Config("app.main:app", host="127.0.0.1", port=port,
+                                           timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS))
 
     def watch_parent() -> None:
         try:

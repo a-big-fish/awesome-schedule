@@ -35,7 +35,11 @@ class PostgresAuthMapper(BaseAuthMapper):
         """Initialize at most once after PostgreSQL becomes reachable."""
         if self._schema_ready:
             return
-        with self._schema_lock:
+        # Do not let every request queue behind one thread waiting on an unavailable
+        # database; waiters get the normal 503 path and retry once the schema is ready.
+        if not self._schema_lock.acquire(timeout=1.0):
+            raise psycopg.OperationalError("Database schema initialization is in progress")
+        try:
             if self._schema_ready:
                 return
             if monotonic() < self._schema_retry_at:
@@ -48,6 +52,8 @@ class PostgresAuthMapper(BaseAuthMapper):
                 self._schema_retry_at = monotonic() + 3
                 raise
             self._schema_ready = True
+        finally:
+            self._schema_lock.release()
 
     def _default_connection(self) -> psycopg.Connection[DictRow]:
         if not self.settings:
