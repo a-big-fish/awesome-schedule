@@ -112,17 +112,18 @@ def test_empty_performance_dashboard_has_an_explicit_healthy_empty_state(tmp_pat
     assert all(row["count"] == 0 for row in result["trend"])
 
 
-def test_stream_lifetime_is_reported_separately_from_request_latency(tmp_path):
+def test_mobile_stream_keeps_setup_errors_and_slow_samples_visible(tmp_path):
     store = PerformanceService(tmp_path / "stream.sqlite3")
-    store.record("mobile_stream", "server", "stream", 30_000, 200, channel="windows")
+    store.record("mobile_stream", "server", "request", 30_000, 503, channel="windows")
     store.record("mobile", "server", "request", 100, 200, channel="windows")
     store.start()
     store.stop()
     result = store.dashboard(channel="windows")
-    assert result["server_count"] == 1
-    assert result["errors"] == 0 and result["slow"] == []
+    assert result["server_count"] == 2 and result["errors"] == 1
+    assert [row["duration"] for row in result["slow"]] == [30_000]
     groups = {(row["node"], row["metric"]): row for row in result["groups"]}
-    assert groups[("客户端实时同步流", "stream")]["p95"] == 30_000
+    assert groups[("客户端实时同步流", "request")]["p95"] == 30_000
+    assert groups[("客户端实时同步流", "request")]["errors"] == 1
     assert groups[("客户端同步/API", "request")]["p95"] == 100
 
 

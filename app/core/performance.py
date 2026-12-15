@@ -42,7 +42,7 @@ NATIVE_ONLY_NODES = {
     "windows_portable", "windows_telemetry", "mobile_stream",
 }
 METRIC_LABELS = {
-    "request": "请求", "stream": "实时同步流寿命", "auth": "会话鉴权",
+    "request": "请求", "auth": "会话鉴权",
     "db_pool_wait": "数据库连接池借用等待",
     "db_query": "数据库执行/提交", "db_release": "数据库连接归还",
     "ttfb": "首字节 TTFB", "load": "页面加载",

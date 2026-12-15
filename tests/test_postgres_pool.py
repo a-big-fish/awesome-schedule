@@ -185,6 +185,19 @@ def test_schema_warm_up_includes_the_auth_schema(monkeypatch):
     assert calls[-1] == "auth" and len(calls) == 6
 
 
+def test_schema_warm_up_failure_is_logged_and_never_escapes(monkeypatch, caplog):
+    import asyncio
+    import app.main as main
+
+    def fail(_auth_mapper=None):
+        raise RuntimeError("database offline")
+
+    monkeypatch.setattr(main, "_warm_metadata_schema", fail)
+    with caplog.at_level("WARNING"):
+        asyncio.run(main._warm_metadata_in_background(object()))
+    assert "Metadata schema warm-up failed: RuntimeError" in caplog.text
+
+
 def test_tests_do_not_warm_the_deployment_schema(monkeypatch, tmp_path):
     """create_app(settings) is the test path; only create_app() prepares the real database."""
     import app.main as main

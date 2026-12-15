@@ -74,9 +74,9 @@ def _warm_metadata_schema(auth_mapper=None) -> None:
         auth_mapper.prepare_schema()
 
 
-async def _warm_metadata_in_background() -> None:
+async def _warm_metadata_in_background(auth_mapper=None) -> None:
     try:
-        await run_in_threadpool(_warm_metadata_schema)
+        await run_in_threadpool(_warm_metadata_schema, auth_mapper)
     except Exception as exc:  # Optional warm-up; real requests can retry.
         logger.warning("Metadata schema warm-up failed: %s", type(exc).__name__)
 
@@ -117,7 +117,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
                 logger.warning("Database health probe not ready; requests will fail fast")
         auth_service = getattr(_application.state, "auth_service", None)
         auth_mapper = getattr(auth_service, "mapper", None)
-        warmup = (asyncio.create_task(run_in_threadpool(_warm_metadata_schema, auth_mapper))
+        warmup = (asyncio.create_task(_warm_metadata_in_background(auth_mapper))
                   if deployment and settings.storage_backend in PERSISTENT_STORAGE else None)
         calendar_listener = asyncio.create_task(calendar_changes.run()) if calendar_changes else None
         performance.start()
@@ -317,8 +317,9 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             return response
         finally:
             elapsed_ms = (perf_counter() - started) * 1000
-            metric = "stream" if node == "mobile_stream" else "request"
-            performance.record(node, "server", metric, elapsed_ms, status, channel=channel, trace_id=trace_id)
+            # The SSE node stays separate from the general mobile API group, but its
+            # setup wait and errors still count as normal request samples.
+            performance.record(node, "server", "request", elapsed_ms, status, channel=channel, trace_id=trace_id)
             for name, duration in timings.values.items():
                 performance.record(node, "server", name, duration, timings.statuses.get(name, status),
                                    channel=channel, trace_id=trace_id)
