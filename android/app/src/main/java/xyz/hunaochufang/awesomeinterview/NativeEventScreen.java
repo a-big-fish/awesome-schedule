@@ -67,6 +67,7 @@ final class NativeEventScreen extends LinearLayout {
     private JSONObject interpretation;
     private String interpretationSource;
     private View reminderControl;
+    private android.widget.Switch workdayControl;
 
     NativeEventScreen(Context context, NativeNoteImages noteImages, Actions actions) {
         super(context);
@@ -131,7 +132,7 @@ final class NativeEventScreen extends LinearLayout {
         interpretationSource = null;
         start = from;
         end = to;
-        showForm(note.isEmpty() ? null : NativeWorkspace.object("note", note));
+        showForm(note.isEmpty() ? null : NativeWorkspace.object("note", note), false);
     }
 
     void arrangeIdea(JSONObject idea) {
@@ -144,7 +145,7 @@ final class NativeEventScreen extends LinearLayout {
         sourceIdea = idea;
         start = ZonedDateTime.now(ZONE).plusHours(1).withMinute(0).withSecond(0).withNano(0);
         end = start.plusHours(1);
-        showForm(idea);
+        showForm(idea, false);
     }
 
     void showEvent(JSONObject value) {
@@ -156,6 +157,7 @@ final class NativeEventScreen extends LinearLayout {
         interpretationSource = null;
         footer.setVisibility(GONE);
         reminderControl = null;
+        workdayControl = null;
         renderDetail();
     }
 
@@ -169,7 +171,7 @@ final class NativeEventScreen extends LinearLayout {
         if (rawInvitation.isEmpty()) rawInvitation = null;
         sourceIdea = draft.isNull("source_idea_id") ? null :
                 NativeWorkspace.object("id", draft.optString("source_idea_id"));
-        showForm(draft);
+        showForm(draft, false);
     }
 
     void showInterpreted(JSONObject draft, String source, JSONObject meta) {
@@ -190,7 +192,7 @@ final class NativeEventScreen extends LinearLayout {
         try {
             JSONObject form = new JSONObject(draft.toString());
             if (!form.has("type")) form.put("type", draft.optString("event_type", "personal"));
-            showForm(form);
+            showForm(form, true);
         } catch (org.json.JSONException error) {
             showNew();
         }
@@ -219,10 +221,11 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     void applyParsed(JSONObject value, String rawText) {
+        dateOnly = false;
         interpretation = null;
         interpretationSource = null;
         rawInvitation = rawText;
-        showForm(value);
+        showForm(value, true);
     }
 
     private int dp(int value) {
@@ -414,6 +417,18 @@ final class NativeEventScreen extends LinearLayout {
                     : picked.plusHours(1);
         } else end = picked;
         updateTimeLabels();
+        clearWorkdayIfOutside();
+    }
+
+    /**
+     * Clears workday-only after an active time change, or when a freshly interpreted or parsed
+     * form opens outside the account workday. Inside and boundary times are left untouched.
+     */
+    private void clearWorkdayIfOutside() {
+        if (workdayControl == null) return;
+        if (!WorkdayWindow.shouldClear(workdayControl.isChecked(), allDay, dateOnly, start, end,
+                actions.workTime(true), actions.workTime(false))) return;
+        workdayControl.setChecked(false);
     }
 
     private String boundaryLabel(ZonedDateTime value, boolean ending, boolean wholeDay) {
@@ -471,9 +486,14 @@ final class NativeEventScreen extends LinearLayout {
         return value;
     }
 
-    private void showForm(JSONObject initial) {
+    /**
+     * @param clearWorkdayOnOpen true only for newly interpreted or parsed drafts; existing
+     *        events and restored offline drafts keep their saved workday-only choice on open.
+     */
+    private void showForm(JSONObject initial, boolean clearWorkdayOnOpen) {
         detailHeader.setVisibility(GONE);
         body.setPadding(dp(20), dp(16), dp(20), dp(16));
+        workdayControl = null;
         allDay = initial != null && initial.optBoolean("all_day");
         if (initial != null && initial.has("start_at")) {
             start = parseDate(initial.optString("start_at"), ZonedDateTime.now(ZONE));
@@ -554,6 +574,7 @@ final class NativeEventScreen extends LinearLayout {
                 end = end.toLocalDate().atTime(actions.workTime(false)).atZone(end.getZone());
             } else if (!allDay) restoreClockTimes(end.toLocalDate());
             updateTimeLabels();
+            clearWorkdayIfOutside();
         });
         android.widget.Switch allDayMode = toggleRow(body, "全天日程", allDay, true);
         LinearLayout timeRow = new LinearLayout(getContext());
@@ -595,6 +616,8 @@ final class NativeEventScreen extends LinearLayout {
         EditText map = field(details, "地图链接", initial == null || initial.isNull("location_url") ? "" : initial.optString("location_url"));
         android.widget.Switch workday = toggleRow(details, "仅工作时间显示",
                 initial != null && initial.optBoolean("workday_only"), !allDay);
+        workdayControl = workday;
+        if (clearWorkdayOnOpen && eventId == null) clearWorkdayIfOutside();
         android.widget.Switch skipWeekend = toggleRow(details, "任务跳过周末",
                 initial != null && initial.optBoolean("skip_weekends"), !allDay);
         JSONArray oldDays = initial == null ? null : initial.optJSONArray("repeat_weekdays");
@@ -628,6 +651,7 @@ final class NativeEventScreen extends LinearLayout {
                 end = end.minusNanos(1).toLocalDate().plusDays(1).atStartOfDay(start.getZone());
             } else restoreClockTimes(end.minusDays(1).toLocalDate());
             updateTimeLabels();
+            clearWorkdayIfOutside();
         });
         details.addView(repeatDays);
         EditText references = field(details, "参考资料（每行一条，可用 名称 | 链接）", referenceText(initial));
@@ -1104,7 +1128,7 @@ final class NativeEventScreen extends LinearLayout {
         Button edit = NativeButtons.make(getContext(), occurrence ? "重复系列" : "编辑", NativeButtons.Role.TONAL);
         edit.setOnClickListener(v -> {
             if (occurrence) actions.openSeries(eventId.split("~", 2)[0]);
-            else showForm(event);
+            else showForm(event, false);
         });
         controls.addView(edit, new LinearLayout.LayoutParams(-2, dp(48)));
         if (!occurrence || "interview".equals(event.optString("type"))) {

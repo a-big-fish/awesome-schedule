@@ -759,6 +759,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean showAcceptanceFixture(String screen) {
+        if (screen != null && screen.startsWith("event-workday-")) return showEventWorkdayFixture(screen);
         if (screen != null && (screen.startsWith("launcher-widget-") || "launcher-agenda".equals(screen))
                 && BuildConfig.APPLICATION_ID.endsWith(".acceptance")) {
             try {
@@ -1046,6 +1047,69 @@ public final class MainActivity extends Activity {
             return true;
         } catch (Exception error) {
             Toast.makeText(this, "验收示例无法打开", Toast.LENGTH_LONG).show();
+            return false;
+        }
+    }
+
+    /**
+     * Debug-only editor states for the workday-only guard. The synthetic account works
+     * 09:00–17:00; no fixture reads or writes account, invitation, or network data.
+     */
+    private boolean showEventWorkdayFixture(String screen) {
+        try {
+            var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE).withSecond(0).withNano(0);
+            var day = now.toLocalDate().plusDays(1);
+            JSONObject profile = new JSONObject().put("workday_start", "09:00").put("workday_end", "17:00");
+            JSONObject snapshot = new JSONObject().put("user_id", "synthetic-workday")
+                    .put("profile", profile).put("events", new JSONArray()).put("outbox", new JSONArray());
+            currentSnapshot = snapshot;
+            dashboard.setSnapshot(snapshot);
+            initialHomePending = false;
+            activeTab = ADD_TAB;
+            updateNavigation();
+            switch (screen) {
+                case "event-workday-new" -> eventScreen.showNewAt(now.toLocalDate(), 10 * 60);
+                case "event-workday-interpreted", "event-workday-inside" -> {
+                    boolean inside = "event-workday-inside".equals(screen);
+                    JSONObject draft = new JSONObject()
+                            .put("title", inside ? "工作时段边界日程" : "清晨整理材料")
+                            .put("type", "personal").put("event_type", "personal")
+                            .put("start_at", day.atTime(inside ? 9 : 7, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                            .put("end_at", day.atTime(inside ? 17 : 8, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                            .put("all_day", false).put("date_only", false).put("workday_only", true)
+                            .put("timezone", CalendarProjection.DISPLAY_ZONE.getId())
+                            .put("source_text", inside ? "明天九点到五点处理材料" : "明天早上七点整理材料")
+                            .put("missing_fields", new JSONArray()).put("assumptions", new JSONArray());
+                    JSONObject meta = new JSONObject(draft.toString())
+                            .put("engine", "fixture").put("capture_node", "event_interpret");
+                    eventScreen.showInterpreted(draft, "快速记录", meta);
+                }
+                case "event-workday-parsed" -> {
+                    JSONObject parsed = new JSONObject()
+                            .put("title", "清晨面试邀请").put("type", "interview")
+                            .put("start_at", day.atTime(7, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                            .put("end_at", day.atTime(8, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                            .put("all_day", false).put("workday_only", true)
+                            .put("timezone", CalendarProjection.DISPLAY_ZONE.getId()).put("skip_weekends", true);
+                    eventScreen.applyParsed(parsed, "合成邀请：明天早上七点面试");
+                }
+                case "event-workday-existing" -> {
+                    JSONObject event = new JSONObject()
+                            .put("id", "fixture-workday-existing").put("title", "清晨既有日程")
+                            .put("type", "personal")
+                            .put("start_at", day.atTime(7, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                            .put("end_at", day.atTime(8, 0).atZone(CalendarProjection.DISPLAY_ZONE).toOffsetDateTime().toString())
+                            .put("all_day", false).put("workday_only", true)
+                            .put("timezone", CalendarProjection.DISPLAY_ZONE.getId())
+                            .put("reminder_offsets_minutes", new JSONArray());
+                    eventScreen.showEvent(event);
+                }
+                default -> { return false; }
+            }
+            showEventScreen();
+            return true;
+        } catch (Exception error) {
+            android.util.Log.e("WorkdayFixture", "Could not open the synthetic workday fixture", error);
             return false;
         }
     }

@@ -4,6 +4,13 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-15 · 工作时间外选择时间自动取消仅工作时间显示
+
+- 问题：日程编辑器主动选择账号工作时段外的开始或结束时间（含跨午夜）时，“仅工作时间显示”仍保持勾选，保存后事件会被裁剪或隐藏；快速记录/邀请解析的新草稿也可能带着 `workday_only=true` 进入表单。
+- 方法：新增纯静态规则 `WorkdayWindow.shouldClear`，把起止换算到 `CalendarProjection.DISPLAY_ZONE` 后比较工作时段，任一端严格越界即取消；边界保留，全天/仅日期/未勾选不触发。`NativeEventScreen` 在日期时间选择（含新日程自动补结束时间）、切换使用工作时段/全天/重复日期导致时间变化后评估；`showInterpreted`/`applyParsed` 的新表单打开时评估，既有日程编辑、离线草稿、普通新建/待安排保持原状态；不自动重新勾选。`applyParsed` 同时重置 `dateOnly`，避免先切仅日期再解析时跳过判断。
+- 验证：`gradlew.bat --offline assembleDebug`、`assembleDebug -PusbFixture=true`、`lintDebug` 均通过（lint 0 error / 52 warning / 1 note）；JDK 17 + android-json 主机测试 `WorkdayWindowTest` 30 条通过；Redmi 23124RN87C 上仅安装 `.acceptance` 调试包，用合成夹具完成 32 条 uiautomator 断言与 21 张截图，见 [验收记录](../app/acceptance/2026-12-15/android-workday-only/README.md)。未登录、未点保存、未写业务数据；未用真实账号验证云端 `events/parse`/`events/interpret`。
+- 已知边界：日历时间轴拖动改期与「延期」（`rescheduleEvent` / `chooseDeadline`）不经过编辑表单，未改动其 `workday_only` 保持逻辑。
+
 ## 2026-12-12 · 偶发闪退风险修复（线程池、后台弹窗、PDF 预览）
 
 - 解决的问题：`onDestroy` 关闭 `executor`/`localWrites`/`voiceNetwork` 后，排队中的任务仍会再次 `execute`，抛 `RejectedExecutionException` 崩主线程；后台线程 `runOnUiThread` 弹窗没有销毁判断，Activity 已销毁时 `AlertDialog.show()` 抛 `BadTokenException`；PDF 翻页按 2400px 宽分配 ARGB_8888 位图，长页或低内存设备直接 OOM；`difficultyLabel(null)` 的 `switch` 在 Java 17 下 NPE；`OffsetDateTime.parse` 遇到异常 `start_at` 抛 `DateTimeParseException` 崩主线程；日历拖动中后台刷新重建视图，`draggingToday`/`drag` 状态残留导致手势永久失效或误提交；保存资料失败后按钮永久禁用；`requestPinAppWidget` 与 `JobScheduler.schedule` 只捕获了过窄的异常类型。
