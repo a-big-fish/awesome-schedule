@@ -2,6 +2,13 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-15 · 三端工作时间外自动取消仅上班时段显示
+
+- 基线 `b01d806`（任务期间 `main` 并发合入 README 效果图提交；任务分支已重放到该基线）。Web 提交 `bd867f7`、Windows 提交 `9e63733`、Android 提交 `ebe2936`，在任务分支 `codex/calendar-workday-only-auto-uncheck` 上依次提交并快进 `main`。
+- 规则：事件编辑器主动修改开始或结束时间后，任一端早于上班或晚于下班（含跨午夜两端）即自动取消本端“仅上班/工作时间显示”勾选；边界保留；邀请解析、快捷时间、快速记录草稿同规则；既有日程/离线草稿不自动变更，手动重新勾选保持不变，时间回到工作时段不自动回勾。日历时间轴拖动改期和延期不经过编辑表单，未纳入本次。
+- 验证：Web 浏览器脚本 164 项、页面/工作时段 Python 32 项、隔离 Chromium 合成流程；Windows 便携 SDK Release 构建 + NativeChecks 311 项；Android `assembleDebug`/`lintDebug`、主机 `WorkdayWindowTest` 30 项、Redmi 合成验收 32 条断言 + 21 张截图。详见 [Web 日志](web.md)、[Windows 日志](windows.md)、[Android 日志](android.md) 与[验收记录](../app/acceptance/2026-12-15/android-workday-only/README.md)。
+- 本机 8291 生产进程从当前工作树自动重载；公网带版本号的静态脚本已含新规则，`/my-schedule` 返回 200。本次未升级/发布 Windows 与 Android 安装包（需另行确认渠道发布与签名材料；本机常用路径未发现 Velopack CLI 与正式 Android 签名密钥）。
+
 ## 2026-12-14 · iOS 适配准备
 
 基线 5e392a8。将 iOS 纳入主 Agent 分工和模块索引，新增目录、开发规范与验收入口。首版范围和工程配置等待 PRD 校准。仅文档和目录调整，未更改已发布端的运行逻辑或分发流程。Windows 1.6.7 独立复验见 [Windows 日志](windows.md)。
