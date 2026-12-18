@@ -2,6 +2,8 @@
 
 本轮处理两条反馈：托盘右键菜单改为圆角样式；提醒改用 Windows 原生 Toast 通知，并支持延后操作。
 
+> 隐私说明：本轮原截图包含真实桌面与聊天内容，已从当前版本移除；验收依据为下方改动说明与构建/检查记录。Git 历史中的旧图需单独授权后清理。
+
 ## 环境
 
 - Windows 11、1920×1080 主屏（100% 缩放）、Release 构建。
@@ -14,14 +16,12 @@
 
 - 移除 WinForms `ContextMenuStrip`，新增 `Desktop/TrayMenu.cs`：WPF 无边框透明窗口，`Border` 圆角 12、白底、1px 边框、阴影；菜单项圆角 8、悬停高亮、禁用态半透明；按光标位置弹出并限制在屏幕工作区内，失焦或 Esc 关闭。
 - `DesktopIntegration` 改为在 `NotifyIcon.MouseUp` 右键时调用 `ShowTrayMenu`，菜单项与原来一致（打开主窗口 / 开启或关闭随身日程 / 恢复随身日程交互 / 设置 / 退出应用）。
-- 截图：[tray-menu.png](tray-menu.png)。
 
 ### 原生消息提醒
 
 - 新增 `Desktop/WindowsToast.cs`：使用 WinRT `ToastNotificationManager` 发送 `ToastGeneric` 通知，带「延后 1 分钟 / 5 分钟 / 15 分钟」操作按钮；`App.Main` 启动时设置进程 AUMID `velopack.AwesomeInterviewWindows`（与 Velopack 安装快捷方式一致）。
 - `DesktopReminders` 优先走原生 Toast；Toast 不可用（例如未通过安装快捷方式启动的开发构建）时回退到托盘气泡。点击 Toast 打开对应日程；点击延后按钮把提醒加入延后队列，由每分钟的提醒检查再次弹出。
 - 「设置与版本 → 桌面行为」新增「发送测试提醒」按钮，便于确认系统通知是否可用。
-- 截图：[toast-test.png](toast-test.png)（原生 Toast，含三个延后按钮）。
 
 ## 验证说明
 

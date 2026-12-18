@@ -8,6 +8,9 @@ data-smoke/
 /docs/
 test/page_*-image_*.png
 test/candidate_photos/
+# Local working images and screenshots may contain personal data.
+/images/
+/screenshot-idea-bubble-*.png
 .env
 .env.*
 !.env.example
