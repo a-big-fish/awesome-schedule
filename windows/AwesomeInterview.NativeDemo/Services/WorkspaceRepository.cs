@@ -390,11 +390,14 @@ public sealed partial class WorkspaceRepository : IDisposable
         await syncGate.WaitAsync();
         try {
             RequireLoaded();
+            var draftId = eventId;
+            if (eventId != null && eventId.Contains('~'))
+                (eventId, payload, baseEvent) = SeriesEdit(eventId, payload, baseEvent);
             // A failed create keeps its operation id: the entity id was derived from it.
             var failedCreate = string.IsNullOrWhiteSpace(eventId) ? null
                 : outbox.Items.FirstOrDefault(item => item.State == SyncStates.Failed && item.EntityId == eventId &&
                     ReadEventCommand(item)?.Action == "create");
-            if(!string.IsNullOrWhiteSpace(eventId)) outbox.Items.RemoveAll(item => item.State == SyncStates.Failed && item.EntityId == eventId);
+            if(!string.IsNullOrWhiteSpace(eventId)) outbox.Items.RemoveAll(item => item.State == SyncStates.Failed && item.EntityId == draftId);
             var operation = failedCreate?.Id ?? Guid.NewGuid().ToString();
             var action = failedCreate != null || string.IsNullOrWhiteSpace(eventId) ? "create" : "edit";
             entity = !string.IsNullOrWhiteSpace(eventId) ? eventId!
@@ -408,6 +411,31 @@ public sealed partial class WorkspaceRepository : IDisposable
         syncTail = SyncNowAsync();
         return entity;
     }
+    // An occurrence is a projection. Move the wall-clock times back to the original
+    // series date, but retain the draft's baseline so concurrent edits still conflict.
+    (string, CalendarEventPayload, CalendarEventPayload) SeriesEdit(
+        string id, CalendarEventPayload payload, CalendarEventPayload? baseline)
+    {
+        var (parent, day) = SyncQueueRules.SplitOccurrence(id);
+        var series = Current?.Events.FirstOrDefault(e => e.Id == parent);
+        if (series == null || series.RepeatWeekdays.Count == 0 || baseline == null ||
+            !DateTime.TryParseExact(day, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var date) ||
+            series.OnDay(date) == null || series.Timezone != baseline.Timezone)
+            throw new ApiFailure(412, "重复系列已变化，请从最新日历核对该系列再编辑。原草稿已保留。");
+        var anchor = series.Local(series.StartAt).Date;
+        DateTimeOffset Rebase(DateTimeOffset input) => series.At(anchor + (series.Local(input) - date));
+        if (series.Local(baseline.StartAt).Date != date || series.Local(payload.StartAt).Date != date ||
+            series.Local(payload.EndAt).Date != date)
+            throw new ApiFailure(422, "重复任务须在当天结束。请在草稿中调整起止时间，或从日历编辑整个系列。");
+        return (parent, payload with { StartAt = Rebase(payload.StartAt), EndAt = Rebase(payload.EndAt) },
+            baseline with { StartAt = Rebase(baseline.StartAt), EndAt = Rebase(baseline.EndAt) });
+    }
+
+    internal static bool IsRejectedOccurrence(SyncQueueItem item) =>
+        item.Endpoint == SyncQueueRules.EventEndpoint && item.Status == 422 && item.EntityId.Contains('~') &&
+        ReadEventCommand(item) is { Action: "edit", Event: not null };
+
     public async Task SetPriorityQueuedAsync(EventData item,int priority,string? order=null)
     {
         await syncGate.WaitAsync();
@@ -536,6 +564,15 @@ public sealed partial class WorkspaceRepository : IDisposable
     {
         await syncGate.WaitAsync();
         try {
+            if (!outbox.Items.Contains(item)) return;
+            if (IsRejectedOccurrence(item))
+            {
+                var command = ReadEventCommand(item)!;
+                var (parent, payload, baseline) = SeriesEdit(item.EntityId, command.Event!, command.BaseEvent);
+                item.Command = JsonSerializer.SerializeToElement(command with
+                    { EventId = parent, Event = payload, BaseEvent = baseline }, Wire.Json);
+                item.EntityId = parent;
+            }
             item.State = SyncStates.Pending; item.NextAttempt = 0; item.Error = null; item.Status = null;
             RebuildProjection(); QueuePersist();
         }

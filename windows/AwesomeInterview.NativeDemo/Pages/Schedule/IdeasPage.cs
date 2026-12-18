@@ -90,9 +90,14 @@ internal sealed partial class SchedulePages
         foreach(var operation in failed)
         {
             var row=new WrapPanel{Margin=new(0,4,0,6)};
-            row.Children.Add(Text($"{operation.Title}：{operation.Error??"同步失败"}",13,"#64748B",new(0,0,14,8)));
+            var occurrence = WorkspaceRepository.IsRejectedOccurrence(operation);
+            var reason = occurrence ? SyncFeedback.RepeatEdit : operation.Error ?? "同步失败";
+            var feedback = Text($"{operation.Title}：{reason}",13,"#64748B",new(0,0,14,8));
+            feedback.TextWrapping = TextWrapping.Wrap;
+            feedback.MaxWidth = 540;
+            row.Children.Add(feedback);
             if(Repository.CanConfirmOverlap(operation))row.Children.Add(Button("确认重叠并重试",()=>Run(()=>Repository.ConfirmOverlapAsync(operation))));
-            row.Children.Add(Button("重试",()=>Run(()=>Repository.RetrySyncAsync(operation))));
+            row.Children.Add(Button(occurrence ? "按整个系列重试" : "重试",()=>Run(()=>Repository.RetrySyncAsync(operation))));
             if(operation.Endpoint==SyncQueueRules.IdeaEndpoint)row.Children.Add(Button("修改草稿",()=>EditIdea(DraftIdea(operation))));
             if(operation.Endpoint==SyncQueueRules.EventEndpoint){
                 var command=Repository.EventCommandFor(operation);

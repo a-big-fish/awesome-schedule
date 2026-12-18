@@ -217,8 +217,12 @@ public sealed partial class NativeApi : IDisposable
                     }
                 } catch(JsonException) { }
             }
-            if(response.Content.Headers.ContentType?.MediaType=="application/json" && response.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.Conflict){
-                try{using var data=JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation));if(data.RootElement.TryGetProperty("detail",out var detail)&&detail.ValueKind==JsonValueKind.String)throw new ApiFailure((int)response.StatusCode,(detail.GetString()??"请求被拒绝")[..Math.Min(500,detail.GetString()?.Length??0)]);}catch(JsonException){}
+            if (response.Content.Headers.ContentType?.MediaType == "application/json" &&
+                response.StatusCode is HttpStatusCode.UnprocessableEntity or HttpStatusCode.Conflict or HttpStatusCode.PreconditionFailed)
+            {
+                var status = (int)response.StatusCode;
+                var suggestion = SyncFeedback.Describe(status, await response.Content.ReadAsStringAsync(cancellation));
+                if (suggestion != null) throw new ApiFailure(status, suggestion);
             }
             throw Failure((int)response.StatusCode);
         }

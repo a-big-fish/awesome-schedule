@@ -381,6 +381,7 @@ try {
             var operation=path[(path.LastIndexOf('/')+1)..];
             var body=request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
             eventCalls.Add((operation,body));
+            if(eventBehaviour=="invalid-id")return Status(422,"""{"detail":[{"loc":["body","event_id"],"type":"uuid_parsing","input":"private-draft"}]}""");
             if(eventBehaviour=="unnamed")return Status(409,"""{"detail":"other conflict"}""");
             var command=JsonSerializer.Deserialize<CalendarSyncCommand>(body,Wire.Json)!;
             if(eventBehaviour=="conflict" || (!command.ConfirmOverlap && eventBehaviour is "overlap-once" or "overlap-stale"))return Status(409,"""{"detail":"日程时间有重叠","conflicts":["已有重叠日程"]}""");
@@ -457,8 +458,30 @@ try {
         Check(stale.Status==412 && stale.ConflictTitles.Count==0 && eventCalls.Count==sent &&
             repo.EventCommandFor(stale)?.Event?.ReminderOffsetsMinutes.Count==0,
             "explicit clearing stays in the failed draft and cannot bypass an edit conflict with overlap confirmation");
+        Check(stale.Error?.Contains("标题")==true, "conflict identifies the field changed elsewhere");
         await repo.DiscardSyncAsync(stale);
+        eventBehaviour="invalid-id";
+        var projected=repeatEvent.OnDay(new DateTime(2026,11,11))!;
+        var fromProjection=CalendarEventPayload.FromEvent(projected);
+        var moved=fromProjection with { StartAt=projected.StartAt.AddHours(1), EndAt=projected.EndAt.AddHours(1) };
+        var parentId=await repo.SaveEventQueuedAsync(moved,projected.Id,fromProjection);
+        await repo.FlushSyncAsync();
+        var rejectedSeries=repo.FailedSyncItem(parentId)!;
+        var seriesCommand=repo.EventCommandFor(rejectedSeries)!;
+        Check(parentId=="repeat" && seriesCommand.EventId==parentId &&
+            seriesCommand.Event?.StartAt==repeatEvent.StartAt.AddHours(1) &&
+            seriesCommand.BaseEvent?.StartAt==repeatEvent.StartAt, "a series edit keeps its original date and baseline");
+        Check(rejectedSeries.Error?.Contains("日程编号")==true && !rejectedSeries.Error.Contains("private-draft"),
+            "422 fields are translated without copying user input");
+        rejectedSeries.EntityId=projected.Id;
+        rejectedSeries.Command=JsonSerializer.SerializeToElement(seriesCommand with {
+            EventId=projected.Id,Event=moved,BaseEvent=fromProjection },Wire.Json);
+        Check(WorkspaceRepository.IsRejectedOccurrence(rejectedSeries),"recognize legacy occurrence draft");
         eventBehaviour="ack";
+        await repo.RetrySyncAsync(rejectedSeries);
+        var corrected=JsonSerializer.Deserialize<CalendarSyncCommand>(eventCalls[^1].Body,Wire.Json)!;
+        Check(corrected.EventId=="repeat" && corrected.Event?.EndAt==repeatEvent.EndAt.AddHours(1) &&
+            corrected.BaseEvent?.StartAt==repeatEvent.StartAt && repo.FailedSyncCount==0,"explicit retry repairs a rejected occurrence draft");
         var occurrence=repo.Current!.Events.Single(item=>item.Id=="repeat").OnDay(DateTime.Parse(repeatDay))!;
         const string remark="已核对\n![备注图片](/my-schedule/note-images/sample)";
         await repo.CompleteEventQueuedAsync(occurrence,remark);
