@@ -145,39 +145,14 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
             body.Children.Add(Text("登录已过期，重新登录后可继续同步。", 14, "#B42332", new(0, 0, 0, 12)));
 
         var name = new TextBox { MinWidth = 360 };
-        var password = new PasswordBox { Padding = new(12), Margin = new(0, 8, 0, 10), FontSize = 16 };
-        var visible = new TextBox { Padding = new(12), Margin = new(0, 8, 0, 10), FontSize = 16, Visibility = Visibility.Collapsed };
+        var password = new LoginPasswordField();
         var remember = new CheckBox { Content = "在此电脑记住密码", Margin = new(0, 0, 0, 12) };
         var feedback = Text("", 14, "#B42332");
 
         body.Children.Add(Text("邮箱或用户名"));
         body.Children.Add(name);
         body.Children.Add(Text("密码"));
-        var passwordRow = new DockPanel();
-        Button toggle = null!;
-        toggle = Button("显示", () =>
-        {
-            if (visible.Visibility == Visibility.Visible)
-            {
-                password.Password = visible.Text;
-                visible.Visibility = Visibility.Collapsed;
-                password.Visibility = Visibility.Visible;
-                toggle.Content = "显示";
-            }
-            else
-            {
-                visible.Text = password.Password;
-                password.Visibility = Visibility.Collapsed;
-                visible.Visibility = Visibility.Visible;
-                toggle.Content = "隐藏";
-            }
-        });
-        toggle.MinWidth = 64;
-        DockPanel.SetDock(toggle, Dock.Right);
-        passwordRow.Children.Add(toggle);
-        passwordRow.Children.Add(password);
-        passwordRow.Children.Add(visible);
-        body.Children.Add(passwordRow);
+        body.Children.Add(password);
         body.Children.Add(remember);
         body.Children.Add(feedback);
 
@@ -187,7 +162,7 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
         {
             if (submitting) return;
             string identifier = name.Text.Trim();
-            string secret = visible.Visibility == Visibility.Visible ? visible.Text : password.Password;
+            string secret = password.Password;
             if (identifier.Length == 0)
             {
                 feedback.Text = "请填写邮箱或用户名。";
@@ -214,7 +189,6 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
                 {
                     await Repository.LoginAsync(server, identifier, secret, shouldRemember);
                     password.Clear();
-                    visible.Clear();
                     showToday();
                 }
                 catch (Exception error) when (WorkspaceRepository.Expected(error))

@@ -31,7 +31,7 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
         const string defaultServer = "https://schedule.hunaochufang.xyz/";
         var server = new TextBox { Text = Repository.Api?.Server.AbsoluteUri ?? defaultServer, MinWidth = 400 };
         var name = new TextBox();
-        var password = new PasswordBox { Padding = new(12), Margin = new(0, 8, 0, 10), FontSize = 16 };
+        var password = new LoginPasswordField();
         var remember = new CheckBox { Content = "在此电脑记住密码", Margin = new(0, 0, 0, 12) };
         body.Children.Add(Text("服务地址")); body.Children.Add(server);
         body.Children.Add(Text("邮箱或用户名")); body.Children.Add(name);
@@ -113,8 +113,7 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
                 if (!IsCurrentView() || saved == null || isSubmitting) return;
                 savedName.Text = $"已保存账号 {saved.Identifier} · {saved.Server}";
                 savedActions.Visibility = Visibility.Visible;
-                using var input = password.SecurePassword;
-                if (server.Text == initialServer && name.Text.Length == 0 && input.Length == 0)
+                if (server.Text == initialServer && name.Text.Length == 0 && password.IsEmpty)
                 {
                     server.Text = saved.Server;
                     name.Text = saved.Identifier;

@@ -44,11 +44,21 @@ internal sealed class TrayMenu : Window
             },
             Child = items
         };
-        Deactivated += (_, _) => Close();
+        Deactivated += OnDeactivated;
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) { Close(); e.Handled = true; }
         };
+    }
+
+    void OnDeactivated(object? sender, EventArgs args) => Close();
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // Closing an active HWND sends WM_ACTIVATE synchronously. Do not re-enter Close.
+        Deactivated -= OnDeactivated;
+        base.OnClosing(e);
+        if (e.Cancel) Deactivated += OnDeactivated;
     }
 
     internal void Add(string label, Action action, bool enabled = true)
