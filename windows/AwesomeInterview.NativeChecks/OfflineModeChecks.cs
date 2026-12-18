@@ -41,6 +41,9 @@ static class OfflineModeChecks
         OfflineNetwork.Set(false);
         try
         {
+            check(DeterministicIds.TodoCreate("u1", "00000000-0000-0000-0000-000000000001") ==
+                  "133c1a1b-80f2-57b9-99d9-c3636c235776",
+                "uuid5 todo create id matches the server's todo:{owner}:{operation} vector");
             await OnlineTodoQueueAndReceipts(check);
             await TodoReceiptValidationRetries(check);
             await TodoFailureRetryAndDiscard(check);
@@ -1149,6 +1152,9 @@ internal sealed class TodoSyncServer
         {
             case "create":
                 if (string.IsNullOrWhiteSpace(command.Title) || command.DueDate is not DateOnly due)
+                    return Error(422, "待办标识、标题或日期无效");
+                // The server derives the todo id from the operation id and rejects any other value.
+                if (command.TodoId != DeterministicIds.TodoCreate(Owner, operation))
                     return Error(422, "待办标识、标题或日期无效");
                 if (!Todos.ContainsKey(command.TodoId))
                     Todos[command.TodoId] = new(command.Title.Trim(), due, null);
