@@ -2,6 +2,19 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-18 · 随身日程清单/打卡场景、纯离线模式与设置页改版
+
+- 关联提交：`a1e6e79`、`14386af`、`7b1df4a`、`a085af5`、`d300dc3`（基线 `ebc439e`，Windows 1.6.10）。
+- 解决：悬浮日程只有时间表和「当日任务」两种视图，缺少小红书式极简清单/周打卡；没有纯离线模式开关，独立待办不能离线保存；设置页「空闲后自动鼠标穿透」下拉显示 `{ Seconds = 10, Label = 10 秒 }` 记录字符串；用户名默认可直接编辑、缺少退出登录；设置页左侧分类切换整个右侧页面而不是平滑滚动。
+- 方法：
+  - 随身日程增加「时间表 / 今日清单 / 本周打卡」场景：今日清单合并当日日程与当日到期独立待办，勾选事件走 `CompleteEventQueuedAsync`，待办走 `CompleteTodoAsync`，支持内联新增今日待办；本周打卡按周一至周日展开活跃重复日程的 occurrence，按 `RepeatCompletions` 显示完成点，仅过去和今天可切换，未来禁用；场景写入 `DesktopPreferences.PortableScene`，`PortableFocus` 只对时间表执行 2.5 秒返回，`PortablePresentation` 缓存键纳入场景与待办/周数据。
+  - 新增 `minimal-dark.json`（极简深色）内置预设；`PortableFillColor`/`PortableInkColor`、工具与解锁按钮、窗口外框按深色语义映射；设置页和浮窗外观面板在深色预设下不显示会清空 `SectionColor` 的浅色配色。新增 `PortableSceneProjection` 纯投影与 NativeChecks 场景用例。
+  - 纯离线模式：`OfflineNetwork` 进程级门禁 + `WorkspaceRepository.OfflineMode/ConfigureOfflineMode/SetOfflineModeAsync`；离线启动只读 connection/snapshot/outbox，不验证会话、不拉快照、不补传；`NativeApi`、SSE、遥测、更新检查/下载、独立待办等门禁；关闭离线后重新校验会话、全量同步、重置退避并补传。独立待办接入 `POST /api/mobile/v1/todo-sync/{operation_id}`，新增 `ConfirmedTodos`、确定性 ID 与回执校验，旧 outbox 兼容；备注图片冷启动允许读已缓存文件，未命中离线 503 不发网。设置页新增「离线与同步」分区与开关，开启前需登录缓存，提示多端同步/面经/解析/上传/更新需关闭离线并联网；侧栏与状态栏显示「纯离线模式 · 本机缓存」。
+  - 设置页改为左侧固定导航 + 右侧单页滚动，点击平滑滚动并同步高亮；「账号」用户名默认只读，右侧「编辑」进入编辑态并显示保存/取消；补「退出登录」（有未同步草稿时确认，离线时也可退出）；修复空闲穿透下拉只显示「关闭 / 10 秒」等描述。
+  - 隐私清理：移除 5 张含真实桌面/聊天/SSH 主机/邮箱/终端目录的已跟踪验收截图并更新对应验收说明；`.gitignore` 忽略本地 `images/` 与根目录截图。Git 历史中的旧图仍需单独授权后清理。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **511 项通过**（含离线 0 请求、待办队列/回执/重放/失败、旧队列兼容、备注图片冷启动、更新/遥测门禁、三场景投影与深色预设）。当前会话锁屏，截图采用临时 harness 对真实 WPF 控件 `RenderTargetBitmap` 离屏渲染并合成自绘背景，数据均为合成；覆盖设置账号只读/编辑态、退出登录按钮、左侧导航滚动、空闲下拉「10 秒」、离线开关开/关、三种场景与 420×339 窄布局。[验收记录](../windows/acceptance/2026-12-18/win-scenes-settings/README.md)
+- 已知限制：未在真实桌面会话抓屏，透明/磨砂观感、多显示器/DPI 未复核；真实账号关闭离线与退出登录点击链路未走查；`todo-sync` 未连真实服务端；2026-12-11 其余真实账号验收截图未逐张复核。本分支未发布安装包。
+
 ## 2026-12-18 · 托盘关闭重入、登录密码框与日程侧栏
 
 - Windows 应用日志 1026 记录了 TrayMenu 关闭中失焦再次 Close 的异常。关闭前注销失焦处理，若取消再恢复。

@@ -18,9 +18,18 @@ Awesome Schedule is an open-source personal calendar. Use the Web app to read an
 
 ### Windows · 零打扰的桌面随身日程
 
-工作时把当天的安排留在桌面一角，抬眼就能看到当前时间和接下来的任务。悬浮日程支持置顶、透明度调节和空闲时鼠标穿透，点击下层窗口可以照常工作。要操作日程时，再临时解锁。 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows) · [Windows 使用说明](windows/README.md)
+工作时把当天的安排留在桌面一角，抬眼就能看到当前时间和接下来的任务。悬浮日程可在时间表、今日清单和本周打卡之间切换，支持置顶、透明度调节、极简深色等外观和空闲时鼠标穿透，点击下层窗口可以照常工作。要操作日程时，再临时解锁。 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows) · [Windows 使用说明](windows/README.md)
 
-![Windows 桌面随身日程：半透明浮窗叠在桌面壁纸上，显示 12 月 15 日的时间轴和待办。](assets/readme/windows-floating-calendar.jpg)
+<p align="center">
+  <img src="assets/readme/windows-floating-calendar.jpg" width="49%" alt="壁纸场景：清透描边的随身日程浮在桌面壁纸上，显示时间表与当前时间">
+  <img src="assets/readme/windows-floating-over-work.jpg" width="49%" alt="工作窗口场景：极简深色时间表浮窗叠在合成工作文档上">
+</p>
+<p align="center">
+  <img src="assets/readme/windows-floating-today.jpg" width="49%" alt="今日清单场景：极简深色浮窗列出当天日程与独立待办，可勾选完成或添加待办">
+  <img src="assets/readme/windows-floating-week.jpg" width="49%" alt="本周打卡场景：极简深色浮窗用周一到周日点阵展示重复事项和本周完成进度">
+</p>
+
+截图中的日程为合成示例数据。可在「设置与版本 → 离线与同步」开启纯离线模式，只使用本机缓存和待同步队列；关闭并联网后再同步多端。
 
 ### Android · 随手说一句，核对后排进日历
 
@@ -75,7 +84,8 @@ Windows 和 Android 在同一仓库维护，各自构建和发布。下载页显
 - **八股与模拟面试**　八股广场已接入 1600+ 标准卡片，支持自动筛选、懒加载、过关/背题模式、答案模糊与重点标注。模拟面试接入简历项目、C1/C2 追问链和历史恢复；无可靠技术样本时不生成空报告。
 - **简历分析与示范改进**　简历助手只保留「模拟面试」「简历分析」两个入口。分析建议可定位原文页，空泛项目提供醒目的参考示范，但不冒充用户真实经历；分析历史按简历隔离。
 - **真实模型追问验收**　用合成简历跑完 3 场景 ×10 轮真实模型测试，修复 C2 通用改写覆盖具体追问的问题；最终重复问题 0、严重跑偏 0。 [Web 开发日志](logs/web.md)
-- **Windows 桌面随身日程**　原生悬浮时间表可置顶、调透明度、空闲穿透和临时解锁，支持托盘运行与应用内更新。
+- **Windows 桌面随身日程**　原生悬浮时间表支持时间表、今日清单、本周打卡三种场景与极简深色外观，可置顶、调透明度、空闲穿透和临时解锁，支持托盘运行与应用内更新。
+- **纯离线模式**　Windows 设置中可切换纯离线模式：日程、待办、待安排和打卡先保存在本机，关闭并联网后补传；多端同步、面经广场、模型解析、上传和版本更新需要关闭离线模式并联网。首次开启前需登录一次并生成缓存。
 - **Android 快速记录**　支持语音转写、核对文本、本机规则解析、预览日程和确认保存。端侧语音识别、加密待同步队列和系统提醒已有验收记录。 [语音验收](app/acceptance/2026-12-03/android-baidu-asr/README.md) · [提醒验收](app/acceptance/2026-12-02/android-reminders-usb/README.md)
 - **性能排查**　增加按页面和客户端区分的请求监测，记录简历助手首条建议的耗时。面经列表在一次查询中读取摘要、题目数和总数。
 
