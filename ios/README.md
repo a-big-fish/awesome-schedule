@@ -1,25 +1,85 @@
 # Awesome Schedule for iOS
 
-当前处于 PRD 校准前的准备阶段。仓库已预留目录，尚无 Xcode 工程、可运行 Target 或安装包。开发前阅读 [iOS 规范](AGENTS.md)。
+iOS 17+ 原生客户端，SwiftUI 为主，Swift 6。核心业务逻辑放在本地 SwiftPM 包 `AwesomeScheduleCore`，App 层在 `Sources/AwesomeSchedule`。工程由 XcodeGen 从 [project.yml](project.yml) 生成，产物为 `AwesomeSchedule.xcodeproj`（生成物，不提交）。开发前阅读 [iOS 规范](AGENTS.md)。
 
 | 目录 | 用途 |
 | --- | --- |
-| [Sources](Sources/) | 应用源码，模块边界随需求确定 |
-| [Resources](Resources/) | 图标、本地化和其他随包资源 |
-| [Tests](Tests/) | 业务规则、数据与接口契约测试 |
+| [Sources/AwesomeSchedule](Sources/AwesomeSchedule/) | App 层：入口、路由、设计系统、网络、持久化、语音、通知与功能页面 |
+| [Sources/AwesomeScheduleCore](Sources/AwesomeScheduleCore/) | 本地 SwiftPM 包：解析器、模型、同步队列、投影与通知规划 |
+| [Sources/AwesomeSchedule/Resources](Sources/AwesomeSchedule/Resources/) | Info.plist、隐私清单、图标与启动资源 |
+| [Tests/AwesomeScheduleCoreTests](Tests/AwesomeScheduleCoreTests/) | 核心包单元测试与合成夹具 |
 | [UITests](UITests/) | 用户操作流程测试 |
+| [Resources](Resources/) | 预留目录；当前随包资源位于 `Sources/AwesomeSchedule/Resources` |
 | [acceptance](acceptance/README.md) | 模拟器、真机和跨端验收证据 |
+| [scripts](scripts/) | Windows 静态检查脚本 |
 
-## PRD 校准清单
+## 工程与命令
 
-| 需要确认 | 校准结果应包含 |
-| --- | --- |
-| 用户和核心场景 | 首版必须跑通的流程、暂缓功能、与现有端的差异 |
-| 设备和系统 | iPhone 与 iPad 的支持范围、最低 iOS 版本、横竖屏要求 |
-| 日程与数据 | 读写范围、离线行为、同步冲突、重复实例和图片的验收样例 |
-| 系统能力 | 语音、通知、小组件等是否纳入首版，需要的权限和拒绝后的行为 |
-| 工程与交付 | 技术选型、构建环境、测试设备、签名归属和分发渠道 |
+工程文件由 XcodeGen 生成，需要 macOS 与 Xcode 26（Swift 6 工具链）。`AwesomeSchedule.xcodeproj` 是生成产物，不提交。
 
-收到 PRD 后，按条目列出用户操作、预期结果、依赖接口、异常场景和验收方法，标明已确认项与待决问题。工程建立后在本页补充实际工程路径、Scheme、构建和测试命令。
+```bash
+cd ios && xcodegen generate
+xcodebuild -project AwesomeSchedule.xcodeproj -scheme AwesomeSchedule -destination 'platform=iOS Simulator,name=iPhone 16' build
+swift test --package-path ios
+xcodebuild -project AwesomeSchedule.xcodeproj -scheme AwesomeSchedule -destination 'platform=iOS Simulator,name=iPhone 16' test
+python ios/scripts/check_swift_syntax.py
+python ios/scripts/verify_fixtures.py
+bash ios/scripts/build_and_test.sh
+```
 
-现有参考材料包括[跨端契约](../governance/architecture.md)、[移动端快照与变更通知](../app/controller/mobile_api_controller.py)和[日历投影样例](../tests/fixtures/calendar_projection_v1.json)。进展记录在 [iOS 日志](../logs/ios.md)。
+- `xcodegen generate`：从 `project.yml` 生成 `AwesomeSchedule.xcodeproj`。
+- `xcodebuild ... build`：构建 App Target `AwesomeSchedule`。
+- `swift test --package-path ios`：运行核心包 `AwesomeScheduleCore` 的单元测试（需要 macOS/Xcode）。
+- `xcodebuild ... test`：运行 UI 测试 Target `AwesomeScheduleUITests`。
+- `python ios/scripts/check_swift_syntax.py`：Windows 上的 tree-sitter 静态语法检查，只检查语法，不做类型检查或构建。
+- `python ios/scripts/verify_fixtures.py`：核对 iOS 夹具与 `tests/fixtures` 一致、benchmark 40 条、投影夹具结构、PRD §8.2.1 六个请求体与 UUID5 向量。
+- `bash ios/scripts/build_and_test.sh`：macOS 一键入口（`xcodegen generate` → `swift test` → 模拟器构建 → UI 测试；设置 `DEVICE_ID` 时追加真机构建）。
+- 真机验收清单见 [acceptance/device-checklist.md](acceptance/device-checklist.md)。
+
+Scheme `AwesomeSchedule` 构建 App Target；本地包产品 `AwesomeScheduleCore` 作为 App 的依赖一起构建，核心包测试用 `swift test --package-path ios` 运行。
+
+## Windows 本地核心包测试
+
+`AwesomeScheduleCore` 只依赖 Foundation，可在 Windows 上用 Swift 6.4.3 工具链编译和测试；App 层（SwiftUI/UIKit/SwiftData/AVFoundation/UserNotifications）仍需 macOS + Xcode。
+
+前置：Swift for Windows 工具链、Visual Studio Build Tools（MSVC C++ 工具集）、Windows 10 SDK。
+
+```powershell
+pwsh ios/scripts/swift_windows_test.ps1
+pwsh ios/scripts/swift_windows_test.ps1 -BuildOnly
+```
+
+2026-12-15 实测：`swift test --package-path ios` 在 Windows x86_64 / Swift 6.4.3 上执行 54 项测试，0 失败。该结果只覆盖核心包，不代表 iOS App 构建或真机验收通过。
+
+## 配置
+
+- `AWESOME_SCHEDULE_SERVER_ORIGIN`：工程级 Build Setting，默认 `https://example.invalid`。构建前改为真实 HTTPS 服务地址。
+- `AwesomeScheduleServerOrigin`：Info.plist 键，值为 `$(AWESOME_SCHEDULE_SERVER_ORIGIN)`，运行时读取。
+- Bundle ID：`xyz.hunaochufang.awesomeschedule`；UI 测试：`xyz.hunaochufang.awesomeschedule.uitests`。
+- 最低系统 iOS 17.0，仅 iPhone（`TARGETED_DEVICE_FAMILY = 1`），竖屏。
+- 深链接：`awesome-schedule://`。
+- 启动屏：`UILaunchScreen` 字典，纯色 `LaunchBackground` + 居中 `LaunchLogo`，不用 storyboard。
+- 图标：`AppIcon` 单尺寸 1024×1024，由 `icon/logo1.png` 的日历图标派生，无 alpha。
+
+## 本地语音模型
+
+随包离线转写需要 sherpa-onnx iOS 运行时和以下模型文件，本轮尚未打包：
+
+- `encoder.onnx`
+- `decoder.onnx`
+- `joiner.onnx`
+- `tokens.txt`
+
+模型来自 `android/scripts/prepare_asr.py` 下载的官方资产（源文件名 `encoder-epoch-99-avg-1.int8.onnx`、`decoder-epoch-99-avg-1.onnx`、`joiner-epoch-99-avg-1.int8.onnx`、`tokens.txt`），打包到 App Bundle 时按上述名称重命名，并链接 sherpa-onnx iOS 运行时。模型文件不进入仓库。
+
+## 未验证项
+
+当前在 Windows 上完成，没有 Xcode 或 Swift 编译器：
+
+- 未执行 `xcodegen generate`，未构建，未运行 `swift test`。
+- 未在模拟器或真机运行。
+- 未接入 sherpa-onnx 运行时与模型文件。
+- 服务端缺少 `GET /api/mobile/v1/app/version`（PRD §8.6 缺口）。
+- 未实现 APNs 推送、WidgetKit 小组件与 EventKit 日历权限。
+
+进展记录在 [iOS 日志](../logs/ios.md)，验收记录见 [acceptance](acceptance/README.md)。

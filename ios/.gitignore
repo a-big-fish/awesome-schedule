@@ -3,6 +3,7 @@
 DerivedData/
 build/
 .build/
+/Info.plist
 xcuserdata/
 *.xcuserstate
 *.xcarchive/
