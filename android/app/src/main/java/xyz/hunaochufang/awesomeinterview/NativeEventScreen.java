@@ -36,7 +36,7 @@ final class NativeEventScreen extends LinearLayout {
         void resolve(String eventId, String action, ZonedDateTime end);
         void openResume();
         java.time.LocalTime workTime(boolean starting);
-        void openSeries(String eventId);
+        void openSeries(String eventId, boolean edit);
         void back();
     }
 
@@ -156,6 +156,10 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     void showEvent(JSONObject value) {
+        showEvent(value, false);
+    }
+
+    void showEvent(JSONObject value, boolean editSeries) {
         dateOnly = false;
         editing = false;
         event = value;
@@ -166,7 +170,8 @@ final class NativeEventScreen extends LinearLayout {
         footer.setVisibility(GONE);
         reminderControl = null;
         workdayControl = null;
-        renderDetail();
+        if (editSeries) showForm(event, false);
+        else renderDetail();
     }
 
     void showDraft(JSONObject draft, String id, JSONObject original) {
@@ -513,7 +518,10 @@ final class NativeEventScreen extends LinearLayout {
                 end = end.withZoneSameInstant(zone);
             } catch (java.time.DateTimeException ignored) { }
         }
-        addHeading(eventId == null ? "添加日程" : "编辑日程");
+        boolean editingSeries = eventId != null && initial != null && initial.optJSONArray("repeat_weekdays") != null
+                && initial.optJSONArray("repeat_weekdays").length() > 0;
+        addHeading(eventId == null ? "添加日程" : editingSeries ? "编辑重复系列" : "编辑日程");
+        if (editingSeries) body.addView(text("保存后将修改整个系列。", 13, false));
         timedStart = allDay || dateOnly ? actions.workTime(true) : start.toLocalTime();
         timedEnd = allDay || dateOnly ? actions.workTime(false) : end.toLocalTime();
         if (interpretation != null) body.addView(interpretationCard());
@@ -574,7 +582,11 @@ final class NativeEventScreen extends LinearLayout {
         type.setAdapter(new ArrayAdapter<>(getContext(), android.R.layout.simple_spinner_dropdown_item, labels));
         type.setSelection(Math.max(0, java.util.Arrays.asList(values).indexOf(initialType)));
         body.addView(type, new LinearLayout.LayoutParams(-1, dp(48)));
-        android.widget.Switch dateMode = toggleRow(body, "使用工作时段", dateOnly, !allDay);
+        android.widget.Switch workday = toggleRow(body, "仅上班时段显示",
+                initial != null && initial.optBoolean("workday_only"), !allDay);
+        workdayControl = workday;
+        if (clearWorkdayOnOpen && eventId == null) clearWorkdayIfOutside();
+        android.widget.Switch dateMode = toggleRow(body, "起止时间使用工作时段", dateOnly, !allDay);
         dateMode.setOnCheckedChangeListener((button, checked) -> {
             if (checked && !allDay) rememberClockTimes();
             dateOnly = checked;
@@ -623,10 +635,6 @@ final class NativeEventScreen extends LinearLayout {
         EditText meeting = field(details, "入会链接", NativeWorkspace.value(initial, "meeting_url"));
         EditText zoneField = field(details, "时区（例如 Asia/Shanghai）", initial == null ? ZONE.getId() : initial.optString("timezone", ZONE.getId()));
         EditText map = field(details, "地图链接", initial == null || initial.isNull("location_url") ? "" : initial.optString("location_url"));
-        android.widget.Switch workday = toggleRow(details, "仅工作时间显示",
-                initial != null && initial.optBoolean("workday_only"), !allDay);
-        workdayControl = workday;
-        if (clearWorkdayOnOpen && eventId == null) clearWorkdayIfOutside();
         android.widget.Switch skipWeekend = toggleRow(details, "任务跳过周末",
                 initial != null && initial.optBoolean("skip_weekends"), !allDay);
         JSONArray oldDays = initial == null ? null : initial.optJSONArray("repeat_weekdays");
@@ -1153,13 +1161,13 @@ final class NativeEventScreen extends LinearLayout {
         back.setOnClickListener(v -> actions.back());
         controls.addView(back, new LinearLayout.LayoutParams(-2, dp(48)));
         controls.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
-        Button edit = NativeButtons.make(getContext(), occurrence ? "重复系列" : "编辑", NativeButtons.Role.TONAL);
+        Button edit = NativeButtons.make(getContext(), occurrence || series ? "编辑系列" : "编辑", NativeButtons.Role.TONAL);
         edit.setOnClickListener(v -> {
-            if (occurrence) actions.openSeries(eventId.split("~", 2)[0]);
+            if (occurrence) actions.openSeries(eventId.split("~", 2)[0], true);
             else showForm(event, false);
         });
         controls.addView(edit, new LinearLayout.LayoutParams(-2, dp(48)));
-        if (!occurrence || "interview".equals(event.optString("type"))) {
+        {
             Button more = NativeButtons.make(getContext(), "⋯", NativeButtons.Role.TEXT);
             more.setContentDescription("更多日程操作");
             more.setOnClickListener(v -> showMoreMenu(more, occurrence, series, canEndSeries, overdue));
@@ -1175,6 +1183,10 @@ final class NativeEventScreen extends LinearLayout {
     private void showMoreMenu(View anchor, boolean occurrence, boolean series, boolean canEndSeries, boolean overdue) {
         android.widget.PopupMenu menu = new android.widget.PopupMenu(getContext(), anchor);
         menu.getMenu().add("设为系统闹钟").setOnMenuItemClickListener(item -> { setSystemAlarm(); return true; });
+        if (occurrence) menu.getMenu().add("查看重复系列").setOnMenuItemClickListener(item -> {
+            actions.openSeries(eventId.split("~", 2)[0], false);
+            return true;
+        });
         if ("interview".equals(event.optString("type")))
             menu.getMenu().add("查看当前简历").setOnMenuItemClickListener(item -> { actions.openResume(); return true; });
         if (overdue) {

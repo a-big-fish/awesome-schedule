@@ -247,7 +247,7 @@ public final class MainActivity extends Activity {
         dashboard.setVisibility(View.GONE);
         content.addView(dashboard, new FrameLayout.LayoutParams(-1, -1));
         eventScreen = new NativeEventScreen(this, noteImages, new NativeEventScreen.Actions() {
-            @Override public void openSeries(String id) { showEventFromSnapshot(id); }
+            @Override public void openSeries(String id, boolean edit) { showEventFromSnapshot(id, edit); }
             @Override public void save(String id, JSONObject payload, JSONObject original) {
                 writeEventRequest(id == null ? "POST" : "PUT", id, payload, original);
             }
@@ -1136,6 +1136,26 @@ public final class MainActivity extends Activity {
             }
             return true;
         }
+        if ("series-detail".equals(screen) || "drag-calendar".equals(screen)) {
+            initialHomePending = false;
+            LocalDate day = LocalDate.now(CalendarProjection.DISPLAY_ZONE);
+            try {
+                JSONObject item = new JSONObject().put("id", "fixture").put("title", "练习编程")
+                        .put("type", "personal").put("timezone", "Asia/Shanghai")
+                        .put("start_at", day.minusDays(7) + "T01:30:00+08:00")
+                        .put("end_at", day.minusDays(7) + "T10:30:00+08:00")
+                        .put("workday_only", true).put("repeat_weekdays", new JSONArray("[0,1,2,3,4,5,6]"));
+                currentSnapshot = new JSONObject().put("events", new JSONArray().put(item));
+                if ("series-detail".equals(screen)) showEventFromSnapshot("fixture~" + day);
+                else {
+                    item.remove("repeat_weekdays");
+                    item.put("start_at", day + "T10:00:00+08:00").put("end_at", day + "T16:00:00+08:00");
+                    dashboard.setSnapshot(currentSnapshot);
+                    showNative(true);
+                }
+            } catch (Exception error) { return false; }
+            return true;
+        }
         if ("event-detail".equals(screen)) {
             initialHomePending = false;
             activeTab = ADD_TAB;
@@ -1665,6 +1685,10 @@ public final class MainActivity extends Activity {
     }
 
     private void showEventFromSnapshot(String id) {
+        showEventFromSnapshot(id, false);
+    }
+
+    private void showEventFromSnapshot(String id, boolean editSeries) {
         failedEventOperation = null;
         String[] occurrence = id.split("~", 2);
         JSONArray events = currentSnapshot == null ? null : currentSnapshot.optJSONArray("events");
@@ -1676,7 +1700,7 @@ public final class MainActivity extends Activity {
                     catch (Exception error) {event = null;}
                     if (event == null) break;
                 }
-                eventScreen.showEvent(event);
+                eventScreen.showEvent(event, editSeries);
                 showEventScreen();
                 return;
             }

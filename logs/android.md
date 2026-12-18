@@ -11,6 +11,12 @@
 - 验证：`assembleDebug -PusbFixture=true --no-daemon` 通过。真机装 `versionCode 1505` 验收包，配合合成夹具打开「合成面试 · 后端二面」，点击后系统提示「闹钟 23小时 13分钟后响铃」，系统时钟 App 出现「11:00 上午 | 合成面试 · 后端二面」且开关开启。 [验收记录](../app/acceptance/2026-12-18/android-system-alarm/README.md)
 - 已知限制：重复日程的 `EXTRA_DAYS` 映射只经代码审查；未验证无时钟 App 的 ROM 回退提示。首次点击因缺少 `SET_ALARM` 权限崩溃，已补权限并复测通过。
 
+## 2026-12-18 · 重复系列编辑与日程手柄
+
+- 单次实例点「编辑系列」直接进入母系列表单。更多菜单保留系列详情。将「仅上班时段显示」移至主表单并与详情同名，区分起止时间预设，保留自定义时间。
+- 日视图和周视图使用内缩圆角弧线。按 OKLCH 优先级配色设置手柄明度，保留触摸范围。
+- 独立包 assembleDebug、lintDebug 通过（0 错误、51 警告、1 提示）。主机 CalendarLayoutTest 覆盖选中底色上各档、紧急及灰态对比度至少 4.5，WorkdayWindowTest 30 项和共享日历投影契约通过。[Redmi 真机验收](../app/acceptance/2026-12-18/android-series/README.md) 使用合成数据，未测真实上传。
+
 ## 2026-12-15 · GitHub #15 B3 登录后跨账号保存竞态（fail-closed）
 
 - 基线 `1a60368` 经主线 rebase 到 `9351fb2`；#13–#16 初轮提交 `7dd6f91`、`13c943d`；本修复提交 `60d2da3`（`fix(android/issues): 关闭登录后跨账号保存竞态`）。

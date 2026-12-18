@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-18",
+  "base": "d1a820c",
+  "device": "Redmi 23124RN87C",
+  "android": "13",
+  "version": "1.4.0-alpha4.505-d1a820c.20261218111609",
+  "sha256": "D93C7B57CF7D31CE545BC7C584F7336838DCDF16B523B059D5898EC713D14E42",
+  "synthetic": true,
+  "screenshots": [
+    "detail.png",
+    "edit.png",
+    "drag.png"
+  ]
+}

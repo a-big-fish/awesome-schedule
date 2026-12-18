@@ -1270,23 +1270,41 @@ final class NativeDashboard extends LinearLayout {
         scroll.requestDisallowInterceptTouchEvent(true);
         drag = new Drag(segment, card, rawX, rawY);
         card.setPressed(false);
+        int gripColor = colors(segment).grip();
         card.setForeground(new android.graphics.drawable.Drawable() {
+            private final android.graphics.Path grip = new android.graphics.Path();
             private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
             @Override public void draw(android.graphics.Canvas surface) {
                 int width = getBounds().width(), height = getBounds().height();
+                paint.setStyle(android.graphics.Paint.Style.FILL);
                 paint.setColor(0x38007980);
                 surface.drawRoundRect(0, 0, width, height, dp(6), dp(6), paint);
                 if (segment.event.optBoolean("all_day")) return;
-                if (!segment.before) handle(surface, width - dp(7), dp(7));
-                if (!segment.after) handle(surface, dp(7), height - dp(7));
-            }
-
-            private void handle(android.graphics.Canvas surface, int x, int y) {
-                paint.setColor(0xff007980);
-                surface.drawCircle(x, y, dp(7), paint);
-                paint.setColor(Color.WHITE);
-                surface.drawCircle(x, y, dp(5), paint);
+                float inset = dp(4);
+                float span = Math.min(dp(18), Math.min(width, height) - 2 * inset);
+                if (span < dp(4)) return;
+                float radius = Math.min(dp(5), span / 2);
+                paint.setColor(gripColor);
+                paint.setStrokeWidth(dp(3));
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                grip.rewind();
+                if (!segment.before) {
+                    float right = width - inset;
+                    grip.moveTo(right - span, inset);
+                    grip.lineTo(right - radius, inset);
+                    grip.quadTo(right, inset, right, inset + radius);
+                    grip.lineTo(right, inset + span);
+                }
+                if (!segment.after) {
+                    float bottom = height - inset;
+                    grip.moveTo(inset, bottom - span);
+                    grip.lineTo(inset, bottom - radius);
+                    grip.quadTo(inset, bottom, inset + radius, bottom);
+                    grip.lineTo(inset + span, bottom);
+                }
+                surface.drawPath(grip, paint);
             }
 
             @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }

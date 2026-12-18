@@ -2,20 +2,21 @@ package xyz.hunaochufang.awesomeinterview;
 
 /** Web and Windows calendar OKLCH priority scale, converted once to Android sRGB. */
 final class CalendarPalette {
-    record Colors(int fill, int accent, int title, int secondary) {
-        Colors(int fill, int accent) { this(fill, accent, 0xff17293d, 0xff617383); }
+    record Colors(int fill, int accent, int title, int secondary, int grip) {
+        Colors(int fill, int accent) { this(fill, accent, 0xff17293d, 0xff617383, color(.31, .09, Math.toRadians(245))); }
     }
 
     private static final Colors[] LEVELS = new Colors[20];
     private static final Colors INACTIVE = new Colors(0xfff1f4f6, 0xff687a89);
-    private static final Colors URGENT = new Colors(0xff881d33, 0xffb22d43, 0xffffed75, 0xffffedab);
+    private static final Colors URGENT = new Colors(0xff881d33, 0xffb22d43, 0xffffed75, 0xffffedab, color(.97, .06, Math.toRadians(25)));
 
     static {
         for (int index = 0; index < LEVELS.length; index++) {
             double mix = index / 19d;
             double hue = Math.toRadians(239 + mix * 58);
             LEVELS[index] = new Colors(color(.98 - mix * .07, .018 + mix * .05, hue),
-                    color(.63 - mix * .12, .15 + mix * .10, hue));
+                    color(.63 - mix * .12, .15 + mix * .10, hue),
+                    0xff17293d, 0xff617383, color(.31, .12, hue));
         }
     }
 

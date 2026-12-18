@@ -68,6 +68,7 @@ public final class CalendarLayoutTest {
         for (int level = 1; level <= 20; level++) {
             var colors = CalendarPalette.forPriority(level);
             assert (colors.fill() >>> 24) == 255 && (colors.accent() >>> 24) == 255;
+            assertGripContrast(colors);
             fills.add(colors.fill());
             accents.add(colors.accent());
         }
@@ -76,5 +77,24 @@ public final class CalendarLayoutTest {
         var urgent = CalendarPalette.forEvent(new CalendarPriority.State(20, true, 0), false);
         assert urgent.fill() != CalendarPalette.forPriority(20).fill();
         assert urgent.title() == 0xffffed75;
+        assertGripContrast(urgent);
+        assertGripContrast(CalendarPalette.forEvent(new CalendarPriority.State(10, false, 0), true));
+    }
+
+    private static void assertGripContrast(CalendarPalette.Colors colors) {
+        // Match the selected card's translucent 0x38007980 overlay.
+        double fill = luminance(colors.fill(), 56);
+        double grip = luminance(colors.grip(), 0);
+        assert (Math.max(fill, grip) + .05) / (Math.min(fill, grip) + .05) >= 4.5;
+    }
+
+    private static double luminance(int rgb, int alpha) {
+        return .2126 * channel(rgb >> 16, 0, alpha) + .7152 * channel(rgb >> 8, 121, alpha)
+                + .0722 * channel(rgb, 128, alpha);
+    }
+
+    private static double channel(int value, int overlay, int alpha) {
+        double v = ((value & 255) * (255 - alpha) + overlay * alpha) / (255d * 255);
+        return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
     }
 }
