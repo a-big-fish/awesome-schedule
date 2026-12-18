@@ -188,7 +188,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             string timeLabel = before ? "跨天 · 前一天延续" : after ? "跨天 · 延续到次日"
                 : $"{CalendarProjection.DisplayTime(item.StartAt):HH:mm}–{CalendarProjection.DisplayTime(item.EndAt):HH:mm}";
             var card = CalendarEntry(item, position.Title, 15, timeLabel: timeLabel,
-                dragHint: "按住卡片拖动：上下改时间，左右调优先级");
+                dragHint: "长按编辑时间和优先级");
             card.FontFamily = FontFamily;
             card.Padding = new(CalendarTimelineLayout.LeftPadding, 5, CalendarTimelineLayout.TitleSize, 5);
             card.MinHeight = 0;
@@ -271,7 +271,10 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             Canvas.SetTop(dragBadge,Math.Clamp(pointerY-34,top,Math.Max(top,bottom)));
         }
         // Drag wiring needs the scroll viewer for the chip placement, so it runs after it exists.
-        foreach (var (card, position) in cards) EnableTimelineDrag(canvas, card, position.Segment.Item, day);
+        EnableSlotPreview(canvas, day, () => timelineHeight);
+        foreach (var (card, position) in cards)
+            EnableCalendarDrag(canvas, card, position.Segment.Item, day, () => timelineHeight, ShowBadge,
+                () => { dragBadge.Visibility = Visibility.Collapsed; UpdateVisibleLabels(); });
         bool userMoved = preservePosition;
         var animation = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         var elapsed = new Stopwatch();
@@ -383,107 +386,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             else if (args.VerticalChange != 0) UpdateVisibleLabels();
             if (args.ViewportHeightChange != 0 || args.ExtentHeightChange != 0) CenterNow();
         };
-        void EnableTimelineDrag(Canvas canvas,Button card,EventData item,DateTime day)
-        {
-            if(DragBlocker(item,day) is string reason){ShowDragBlocker(card,reason);return;}
-            bool pressed=false,dragging=false,moved=false;
-            int mode=0; // 0 undecided, 1 time, 2 priority
-            Point pressPoint;double originalTop=0;int previewPriority=item.Priority;DispatcherTimer? arm=null;
-            DateTime pendingStart=default;
-            void ResetVisual(){
-                card.Opacity=1;card.Cursor=Cursors.Arrow;card.Effect=null;
-                ApplyPriorityColors(card,item.Priority);
-                dragBadge.Visibility=Visibility.Collapsed;
-                if(card.IsMouseCaptured)card.ReleaseMouseCapture();
-            }
-            void Cancel(){
-                arm?.Stop();arm=null;
-                if(dragging){dragging=false;Canvas.SetTop(card,originalTop);ResetVisual();Status.Text="已取消拖动";}
-                pressed=false;
-            }
-            void BeginDrag(){
-                arm?.Stop();arm=null;
-                if(!pressed||dragging)return;
-                dragging=true;moved=false;mode=0;
-                card.CaptureMouse();card.Focus();
-                card.Opacity=.94;card.Cursor=Cursors.SizeAll;
-                card.Effect=new DropShadowEffect{BlurRadius=22,ShadowDepth=4,Direction=270,Opacity=.32,Color=Colors.Black};
-                Status.Text="上下拖动改时间，左右拖动调优先级；Esc 取消";
-            }
-            card.PreviewMouseLeftButtonDown+=(_,e)=>{
-                if(e.ClickCount!=1||pressed)return;
-                pressed=true;pressPoint=e.GetPosition(null);originalTop=Canvas.GetTop(card);
-                previewPriority=item.Priority;
-                // A plain click must still open the detail, so the drag only starts once
-                // the pointer actually moves; the timer just clears the pressed state.
-                arm=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(110)};
-                arm.Tick+=(_,_)=>{arm?.Stop();arm=null;};
-                arm.Start();
-            };
-            card.PreviewMouseMove+=(_,e)=>{
-                if(!pressed)return;
-                // Window coordinates: the timeline can scroll under the pointer mid-drag,
-                // and canvas coordinates would silently cancel the movement out.
-                var point=e.GetPosition(null);
-                if(!dragging){
-                    var delta=point-pressPoint;
-                    if(Math.Abs(delta.X)>3||Math.Abs(delta.Y)>3)BeginDrag();
-                    if(!dragging)return;
-                }
-                double dx=point.X-pressPoint.X,dy=point.Y-pressPoint.Y;
-                if(mode==0){
-                    if(Math.Abs(dx)<6&&Math.Abs(dy)<6)return;
-                    mode=Math.Abs(dx)>Math.Abs(dy)?2:1;
-                    card.Cursor=mode==2?Cursors.SizeWE:Cursors.SizeNS;
-                }
-                if(mode==2){
-                    previewPriority=Math.Clamp(item.Priority+(int)Math.Round(dx/20),1,20);
-                    ApplyPriorityColors(card,previewPriority);
-                    if(Math.Abs(dx)>1)moved=true;
-                    Status.Text=$"优先级 {previewPriority} / 20，松开保存；Esc 取消";
-                    ShowBadge(Canvas.GetLeft(card),point.Y,$"优先级 {previewPriority}");
-                    e.Handled=true;
-                    return;
-                }
-                double height=card.Height;
-                double top=Math.Clamp(originalTop+dy,0,Math.Max(0,timelineHeight-height));
-                Canvas.SetTop(card,top);
-                // Shift the original start by the drag delta: cross-day cards are clamped
-                // to the viewport, so an absolute position would jump the event.
-                int deltaMinutes=(int)Math.Round(dy/timelineHeight*24*60/5)*5;
-                if(deltaMinutes!=0)moved=true;
-                var start=item.Local(item.StartAt).AddMinutes(deltaMinutes);
-                var end=start+(item.EndAt-item.StartAt);
-                pendingStart=start;
-                Status.Text=$"移动到 {start:HH:mm} — {end:HH:mm}，松开保存；Esc 取消";
-                ShowBadge(Canvas.GetLeft(card),point.Y,$"{start:HH:mm} – {end:HH:mm}");
-                e.Handled=true;
-            };
-            card.PreviewMouseLeftButtonUp+=(_,e)=>{
-                arm?.Stop();arm=null;pressed=false;
-                if(!dragging)return;
-                dragging=false;
-                bool commit=moved;int priority=previewPriority;var start=pendingStart;
-                ResetVisual();
-                if(!commit){Status.Text="";return;}
-                card.Tag=DateTime.UtcNow;
-                if(mode==2){Run(()=>SetPriorityTimelineAsync(item,priority));e.Handled=true;return;}
-                // Commit the time computed during the drag: a re-layout (banner, resize)
-                // can move the card under the pointer before the button is released.
-                Run(()=>MoveTimelineEventAsync(item,start));
-                e.Handled=true;
-            };
-            card.PreviewKeyDown+=(_,e)=>{
-                if(dragging&&e.Key==Key.Escape){Cancel();e.Handled=true;return;}
-                if(!dragging&&(e.Key==Key.Left||e.Key==Key.Right)){
-                    int next=Math.Clamp(item.Priority+(e.Key==Key.Right?1:-1),1,20);
-                    if(next!=item.Priority){Run(()=>SetPriorityTimelineAsync(item,next));e.Handled=true;}
-                }
-            };
-            card.LostMouseCapture+=(_,_)=>{if(dragging)Cancel();};
-        }
-
-        var hint = Text("按住日程拖动即可改时间，左右拖动调优先级；已完成的日程在详情里恢复后再拖动。", 12, "#64748B", new(0, 7, 0, 0));
+        var hint = Text("长按选中，拖动右上角改开始时间、左下角改结束时间。上下移动，左右调优先级。点击空白处预选时段。", 12, "#64748B", new(0, 7, 0, 0));
         DockPanel.SetDock(hint, Dock.Bottom);
         layout.Children.Add(hint);
         var timelineSurface = Surface(timelineScroll, new(8));
@@ -491,8 +394,6 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         layout.Children.Add(timelineSurface);
     }
 
-    // Dragging edits the series start, so repeating, cross-day and settled entries are
-    // excluded — but each one says why instead of quietly ignoring the gesture.
     static string? DragBlocker(EventData item,DateTime day)
     {
         // Repeating and cross-day entries are draggable: the payload keeps the repeat
@@ -513,75 +414,6 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         };
     }
 
-    // The week view is a list of cards rather than a time grid, so a vertical drag
-    // translates pixels into minutes: about two minutes per pixel, snapped to five.
-    void EnableWeekDrag(Grid grid,Button card,EventData item,DateTime day)
-    {
-        if(DragBlocker(item,day) is string reason){ShowDragBlocker(card,reason);return;}
-        bool pressed=false,dragging=false;
-        Point pressPoint=default;int minutes=0;DispatcherTimer? arm=null;
-        var transform=new TranslateTransform();
-        void ResetVisual(){
-            card.RenderTransform=Transform.Identity;card.Opacity=1;card.Cursor=Cursors.Arrow;card.Effect=null;
-            if(card.IsMouseCaptured)card.ReleaseMouseCapture();
-        }
-        void Cancel(){
-            arm?.Stop();arm=null;
-            if(dragging){dragging=false;minutes=0;ResetVisual();Status.Text="已取消拖动";}
-            pressed=false;
-        }
-        void BeginDrag(){
-            arm?.Stop();arm=null;
-            if(!pressed||dragging)return;
-            dragging=true;minutes=0;
-            card.CaptureMouse();card.Focus();
-            card.Opacity=.94;card.Cursor=Cursors.SizeNS;
-            card.Effect=new DropShadowEffect{BlurRadius=18,ShadowDepth=3,Direction=270,Opacity=.3,Color=Colors.Black};
-            card.RenderTransform=transform;
-            Status.Text="上下拖动改时间；Esc 取消";
-        }
-        card.PreviewMouseLeftButtonDown+=(_,e)=>{
-            if(e.ClickCount!=1||pressed)return;
-            pressed=true;pressPoint=e.GetPosition(null);minutes=0;
-            arm=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(110)};
-            arm.Tick+=(_,_)=>{arm?.Stop();arm=null;};
-            arm.Start();
-        };
-        card.PreviewMouseMove+=(_,e)=>{
-            if(!pressed)return;
-            var point=e.GetPosition(null);
-            if(!dragging){
-                var delta=point-pressPoint;
-                if(Math.Abs(delta.X)>3||Math.Abs(delta.Y)>3)BeginDrag();
-                if(!dragging)return;
-            }
-            var start=item.Local(item.StartAt);
-            var duration=item.EndAt-item.StartAt;
-            var target=start.AddMinutes((int)Math.Round((point.Y-pressPoint.Y)*2/5)*5);
-            var latest=day.Date.AddDays(1)-duration;
-            if(target<day.Date)target=day.Date;
-            if(target>latest)target=latest;
-            minutes=(int)Math.Round((target-start).TotalMinutes);
-            transform.Y=minutes/2.0;
-            Status.Text=$"移动到 {target:HH:mm} — {target+duration:HH:mm}，松开保存；Esc 取消";
-            e.Handled=true;
-        };
-        card.PreviewMouseLeftButtonUp+=(_,e)=>{
-            arm?.Stop();arm=null;pressed=false;
-            if(!dragging)return;
-            dragging=false;
-            int committed=minutes;
-            ResetVisual();
-            if(committed==0){Status.Text="";return;}
-            card.Tag=DateTime.UtcNow;
-            var start=item.Local(item.StartAt).AddMinutes(committed);
-            Run(()=>MoveTimelineEventAsync(item,start));
-            e.Handled=true;
-        };
-        card.PreviewKeyDown+=(_,e)=>{if(dragging&&e.Key==Key.Escape){Cancel();e.Handled=true;}};
-        card.LostMouseCapture+=(_,_)=>{if(dragging)Cancel();};
-    }
-
     // The server does not echo the source idea on events, so the local idea projection
     // is the only place that still knows which idea this event was arranged from.
     string? SourceIdeaIdFor(EventData item)
@@ -597,22 +429,31 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         await Repository.SetPriorityQueuedAsync(item,priority);
         await Repository.FlushSyncAsync();
         Status.Text=$"优先级 {priority}";
-        ShowCalendar();
+        RenderCalendar(preservePosition: true);
     }
 
-    async Task MoveTimelineEventAsync(EventData item,DateTime start)
+    async Task MoveTimelineEventAsync(EventData item, DateTime start, DateTime end)
     {
-        var duration=item.EndAt-item.StartAt;
-        var newStart=item.At(start);
-        var baseEvent=CalendarEventPayload.FromEvent(item);
-        var payload=baseEvent with { StartAt=newStart, EndAt=newStart+duration, SourceIdeaId=SourceIdeaIdFor(item) };
-        var entity=await Repository.SaveEventQueuedAsync(payload,item.Id,baseEvent);
-        await Repository.FlushSyncAsync();
-        var rejected=Repository.FailedSyncItem(entity);
-        if(rejected!=null){
-            Status.Text=rejected.Error??"移动未同步，请稍后重试。";return;
+        var parent = item.Id.Split('~')[0];
+        var original = item;
+        if (item.Id != parent)
+        {
+            var series = Repository.Current?.Events.FirstOrDefault(e => e.Id == parent);
+            if (series == null) { Status.Text = "找不到重复系列，请刷新日历后再试。"; return; }
+            original = series;
+            var date = series.Local(series.StartAt).Date;
+            start = date + start.TimeOfDay;
+            end = date + end.TimeOfDay;
         }
-        Status.Text="已移动日程";
-        ShowCalendar();
+        var baseEvent = CalendarEventPayload.FromEvent(original);
+        var payload = baseEvent with
+        {
+            StartAt = original.At(start), EndAt = original.At(end), SourceIdeaId = SourceIdeaIdFor(original)
+        };
+        var entity = await Repository.SaveEventQueuedAsync(payload, parent, baseEvent);
+        await Repository.FlushSyncAsync();
+        var rejected = Repository.FailedSyncItem(entity);
+        if (rejected != null) { Status.Text = rejected.Error ?? "时间调整未同步，请稍后重试。"; return; }
+        RenderCalendar(preservePosition: true);
     }
 }

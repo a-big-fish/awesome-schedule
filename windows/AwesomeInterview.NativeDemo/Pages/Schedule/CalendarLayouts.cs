@@ -78,7 +78,7 @@ internal sealed partial class SchedulePages
 
     void RenderWeek(DateTime first)
     {
-        var grid=new Grid{MinWidth=7*138};
+        var grid=new Grid{MinWidth=7*138, Background=System.Windows.Media.Brushes.Transparent};
         for(int i=0;i<7;i++)grid.ColumnDefinitions.Add(new());
         var days=Enumerable.Range(0,7).Select(i=>first.AddDays(i)).ToList();
         var dayItems=days.Select(day=>VisibleCalendarItems(day).OrderBy(item=>item.StartAt).ToList()).ToList();
@@ -107,20 +107,22 @@ internal sealed partial class SchedulePages
                 if(row<=0)continue;
                 bool before=CalendarProjection.DisplayTime(item.StartAt)<day;
                 bool after=CalendarProjection.DisplayTime(item.EndAt)>day.AddDays(1);
-                var card=CalendarEntry(item,item.Title,13,dragHint:"按住卡片上下拖动可改时间");
+                var card=CalendarEntry(item,item.Title,13,dragHint:"长按编辑时间和优先级");
                 var label=new StackPanel();
                 label.Children.Add(Text(before?"跨天 · 前一天延续":after?"跨天 · 延续到次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm} — {CalendarProjection.DisplayTime(item.EndAt):HH:mm}",11,"#52647D"));
                 label.Children.Add(new TextBlock{Text=item.Title,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,FontSize=13,FontWeight=FontWeights.SemiBold,Margin=new(0,5,0,0)});
                 label.Children.Add(Text($"{TypeLabel(item.Type)} · 优先级 {item.Priority}",10,"#52647D",new(0,2,0,0)));
                 card.Content=label;card.Padding=new(9,8,9,8);card.Margin=new(8,2,8,8);
                 Grid.SetColumn(card,i);Grid.SetRow(card,row);grid.Children.Add(card);
-                EnableWeekDrag(grid,card,item,day);
+                EnableCalendarDrag(grid, card, item, day);
             }
             if(dayItems[i].Count==0){
                 var empty=Text("暂无安排",12,"#64748B",new(10,4,0,8));
+                empty.IsHitTestVisible=false;
                 Grid.SetColumn(empty,i);Grid.SetRow(empty,1);grid.Children.Add(empty);
             }
         }
+        EnableWeekPreview(grid, first);
         AddCalendarScroller(grid,true);
     }
 

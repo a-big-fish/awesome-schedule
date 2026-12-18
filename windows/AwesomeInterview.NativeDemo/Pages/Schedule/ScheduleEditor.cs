@@ -148,14 +148,16 @@ internal sealed partial class SchedulePages
 
     internal void ShowAdd() => ShowAdd(selected);
 
-    internal void ShowAdd(DateTime day) => Run(async () =>
+    internal void ShowAdd(DateTime day) => ShowAddAt(day, null);
+
+    void ShowAddAt(DateTime day, DateTime? slot) => Run(async () =>
     {
         if (Repository.Online)
         {
             try { await accountProfile.LoadAsync(); }
             catch (Exception error) when (WorkspaceRepository.Expected(error)) { Status.Text = WorkspaceRepository.Explain(error); }
         }
-        Navigate(() => ShowEditorForm(null, null, "personal", null, day));
+        Navigate(() => ShowEditorForm(null, null, "personal", null, day, slot: slot));
     });
 
     internal void ShowEditor(EventData? existing, IdeaData? source = null, string defaultType = "personal")
@@ -163,7 +165,7 @@ internal sealed partial class SchedulePages
         ShowEditorForm(existing, source, defaultType, null);
     }
 
-    void ShowEditorForm(EventData? existing, IdeaData? source, string defaultType, Window? dialog, DateTime? addDate = null, CalendarEventPayload? draftBase = null)
+    void ShowEditorForm(EventData? existing, IdeaData? source, string defaultType, Window? dialog, DateTime? addDate = null, CalendarEventPayload? draftBase = null, DateTime? slot = null)
     {
         var baseEvent=draftBase??(existing==null ? null : CalendarEventPayload.FromEvent(existing));
         if (dialog == null)
@@ -190,8 +192,8 @@ internal sealed partial class SchedulePages
         AutomationProperties.SetName(type, "日程类型");
         string? raw=null;
         var title=new TextBox{Text=existing?.Title??source?.Title??"",MaxLength=200};
-        var start=new TextBox{Text=(existing?.Local(existing.StartAt)??editorDate.Add(WorkTime(false))).ToString("yyyy-MM-dd HH:mm")};
-        var end=new TextBox{Text=(existing?.Local(existing.EndAt)??editorDate.Add(WorkTime(true))).ToString("yyyy-MM-dd HH:mm")};
+        var start=new TextBox{Text=(existing?.Local(existing.StartAt)??slot??editorDate.Add(WorkTime(false))).ToString("yyyy-MM-dd HH:mm")};
+        var end=new TextBox{Text=(existing?.Local(existing.EndAt)??slot?.AddHours(1)??editorDate.Add(WorkTime(true))).ToString("yyyy-MM-dd HH:mm")};
         var location=new TextBox{Text=existing?.LocationText??""};var map=new TextBox{Text=existing?.LocationUrl??""};
         var meetingUrl=new TextBox{Text=existing?.MeetingUrl??"",MaxLength=2048};var room=new TextBox{Text=existing?.RoomNumber??"",MaxLength=100};string? platform=existing?.Platform;
         var position=new TextBox{Text=existing?.Position??""};
