@@ -4,9 +4,9 @@
 
 ## 2026-12-18 · 性能监控锚点补齐与巡检报告（本地提交）
 
-- 本地提交 `2bb5044`：补齐服务端/Web/Android/Windows 性能节点映射与测试；随后提交 `governance/performance-review-2026-12-18.md` 与日志。未推送 `main`。
+- 本地提交 `2bb5044`：补齐服务端/Web/Android/Windows 性能节点映射与测试；`a25588a`：提交 `governance/performance-review-2026-12-18.md` 与日志。未推送 `main`。
 - 验证：`uv run pytest -q tests` 681 passed / 8 skipped；`node --test tests/js/*.test.cjs` 169 passed；Windows Release + NativeChecks 511；Android `assembleDebug` + `lintDebug` 通过。
-- 性能巡检与本地压测结论见报告；GitHub issue 由主 Agent 提交。
+- 性能巡检与本地压测结论见报告；GitHub issue [#17](https://github.com/a-big-fish/awesome-schedule/issues/17) 已提交，并在 #10 留下复测评论。
 
 ## 2026-12-18 · Windows 1.6.10 发布
 
