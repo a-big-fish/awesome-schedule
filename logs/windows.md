@@ -2,6 +2,12 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-18 · 日程详情与提醒本地预览
+
+- 主窗口右侧查看日程，可用宽度不足 1000 DIP 时覆盖右侧。编辑沿用原弹窗，随身日程保留独立详情窗口。
+- 重复任务、系统提醒改用带状态的折叠区和多选按钮，保留原偏移量与提交逻辑。
+- Release NativeChecks 409 项通过。独立 WPF 合成数据预览触发编辑按钮，检查[宽屏](../windows/acceptance/2026-12-18/detail-preview/details.png)、[窄屏](../windows/acceptance/2026-12-18/detail-preview/narrow.png)和[编辑窗口](../windows/acceptance/2026-12-18/detail-preview/editor.png)。预览禁用保存，未验证实际提交，未发布。
+
 ## 2026-12-18 · 日历长按编辑、标题宽度和重复日程同步
 
 - 日视图按标题测宽，每行最多 11 个字符，右侧预留一字，时间行保留最小宽度。[WPF 合成日程渲染](../windows/acceptance/2026-12-18/calendar/day.png)

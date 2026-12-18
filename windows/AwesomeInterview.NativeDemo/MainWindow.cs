@@ -64,6 +64,16 @@ public sealed partial class MainWindow : Window
     }
     internal UpdateCoordinator Updates { get; }
 
+    internal readonly Border EventPanel = new() {
+        Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right,
+        Background = Brushes.White, BorderBrush = Brush("#DFE6F0"), BorderThickness = new(1,0,0,0)
+    };
+    internal void HideEventPanel()
+    {
+        EventPanel.Visibility = Visibility.Collapsed;
+        EventPanel.Child = null;
+    }
+
     public MainWindow()
     {
         Title = $"Awesome Schedule · Windows {WindowsUpdater.Version}";
@@ -104,8 +114,26 @@ public sealed partial class MainWindow : Window
         var shell = new Grid { ClipToBounds = true };
         shell.ColumnDefinitions.Add(sidebarColumn);
         shell.ColumnDefinitions.Add(new());
+        shell.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        void PlacePanel()
+        {
+            var available = shell.ActualWidth - sidebarColumn.ActualWidth;
+            Grid.SetColumn(EventPanel, available >= 1000 ? 2 : 1);
+            EventPanel.Width = Math.Clamp(available * .29, 344, 402);
+        }
+        shell.SizeChanged += (_, _) => PlacePanel();
+        EventPanel.IsVisibleChanged += (_, _) => PlacePanel();
+        Panel.SetZIndex(EventPanel, 32);
+        shell.Children.Add(EventPanel);
+        KeyDown += (_, e) => {
+            if (e.Key != System.Windows.Input.Key.Escape || EventPanel.Child == null) return;
+            HideEventPanel();
+            e.Handled = true;
+        };
         var links = new StackPanel();
-        shell.Children.Add(BuildSidebar(links));
+        var sidebar = BuildSidebar(links);
+        sidebar.SizeChanged += (_, _) => PlacePanel();
+        shell.Children.Add(sidebar);
         AddNav(links, "今日待办", "\uE8FD", () => schedule.ShowTasks(false));
         AddNav(links, "日历与日程", "\uE787", schedule.ShowCalendar);
         AddNav(links, "添加日程", "\uE710", schedule.ShowAdd);
@@ -261,6 +289,7 @@ public sealed partial class MainWindow : Window
     internal void BeginPage(PageRoute route, string? navigation, string title, string description,
         FrameworkElement? content = null, bool fillViewport = false)
     {
+        if (Route != route) HideEventPanel();
         Route = route;
         pageActions.Content = null;
         if (route == PageRoute.Calendar && Repository.Current is { } calendar)

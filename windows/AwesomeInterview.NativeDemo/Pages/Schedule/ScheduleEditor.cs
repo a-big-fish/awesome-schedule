@@ -18,6 +18,70 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SchedulePages
 {
+    static string ReminderLabel(int minutes) => minutes switch {
+        0 => "开始时", 1440 => "提前 1 天", >= 60 when minutes % 60 == 0 => $"提前 {minutes / 60} 小时",
+        _ => $"提前 {minutes} 分钟"
+    };
+
+    static TextBlock ScheduleIcon(string glyph)
+    {
+        var icon = Text(glyph, 16, "#5473A7");
+        icon.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        return icon;
+    }
+
+    static Border ChoiceSection(string label, string glyph, CheckBox[] choices, string? hint)
+    {
+        var stack = new StackPanel();
+        var header = new DockPanel();
+        var arrow = ScheduleIcon("");
+        arrow.FontSize = 12;
+        DockPanel.SetDock(arrow, Dock.Right);
+        header.Children.Add(arrow);
+        header.Children.Add(ScheduleIcon(glyph));
+        var heading = Text(label, 14, margin: new Thickness(9, 0, 12, 0));
+        heading.FontWeight = FontWeights.SemiBold;
+        header.Children.Add(heading);
+        var status = Text("", 13, "#52647D", new Thickness(0, 0, 10, 0));
+        status.HorizontalAlignment = HorizontalAlignment.Right;
+        header.Children.Add(status);
+        var options = new WrapPanel { Margin = new Thickness(12, 0, 4, 6) };
+        var expanded = choices.Any(c => c.IsChecked == true);
+        var help = Text(hint ?? "", 12, "#576B86", new Thickness(12, 0, 12, 12));
+        var toggle = new Button();
+        toggle.Click += (_, _) => { expanded = !expanded; Refresh(); };
+        toggle.Content = header;
+        toggle.Background = Brushes.Transparent;
+        toggle.BorderThickness = new Thickness(0);
+        toggle.Margin = new Thickness(0);
+        toggle.Padding = new Thickness(12, 10, 12, 10);
+        toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        void Refresh()
+        {
+            var selected = choices.Where(c => c.IsChecked == true).Select(c => c.Content.ToString()).ToArray();
+            status.Text = selected.Length switch { 0 => "未开启", 1 => selected[0], _ => $"已选 {selected.Length} 项" };
+            status.Foreground = Brush(selected.Length == 0 ? "#60728C" : "#2357CE");
+            arrow.Text = expanded ? "\uE70E" : "\uE70D";
+            options.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            help.Visibility = expanded && hint != null ? Visibility.Visible : Visibility.Collapsed;
+            AutomationProperties.SetName(toggle, $"{label}，{status.Text}，{(expanded ? "收起" : "展开")}");
+        }
+        foreach (var choice in choices)
+        {
+            choice.SetResourceReference(FrameworkElement.StyleProperty, "ScheduleChoice");
+            choice.Margin = new Thickness(0, 0, 6, 6);
+            choice.Click += (_, _) => Refresh();
+            options.Children.Add(choice);
+        }
+        stack.Children.Add(toggle);
+        stack.Children.Add(options);
+        stack.Children.Add(help);
+        Refresh();
+        return new Border { Child = stack, CornerRadius = new(8), Background = Brush("#F6F9FE"),
+            BorderBrush = Brush("#E4EAF4"), BorderThickness = new(1), Margin = new(0, 3, 0, 8) };
+    }
+
     bool ShowCompletionNote(EventData item, Window owner)
     {
         var dialog = ScheduleDialog("备注完成", owner, 600, 475, 400, 340);
@@ -265,16 +329,16 @@ internal sealed partial class SchedulePages
         skip.Margin = new(0, 0, 12, 0); workOnly.Margin = new(0);
         options.Children.Add(skip); options.Children.Add(workOnly);
         scheduleFields.Children.Add(options);
-        var recurring=new WrapPanel();foreach(var weekday in weekdays){recurring.Children.Add(weekday);weekday.Click+=(_,_)=>{SyncWeekend();MarkDirty();};}
-        scheduleFields.Children.Add(new Expander{Header=existing?.RepeatWeekdays.Count>0?"重复任务 · 编辑整个系列":"重复任务（可选）",Content=recurring,IsExpanded=existing?.RepeatWeekdays.Count>0,Margin=new(0,0,0,6)});
-        var reminders=new WrapPanel();var offsets=ReminderPlanner.Offsets;
-        var checks=offsets.Select(x=>new CheckBox{
-            Content=x switch { 0=>"开始时", 1440=>"提前1天", >=60=>$"提前{x/60}小时", _=>$"提前{x}分钟" },
-            IsChecked=existing?.ReminderOffsetsMinutes.Contains(x)??false,Margin=new(0,8,18,8)
+        foreach (var day in weekdays) day.Click += (_, _) => { SyncWeekend(); MarkDirty(); };
+        scheduleFields.Children.Add(ChoiceSection("重复任务", "\uE8EE", weekdays,
+            existing?.RepeatWeekdays.Count > 0 ? "修改将应用到整个重复系列。" : null));
+        var offsets = ReminderPlanner.Offsets;
+        var checks = offsets.Select(x => new CheckBox {
+            Content = ReminderLabel(x), IsChecked = existing?.ReminderOffsetsMinutes.Contains(x) ?? false
         }).ToArray();
-        foreach(var check in checks){reminders.Children.Add(check);check.Click+=(_,_)=>MarkDirty();}
-        scheduleFields.Children.Add(new Expander{Header="系统提醒（默认关闭）",Content=reminders,IsExpanded=existing?.ReminderOffsetsMinutes.Count>0,Margin=new(0,0,0,8)});
-        reminders.ToolTip = "应用运行或留在托盘时会提醒。系统勿扰设置可能影响提醒。";
+        foreach (var check in checks) check.Click += (_, _) => MarkDirty();
+        scheduleFields.Children.Add(ChoiceSection("系统提醒", "\uEA8F", checks,
+            "可多选。应用运行或驻留托盘时提醒，系统勿扰可能影响通知。"));
         scheduleFields.Children.Add(positionBox);
         scheduleFields.Children.Add(Labeled("地点", location));
         map.Margin = new(0, 8, 0, 0);

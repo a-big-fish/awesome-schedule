@@ -37,27 +37,49 @@ internal sealed partial class SchedulePages
     internal void ShowEventDetail(EventData item, Window? fallbackOwner = null)
     {
         var opening = WindowsDiagnostics.Measure("event", "dialog_render", Repository.Api);
-        var owner = Owner.IsVisible ? Owner : fallbackOwner;
-        var dialog = ScheduleDialog("日程详情", owner, 1060, 700, 640, 420);
-        var summary = new StackPanel();
-        var status = item.CancelledAt != null ? " · 已废除" : item.CompletedAt != null ? " · 已完成" : "";
-        summary.Children.Add(Text(TypeLabel(item.Type) + status, 13, "#285DDD"));
-        var title = DetailText(item.Title, 25, 2);
+        // A portable overlay can open a detail while the main window is in the tray.
+        var main = (MainWindow)Owner;
+        bool docked = fallbackOwner == null && Owner.IsVisible;
+        var dialog = docked ? Owner : ScheduleDialog("日程详情", fallbackOwner, 440, 720, 380, 420);
+        var layout = new DockPanel { Background = Brushes.White };
+        var summary = new StackPanel { Margin = new Thickness(22, 0, 22, 18) };
+        var status = item.CancelledAt != null ? "已废除" : item.CompletedAt != null ? "已完成" : "待完成";
+        var title = Text(item.Title, 22, margin: new Thickness(0, 18, 0, 16));
         title.FontWeight = FontWeights.SemiBold;
-        title.Margin = new Thickness(0, 7, 0, 12);
         summary.Children.Add(title);
 
-        var times = new ScheduleEditorColumns(DetailField("开始时间", item.Local(item.StartAt).ToString("yyyy-MM-dd HH:mm")),
-            DetailField("结束时间", item.Local(item.EndAt).ToString("yyyy-MM-dd HH:mm")), 275, gap: 10);
-        summary.Children.Add(times);
+        void Rule() => summary.Children.Add(new Border { Height = 1, Background = Brush("#E9EDF4"), Margin = new(0,5,0,13) });
+        void Row(string glyph, string label, string value)
+        {
+            var row = new DockPanel { Margin = new(0, 0, 0, 12) };
+            var icon = ScheduleIcon(glyph);
+            icon.VerticalAlignment = VerticalAlignment.Top;
+            icon.Margin = new(0, 3, 10, 0);
+            row.Children.Add(icon);
+            var key = Text(label, 13, "#62748C");
+            key.Width = 70;
+            row.Children.Add(key);
+            row.Children.Add(Text(value, 13));
+            summary.Children.Add(row);
+        }
+        var start = item.Local(item.StartAt);
+        var end = item.Local(item.EndAt);
+        var span = item.EndAt - item.StartAt;
+        var duration = (span.Days > 0 ? $"{span.Days} 天 " : "") +
+            (span.Hours > 0 ? $"{span.Hours} 小时 " : "") + (span.Minutes > 0 ? $"{span.Minutes} 分钟" : "");
+        Row("\uE787", "日期", start.Date == end.Date ? $"{start:yyyy年M月d日}  {Weekdays[((int)start.DayOfWeek + 6) % 7]}" :
+            $"{start:yyyy.MM.dd} – {end:yyyy.MM.dd}");
+        Row("\uE823", "时间", $"{start:HH:mm}  →  {end:HH:mm}   {duration.Trim()}");
+        Row("\uEA8F", "系统提醒", item.ReminderOffsetsMinutes.Count == 0 ? "未开启" :
+            string.Join("、", item.ReminderOffsetsMinutes.OrderBy(x => x).Select(ReminderLabel)));
+        if (item.RepeatWeekdays.Count > 0)
+            Row("\uE8EE", "每周重复", string.Join("、", item.RepeatWeekdays.Where(x => x is >= 0 and < 7).Select(x => Weekdays[x])));
+        Rule();
         bool hasLocation = !string.IsNullOrWhiteSpace(item.LocationText);
         bool hasRoom = !string.IsNullOrWhiteSpace(item.RoomNumber);
-        if (hasLocation && hasRoom)
-            summary.Children.Add(new ScheduleEditorColumns(DetailField("地点", item.LocationText),
-                DetailField("会议号", item.RoomNumber), 275, gap: 10));
-        else if (hasLocation) summary.Children.Add(DetailField("地点", item.LocationText));
-        else if (hasRoom) summary.Children.Add(DetailField("会议号", item.RoomNumber));
-        if (!string.IsNullOrWhiteSpace(item.Position)) summary.Children.Add(DetailField("应聘岗位", item.Position));
+        if (hasLocation) Row("\uE707", "地点", item.LocationText!);
+        if (hasRoom) Row("\uE714", "会议号", item.RoomNumber!);
+        if (!string.IsNullOrWhiteSpace(item.Position)) Row("\uE821", "应聘岗位", item.Position);
         if (item.RepeatWeekdays.Count > 0)
             summary.Children.Add(Text($"重复任务 · 连续完成 {item.RepeatStreak} 天 · 累积未完成 {item.RepeatMissed} 天", 12, "#52647D", new Thickness(0, 0, 0, 8)));
 
@@ -97,13 +119,12 @@ internal sealed partial class SchedulePages
         }
 
         var edits = new StackPanel();
-        var editHeading = Text("编辑与操作", 17, margin: new Thickness(0, 0, 0, 12));
-        editHeading.FontWeight = FontWeights.SemiBold;
-        edits.Children.Add(editHeading);
+        Rule();
         var priority = new Slider { Minimum = 1, Maximum = 20, Value = item.Priority, IsSnapToTickEnabled = true, TickFrequency = 1 };
         AutomationProperties.SetName(priority, "日程优先级");
         var priorityLabel = Text($"优先级 {priority.Value:0} / 20", 14, "#52647D", new Thickness(0, 0, 0, 6));
         edits.Children.Add(priorityLabel);
+        priority.Margin = new(0, 0, 0, 14);
         edits.Children.Add(priority);
 
         var message = Text("", 13, "#B42332", new Thickness(0, 6, 0, 0));
@@ -115,7 +136,7 @@ internal sealed partial class SchedulePages
             Run(async () =>
             {
                 saving = true;
-                edits.IsEnabled = false;
+                layout.IsEnabled = false;
                 message.Visibility = Visibility.Collapsed;
                 try { await work(); }
                 catch (Exception error) when (WorkspaceRepository.Expected(error))
@@ -123,16 +144,17 @@ internal sealed partial class SchedulePages
                     message.Text = WorkspaceRepository.Explain(error);
                     message.Visibility = Visibility.Visible;
                 }
-                finally { edits.IsEnabled = true; saving = false; }
+                finally { layout.IsEnabled = true; saving = false; }
             });
         }
 
         void Finish()
         {
             saving = false;
-            dialog.Close();
+            if (!docked) dialog.Close();
+            else if (main.EventPanel.Child == layout) main.HideEventPanel();
         }
-        dialog.Closing += (_, e) => e.Cancel = saving;
+        if (!docked) dialog.Closing += (_, e) => e.Cancel = saving;
 
         void Edit(EventData target)
         {
@@ -141,7 +163,7 @@ internal sealed partial class SchedulePages
             var editor = ScheduleDialog("编辑日程", dialog, 1140, 760, 640, 450, fitContent: true);
             ShowEditorForm(target, null, target.Type, editor);
             RecordDialogRender(editor, openingEditor);
-            if (editor.ShowDialog() == true) dialog.Close();
+            if (editor.ShowDialog() == true) Finish();
         }
 
         var save = DetailButton("保存优先级", () => Apply(async () =>
@@ -151,11 +173,11 @@ internal sealed partial class SchedulePages
             Finish();
         }));
         save.Margin = new Thickness(0, 10, 0, 12);
-        save.IsEnabled = false;
+        save.Visibility = Visibility.Collapsed;
         priority.ValueChanged += (_, _) =>
         {
             priorityLabel.Text = $"优先级 {priority.Value:0} / 20";
-            save.IsEnabled = (int)priority.Value != item.Priority;
+            save.Visibility = (int)priority.Value != item.Priority ? Visibility.Visible : Visibility.Collapsed;
         };
         edits.Children.Add(save);
 
@@ -180,42 +202,93 @@ internal sealed partial class SchedulePages
             complete.Background = Brush("#13745C");
             complete.BorderBrush = complete.Background;
             complete.Foreground = Brush("#FFFFFF");
-            edits.Children.Add(complete);
+            var actions = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+            actions.Children.Add(complete);
             if (item.CompletedAt == null)
-                edits.Children.Add(DetailButton("备注完成", () => { if (ShowCompletionNote(item, dialog)) Finish(); }));
-        }
-        edits.Children.Add(edit);
-        if (repeat && item.RepeatClosedOn == null)
-        {
-            var endSeries = DetailButton("结束重复系列", () =>
-            {
-                if (Confirm("结束重复系列", "从明天起不再生成任务，历史记录保留。", "结束系列", "取消", dialog))
-                    Apply(async () => { await Repository.CloseRepeatQueuedAsync(item); Finish(); });
-            });
-            endSeries.IsEnabled = !Repository.Busy;
-            edits.Children.Add(endSeries);
+                actions.Children.Add(DetailButton("备注完成", () => { if (ShowCompletionNote(item, dialog)) Finish(); }));
+            edits.Children.Add(actions);
         }
 
-        var remove = DetailButton(repeat ? "删除整个重复系列" : "删除日程", () =>
+        var menu = new ContextMenu();
+        if (repeat && item.RepeatClosedOn == null)
         {
+            var endSeries = new MenuItem { Header = "结束重复系列" };
+            endSeries.Click += (_, _) => {
+                if (Confirm("结束重复系列", "从明天起不再生成任务，历史记录保留。", "结束系列", "取消", dialog))
+                    Apply(async () => { await Repository.CloseRepeatQueuedAsync(item); Finish(); });
+            };
+            menu.Items.Add(endSeries);
+        }
+        var remove = new MenuItem { Header = repeat ? "删除整个重复系列" : "删除日程", Foreground = Brush("#B42332") };
+        remove.Click += (_, _) => {
             var confirmation = repeat ? "删除后整个系列都无法恢复，是否继续？" : "删除后无法恢复，是否删除这条日程？";
             if (Confirm("删除日程", confirmation, "删除日程", "取消", dialog))
                 Apply(async () => { await Repository.DeleteEventQueuedAsync(series ?? item); Finish(); });
-        });
-        remove.Foreground = Brush("#B42332");
-        remove.IsEnabled = !Repository.Busy;
-        edits.Children.Add(remove);
-        edits.Children.Add(DetailButton("关闭", dialog.Close));
-        edits.Children.Add(message);
-        dialog.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key != System.Windows.Input.Key.Escape || saving) return;
-            e.Handled = true;
-            dialog.Close();
         };
-        dialog.Content = new ScheduleDialogLayout(DetailCard(summary), DetailCard(edits));
-        RecordDialogRender(dialog, opening);
-        dialog.ShowDialog();
+        menu.Items.Add(remove);
+        menu.Opened += (_, _) => {
+            foreach (MenuItem option in menu.Items) option.IsEnabled = !Repository.Busy;
+        };
+        var more = DetailButton("更多", () => menu.IsOpen = true);
+        more.Content = ScheduleIcon("\uE712");
+        more.ToolTip = "更多操作";
+        more.Padding = new(8, 6, 8, 6);
+        AutomationProperties.SetName(more, "更多操作");
+        menu.PlacementTarget = more;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        edits.Children.Add(message);
+        summary.Children.Add(edits);
+        var bar = new DockPanel { Margin = new(20, 12, 12, 12) };
+        var close = DetailButton("关闭", () => { if (!saving) Finish(); });
+        close.Content = ScheduleIcon("\uE711");
+        close.ToolTip = "关闭 (Esc)";
+        AutomationProperties.SetName(close, "关闭日程详情");
+        close.BorderThickness = new(0);
+        DockPanel.SetDock(close, Dock.Right);
+        bar.Children.Add(close);
+        DockPanel.SetDock(more, Dock.Right);
+        bar.Children.Add(more);
+        edit.Content = isOccurrence ? "编辑系列" : "编辑";
+        edit.ToolTip = editLabel;
+        DockPanel.SetDock(edit, Dock.Right);
+        bar.Children.Add(edit);
+        var category = Text(TypeLabel(item.Type) + "  ·  " + status, 13, "#345A98");
+        category.VerticalAlignment = VerticalAlignment.Center;
+        bar.Children.Add(category);
+        var top = new Border { Child = bar, BorderThickness = new(0,0,0,1), BorderBrush = Brush("#E7ECF4") };
+        DockPanel.SetDock(top, Dock.Top);
+        layout.Children.Add(top);
+        layout.Children.Add(new ScrollViewer { Content = summary, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        if (docked)
+        {
+            var session = Repository.Api;
+            void CheckSession()
+            {
+                if (!Dispatcher.CheckAccess()) { Dispatcher.InvokeAsync(CheckSession); return; }
+                if (session != Repository.Api || Repository.Current == null) Finish();
+            }
+            layout.Loaded += (_, _) => {
+                if (main.EventPanel.Child != layout) return;
+                opening.Complete();
+                Repository.Changed += CheckSession;
+                layout.Focusable = true;
+                layout.Focus();
+            };
+            layout.Unloaded += (_, _) => Repository.Changed -= CheckSession;
+            main.EventPanel.Child = layout;
+            main.EventPanel.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            dialog.PreviewKeyDown += (_, e) => {
+                if (e.Key != System.Windows.Input.Key.Escape || saving) return;
+                e.Handled = true;
+                Finish();
+            };
+            dialog.Content = layout;
+            RecordDialogRender(dialog, opening);
+            dialog.ShowDialog();
+        }
     }
 
     static void RecordDialogRender(Window dialog, WindowsMeasurement measure)
@@ -251,22 +324,6 @@ internal sealed partial class SchedulePages
         }
         dialog.Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         dialog.ShowDialog();
-    }
-
-    static Border DetailCard(StackPanel panel)
-    {
-        var card = Surface(panel, new Thickness(18, 15, 18, 15));
-        card.Margin = new Thickness(0);
-        card.VerticalAlignment = VerticalAlignment.Top;
-        return card;
-    }
-
-    static StackPanel DetailField(string label, string? value)
-    {
-        var field = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-        field.Children.Add(Text(label, 12, "#52647D", new Thickness(0, 0, 0, 3)));
-        field.Children.Add(DetailText(string.IsNullOrWhiteSpace(value) ? "未填写" : value, 14, 2));
-        return field;
     }
 
     static TextBlock DetailText(string value, double size, int lines)
