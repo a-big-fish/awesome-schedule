@@ -7,6 +7,23 @@ internal static class PortableTimelineLayout
 {
     internal readonly record struct RuleExtent(double Width, double SolidFraction);
     internal readonly record struct TaskRange(TimeSpan Start, TimeSpan End);
+    internal readonly record struct LaneLayout(int VisibleLanes, double Width);
+
+    /// <summary>
+    /// Shrinks every overlapping lane to fit the available width before hiding any of them.
+    /// Only when a lane would become narrower than <paramref name="minWidth"/> are the
+    /// remaining lanes collapsed into the overflow entry.
+    /// </summary>
+    internal static LaneLayout Lanes(double available, int laneCount,
+        double gap = 3, double minWidth = 48, double maxWidth = 180)
+    {
+        if (laneCount <= 0) return new(0, Math.Min(128, Math.Max(0, available)));
+        double fit = (available - gap * (laneCount - 1)) / laneCount;
+        if (fit >= minWidth) return new(laneCount, Math.Min(maxWidth, Math.Max(1, fit)));
+        int visible = Math.Max(1, (int)((available + gap) / (minWidth + gap)));
+        double width = Math.Min(maxWidth, Math.Max(1, (available - gap * (visible - 1)) / visible));
+        return new(visible, width);
+    }
 
     internal static int NearestHourToHide(TimeSpan time)
     {

@@ -53,5 +53,18 @@ internal static class PortableTimelineLayoutChecks
             PortableTimelineLayout.ScrollFrame(20, 240, 1) == 240 &&
             PortableTimelineLayout.ScrollFrame(240, 20, .25) is > 20 and < 240,
             "automatic centering animates from the current offset in either direction");
+
+        var narrow = PortableTimelineLayout.Lanes(300, 6);
+        check(narrow.VisibleLanes == 5 && narrow.Width is > 48 and < 60,
+            "narrow portable lanes shrink before hiding any overlap");
+        var wideLanes = PortableTimelineLayout.Lanes(600, 6);
+        check(wideLanes.VisibleLanes == 6 && Math.Abs(wideLanes.Width - 97.5) < .001,
+            "wide portable lanes show every overlap at the fitted width");
+        var capped = PortableTimelineLayout.Lanes(1400, 2);
+        check(capped.VisibleLanes == 2 && capped.Width == 180,
+            "portable lanes stop growing at the readable maximum width");
+        var single = PortableTimelineLayout.Lanes(300, 1);
+        check(single.VisibleLanes == 1 && single.Width == 180,
+            "a single portable lane keeps the maximum width");
     }
 }
