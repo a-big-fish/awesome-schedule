@@ -13,6 +13,7 @@ static class SessionExpiryChecks
     const string LoginName = "fixture@example.test";
     const string Password = "dummy-check-value-1207";
     const string StampText = "2026-12-15T10:00:00+08:00";
+    const string SeedTodoId = "6b1f1e2a-3c4d-5e6f-8a9b-0c1d2e3f4a5b";
     static readonly DateTimeOffset Stamp = DateTimeOffset.Parse(StampText);
 
     static readonly EventData SeedEvent = new()
@@ -23,7 +24,7 @@ static class SessionExpiryChecks
         Timezone = "Asia/Shanghai", Priority = 10, PriorityScale = 20,
         CreatedAt = Stamp, UpdatedAt = Stamp
     };
-    static readonly TodoData SeedTodo = new("seed-todo", UserId, "既有待办", new DateOnly(2026, 12, 16), null, Stamp, Stamp);
+    static readonly TodoData SeedTodo = new(SeedTodoId, UserId, "既有待办", new DateOnly(2026, 12, 16), null, Stamp, Stamp);
     static readonly IdeaData SeedIdea = new("seed-idea", UserId, "既有点子", "备注", new(), "pending", Stamp, Stamp);
     static readonly ProfileData SeedProfile = new(UserId, "合成用户", "fixture@example.test", "08:00", "18:00");
 
@@ -430,15 +431,15 @@ static class SessionExpiryChecks
         finally { Cleanup(directory); }
     }
 
-    // A local RequireOnline failure is still a 401 ApiFailure, but it only means the device is
-    // offline; only an authoritative server 401/403 can require signing in again.
+    // Dated tasks now use the durable outbox: network loss or an expired session never drops an
+    // edit and never expires a still-valid session; reconnect or re-login replays them once.
     static async Task OfflineTodoKeepsSession(Action<bool, string> check)
     {
         var directory = NewDirectory("todo-offline");
         var cache = new AccountCache(directory);
         bool offline = false;
         bool sessionExpired = false;
-        int todoRequests = 0;
+        var todos = new TodoSyncServer(UserId, Stamp).Seed(SeedTodo.Id, SeedTodo.Title, SeedTodo.DueDate);
         var requests = new List<string>();
         try
         {
@@ -448,10 +449,18 @@ static class SessionExpiryChecks
             {
                 var path = request.RequestUri!.AbsolutePath;
                 requests.Add(path);
-                if (path.StartsWith("/api/mobile/v1/todos"))
+                if (path == "/auth/login" && request.Method == HttpMethod.Get)
+                    return new HttpResponseMessage(HttpStatusCode.OK);
+                if (path == "/auth/login")
                 {
-                    todoRequests++;
-                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                    sessionExpired = false;
+                    return new HttpResponseMessage(HttpStatusCode.SeeOther);
+                }
+                if (path.Contains("/todo-sync/"))
+                {
+                    if (offline) throw new HttpRequestException("offline fixture");
+                    if (sessionExpired) return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+                    return todos.Handle(request);
                 }
                 if (path.EndsWith("/session"))
                 {
@@ -480,29 +489,69 @@ static class SessionExpiryChecks
             check(!repo.Online && !repo.RequiresSignIn && repo.Api?.Session != null,
                 "an offline background refresh keeps the restored cookie without expiring the session");
 
-            var before = requests.Count;
-            var saveFailure = await TodoFailure(() => repo.SaveTodoAsync("离线待办", new DateOnly(2026, 12, 16)));
-            check(saveFailure?.Status == 401 && !repo.RequiresSignIn && !repo.Online && todoRequests == 0 && requests.Count == before,
-                "saving a todo offline fails on the local precondition without a request or session expiry");
-            check(!repo.Message.Contains("重新登录") && !repo.Message.Contains("登录已过期") && repo.Message.Contains("离线"),
-                "the offline todo rejection reports the offline state instead of a login expiry");
-            var completeFailure = await TodoFailure(() => repo.CompleteTodoAsync(SeedTodo));
-            check(completeFailure?.Status == 401 && !repo.RequiresSignIn && todoRequests == 0 && requests.Count == before,
-                "completing a todo offline does not mark the session expired");
-            var deleteFailure = await TodoFailure(() => repo.DeleteTodoAsync(SeedTodo));
-            check(deleteFailure?.Status == 401 && !repo.RequiresSignIn && todoRequests == 0 && requests.Count == before,
-                "deleting a todo offline does not mark the session expired");
-            check(repo.Current!.Todos.Count == 1 && repo.Current.Todos[0].Id == SeedTodo.Id,
-                "offline todo rejections leave the cached list unchanged");
+            var saved = await repo.SaveTodoAsync("离线待办", new DateOnly(2026, 12, 16));
+            await repo.FlushSyncAsync();
+            var createItem = repo.SyncItems.Single();
+            check(saved.Id == DeterministicIds.TodoCreate(UserId, createItem.Id) && saved.Title == "离线待办" &&
+                  saved.DueDate == new DateOnly(2026, 12, 16) && saved.CompletedAt == null &&
+                  repo.Current!.Todos.Any(item => item.Id == saved.Id && item.Title == "离线待办" && item.CompletedAt == null),
+                "an offline todo create returns an optimistic deterministic record and queued projection");
+            check(repo.PendingSyncCount == 1 && createItem.State == SyncStates.Pending && createItem.Attempts == 1 &&
+                  !repo.RequiresSignIn && !repo.Online && todos.Calls.Count == 0 &&
+                  repo.Message == "已保存到本机，联网后自动同步。",
+                "a failed offline todo flush keeps the session valid, the queued create and its reconnect notice intact");
+
+            var completed = await repo.CompleteTodoAsync(saved);
+            await repo.FlushSyncAsync();
+            check(completed.CompletedAt != null && repo.Current!.Todos.Single(item => item.Id == saved.Id).CompletedAt != null &&
+                  repo.PendingSyncCount == 2 && !repo.RequiresSignIn && todos.Calls.Count == 0,
+                "completing a todo offline toggles the optimistic projection and queues one completion");
+
+            await repo.DeleteTodoAsync(completed);
+            await repo.FlushSyncAsync();
+            check(repo.Current!.Todos.All(item => item.Id != saved.Id) &&
+                  repo.Current.Todos.Any(item => item.Id == SeedTodo.Id) &&
+                  repo.PendingSyncCount == 3 && !repo.RequiresSignIn && todos.Calls.Count == 0,
+                "deleting a todo offline removes the optimistic row, keeps other todos and queues the delete");
+            check(createItem.Command.GetProperty("action").GetString() == "create" &&
+                  createItem.Command.GetProperty("todo_id").GetString() == saved.Id &&
+                  repo.SyncItems.All(item => item.Endpoint == SyncQueueRules.TodoEndpoint),
+                "offline todo commands target todo-sync with the deterministic create id");
 
             offline = false;
+            var queued = repo.SyncItems.Select(item => item.Id).ToArray();
+            foreach (var item in repo.SyncItems) item.NextAttempt = 0;
+            await repo.SyncNowAsync();
+            check(repo.Online && !repo.RequiresSignIn && repo.PendingSyncCount == 0 && todos.Calls.Count == 3 &&
+                  todos.Calls.Select(call => call.Operation).SequenceEqual(queued) &&
+                  todos.Calls.Select(call => call.Command.Action).SequenceEqual(new[] { "create", "completion", "delete" }),
+                "reconnecting flushes the three queued todo commands once and applies their receipts in order");
+            check(!todos.Todos.ContainsKey(saved.Id) && repo.Current!.Todos.Any(item => item.Id == SeedTodo.Id),
+                "todo receipts keep the confirmed base and remove the acknowledged optimistic row");
+            await repo.FlushCacheAsync();
+            var cleared = await cache.ReadOutboxAsync(Server, UserId);
+            check(cleared == null || cleared.Items.Count == 0, "the acknowledged todo queue is cleared from disk");
+
             sessionExpired = true;
             await repo.SynchronizeInBackgroundAsync();
             check(repo.RequiresSignIn && !repo.Online && IsExpiredNotice(repo.Message),
                 "a later server 401 expires the session");
-            var expiredFailure = await TodoFailure(() => repo.SaveTodoAsync("过期待办", new DateOnly(2026, 12, 16)));
-            check(expiredFailure?.Status == 401 && repo.RequiresSignIn && IsExpiredNotice(repo.Message) && todoRequests == 0,
-                "a todo attempt after expiry keeps the same-account login notice");
+            var beforeExpired = todos.Calls.Count;
+            var expiredSaved = await repo.SaveTodoAsync("过期待办", new DateOnly(2026, 12, 16));
+            await repo.FlushSyncAsync();
+            check(expiredSaved.Title == "过期待办" &&
+                  repo.Current!.Todos.Any(item => item.Id == expiredSaved.Id && item.Title == "过期待办") &&
+                  repo.PendingSyncCount == 1 && repo.RequiresSignIn && IsExpiredNotice(repo.Message) &&
+                  todos.Calls.Count == beforeExpired,
+                "an expired-session todo save stays optimistic and local until the same account signs in");
+            var expiredItem = repo.SyncItems.Single();
+            sessionExpired = false;
+            await repo.LoginAsync(Server, LoginName, Password);
+            check(repo.Online && !repo.RequiresSignIn && repo.PendingSyncCount == 0 &&
+                  todos.Calls.Count == beforeExpired + 1 && todos.Calls[^1].Operation == expiredItem.Id &&
+                  todos.Calls[^1].Command.Action == "create" &&
+                  repo.Current!.Todos.Any(item => item.Id == expiredSaved.Id && item.Title == "过期待办"),
+                "signing in with the same account flushes the expired-session todo create exactly once");
             await repo.LogoutAsync();
         }
         finally { Cleanup(directory); }
@@ -522,7 +571,9 @@ static class SessionExpiryChecks
     {
         var directory = NewDirectory($"todo-{(int)status}-{operation}");
         var cache = new AccountCache(directory);
-        int todoRequests = 0;
+        var todos = new TodoSyncServer(UserId, Stamp).Seed(SeedTodo.Id, SeedTodo.Title, SeedTodo.DueDate);
+        todos.RejectStatus = (int)status;
+        todos.RejectMessage = "服务端拒绝待办";
         try
         {
             await cache.SaveConnectionAsync(new(Server, UserId, "fixture-session"));
@@ -530,11 +581,7 @@ static class SessionExpiryChecks
             using var repo = new WorkspaceRepository(cache, address => CreateApi(address, new Handler(async request =>
             {
                 var path = request.RequestUri!.AbsolutePath;
-                if (path.StartsWith("/api/mobile/v1/todos"))
-                {
-                    todoRequests++;
-                    return new HttpResponseMessage(status);
-                }
+                if (path.Contains("/todo-sync/")) return todos.Handle(request);
                 if (path.EndsWith("/session")) return Json(new SessionInfo(UserId, "fixture"));
                 if (path.EndsWith("/snapshot")) return Json(SeedSnapshot());
                 if (path.EndsWith("/calendar"))
@@ -546,27 +593,40 @@ static class SessionExpiryChecks
             await repo.RestoreAsync();
             check(repo.Online && !repo.RequiresSignIn,
                 $"todo server failure fixture restores a valid session ({operation}/{(int)status})");
-            var failure = await TodoFailure(async () =>
-            {
-                if (operation == "save") await repo.SaveTodoAsync("服务端拒绝", new DateOnly(2026, 12, 16));
-                else if (operation == "complete") await repo.CompleteTodoAsync(SeedTodo);
-                else await repo.DeleteTodoAsync(SeedTodo);
-            });
-            check(failure?.Status == (int)status && todoRequests == 1,
-                $"todo {operation} surfaces the authoritative HTTP {(int)status} after one request");
+            TodoData? created = null;
+            if (operation == "save") created = await repo.SaveTodoAsync("服务端拒绝", new DateOnly(2026, 12, 16));
+            else if (operation == "complete") await repo.CompleteTodoAsync(SeedTodo);
+            else await repo.DeleteTodoAsync(SeedTodo);
+            var queued = repo.SyncItems.Single();
+            await repo.FlushSyncAsync();
+            check(todos.Calls.Count == 1 && todos.Calls[0].Operation == queued.Id,
+                $"todo {operation} sends the queued command to todo-sync exactly once");
             if (expectExpired)
             {
-                check(repo.RequiresSignIn && !repo.Online && IsExpiredNotice(repo.Message),
-                    $"server {(int)status} during todo {operation} expires the session with a same-account login notice");
-                var before = todoRequests;
-                var followUp = await TodoFailure(() => repo.SaveTodoAsync("过期后待办", new DateOnly(2026, 12, 16)));
-                check(followUp?.Status == 401 && todoRequests == before && repo.RequiresSignIn && IsExpiredNotice(repo.Message),
+                check(queued.State == SyncStates.Auth && repo.RequiresSignIn && !repo.Online && IsExpiredNotice(repo.Message),
+                    $"server {(int)status} during todo {operation} auth-blocks the change and requests the same-account login");
+                var preserved = operation switch
+                {
+                    "save" => repo.Current!.Todos.Any(item => item.Id == created!.Id && item.Title == "服务端拒绝"),
+                    "complete" => repo.Current!.Todos.Single(item => item.Id == SeedTodo.Id).CompletedAt != null,
+                    _ => repo.Current!.Todos.All(item => item.Id != SeedTodo.Id)
+                };
+                check(preserved, $"the optimistic todo {operation} projection is kept while auth-blocked");
+                var before = todos.Calls.Count;
+                var followUp = await repo.SaveTodoAsync("过期后待办", new DateOnly(2026, 12, 16));
+                await repo.FlushSyncAsync();
+                check(repo.PendingSyncCount == 2 && followUp.Title == "过期后待办" &&
+                      repo.Current!.Todos.Any(item => item.Id == followUp.Id) && todos.Calls.Count == before &&
+                      repo.RequiresSignIn && IsExpiredNotice(repo.Message),
                     $"a follow-up todo call after the {(int)status} expiry stays local and keeps the login notice");
             }
             else
             {
-                check(!repo.RequiresSignIn && !repo.Online && repo.Message.Contains("数据库暂时不可用") && !repo.Message.Contains("登录已过期"),
-                    "a non-auth server failure keeps the session valid and reports the outage");
+                check(queued.State == SyncStates.Pending && queued.Attempts >= 1 && queued.NextAttempt > 0 &&
+                      repo.PendingSyncCount == 1 && !repo.RequiresSignIn && !repo.Online &&
+                      repo.Message.Contains("数据库暂时不可用") && !repo.Message.Contains("登录已过期") &&
+                      created != null && repo.Current!.Todos.Any(item => item.Id == created.Id),
+                    "a non-auth todo server failure keeps the session valid, retries later and reports the outage");
             }
             await repo.LogoutAsync();
         }

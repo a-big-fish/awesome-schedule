@@ -14,9 +14,12 @@ public sealed partial class NativeApi
 {
     internal async Task ReadCalendarEventsAsync(Action<string> onRevision, CancellationToken cancellation)
     {
+        if (OfflineNetwork.IsOffline) throw OfflineNetwork.Failure();
+        using var offline = CancellationTokenSource.CreateLinkedTokenSource(cancellation, OfflineNetwork.OfflineToken);
+        var token = offline.Token;
         using var request = new HttpRequestMessage(HttpMethod.Get, "api/mobile/v1/sync/events");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-        using var connect = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        using var connect = CancellationTokenSource.CreateLinkedTokenSource(token);
         connect.CancelAfter(TimeSpan.FromSeconds(10));
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, connect.Token)
             .ConfigureAwait(false);
@@ -25,9 +28,9 @@ public sealed partial class NativeApi
         if (response.Content.Headers.ContentType?.MediaType != "text/event-stream")
             throw new InvalidDataException("服务端未返回日程更新事件流。");
 
-        using var body = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+        using var body = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         using var reader = new StreamReader(body);
-        using var heartbeat = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        using var heartbeat = CancellationTokenSource.CreateLinkedTokenSource(token);
         string? kind = null;
         string? data = null;
         while (true)
@@ -52,7 +55,9 @@ public sealed partial class NativeApi
 
     internal async Task<string?> ReadCalendarVersionAsync(CancellationToken cancellation)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        if (OfflineNetwork.IsOffline) throw OfflineNetwork.Failure();
+        using var offline = CancellationTokenSource.CreateLinkedTokenSource(cancellation, OfflineNetwork.OfflineToken);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(offline.Token);
         deadline.CancelAfter(TimeSpan.FromSeconds(8));
         using var request = new HttpRequestMessage(HttpMethod.Get, "api/mobile/v1/sync/version");
         using var response = await http.SendAsync(request, deadline.Token).ConfigureAwait(false);

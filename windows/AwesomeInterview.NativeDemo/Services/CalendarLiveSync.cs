@@ -16,9 +16,14 @@ internal sealed class CalendarLiveSync(WorkspaceRepository repository, NativeApi
 
     internal async Task RunAsync(CancellationToken cancellation)
     {
-        try { await Task.WhenAll(ListenAsync(cancellation), ApplyAsync(cancellation)); }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (ObjectDisposedException) when (cancellation.IsCancellationRequested) { }
+        // Pure offline mode cancels the long-lived stream and poll waits through the shared
+        // offline token; the desktop resumes the subscription when networking returns.
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, OfflineNetwork.OfflineToken);
+        try { await Task.WhenAll(ListenAsync(linked.Token), ApplyAsync(linked.Token)); }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested || OfflineNetwork.IsOffline) { }
+        catch (ObjectDisposedException) when (cancellation.IsCancellationRequested || OfflineNetwork.IsOffline) { }
+        catch (Exception error) when (!cancellation.IsCancellationRequested && OfflineNetwork.IsOffline &&
+            WorkspaceRepository.Expected(error)) { }
     }
 
     async Task ListenAsync(CancellationToken cancellation)
@@ -29,6 +34,7 @@ internal sealed class CalendarLiveSync(WorkspaceRepository repository, NativeApi
         int failures = 0;
         while (!cancellation.IsCancellationRequested)
         {
+            if (OfflineNetwork.IsOffline || repository.CalendarSubscriptionApi != owner) return;
             if (clock.Elapsed >= nextStream)
             {
                 bool receivedRevision = false;
@@ -44,6 +50,7 @@ internal sealed class CalendarLiveSync(WorkspaceRepository repository, NativeApi
                 catch (ApiFailure error) when (error.Status == 404) { unsupported = true; }
                 catch (Exception error) when (!cancellation.IsCancellationRequested && WorkspaceRepository.Expected(error)) { }
 
+                if (OfflineNetwork.IsOffline || repository.CalendarSubscriptionApi != owner) return;
                 failures = receivedRevision ? 0 : Math.Min(failures + 1, 4);
                 var delay = unsupported ? TimeSpan.FromMinutes(2) : TimeSpan.FromSeconds(1 << failures) +
                     TimeSpan.FromMilliseconds(Random.Shared.Next(0, 750));
@@ -71,6 +78,7 @@ internal sealed class CalendarLiveSync(WorkspaceRepository repository, NativeApi
                 catch (Exception error) when (!cancellation.IsCancellationRequested && WorkspaceRepository.Expected(error)) { }
             }
 
+            if (OfflineNetwork.IsOffline || repository.CalendarSubscriptionApi != owner) return;
             var next = nextStream - clock.Elapsed;
             if (next > TimeSpan.Zero) await Task.Delay(next < TimeSpan.FromSeconds(5) ? next : TimeSpan.FromSeconds(5), cancellation);
         }

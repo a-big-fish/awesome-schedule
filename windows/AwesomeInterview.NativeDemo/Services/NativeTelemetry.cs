@@ -24,7 +24,8 @@ public sealed partial class NativeApi
     {
         lock (telemetryGate)
         {
-            if (Session == null || disposed) return;
+            // Pure offline mode is a hard stop for telemetry: never queue or send samples.
+            if (Session == null || disposed || OfflineNetwork.IsOffline) return;
             if (timings.Count < TelemetryBufferSize) timings.Enqueue(sample);
             else lostSamples++;
         }
@@ -41,6 +42,12 @@ public sealed partial class NativeApi
 
     internal async Task FlushTelemetryAsync()
     {
+        if (OfflineNetwork.IsOffline)
+        {
+            // Samples collected before the switch are dropped instead of leaving the device later.
+            ClearTelemetry();
+            return;
+        }
         if (Session is not { } session || disposed || Interlocked.Exchange(ref flushing, 1) != 0) return;
         var started = Stopwatch.StartNew();
         try
@@ -60,6 +67,12 @@ public sealed partial class NativeApi
                 if (lost > 0) WindowsDiagnostics.RecordOverflow(lost);
                 if (batch.Length == 0) break;
                 var status = await PostTelemetryAsync(batch, session, deadline.Token).ConfigureAwait(false);
+                if (OfflineNetwork.IsOffline)
+                {
+                    // The switch flipped while a batch was in flight; never retain it for later.
+                    ClearTelemetry();
+                    break;
+                }
                 if (status == HttpStatusCode.UnprocessableEntity)
                 {
                     // Older servers may reject new metric names. Preserve their existing coverage.
@@ -90,6 +103,7 @@ public sealed partial class NativeApi
 
     async Task<HttpStatusCode> PostTelemetryAsync(WindowsSample[] batch, SessionInfo session, CancellationToken token)
     {
+        if (OfflineNetwork.IsOffline) return HttpStatusCode.ServiceUnavailable;
         using var request = new HttpRequestMessage(HttpMethod.Post, "my-schedule/telemetry")
         {
             Content = new FormUrlEncodedContent(new Dictionary<string, string>

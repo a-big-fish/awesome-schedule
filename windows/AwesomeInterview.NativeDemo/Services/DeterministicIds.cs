@@ -13,6 +13,7 @@ public static class DeterministicIds
     public static string IdeaCreate(string owner, string operationId) => UuidV5($"idea-create:{owner}:{operationId}");
     public static string CalendarCreate(string owner, string operationId) => UuidV5($"calendar:{owner}:{operationId}");
     public static string IdeaEvent(string owner, string ideaId) => UuidV5($"idea:{owner}:{ideaId}");
+    public static string TodoCreate(string owner, string operationId) => UuidV5($"todo:{owner}:{operationId}");
 
     public static string UuidV5(string name)
     {

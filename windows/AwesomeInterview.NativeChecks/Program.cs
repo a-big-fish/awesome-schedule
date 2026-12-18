@@ -518,6 +518,7 @@ await WorkspaceContentChecks.Run(Check);
 await DesktopReliabilityChecks.Run(Check);
 await OfflineDependencyChecks.Run(Check);
 await SessionExpiryChecks.Run(Check);
+await OfflineModeChecks.Run(Check);
 ScrollPresentationChecks.Run(Check);
 await RememberedLoginChecks.Run(Check);
 PortableHoverChecks.Run(Check);

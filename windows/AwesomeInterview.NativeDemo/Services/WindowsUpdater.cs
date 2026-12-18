@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Velopack;
 using Velopack.Exceptions;
+using AwesomeInterview.NativeDemo.Data;
 
 namespace AwesomeInterview.NativeDemo;
 
@@ -65,10 +66,14 @@ internal sealed class WindowsUpdater
         }
     }
 
-    internal Task<UpdateInfo?> CheckAsync() => manager!.CheckForUpdatesAsync();
+    internal Task<UpdateInfo?> CheckAsync() => OfflineNetwork.IsOffline
+        ? throw new UpdatePreparationException("纯离线模式已开启，不会检查更新。")
+        : manager!.CheckForUpdatesAsync();
 
     internal Task DownloadAsync(UpdateInfo update, Action<int> progress, CancellationToken token) =>
-        manager!.DownloadUpdatesAsync(update, progress, token);
+        OfflineNetwork.IsOffline
+            ? throw new UpdatePreparationException("纯离线模式已开启，不会下载更新。")
+            : manager!.DownloadUpdatesAsync(update, progress, token);
 
     internal void Apply(UpdateInfo update) =>
         manager!.WaitExitThenApplyUpdates(update.TargetFullRelease, restart: true);

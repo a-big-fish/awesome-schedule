@@ -41,7 +41,8 @@ public sealed partial class NativeApi : IDisposable
             if (resource == "workspace/resume/document") return "resume_file";
             if (resource == "workspace/resume") return method == "GET" ? "resume_state" : "resume_upload";
             if (resource == "profile") return "profile";
-            if (resource == "calendar" || resource.StartsWith("todos", StringComparison.Ordinal)) return "calendar";
+            if (resource == "calendar" || resource.StartsWith("todos", StringComparison.Ordinal) ||
+                resource.StartsWith("todo-sync", StringComparison.Ordinal)) return "calendar";
             if (resource == "plaza")
             {
                 bool search = parts.Length == 2 && parts[1].Split('&').Any(field =>
@@ -83,6 +84,11 @@ public sealed partial class NativeApi : IDisposable
 
     async Task<HttpResponseMessage> SendMeasuredAsync(HttpRequestMessage request, CancellationToken cancellation = default)
     {
+        if (OfflineNetwork.IsOffline) throw OfflineNetwork.Failure();
+        // In-flight requests are abandoned when the offline switch turns on; new requests
+        // never reach the transport because of the check above.
+        using var offline = CancellationTokenSource.CreateLinkedTokenSource(cancellation, OfflineNetwork.OfflineToken);
+        cancellation = offline.Token;
         string? node = Node(request.RequestUri?.ToString() ?? "", request.Method.Method);
         if (node == null) return await http.SendAsync(request, cancellation).ConfigureAwait(false);
         var measure = WindowsDiagnostics.Measure(node, "request", this, BeginTrace(request));
@@ -249,7 +255,7 @@ public sealed partial class NativeApi : IDisposable
 
     public async Task LogoutAsync()
     {
-        if (Session != null)
+        if (Session != null && !OfflineNetwork.IsOffline)
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, "auth/logout")
             {

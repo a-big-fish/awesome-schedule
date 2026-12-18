@@ -8,24 +8,36 @@ namespace AwesomeInterview.NativeDemo.Data;
 
 public sealed partial class NativeApi
 {
-    static readonly NoteImageDiskCache diskNoteImages = new();
+    internal static NoteImageDiskCache DiskNoteImages { get; set; } = new();
     ScheduleNoteImageCache noteImages = new();
     internal bool CacheNoteImages { get; set; } = true;
+    // The repository supplies the cached owner so a cold start can read encrypted images
+    // before a session exists. Network reads still require an authenticated matching session.
+    internal Func<string?>? CachedNoteOwner { get; set; }
     volatile bool disposed;
+
+    string? NoteImageOwner() => Session?.UserId ?? CachedNoteOwner?.Invoke();
 
     internal Task<ScheduleNoteImage> LoadNoteImageAsync(string path)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         var format = ScheduleNoteImages.Format(path);
-        var owner = Session?.UserId ?? throw new ApiFailure(401, "请先登录后查看备注图片。");
+        var owner = NoteImageOwner() ?? throw new ApiFailure(401, "请先登录后查看备注图片。");
         return noteImages.GetAsync(path, async () =>
         {
-            if (disposed || Session?.UserId != owner)
+            if (disposed || NoteImageOwner() != owner)
                 throw new ApiFailure(401, "请重新打开日程详情。");
-            if (CacheNoteImages && diskNoteImages.TryRead(Server.AbsoluteUri, owner, path, out var cached))
+            // Cached images are readable from a cold start with no session and while offline.
+            if (CacheNoteImages && DiskNoteImages.TryRead(Server.AbsoluteUri, owner, path, out var cached))
                 return await Task.Run(() => ScheduleNoteImages.Decode(cached, format)).ConfigureAwait(false);
 
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            // A cache miss must never trigger a network read while offline, and never uses an
+            // unauthenticated cookie: online reads keep the original matching-session guard.
+            if (OfflineNetwork.IsOffline) throw OfflineNetwork.Failure();
+            if (Session?.UserId != owner) throw new ApiFailure(401, "请先登录后查看备注图片。");
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(OfflineNetwork.OfflineToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
             var cancellation = timeout.Token;
             using var request = new HttpRequestMessage(HttpMethod.Get, path);
             var traceId = BeginTrace(request);
@@ -45,13 +57,18 @@ public sealed partial class NativeApi
                 bytes = await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
                 download.Complete((int)response.StatusCode);
             }
-            catch (Exception error) { download.Fail(error); throw; }
+            catch (Exception error)
+            {
+                download.Fail(error);
+                if (OfflineNetwork.IsOffline && error is OperationCanceledException) throw OfflineNetwork.Failure();
+                throw;
+            }
 
             var decode = WindowsDiagnostics.Measure("note_image", "image_decode", this, traceId);
             try
             {
                 var result = await Task.Run(() => ScheduleNoteImages.Decode(bytes, format), cancellation).ConfigureAwait(false);
-                if (disposed || Session?.UserId != owner)
+                if (disposed || Session?.UserId != owner || NoteImageOwner() != owner)
                     throw new ApiFailure(401, "请重新打开日程详情。");
                 CacheNoteImage(owner, path, bytes);
                 decode.Complete();
@@ -64,7 +81,7 @@ public sealed partial class NativeApi
     void CacheNoteImage(string owner, string url, byte[] bytes)
     {
         if (CacheNoteImages && !disposed && Session?.UserId == owner)
-            diskNoteImages.Write(Server.AbsoluteUri, owner, url, bytes);
+            DiskNoteImages.Write(Server.AbsoluteUri, owner, url, bytes);
     }
 
     void ClearNoteImages()

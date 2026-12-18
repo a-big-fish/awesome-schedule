@@ -44,12 +44,23 @@ public sealed record SyncOutbox
     public List<SyncQueueItem> Items { get; init; } = new();
     public List<EventData>? ConfirmedEvents { get; init; }
     public List<IdeaData>? ConfirmedIdeas { get; init; }
+    // Older outboxes predate the dated-task queue; a null list falls back to Current.Todos.
+    public List<TodoData>? ConfirmedTodos { get; init; }
 }
 
 public sealed record IdeaSyncCommand(string Action, string IdeaId, string Title, string Note, List<ReferenceLink> ReferenceLinks);
 
 public sealed record IdeaSyncPayload(string Id, string Title, string Note, List<ReferenceLink> ReferenceLinks,
     string Status, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+
+// Mirrors TodoSyncInput; extra="forbid" on the server means only these field names may be sent.
+public sealed record TodoSyncCommand(string Action, string TodoId,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    string? Title = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    DateOnly? DueDate = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    bool? Completed = null);
 
 // Mirrors CalendarEventInput; every property name must stay valid for its extra="forbid" server DTO.
 public sealed record CalendarEventPayload
@@ -100,6 +111,7 @@ public static class SyncQueueRules
     public const int Capacity = 200;
     public const string IdeaEndpoint = "my-schedule/idea-sync";
     public const string EventEndpoint = "my-schedule/calendar-sync";
+    public const string TodoEndpoint = "api/mobile/v1/todo-sync";
 
     public static string CreateStamp(DateTimeOffset? value = null) =>
         (value ?? DateTimeOffset.UtcNow).ToUniversalTime().ToString("O");

@@ -12,6 +12,7 @@ namespace AwesomeInterview.NativeDemo.Data;
 public sealed partial class WorkspaceRepository : IDisposable
 {
     readonly SemaphoreSlim syncGate = new(1, 1);
+    readonly SemaphoreSlim offlineGate = new(1, 1);
     readonly AccountCache cache;
     internal AccountCache BaguCache => cache;
     readonly Func<string,NativeApi> apiFactory;
@@ -21,7 +22,12 @@ public sealed partial class WorkspaceRepository : IDisposable
     bool cachePersistenceFailed;
     bool outboxUnavailable;
     bool signingOut;
+    bool resumingOffline;
     const string OfflineQueuedNotice = "已保存到本机，联网后自动同步。";
+    const string PureOfflineNotice = "纯离线模式已开启：仅使用本机缓存与本地队列，关闭并联网后自动同步。";
+    const string PureOfflineQueuedNotice = "已保存到本机，关闭纯离线模式并联网后自动同步。";
+    const string PureOfflineLoginNotice = "纯离线模式已开启，请先关闭纯离线模式再登录。";
+    const string PureOfflineResumingNotice = "正在关闭纯离线模式并连接服务器…";
     const string ExpiredSyncNotice = "登录已过期，请用同一账号重新登录后自动同步。";
     const string ExpiredQueuedNotice = "登录已过期，已保存到本机；请用同一账号重新登录后自动同步。";
     SavedConnection? identity;
@@ -29,8 +35,10 @@ public sealed partial class WorkspaceRepository : IDisposable
     SyncOutbox outbox = new() { UserId = "" };
     List<IdeaData> confirmedIdeas = new();
     List<EventData> confirmedEvents = new();
+    List<TodoData> confirmedTodos = new();
     public NativeApi? Api { get; private set; }
     public Snapshot? Current { get; private set; }
+    public bool OfflineMode { get; private set; }
     public bool Online { get; private set; }
     public bool RequiresSignIn { get; private set; }
     public bool Busy { get; private set; }
@@ -40,7 +48,7 @@ public sealed partial class WorkspaceRepository : IDisposable
     {
         get
         {
-            if (signingOut || RequiresSignIn || Current == null || Api is not { } api) return null;
+            if (signingOut || OfflineMode || OfflineNetwork.IsOffline || RequiresSignIn || Current == null || Api is not { } api) return null;
             // A restored cookie can reconnect as soon as networking returns. The canonical read
             // checks the cookie's owner before it can replace any cached projection.
             return (api.Session?.UserId ?? identity?.UserId) == Current.UserId ? api : null;
@@ -59,15 +67,99 @@ public sealed partial class WorkspaceRepository : IDisposable
     // Pending commands are projected into the visible list; a failed one stays in the status strip.
     public string? IdeaSyncState(string ideaId) => outbox.Items.FirstOrDefault(item => item.EntityId == ideaId)?.State;
     public string? EventSyncState(string eventId) => outbox.Items.FirstOrDefault(item => item.EntityId == eventId)?.State;
+    public string? TodoSyncState(string todoId) =>
+        outbox.Items.FirstOrDefault(item => item.Endpoint == SyncQueueRules.TodoEndpoint && item.EntityId == todoId)?.State;
     public SyncQueueItem? FailedSyncItem(string entityId) =>
         outbox.Items.FirstOrDefault(item => item.EntityId == entityId && item.State == SyncStates.Failed);
+
+    // Startup wiring runs before RestoreAsync: it only flips the local switch, never a request.
+    public void ConfigureOfflineMode(bool enabled)
+    {
+        OfflineMode = enabled;
+        OfflineNetwork.Set(enabled);
+        if (enabled) { Online = false; RequiresSignIn = false; }
+    }
+
+    public async Task SetOfflineModeAsync(bool enabled)
+    {
+        await offlineGate.WaitAsync();
+        try
+        {
+            if (enabled)
+            {
+                await syncGate.WaitAsync(); Busy = true;
+                try
+                {
+                    if (Current == null) throw new ApiFailure(409, "纯离线模式需要先登录一次并缓存本机数据。");
+                    OfflineMode = true;
+                    OfflineNetwork.Set(true);
+                    Online = false;
+                    RequiresSignIn = false;
+                    Message = PureOfflineNotice;
+                }
+                finally { Busy = false; syncGate.Release(); Changed?.Invoke(); }
+                return;
+            }
+            await syncGate.WaitAsync();
+            try
+            {
+                resumingOffline = true;
+                OfflineMode = false;
+                OfflineNetwork.Set(false);
+                Online = false;
+                Message = PureOfflineResumingNotice;
+                ResetPendingBackoffLocked();
+                QueuePersist();
+            }
+            finally { syncGate.Release(); Changed?.Invoke(); }
+            try
+            {
+                if (Current == null)
+                {
+                    Message = "纯离线模式已关闭，登录后继续同步。";
+                    Changed?.Invoke();
+                    return;
+                }
+                // Validate or restore the session first. A 401/403 keeps the cached workspace and
+                // asks for the same account; a full snapshot refresh follows only for a usable session.
+                await ValidateSessionAsync();
+                if (!RequiresSignIn) await SynchronizeAsync();
+                // A 401/403 from the snapshot refresh expires the session before the queue is sent.
+                if (RequiresSignIn) return;
+                resumingOffline = false;
+                await syncGate.WaitAsync();
+                try
+                {
+                    ResetPendingBackoffLocked(includeAuth: true);
+                    QueuePersist();
+                }
+                finally { syncGate.Release(); }
+                await SyncNowAsync();
+            }
+            finally { resumingOffline = false; }
+        }
+        finally { offlineGate.Release(); }
+    }
+
+    void ResetPendingBackoffLocked(bool includeAuth = false)
+    {
+        foreach (var item in outbox.Items.Where(item => item.State == SyncStates.Pending ||
+            (includeAuth && item.State == SyncStates.Auth)))
+        {
+            item.State = SyncStates.Pending;
+            item.NextAttempt = 0;
+            item.Error = null;
+        }
+    }
 
     public async Task RestoreAsync()
     {
         await syncGate.WaitAsync(); Busy = true;
         try {
+            if (OfflineMode || OfflineNetwork.IsOffline) { Online = false; RequiresSignIn = false; }
             identity = await cache.ReadConnectionAsync(); if(identity == null) return;
             Api = apiFactory(identity.Server); Api.RestoreCookie(identity.Cookie);
+            Api.CachedNoteOwner = () => Current?.UserId ?? identity?.UserId;
             var read = WindowsDiagnostics.Measure("windows_cache", "local_read", Api);
             try
             {
@@ -76,6 +168,16 @@ public sealed partial class WorkspaceRepository : IDisposable
             }
             catch(Exception error) when(Expected(error)) { read.Fail(error); Current = null; Message = "本机快照不可用，正在重新读取；仍可退出并清理账号。"; }
             await LoadOutboxAsync(identity);
+            if (OfflineMode || OfflineNetwork.IsOffline)
+            {
+                Online = false; RequiresSignIn = false;
+                Message = outboxUnavailable
+                    ? "纯离线模式已开启，但本机同步队列无法读取；已保留原文件，暂时不能新增离线更改。"
+                    : Current != null
+                        ? PureOfflineNotice + (outbox.Items.Count > 0 ? $" 有 {outbox.Items.Count} 项本机修改待同步。" : "")
+                        : "纯离线模式已开启，但本机缓存不可用；请关闭纯离线模式并联网登录一次。";
+                return;
+            }
             if(Current != null) Message = $"已显示本机缓存，更新于 {Current.ServerTime:MM-dd HH:mm}。";
         }
         catch(Exception error) when(Expected(error))
@@ -84,6 +186,8 @@ public sealed partial class WorkspaceRepository : IDisposable
             Message = Explain(error);
         }
         finally { Busy=false; syncGate.Release(); Changed?.Invoke(); }
+        // Pure offline startup reads only connection/snapshot/outbox: no validation, refresh or flush.
+        if (OfflineMode || OfflineNetwork.IsOffline) return;
         if(Current!=null && DateTimeOffset.UtcNow-Current.ServerTime<TimeSpan.FromHours(18))
             await ValidateSessionAsync();
         else await SynchronizeAsync();
@@ -102,11 +206,14 @@ public sealed partial class WorkspaceRepository : IDisposable
         foreach(var item in outbox.Items.Where(item=>item.State==SyncStates.Sending))item.State=SyncStates.Pending;
         confirmedIdeas = outbox.ConfirmedIdeas?.ToList() ?? Current?.Ideas.ToList() ?? new();
         confirmedEvents = outbox.ConfirmedEvents?.ToList() ?? Current?.Events.ToList() ?? new();
-        if(confirmedIdeas.Any(item=>item.OwnerId!=saved.UserId)||confirmedEvents.Any(item=>item.OwnerId!=saved.UserId))throw new InvalidDataException("同步缓存账号不匹配。");
+        confirmedTodos = outbox.ConfirmedTodos?.ToList() ?? Current?.Todos.ToList() ?? new();
+        if(confirmedIdeas.Any(item=>item.OwnerId!=saved.UserId)||confirmedEvents.Any(item=>item.OwnerId!=saved.UserId)||
+            confirmedTodos.Any(item=>item.OwnerId!=saved.UserId))throw new InvalidDataException("同步缓存账号不匹配。");
         RebuildProjection();
     }
     async Task ValidateSessionAsync()
     {
+        if (OfflineMode || OfflineNetwork.IsOffline) return;
         await syncGate.WaitAsync();Busy=true;
         try {
             await Api!.ConnectAsync();
@@ -136,6 +243,7 @@ public sealed partial class WorkspaceRepository : IDisposable
 
     internal async Task LoginRememberedAsync()
     {
+        if (OfflineMode || OfflineNetwork.IsOffline) throw new ApiFailure(503, PureOfflineLoginNotice);
         await syncGate.WaitAsync();
         try
         {
@@ -154,6 +262,7 @@ public sealed partial class WorkspaceRepository : IDisposable
 
     public async Task LoginAsync(string server, string name, string password, bool rememberPassword = false)
     {
+        if (OfflineMode || OfflineNetwork.IsOffline) throw new ApiFailure(503, PureOfflineLoginNotice);
         await syncGate.WaitAsync();
         try { await LoginCoreAsync(server, name, password, rememberPassword); }
         finally
@@ -168,7 +277,7 @@ public sealed partial class WorkspaceRepository : IDisposable
     // A re-login to the same account resumes queued edits immediately instead of waiting for a timer.
     async Task FlushAfterLoginAsync()
     {
-        if (!Online || RequiresSignIn || !HasPendingSync) return;
+        if (OfflineMode || OfflineNetwork.IsOffline || !Online || RequiresSignIn || !HasPendingSync) return;
         syncTail = SyncNowAsync();
         await syncTail;
     }
@@ -194,6 +303,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             ++epoch;
             Api?.Dispose();
             Api = candidate;
+            Api.CachedNoteOwner = () => Current?.UserId ?? identity?.UserId;
             Current = snapshot;
             Online = true;
             RequiresSignIn = false;
@@ -209,6 +319,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             }
             confirmedIdeas = snapshot.Ideas.ToList();
             confirmedEvents = snapshot.Events.ToList();
+            confirmedTodos = snapshot.Todos.ToList();
             RebuildProjection();
             Message = outbox.Items.Count > 0 ? $"已连接 · {outbox.Items.Count} 项本机修改待同步。" : "已连接，数据与 Web 账号同步。";
             QueuePersist();
@@ -248,7 +359,8 @@ public sealed partial class WorkspaceRepository : IDisposable
             // Confirmed bases and commands share one atomic encrypted file. Restart must
             // not mistake an optimistic snapshot for an acknowledged server value.
             var queue = new SyncOutbox { SchemaVersion = 1, UserId = outbox.UserId,
-                Items = outbox.Items.Select(item => item.Clone()).ToList(),ConfirmedEvents=new(confirmedEvents),ConfirmedIdeas=new(confirmedIdeas) };
+                Items = outbox.Items.Select(item => item.Clone()).ToList(),ConfirmedEvents=new(confirmedEvents),
+                ConfirmedIdeas=new(confirmedIdeas),ConfirmedTodos=new(confirmedTodos) };
             persistTail = PersistOutboxAfterAsync(persistTail,queue,saved,server,version);
         }
         persistTail = PersistAfterAsync(persistTail,value,saved,server,version);
@@ -303,11 +415,13 @@ public sealed partial class WorkspaceRepository : IDisposable
 
     public async Task SynchronizeAsync() => await RefreshAsync(true);
     public async Task RefreshCalendarAsync() => await RefreshAsync(false);
-    internal Task SynchronizeInBackgroundAsync() => Current == null || RequiresSignIn || Busy || SyncBusy
+    internal Task SynchronizeInBackgroundAsync() => OfflineMode || OfflineNetwork.IsOffline || resumingOffline ||
+        Current == null || RequiresSignIn || Busy || SyncBusy
         ? Task.CompletedTask : RefreshAsync(full: true, background: true);
 
     internal async Task<bool> RevalidateCalendarAsync(NativeApi owner, CancellationToken cancellation)
     {
+        if (OfflineMode || OfflineNetwork.IsOffline) return false;
         var refreshed = await RefreshAsync(full: false, background: true, owner, cancellation);
         if (refreshed && !cancellation.IsCancellationRequested && CalendarSubscriptionApi == owner &&
             outbox.Items.Any(item => item.State == SyncStates.Pending &&
@@ -319,6 +433,7 @@ public sealed partial class WorkspaceRepository : IDisposable
     async Task<bool> RefreshAsync(bool full, bool background = false, NativeApi? expectedApi = null,
         CancellationToken cancellation = default)
     {
+        if (OfflineMode || OfflineNetwork.IsOffline) return false;
         if (expectedApi == null && (Api == null || !await syncGate.WaitAsync(0, cancellation))) return false;
         if (expectedApi != null)
         {
@@ -368,7 +483,8 @@ public sealed partial class WorkspaceRepository : IDisposable
                 api.InvalidateSnapshotRevision();
                 Current=next;
             }
-            confirmedIdeas = Current.Ideas.ToList(); confirmedEvents = Current.Events.ToList(); RebuildProjection();
+            confirmedIdeas = Current.Ideas.ToList(); confirmedEvents = Current.Events.ToList();
+            confirmedTodos = Current.Todos.ToList(); RebuildProjection();
             Online=true; RequiresSignIn=false; Message=$"已同步 · {CalendarProjection.Now:HH:mm} · {Current.Events.Count} 条日程 / {Current.Experiences.Count} 份面经"+
                 (outbox.Items.Count > 0 ? $" · {outbox.Items.Count} 项待同步" : ""); QueuePersist();
             sync.Complete();
@@ -511,19 +627,80 @@ public sealed partial class WorkspaceRepository : IDisposable
         Message = QueuedNotice();
         QueuePersist();
     }
-    string QueuedNotice() => RequiresSignIn ? ExpiredQueuedNotice : Online ? "已保存到本机，正在同步…" : OfflineQueuedNotice;
+    string QueuedNotice() => OfflineMode || OfflineNetwork.IsOffline ? PureOfflineQueuedNotice
+        : RequiresSignIn ? ExpiredQueuedNotice : Online ? "已保存到本机，正在同步…" : OfflineQueuedNotice;
     static string SyncActionLabel(string action) => action switch {
         "completion" => "完成日程", "defer" => "延期日程", "cancel" => "废除日程",
         "close_repeat" => "结束重复系列", "delete" => "删除日程", "edit" => "修改日程", _ => "新建日程" };
     string OwnerId => Current?.UserId ?? throw new ApiFailure(401,"请先登录并载入一次账号数据。");
     void RequireLoaded() { if(Current == null) throw new ApiFailure(401,"请先登录并载入一次账号数据。");if(outboxUnavailable)throw new ApiFailure(409,"本机同步队列无法读取，已保留原文件，请先恢复队列或明确清理账号缓存。"); }
-    public Task<TodoData> SaveTodoAsync(string title,DateOnly day) => MutateAsync(
-        ()=>Api!.WriteAsync<TodoData>(HttpMethod.Put,"api/mobile/v1/todos",new{title,due_date=day}),ReplaceTodo);
-    public Task<TodoData> CompleteTodoAsync(TodoData item) => MutateAsync(
-        ()=>Api!.WriteAsync<TodoData>(HttpMethod.Post,$"api/mobile/v1/todos/{Uri.EscapeDataString(item.Id)}/completion",new{completed=item.CompletedAt==null}),ReplaceTodo);
-    public async Task DeleteTodoAsync(TodoData item) => await MutateAsync(async()=>{
-        await Api!.DeleteAsync("api/mobile/v1/todos/"+Uri.EscapeDataString(item.Id));return item;
-    },value=>Current!.Todos.RemoveAll(t=>t.Id==value.Id));
+    // Dated tasks use the same durable, replayable queue as events and ideas: an offline
+    // create/completion/delete is projected immediately and replayed by operation id against
+    // the idempotent todo-sync endpoint once the device is online again.
+    public async Task<TodoData> SaveTodoAsync(string title,DateOnly day)
+    {
+        var clean = (title ?? "").Trim();
+        if (clean.Length == 0) throw new ApiFailure(422, "请输入待办内容。");
+        if (clean.Length > 200) throw new ApiFailure(422, "待办内容不能超过 200 字。");
+        TodoData? saved = null;
+        await syncGate.WaitAsync();
+        try {
+            RequireLoaded();
+            var operation = Guid.NewGuid().ToString();
+            var entity = DeterministicIds.TodoCreate(Current!.UserId, operation);
+            saved = QueueTodoLocked("create", entity, operation, clean, day, null, out _);
+        }
+        finally { syncGate.Release(); Changed?.Invoke(); }
+        syncTail = SyncNowAsync();
+        return saved ?? throw new ApiFailure(503, "待办尚未写入本机队列，请稍后重试。");
+    }
+    public async Task<TodoData> CompleteTodoAsync(TodoData item)
+    {
+        TodoData? projected = null;
+        var stamp = DateTimeOffset.UtcNow;
+        bool completed = item.CompletedAt == null;
+        await syncGate.WaitAsync();
+        try {
+            RequireLoaded();
+            RequireTodoOwner(item);
+            var operation = Guid.NewGuid().ToString();
+            projected = QueueTodoLocked("completion", item.Id, operation, null, null, completed, out stamp);
+        }
+        finally { syncGate.Release(); Changed?.Invoke(); }
+        syncTail = SyncNowAsync();
+        return projected ?? item with { CompletedAt = completed ? stamp : null, UpdatedAt = stamp };
+    }
+    public async Task DeleteTodoAsync(TodoData item)
+    {
+        await syncGate.WaitAsync();
+        try {
+            RequireLoaded();
+            RequireTodoOwner(item);
+            var operation = Guid.NewGuid().ToString();
+            QueueTodoLocked("delete", item.Id, operation, null, null, null, out _);
+        }
+        finally { syncGate.Release(); Changed?.Invoke(); }
+        syncTail = SyncNowAsync();
+    }
+    TodoData? QueueTodoLocked(string action,string entity,string operation,string? title,DateOnly? due,bool? completed,
+        out DateTimeOffset stamp)
+    {
+        stamp = SyncQueueRules.ParseStamp(SyncQueueRules.CreateStamp());
+        if(outbox.Items.Count >= SyncQueueRules.Capacity) throw new ApiFailure(429,"待同步操作较多，请先联网同步。");
+        var body = JsonSerializer.SerializeToElement(new TodoSyncCommand(action, entity, title, due, completed), Wire.Json);
+        outbox.Items.Add(new SyncQueueItem { Id = operation, Endpoint = SyncQueueRules.TodoEndpoint, EntityId = entity,
+            Title = title ?? TodoActionLabel(action), Command = body, CreatedAt = SyncQueueRules.CreateStamp(stamp) });
+        RebuildProjection();
+        Message = QueuedNotice();
+        QueuePersist();
+        return Current?.Todos.FirstOrDefault(item => item.Id == entity);
+    }
+    static string TodoActionLabel(string action) => action switch {
+        "completion" => "完成待办", "delete" => "删除待办", _ => "新建待办" };
+    void RequireTodoOwner(TodoData item)
+    {
+        if (item.OwnerId != Current!.UserId) throw new InvalidDataException("待办账号不匹配。");
+    }
     // Pending ideas are written to the encrypted queue first and replayed by operation id,
     // so a timeout cannot create a second record and offline input is never lost.
     public Task<string> SaveIdeaQueuedAsync(string title,string note,List<ReferenceLink> links,string? id=null) =>
@@ -602,11 +779,13 @@ public sealed partial class WorkspaceRepository : IDisposable
     }
     public async Task SyncNowAsync()
     {
+        if (OfflineMode || OfflineNetwork.IsOffline || resumingOffline) return;
         if(!await syncGate.WaitAsync(0)) return;
         var anySuccess = false;
         WindowsMeasurement? flush = null;
         Exception? flushError = null;
         try {
+            if(OfflineMode || OfflineNetwork.IsOffline) return;
             if(Api == null || Current == null || outbox.Items.Count == 0 || RequiresSignIn) return;
             if (outbox.Items.Any(entry => entry.State == SyncStates.Pending &&
                 entry.NextAttempt <= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))
@@ -617,6 +796,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             while(true) {
                 var item = outbox.Items.FirstOrDefault(entry => entry.State == SyncStates.Pending);
                 if(item == null || item.NextAttempt > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) break;
+                if (OfflineMode || OfflineNetwork.IsOffline) break;
                 var source=ReadEventCommand(item)?.Event?.SourceIdeaId;
                 if(source!=null&&outbox.Items.Any(entry=>entry.Endpoint==SyncQueueRules.IdeaEndpoint&&entry.EntityId==source&&entry.State==SyncStates.Failed)){var rejection=new ApiFailure(422,"请先修正来源事项，再重试排期。");flushError=rejection;MarkSyncFailed(item,rejection);continue;}
                 item.State = SyncStates.Sending; Changed?.Invoke();
@@ -708,25 +888,51 @@ public sealed partial class WorkspaceRepository : IDisposable
         if(item.Endpoint==SyncQueueRules.IdeaEndpoint)foreach(var entry in outbox.Items.Where(entry=>entry.Endpoint==SyncQueueRules.EventEndpoint&&ReadEventCommand(entry)?.Event?.SourceIdeaId==item.EntityId)){
             entry.State=SyncStates.Failed;entry.Error="来源事项尚未被服务器接受，请先修正来源事项后重试排期。";entry.Status=422;
         }
-        Message = $"有 {FailedSyncCount} 项修改被服务器拒绝，可在日历或新点子页重试、确认重叠或放弃。";
+        Message = $"有 {FailedSyncCount} 项修改被服务器拒绝，可在日历、新点子或待办页重试、确认重叠或放弃。";
         RebuildProjection(); QueuePersist();
     }
     bool AcknowledgeSync(SyncQueueItem item,JsonElement reply)
     {
         string? operation = null, owner = null;
         JsonElement payload = default;
-        bool isEvent = item.Endpoint == SyncQueueRules.EventEndpoint;
+        var payloadProperty = item.Endpoint switch {
+            SyncQueueRules.EventEndpoint => "event",
+            SyncQueueRules.TodoEndpoint => "todo",
+            SyncQueueRules.IdeaEndpoint => "idea",
+            _ => null };
         if(reply.ValueKind == JsonValueKind.Object) {
             if(reply.TryGetProperty("operation_id",out var id) && id.ValueKind == JsonValueKind.String) operation = id.GetString();
             if(reply.TryGetProperty("user_id",out var user) && user.ValueKind == JsonValueKind.String) owner = user.GetString();
-            if(reply.TryGetProperty(isEvent ? "event" : "idea",out var body) && body.ValueKind == JsonValueKind.Object) payload = body;
+            if(payloadProperty != null && reply.TryGetProperty(payloadProperty,out var body) && body.ValueKind == JsonValueKind.Object) payload = body;
         }
         // Anything short of a matching receipt is inconclusive: keep the id and retry.
         if(operation != item.Id || owner != Current?.UserId || !HasValidReceiptBody(item,reply,payload)) { RetrySyncLater(item,"服务端回执不完整，稍后重试。"); return false; }
         outbox.Items.Remove(item);
-        if(isEvent) ApplyEventAck(item,reply,payload); else ApplyIdeaAck(payload);
+        switch(item.Endpoint) {
+            case SyncQueueRules.EventEndpoint: ApplyEventAck(item,reply,payload); break;
+            case SyncQueueRules.TodoEndpoint: ApplyTodoAck(item,reply,payload); break;
+            case SyncQueueRules.IdeaEndpoint: ApplyIdeaAck(payload); break;
+        }
         RebuildProjection(); QueuePersist();
         return true;
+    }
+    void ApplyTodoAck(SyncQueueItem item,JsonElement reply,JsonElement payload)
+    {
+        if(Current == null) return;
+        if(reply.ValueKind == JsonValueKind.Object && reply.TryGetProperty("deleted_id",out var deleted) &&
+            deleted.ValueKind == JsonValueKind.String && deleted.GetString() is string removed)
+        {
+            confirmedTodos.RemoveAll(entry => entry.Id == removed);
+            return;
+        }
+        TodoData? parsed = null;
+        if(payload.ValueKind == JsonValueKind.Object)
+        {
+            try { parsed = payload.Deserialize<TodoData>(Wire.Json); } catch(JsonException) { }
+        }
+        if(parsed == null || parsed.OwnerId != Current.UserId) { Message = "服务端回执格式异常，已保留本机状态，后台会重新检查。"; return; }
+        int index = confirmedTodos.FindIndex(entry => entry.Id == parsed.Id);
+        if(index < 0) confirmedTodos.Add(parsed); else confirmedTodos[index] = parsed;
     }
     void ApplyIdeaAck(JsonElement payload)
     {
@@ -787,6 +993,11 @@ public sealed partial class WorkspaceRepository : IDisposable
         try { return item.Command.Deserialize<CalendarSyncCommand>(Wire.Json); }
         catch { return null; }
     }
+    static TodoSyncCommand? ReadTodoCommand(SyncQueueItem item)
+    {
+        try { return item.Command.Deserialize<TodoSyncCommand>(Wire.Json); }
+        catch { return null; }
+    }
     void RebuildProjection()
     {
         if(Current == null) return;
@@ -794,18 +1005,22 @@ public sealed partial class WorkspaceRepository : IDisposable
         foreach(var item in confirmedEvents) events[item.Id] = item;
         var ideas = new Dictionary<string,IdeaData>();
         foreach(var idea in confirmedIdeas) ideas[idea.Id] = idea;
+        var todos = new Dictionary<string,TodoData>();
+        foreach(var todo in confirmedTodos) todos[todo.Id] = todo;
         foreach(var entry in outbox.Items) {
             if(entry.State == SyncStates.Failed) continue;
             var stamp = SyncQueueRules.ParseStamp(entry.CreatedAt);
             if(entry.Endpoint == SyncQueueRules.IdeaEndpoint) ProjectIdeaCommand(entry,ideas,stamp);
             else if(entry.Endpoint == SyncQueueRules.EventEndpoint) ProjectEventCommand(entry,events,stamp);
+            else if(entry.Endpoint == SyncQueueRules.TodoEndpoint) ProjectTodoCommand(entry,todos,stamp);
         }
         foreach(var entry in outbox.Items.Where(entry=>entry.State!=SyncStates.Failed&&entry.Endpoint==SyncQueueRules.EventEndpoint)){
             var command=ReadEventCommand(entry);if(command?.Event?.SourceIdeaId is string source&&ideas.TryGetValue(source,out var idea)&&events.ContainsKey(command.EventId))ideas[source]=idea with{ArrangedEventId=command.EventId};
         }
         Current = Current with {
             Ideas = ideas.Values.OrderBy(idea => idea.CreatedAt).ThenBy(idea => idea.Id,StringComparer.Ordinal).ToList(),
-            Events = events.Values.OrderBy(item => item.StartAt).ThenBy(item => item.Id,StringComparer.Ordinal).ToList() };
+            Events = events.Values.OrderBy(item => item.StartAt).ThenBy(item => item.Id,StringComparer.Ordinal).ToList(),
+            Todos = todos.Values.OrderBy(todo => todo.DueDate).ThenBy(todo => todo.Id,StringComparer.Ordinal).ToList() };
     }
     void ProjectIdeaCommand(SyncQueueItem entry,Dictionary<string,IdeaData> items,DateTimeOffset stamp)
     {
@@ -817,6 +1032,20 @@ public sealed partial class WorkspaceRepository : IDisposable
             items[command.IdeaId] = new IdeaData(command.IdeaId,Current!.UserId,command.Title,command.Note,
                 command.ReferenceLinks ?? new(),"pending",existing?.CreatedAt ?? stamp,stamp,existing?.ArrangedEventId);
         }
+    }
+    void ProjectTodoCommand(SyncQueueItem entry,Dictionary<string,TodoData> items,DateTimeOffset stamp)
+    {
+        var command = ReadTodoCommand(entry); if(command == null) return;
+        if(command.Action == "delete") { items.Remove(command.TodoId); return; }
+        items.TryGetValue(command.TodoId,out var existing);
+        if(command.Action == "create") {
+            // The server only accepts a non-empty title and a due date for create commands.
+            if(string.IsNullOrWhiteSpace(command.Title) || command.DueDate is not DateOnly due) return;
+            items[command.TodoId] = new TodoData(command.TodoId,Current!.UserId,command.Title,due,null,
+                existing?.CreatedAt ?? stamp,stamp);
+        }
+        else if(command.Action == "completion" && command.Completed is bool completed && existing != null)
+            items[command.TodoId] = existing with { CompletedAt = completed ? stamp : null, UpdatedAt = stamp };
     }
     void ProjectEventCommand(SyncQueueItem entry,Dictionary<string,EventData> items,DateTimeOffset stamp)
     {
@@ -888,6 +1117,7 @@ public sealed partial class WorkspaceRepository : IDisposable
 
     async Task<T> MutateAsync<T>(Func<Task<T>> write,Action<T> patch)
     {
+        if (OfflineMode || OfflineNetwork.IsOffline) throw new ApiFailure(503, "纯离线模式已开启，不会连接网络。");
         if(!await syncGate.WaitAsync(0))throw new ApiFailure(429,"正在同步或保存，请稍候。");
         bool offline = false;
         try {
@@ -910,14 +1140,14 @@ public sealed partial class WorkspaceRepository : IDisposable
         finally { Busy=false;syncGate.Release();Changed?.Invoke(); }
         // No snapshot reload or automatic retry after an authoritative write response.
     }
-    void ReplaceTodo(TodoData item)
-    { if(item.OwnerId!=Current!.UserId)throw new System.IO.InvalidDataException("待办账号不匹配。");int n=Current.Todos.FindIndex(t=>t.Id==item.Id);if(n<0)Current.Todos.Add(item);else Current.Todos[n]=item; }
     public async Task LogoutAsync()
     {
         await syncGate.WaitAsync();Busy=true;
         signingOut = true;
+        var wasOffline = OfflineMode || OfflineNetwork.IsOffline;
         var server=Api?.Server.AbsoluteUri ?? identity?.Server;var owner=identity?.UserId ?? Current?.UserId;
-        try { Changed?.Invoke(); if(Api!=null)await Api.LogoutAsync(); }
+        // Offline logout must never touch auth/logout; the local cache and queue are still cleared.
+        try { Changed?.Invoke(); if(Api!=null && !wasOffline)await Api.LogoutAsync(); }
         finally {
             await FlushCacheAsync();++epoch;
             try
@@ -926,11 +1156,17 @@ public sealed partial class WorkspaceRepository : IDisposable
                 finally { if(server!=null&&owner!=null)cache.Forget(server,owner);else cache.ForgetConnection(); }
             }
             finally {Api?.Dispose();Api=null;Current=null;identity=null;Online=false;RequiresSignIn=false;Busy=false;signingOut=false;
-                outbox=new SyncOutbox{UserId=""};confirmedIdeas=new();
-                Message="已退出，账号缓存与待同步队列已清除。";syncGate.Release();Changed?.Invoke();}
+                outbox=new SyncOutbox{UserId=""};confirmedIdeas=new();confirmedEvents=new();confirmedTodos=new();
+                // Never leave the device stuck in an account-less offline mode after signing out.
+                OfflineMode=false;OfflineNetwork.Set(false);
+                Message=wasOffline?"已退出，账号缓存与待同步队列已清除，纯离线模式已关闭。":"已退出，账号缓存与待同步队列已清除。";
+                syncGate.Release();Changed?.Invoke();}
         }
     }
-    void RequireOnline(){if(!Online||Api?.Session==null)throw new ApiFailure(401,RequiresSignIn?ExpiredSyncNotice:"离线状态仅能查看缓存，请连接后重试。");}
+    void RequireOnline(){
+        if(OfflineMode||OfflineNetwork.IsOffline)throw new ApiFailure(503,"纯离线模式已开启，不会连接网络。");
+        if(!Online||Api?.Session==null)throw new ApiFailure(401,RequiresSignIn?ExpiredSyncNotice:"离线状态仅能查看缓存，请连接后重试。");
+    }
     public static bool Expected(Exception error)=>error is ApiFailure or HttpRequestException or System.IO.IOException or System.IO.InvalidDataException or System.Text.Json.JsonException or OperationCanceledException or System.Security.Cryptography.CryptographicException or UnauthorizedAccessException or ArgumentException or TimeZoneNotFoundException or InvalidTimeZoneException;
     public static string Explain(Exception error)=>error switch{ApiFailure=>error.Message,ArgumentException=>error.Message,OperationCanceledException=>"连接超时，请等待状态更新后再检查操作结果。",HttpRequestException=>"无法连接服务器，请检查网络或 VPN。",_=>"数据格式或本机缓存异常，已保留现有内容。需要时可重新登录。"};
     public void Dispose(){Api?.Dispose();}

@@ -13,16 +13,25 @@ public sealed partial class NativeApi
 {
     internal async Task<string> UploadNoteImageAsync(byte[] bytes, CancellationToken cancellation = default)
     {
+        if (OfflineNetwork.IsOffline) throw OfflineNetwork.Failure();
         if (bytes.Length == 0 || bytes.Length > 8 * 1024 * 1024)
             throw new ApiFailure(413, "单张备注图片不能超过 8 MB。");
+        using var offline = CancellationTokenSource.CreateLinkedTokenSource(cancellation, OfflineNetwork.OfflineToken);
+        cancellation = offline.Token;
         using var content = new ByteArrayContent(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         using var request = new HttpRequestMessage(HttpMethod.Post, "my-schedule/note-images") { Content = content };
         var session = Session ?? throw new ApiFailure(401, "请先登录。");
         request.Headers.Add("X-CSRF-Token", session.CsrfToken);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation)
-            .ConfigureAwait(false);
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (OfflineNetwork.IsOffline) { throw OfflineNetwork.Failure(); }
+        using var responseLifetime = response;
         if (!response.IsSuccessStatusCode) throw Failure((int)response.StatusCode);
         using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false));
         string? url = payload.RootElement.TryGetProperty("url", out var value) ? value.GetString() : null;

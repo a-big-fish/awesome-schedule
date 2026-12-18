@@ -32,7 +32,7 @@ internal sealed class UpdateCoordinator : IDisposable
     internal bool Downloaded { get; private set; }
     internal string Message { get; private set; } = "";
     internal bool UpdateAvailable => Available != null;
-    internal string? UnavailableReason => updater.UnavailableReason;
+    internal string? UnavailableReason => OfflineNetwork.IsOffline ? "纯离线模式已开启，不会检查更新。" : updater.UnavailableReason;
     internal string DownloadPage => updater.DownloadPage;
     internal event Action? Changed;
 
@@ -52,6 +52,9 @@ internal sealed class UpdateCoordinator : IDisposable
 
     internal void Start()
     {
+        // While pure offline mode is on no timer is armed at all; a later online switch calls
+        // Start again (or CheckAsync) and schedules the first check immediately.
+        if (OfflineNetwork.IsOffline) return;
         lock (timerGate)
         {
             if (timer == null || started || disposed) return;
@@ -62,6 +65,12 @@ internal sealed class UpdateCoordinator : IDisposable
 
     internal async Task CheckAsync(bool manual)
     {
+        if (OfflineNetwork.IsOffline)
+        {
+            Message = "纯离线模式已开启，不会检查更新。";
+            Notify();
+            return;
+        }
         if (updater.UnavailableReason != null || Volatile.Read(ref disposed) ||
             Interlocked.CompareExchange(ref operation, 1, 0) != 0)
             return;
@@ -115,6 +124,12 @@ internal sealed class UpdateCoordinator : IDisposable
 
     internal async Task DownloadAsync()
     {
+        if (OfflineNetwork.IsOffline)
+        {
+            Message = "纯离线模式已开启，不会下载更新。";
+            Notify();
+            return;
+        }
         if (Volatile.Read(ref disposed) || Interlocked.CompareExchange(ref operation, 1, 0) != 0)
             return;
         if (Available is not { } update || Downloaded)

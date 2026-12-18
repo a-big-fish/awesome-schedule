@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Velopack;
 using Velopack.Logging;
 using Velopack.Sources;
+using AwesomeInterview.NativeDemo.Data;
 
 namespace AwesomeInterview.NativeDemo;
 
@@ -36,6 +37,7 @@ internal sealed class SignedWindowsUpdateSource : IUpdateSource
     public async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel,
         Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
     {
+        if (OfflineNetwork.IsOffline) throw new UpdatePreparationException("纯离线模式已开启，不会检查更新。");
         if (appId != PackageId || channel != "win")
             throw new InvalidDataException("更新源与当前安装渠道不匹配。");
         var manifestTask = ReadSmallFileAsync(Feed, 2 * 1024 * 1024);
@@ -80,6 +82,7 @@ internal sealed class SignedWindowsUpdateSource : IUpdateSource
     public async Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset entry, string localFile,
         Action<int> progress, CancellationToken cancelToken = default)
     {
+        if (OfflineNetwork.IsOffline) throw new UpdatePreparationException("纯离线模式已开启，不会下载更新。");
         ValidateAsset(entry);
         await using var output = File.Create(localFile);
         var buffer = new byte[128 * 1024];
