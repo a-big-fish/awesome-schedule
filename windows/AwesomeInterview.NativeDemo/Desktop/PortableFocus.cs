@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using AwesomeInterview.NativeDemo.Data;
 
 namespace AwesomeInterview.NativeDemo;
 
@@ -30,6 +31,9 @@ internal sealed partial class DesktopIntegration
                 return;
 
             ClosePortableAppearance();
+            // Timeline keeps the original "return to now" behaviour; today/week are
+            // intentionally persistent checklist scenes and must not jump back.
+            if (portableScene != PortableSceneKinds.Timeline) return;
             portableShowingTasks = false;
             RefreshPortable(centerCurrentTime: true);
         };

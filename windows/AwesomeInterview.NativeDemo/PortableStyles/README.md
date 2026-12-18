@@ -2,7 +2,7 @@
 
 在主窗口的「设置与版本 → 随身日程外观」点击「打开目录」。用记事本编辑或复制一个 JSON 文件，保存后在设置里选择该样式并点「重新读取」。也可用「导入 JSON」复制并立即应用外部文件。应用后，设置会保存到当前 Windows 用户。
 
-示例文件为 `solid.json`（默认实色）、`soft-silhouette.json`、`clear-outline.json` 和 `frosted-glass.json`。复制时请换一个文件名，并把 `Name` 改为想在应用中看到的名称。格式支持 UTF-8、行注释和末尾逗号。
+示例文件为 `solid.json`（默认实色）、`soft-silhouette.json`、`clear-outline.json`、`frosted-glass.json` 和 `minimal-dark.json`（极简深色）。复制时请换一个文件名，并把 `Name` 改为想在应用中看到的名称。格式支持 UTF-8、行注释和末尾逗号。
 
 | 字段 | 含义 |
 | --- | --- |

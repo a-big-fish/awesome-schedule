@@ -417,8 +417,10 @@ public sealed partial class MainWindow : Window
 
         string queued = Repository.PendingSyncCount > 0 ? $" · 待同步 {Repository.PendingSyncCount} 项" : "";
         Status.Text = Repository.Busy || Repository.SyncBusy ? "正在后台同步，仍可浏览当前页面…" : Repository.Message;
-        connectionLabel.Text = Repository.Current == null
-            ? "尚未登录" : (Repository.Online ? "账号已连接" : "离线 · 缓存可用") + queued;
+        connectionLabel.Text = Repository.OfflineMode
+            ? "纯离线模式 · 本机缓存" + queued
+            : Repository.Current == null
+                ? "尚未登录" : (Repository.Online ? "账号已连接" : "离线 · 缓存可用") + queued;
         signInAgain.Visibility = Repository.RequiresSignIn ? Visibility.Visible : Visibility.Collapsed;
         UpdateSidebarAccountStatus();
         profile.UpdateFromRepository();

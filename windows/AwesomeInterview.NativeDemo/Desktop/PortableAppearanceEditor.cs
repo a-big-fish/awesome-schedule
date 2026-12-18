@@ -236,26 +236,27 @@ internal sealed partial class DesktopIntegration
     {
         const string title = "空闲后自动鼠标穿透";
         body.Children.Add(Text(title, 13, margin: new(0, 12, 0, 5)));
+        int[] secondsOptions = [0, 5, 10, 15, 30, 60];
         var choice = new ComboBox
         {
-            ItemsSource = new[] { 0, 5, 10, 15, 30, 60 }.Select(seconds =>
-                new { Seconds = seconds, Label = seconds == 0 ? "关闭" : $"{seconds} 秒" }),
-            DisplayMemberPath = "Label",
-            SelectedValuePath = "Seconds",
-            SelectedValue = PortableAutoLockSeconds,
+            ItemsSource = secondsOptions.Select(seconds => seconds == 0 ? "关闭" : $"{seconds} 秒").ToArray(),
+            SelectedIndex = Math.Max(0, Array.IndexOf(secondsOptions, PortableAutoLockSeconds)),
             HorizontalAlignment = HorizontalAlignment.Left,
             MinWidth = 132
         };
         AutomationProperties.SetName(choice, title);
         choice.SelectionChanged += (_, _) =>
         {
-            if (choice.SelectedValue is not int seconds || seconds == PortableAutoLockSeconds) return;
+            int index = choice.SelectedIndex;
+            if (index < 0 || index >= secondsOptions.Length) return;
+            int seconds = secondsOptions[index];
+            if (seconds == PortableAutoLockSeconds) return;
             var previous = preferences;
             preferences = preferences with { PortableAutoLockSeconds = seconds };
             if (!SavePreferences())
             {
                 preferences = previous;
-                choice.SelectedValue = PortableAutoLockSeconds;
+                choice.SelectedIndex = Math.Max(0, Array.IndexOf(secondsOptions, PortableAutoLockSeconds));
             }
             RestartPortableIdleTimer();
         };

@@ -52,13 +52,13 @@ internal sealed partial class SchedulePages
         var create=Button("＋ 添加待办",()=>Run(async()=>{
             if(string.IsNullOrWhiteSpace(title.Text))return;
             await Repository.SaveTodoAsync(title.Text.Trim(),DateOnly.FromDateTime(dueDay));ShowTasks(false);
-        }));create.IsEnabled=Repository.Online&&!Repository.Busy;DockPanel.SetDock(create,Dock.Right);add.Children.Add(create);DockPanel.SetDock(date,Dock.Right);add.Children.Add(date);add.Children.Add(title);Content.Children.Add(add);
+        }));create.IsEnabled=Repository.Current!=null&&!Repository.Busy;DockPanel.SetDock(create,Dock.Right);add.Children.Add(create);DockPanel.SetDock(date,Dock.Right);add.Children.Add(date);add.Children.Add(title);Content.Children.Add(add);
         UIElement TodoRow(TodoData item)
         {
             var row=new DockPanel();var buttons=new WrapPanel();
             var complete=Button(item.CompletedAt==null?"完成":"恢复",()=>Run(async()=>{await Repository.CompleteTodoAsync(item);ShowTasks(false);}));
             var remove=Button("删除",()=>{if(Confirm("删除待办","删除后无法恢复。","删除","取消"))Run(async()=>{await Repository.DeleteTodoAsync(item);ShowTasks(false);});});
-            complete.IsEnabled=remove.IsEnabled=Repository.Online&&!Repository.Busy;buttons.Children.Add(complete);buttons.Children.Add(remove);DockPanel.SetDock(buttons,Dock.Right);row.Children.Add(buttons);
+            complete.IsEnabled=remove.IsEnabled=Repository.Current!=null&&!Repository.Busy;buttons.Children.Add(complete);buttons.Children.Add(remove);DockPanel.SetDock(buttons,Dock.Right);row.Children.Add(buttons);
             var caption=Text($"{item.Title}   ·   {item.DueDate:MM-dd}",16,item.CompletedAt==null?"#192C46":"#8492A6");caption.VerticalAlignment=VerticalAlignment.Center;if(item.CompletedAt!=null)caption.TextDecorations=TextDecorations.Strikethrough;row.Children.Add(caption);return Surface(row,new(18,10,12,10));
         }
         foreach(var item in Repository.Current!.Todos.Where(t=>t.DueDate==DateOnly.FromDateTime(day)))Content.Children.Add(TodoRow(item));

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AwesomeInterview.NativeDemo.Data;
@@ -18,6 +19,8 @@ internal sealed partial class DesktopIntegration
     const double PortableDayHeight = 24 * PortableHourHeight;
     const string PortableNowAccent = "#C62F3D";
     bool portableShowCompleted, portableShowingTasks;
+    string portableScene = PortableSceneKinds.Timeline;
+    bool portableSceneLoaded;
     Button? portableAddButton;
     double? portableTimeOffset;
     double portableTaskOffset;
@@ -33,8 +36,8 @@ internal sealed partial class DesktopIntegration
     double portableTimelineAvailableWidth, portableTimelineOccupiedWidth;
     readonly SolidColorBrush portableFullGridInk = new();
 
-    readonly record struct PortablePresentation(DateTime Day, bool SignedIn, bool Online,
-        bool ShowingTasks, bool ShowCompleted, bool TaskActionsBusy);
+    readonly record struct PortablePresentation(DateTime Day, bool SignedIn, bool Online, string Scene,
+        bool ShowCompleted, bool TaskActionsBusy, string Fingerprint);
 
     readonly record struct PortableTask(EventData Event, TimeSpan StartTime, TimeSpan EndTime)
     {
@@ -116,9 +119,16 @@ internal sealed partial class DesktopIntegration
     internal void RefreshPortable(bool centerCurrentTime = false)
     {
         if (portableContent == null) return;
+        if (!portableSceneLoaded)
+        {
+            portableScene = PortableSceneKinds.Normalize(preferences.PortableScene);
+            portableSceneLoaded = true;
+            portableShowingTasks = portableScene == PortableSceneKinds.Today;
+        }
         long renderStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         var today = CalendarProjection.Now.Date;
         bool signedIn = shell.Repository.Current != null;
+        var current = shell.Repository.Current;
         var workStart = schedule.WorkTime(false);
         var workEnd = schedule.WorkTime(true);
         var tasksForToday = schedule.EventsFor(today).Where(item => item.CancelledAt == null).Select(item =>
@@ -126,11 +136,16 @@ internal sealed partial class DesktopIntegration
             var segment = CalendarProjection.Segment(item, today, workStart, workEnd)!.Value;
             return new PortableTask(item, segment.Start - today, segment.End - today);
         }).ToList();
+        var todayView = PortableTodayProjection.Build(current?.Events ?? [], current?.Todos ?? [], today, workStart, workEnd);
+        var weekView = portableScene == PortableSceneKinds.Week
+            ? PortableWeekProjection.Build(current?.Events ?? [], today) : null;
+        string fingerprint = BuildPortableFingerprint(today, portableScene, portableShowCompleted,
+            shell.Repository.Online, shell.Repository.Busy, tasksForToday, todayView, weekView);
         var presentation = new PortablePresentation(today, signedIn, shell.Repository.Online,
-            portableShowingTasks, portableShowCompleted, portableShowingTasks && shell.Repository.Busy);
+            portableScene, portableShowCompleted, portableScene == PortableSceneKinds.Timeline && shell.Repository.Busy, fingerprint);
         if (portableRenderedPresentation == presentation && portableRenderedTasks.SequenceEqual(tasksForToday))
         {
-            if (centerCurrentTime)
+            if (centerCurrentTime && portableScene == PortableSceneKinds.Timeline)
             {
                 portableTimeOffset = null;
                 if (portableTimelineScroll is { IsLoaded: true, Content: Canvas axis } timeline)
@@ -164,7 +179,7 @@ internal sealed partial class DesktopIntegration
         int completeCount = tasksForToday.Count(item => item.Completed);
         var visible = tasksForToday.Where(item => portableShowCompleted || !item.Completed).ToList();
 
-        var summary = BuildPortableSummary(today, tasksForToday.Count - completeCount, completeCount, signedIn);
+        var summary = BuildPortableSummary(today, todayView, signedIn, completeCount);
         DockPanel.SetDock(summary, Dock.Top);
         portableContent.Children.Add(summary);
         if (!signedIn)
@@ -175,9 +190,13 @@ internal sealed partial class DesktopIntegration
                 shell.ShowAccount();
             })));
         }
-        else if (portableShowingTasks)
+        else if (portableScene == PortableSceneKinds.Week)
         {
-            portableContent.Children.Add(BuildPortableTaskList(visible, completeCount));
+            portableContent.Children.Add(BuildPortableWeek(today, weekView ?? PortableWeekProjection.Build(current?.Events ?? [], today)));
+        }
+        else if (portableScene == PortableSceneKinds.Today)
+        {
+            portableContent.Children.Add(BuildPortableToday(today, todayView));
         }
         else
         {
@@ -198,6 +217,27 @@ internal sealed partial class DesktopIntegration
             System.Diagnostics.Stopwatch.GetElapsedTime(renderStarted).TotalMilliseconds, api: shell.Repository.Api);
     }
 
+    static string BuildPortableFingerprint(DateTime today, string scene, bool showCompleted, bool online, bool busy,
+        IReadOnlyList<PortableTask> tasks, PortableTodayView todayView, PortableWeekView? weekView)
+    {
+        var parts = new List<string>
+        {
+            today.ToString("yyyy-MM-dd"), scene, showCompleted ? "1" : "0", online ? "1" : "0", busy ? "1" : "0"
+        };
+        foreach (var task in tasks)
+            parts.Add($"t:{task.Event.Id}:{task.Title}:{task.Completed}:{task.StartTime.TotalMinutes}:{task.EndTime.TotalMinutes}");
+        foreach (var item in todayView.Items)
+            parts.Add($"i:{item.Kind}:{item.Event?.Id ?? item.Todo?.Id}:{item.Title}:{item.Detail}:{item.Completed}");
+        if (weekView != null)
+        {
+            parts.Add($"w:{weekView.WeekStart:yyyy-MM-dd}:{weekView.Completed}/{weekView.Planned}");
+            foreach (var habit in weekView.Habits)
+                foreach (var cell in habit.Cells)
+                    parts.Add($"c:{habit.Id}:{cell.Day:yyyy-MM-dd}:{cell.Occurrence?.Id}:{cell.Completed}:{cell.IsFuture}:{cell.IsToday}");
+        }
+        return string.Join("|", parts);
+    }
+
     void ClearPortableTimelineGuides()
     {
         portableHourLabels = [];
@@ -208,43 +248,11 @@ internal sealed partial class DesktopIntegration
         portableTimelineAvailableWidth = portableTimelineOccupiedWidth = 0;
     }
 
-    FrameworkElement BuildPortableSummary(DateTime today, int pending, int completed, bool signedIn)
+    FrameworkElement BuildPortableSummary(DateTime today, PortableTodayView todayView, bool signedIn, int completeCount)
     {
         portableAddButton = null;
+        var panel = new StackPanel();
         var row = new DockPanel();
-        if (signedIn)
-        {
-            var tabs = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var taskTab = PortableButton($"当日任务 · {pending}", () => ShowPortableTasks(true));
-            taskTab.Margin = new(4, 0, 0, 0);
-            var scheduleTab = PortableButton("时间表", () => ShowPortableTasks(false));
-            foreach (var button in new[] { scheduleTab, taskTab }) tabs.Children.Add(button);
-            var selectedView = portableShowingTasks ? taskTab : scheduleTab;
-            selectedView.Background = PortableFill("#EBF2FF");
-            selectedView.Foreground = PortableInk("#2357CE");
-            AutomationProperties.SetHelpText(selectedView, "当前视图");
-            if (completed > 0)
-            {
-                var toggle = new CheckBox
-                {
-                    Content = PortableLabel($"已完成 · {completed}", 11), IsChecked = portableShowCompleted,
-                    VerticalAlignment = VerticalAlignment.Center, Padding = new(3, 1, 3, 1), Margin = new(0, 0, 5, 0)
-                };
-                AutomationProperties.SetName(toggle, "显示已完成任务");
-                toggle.Click += (_, _) =>
-                {
-                    portableShowCompleted = toggle.IsChecked == true;
-                    RefreshPortable();
-                };
-                tabs.Children.Insert(0, toggle);
-            }
-
-            var glassStrip = new PortableGlassStrip(tabs);
-            DockPanel.SetDock(glassStrip, Dock.Right);
-            row.Children.Add(glassStrip);
-            portableTimelineHoverControls.Add(glassStrip);
-        }
-
         var date = PortableLabel(today.ToString("M月d日 dddd"), 14);
         date.FontWeight = FontWeights.SemiBold;
         date.HorizontalAlignment = HorizontalAlignment.Left;
@@ -266,9 +274,47 @@ internal sealed partial class DesktopIntegration
             dateActions.Children.Add(add);
         }
         row.Children.Add(dateActions);
+        panel.Children.Add(row);
         portableTimelineHoverControls.Add(date);
-        var summary = PortableSection(row, new(7, 4, 7, 4));
+        if (signedIn)
+        {
+            var tabs = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new(0, 6, 0, 0) };
+            void AddSceneTab(string label, string scene, int? count = null)
+            {
+                var button = PortableButton(count is int pending ? $"{label} · {pending}" : label, () => SetPortableScene(scene));
+                button.Margin = new(0, 0, 4, 0);
+                if (portableScene == scene)
+                {
+                    button.Background = PortableFill("#EBF2FF");
+                    button.Foreground = PortableInk("#2357CE");
+                    AutomationProperties.SetHelpText(button, "当前场景");
+                }
+                tabs.Children.Add(button);
+            }
+            AddSceneTab("时间表", PortableSceneKinds.Timeline);
+            AddSceneTab("今日清单", PortableSceneKinds.Today, todayView.Pending);
+            AddSceneTab("本周打卡", PortableSceneKinds.Week);
+            if (portableScene == PortableSceneKinds.Timeline && completeCount > 0)
+            {
+                var toggle = new CheckBox
+                {
+                    Content = PortableLabel($"已完成 · {completeCount}", 11), IsChecked = portableShowCompleted,
+                    VerticalAlignment = VerticalAlignment.Center, Padding = new(3, 1, 3, 1), Margin = new(6, 0, 0, 0)
+                };
+                AutomationProperties.SetName(toggle, "显示已完成任务");
+                toggle.Click += (_, _) =>
+                {
+                    portableShowCompleted = toggle.IsChecked == true;
+                    RefreshPortable();
+                };
+                tabs.Children.Add(toggle);
+            }
+            panel.Children.Add(tabs);
+            portableTimelineHoverControls.Add(tabs);
+        }
+        var summary = PortableSection(panel, new(7, 4, 7, 4));
         summary.Margin = new(0, 0, 0, 4);
+        portableTimelineHoverControls.Add(summary);
         return summary;
     }
 
@@ -280,9 +326,33 @@ internal sealed partial class DesktopIntegration
 
     void ShowPortableTasks(bool show)
     {
-        if (portableShowingTasks == show) return;
-        portableShowingTasks = show;
+        SetPortableScene(show ? PortableSceneKinds.Today : PortableSceneKinds.Timeline);
+    }
+
+    void SetPortableScene(string scene)
+    {
+        scene = PortableSceneKinds.Normalize(scene);
+        if (portableScene == scene) return;
+        portableScene = scene;
+        portableSceneLoaded = true;
+        portableShowingTasks = scene == PortableSceneKinds.Today;
+        portableTaskOffset = 0;
+        if (preferences.PortableScene != scene)
+        {
+            preferences = preferences with { PortableScene = scene };
+            SavePreferences();
+        }
         RefreshPortable();
+    }
+
+    internal void ResetPortableView()
+    {
+        portableShowCompleted = false;
+        portableRenderedPresentation = null;
+        portableRenderedTasks = [];
+        portableTimeOffset = null;
+        portableTaskOffset = 0;
+        ClosePortableAppearance();
     }
 
     FrameworkElement BuildPortableTimeline(IReadOnlyList<PortableTask> tasks, bool returnToNow)
@@ -470,51 +540,310 @@ internal sealed partial class DesktopIntegration
         return brush;
     }
 
-    FrameworkElement BuildPortableTaskList(IReadOnlyList<PortableTask> tasks, int completeCount)
+    void TogglePortableTodayItem(PortableTodayItem item)
     {
-        if (tasks.Count == 0) return PortableDayEmptyState(completeCount);
+        if (item.Event != null) shell.Run(() => shell.Repository.CompleteEventQueuedAsync(item.Event));
+        else if (item.Todo != null) shell.Run(async () => await shell.Repository.CompleteTodoAsync(item.Todo));
+    }
 
-        var list = new StackPanel { Margin = new(4, 3, 7, 3) };
-        foreach (var group in tasks.GroupBy(task => task.Completed).OrderBy(group => group.Key))
+    void ShowPortableEventDetail(EventData item)
+    {
+        portableDetailOpen = true;
+        try { schedule.ShowEventDetail(item, portable); }
+        finally
         {
-            var caption = PortableLabel(group.Key ? "今日已完成" : "当日任务", 12, new(2, 2, 0, 5));
-            caption.FontWeight = FontWeights.SemiBold;
-            list.Children.Add(caption);
-            foreach (var task in group)
-            {
-                var row = new DockPanel { Margin = new(0, 0, 0, 4) };
-                var action = PortableButton(task.Completed ? "恢复" : "完成", () => ToggleTask(task));
-                action.Margin = new(4, 0, 0, 0);
-                action.IsEnabled = !shell.Repository.Busy;
-                DockPanel.SetDock(action, Dock.Right);
-                row.Children.Add(action);
+            portableDetailOpen = false;
+            RestartPortableIdleTimer();
+        }
+    }
 
-                var detail = PortableButton("", () => ShowTaskDetail(task));
-                var label = new DockPanel();
-                var hours = PortableText(task.Hours, 10, "#52647D", new(8, 0, 0, 0));
-                hours.VerticalAlignment = VerticalAlignment.Center;
-                DockPanel.SetDock(hours, Dock.Right);
-                label.Children.Add(hours);
-                label.Children.Add(new PortableGlyphText { Text = task.Title, TextTrimming = TextTrimming.CharacterEllipsis, Foreground = PortableInk("#263650") });
-                detail.Content = label;
-                detail.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                detail.ToolTip = task.Title;
-                AutomationProperties.SetName(detail, $"{task.Title}，{task.Hours}");
-                row.Children.Add(detail);
-                list.Children.Add(row);
+    void AddTodayTodo(TextBox input, DateTime today, TextBlock feedback)
+    {
+        string title = input.Text.Trim();
+        if (title.Length == 0)
+        {
+            feedback.Text = "请输入待办内容。";
+            feedback.Visibility = Visibility.Visible;
+            return;
+        }
+        if (shell.Repository.Busy) return;
+        shell.Run(async () =>
+        {
+            try
+            {
+                await shell.Repository.SaveTodoAsync(title, DateOnly.FromDateTime(today));
+                input.Text = "";
+                feedback.Visibility = Visibility.Collapsed;
+                RefreshPortable();
             }
+            catch (Exception error) when (WorkspaceRepository.Expected(error))
+            {
+                feedback.Text = WorkspaceRepository.Explain(error);
+                feedback.Visibility = Visibility.Visible;
+            }
+        });
+    }
+
+    FrameworkElement BuildPortableToday(DateTime today, PortableTodayView view)
+    {
+        var root = new DockPanel();
+        var addRow = new DockPanel { Margin = new(4, 2, 7, 6) };
+        var input = new TextBox
+        {
+            MinHeight = 32, Height = 32, Padding = new(8, 4, 8, 4), FontSize = 12,
+            Margin = new(0, 0, 6, 0), VerticalContentAlignment = VerticalAlignment.Center,
+            Background = PortableFill("#FFFFFF"), Foreground = PortableInk("#192C46"),
+            BorderBrush = PortableOutline("#ABBAD0"), CaretBrush = PortableInk("#192C46"),
+            ToolTip = "输入今日待办，回车添加"
+        };
+        AutomationProperties.SetName(input, "新增今日待办");
+        var feedback = Text("", 11, "#B42332", new(4, 0, 7, 4));
+        feedback.Visibility = Visibility.Collapsed;
+        var add = PortableButton("添加", () => AddTodayTodo(input, today, feedback));
+        add.Margin = new(0);
+        DockPanel.SetDock(add, Dock.Right);
+        input.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            AddTodayTodo(input, today, feedback);
+        };
+        addRow.Children.Add(add);
+        addRow.Children.Add(input);
+        DockPanel.SetDock(addRow, Dock.Top);
+        root.Children.Add(addRow);
+        DockPanel.SetDock(feedback, Dock.Top);
+        root.Children.Add(feedback);
+
+        if (view.Items.Count == 0)
+        {
+            var empty = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new(0, 24, 0, 0)
+            };
+            empty.Children.Add(PortableLabel("今天还没有待办", 14));
+            empty.Children.Add(PortableText("在上方输入一条待办，回车即可加入。", 11, "#52647D", new(0, 6, 0, 0)));
+            root.Children.Add(empty);
+        }
+        else
+        {
+            var list = new StackPanel { Margin = new(4, 0, 7, 4) };
+            bool completedShown = false;
+            foreach (var item in view.Items)
+            {
+                if (item.Completed && !completedShown)
+                {
+                    var caption = PortableText("已完成", 11, "#52647D", new(2, 8, 0, 4));
+                    caption.FontWeight = FontWeights.SemiBold;
+                    list.Children.Add(caption);
+                    completedShown = true;
+                }
+                list.Children.Add(BuildPortableTodayRow(item));
+            }
+            var scroll = new QuietScrollViewer
+            {
+                Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            };
+            scroll.Loaded += (_, _) => scroll.ScrollToVerticalOffset(portableTaskOffset);
+            portableTaskScroll = scroll;
+            root.Children.Add(scroll);
+        }
+        var section = PortableSection(root, new(4));
+        section.Margin = new(0);
+        return section;
+    }
+
+    FrameworkElement BuildPortableTodayRow(PortableTodayItem item)
+    {
+        var accent = Brush(ActivePortableStyle.AccentColor ?? "#2357CE");
+        var mark = new Border
+        {
+            Width = 20, Height = 20, CornerRadius = new(10), BorderThickness = new(1.5),
+            BorderBrush = item.Completed ? accent : PortableOutline("#ABBAD0"),
+            Background = item.Completed ? accent : Brushes.Transparent,
+            Child = item.Completed ? new TextBlock
+            {
+                Text = "✓", FontSize = 11, FontWeight = FontWeights.SemiBold,
+                Foreground = IsLightPortableColor(accent.Color) ? Brush("#10231F") : Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            } : null
+        };
+        var check = new Button
+        {
+            Content = mark, Background = Brushes.Transparent, BorderThickness = new(0), Padding = new(0),
+            Margin = new(0, 0, 5, 0), MinHeight = 0, Width = 32, Height = 32,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand
+        };
+        AutomationProperties.SetName(check, $"{item.Title}，{(item.Completed ? "已完成" : "未完成")}，点击{(item.Completed ? "恢复" : "完成")}");
+        check.Click += (_, _) => TogglePortableTodayItem(item);
+        DockPanel.SetDock(check, Dock.Left);
+
+        var row = new DockPanel { Margin = new(0, 0, 0, 2) };
+        row.Children.Add(check);
+        var detail = PortableText(item.Detail, 10, "#52647D", new(8, 0, 0, 0));
+        detail.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(detail, Dock.Right);
+        row.Children.Add(detail);
+        var title = PortableText(item.Title, 13, item.Completed ? "#8492A6" : "#192C46");
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (item.Completed) title.TextDecorations = TextDecorations.Strikethrough;
+        var titleButton = new Button
+        {
+            Content = title, Background = Brushes.Transparent, BorderThickness = new(0), Padding = new(0),
+            Margin = new(0), MinHeight = 0, HorizontalContentAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand, ToolTip = item.Title
+        };
+        AutomationProperties.SetName(titleButton, $"{item.Title}，{item.Detail}");
+        titleButton.Click += (_, _) =>
+        {
+            if (item.Event != null) ShowPortableEventDetail(item.Event);
+            else TogglePortableTodayItem(item);
+        };
+        row.Children.Add(titleButton);
+        return row;
+    }
+
+    static readonly string[] PortableWeekdays = ["一", "二", "三", "四", "五", "六", "日"];
+
+    FrameworkElement BuildPortableWeek(DateTime today, PortableWeekView week)
+    {
+        if (week.Habits.Count == 0)
+            return PortableEmptyState("本周还没有打卡项", "新增重复日程", () =>
+            {
+                shell.RestoreMain();
+                shell.Navigate(() => schedule.ShowAdd(today));
+            });
+
+        var panel = new StackPanel { Margin = new(4, 2, 7, 4) };
+        var headerRow = new DockPanel { Margin = new(0, 0, 0, 6) };
+        var label = PortableText($"本周 · {week.WeekStart:M/d}–{week.WeekStart.AddDays(6):M/d}", 13, "#192C46");
+        label.FontWeight = FontWeights.SemiBold;
+        var progress = PortableText($"完成 {week.Completed}/{week.Planned}", 11, "#52647D");
+        DockPanel.SetDock(progress, Dock.Right);
+        headerRow.Children.Add(progress);
+        headerRow.Children.Add(label);
+        panel.Children.Add(headerRow);
+
+        var headerGrid = NewPortableWeekGrid();
+        for (int index = 0; index < 7; index++)
+        {
+            var day = week.Days[index];
+            var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new(0, 0, 0, 4) };
+            var weekday = PortableText(PortableWeekdays[index], 10, day == today ? "#2357CE" : "#52647D");
+            weekday.HorizontalAlignment = HorizontalAlignment.Center;
+            var date = PortableText(day.Day.ToString(), 12, day == today ? "#2357CE" : "#192C46");
+            date.HorizontalAlignment = HorizontalAlignment.Center;
+            if (day == today) date.FontWeight = FontWeights.SemiBold;
+            stack.Children.Add(weekday);
+            stack.Children.Add(date);
+            Grid.SetColumn(stack, index + 1);
+            headerGrid.Children.Add(stack);
+        }
+        panel.Children.Add(headerGrid);
+
+        foreach (var habit in week.Habits)
+        {
+            var rowGrid = NewPortableWeekGrid();
+            rowGrid.Margin = new(0, 2, 0, 2);
+            var titleStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new(0, 0, 6, 0) };
+            var title = PortableText(habit.Title, 12, "#192C46");
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
+            title.ToolTip = habit.Title;
+            var count = PortableText($"{habit.Completed}/{habit.Planned}", 10, "#52647D");
+            titleStack.Children.Add(title);
+            titleStack.Children.Add(count);
+            Grid.SetColumn(titleStack, 0);
+            rowGrid.Children.Add(titleStack);
+            for (int index = 0; index < 7; index++)
+                rowGrid.Children.Add(BuildPortableWeekCell(habit, habit.Cells[index], index + 1));
+            panel.Children.Add(rowGrid);
         }
         var scroll = new QuietScrollViewer
         {
-            Content = list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = panel, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
         scroll.Loaded += (_, _) => scroll.ScrollToVerticalOffset(portableTaskOffset);
         portableTaskScroll = scroll;
-        var section = PortableSection(scroll, new(4));
+        var section = PortableSection(scroll, new(2));
         section.Margin = new(0);
         return section;
     }
+
+    static Grid NewPortableWeekGrid()
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new() { Width = new(96) });
+        for (int index = 0; index < 7; index++) grid.ColumnDefinitions.Add(new());
+        return grid;
+    }
+
+    FrameworkElement BuildPortableWeekCell(PortableHabitRow habit, PortableWeekCell cell, int column)
+    {
+        if (cell.Occurrence == null)
+        {
+            var dot = new Border
+            {
+                Width = 4, Height = 4, CornerRadius = new(2), Background = PortableOutline("#DFE7F1"),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+            var holder = new Grid { Height = 32, Width = 32 };
+            holder.Children.Add(dot);
+            Grid.SetColumn(holder, column);
+            return holder;
+        }
+        var accent = Brush(ActivePortableStyle.AccentColor ?? "#2357CE");
+        var visual = new Border
+        {
+            Width = 20, Height = 20, CornerRadius = new(10), BorderThickness = new(1.5),
+            BorderBrush = accent, Background = cell.Completed ? accent : Brushes.Transparent,
+            Child = cell.Completed ? new TextBlock
+            {
+                Text = "✓", FontSize = 11, FontWeight = FontWeights.SemiBold,
+                Foreground = IsLightPortableColor(accent.Color) ? Brush("#10231F") : Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            } : null
+        };
+        var button = new Button
+        {
+            Content = visual, Background = Brushes.Transparent, BorderThickness = new(0), Padding = new(0),
+            Margin = new(0), MinHeight = 0, MinWidth = 0, Width = 34, Height = 32,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            IsEnabled = !cell.IsFuture, Cursor = cell.IsFuture ? Cursors.Arrow : Cursors.Hand,
+            Opacity = cell.IsFuture ? .55 : 1
+        };
+        AutomationProperties.SetName(button,
+            $"{habit.Title}，{cell.Day:M月d日}，{(cell.Completed ? "已完成" : cell.IsFuture ? "未到日期" : "待完成")}");
+        if (!cell.IsFuture)
+            button.Click += (_, _) => TogglePortableCheckin(habit.Id, cell.Day);
+        Grid.SetColumn(button, column);
+        return button;
+    }
+
+    void TogglePortableCheckin(string parentId, DateTime day)
+    {
+        var today = CalendarProjection.Now.Date;
+        if (day.Date > today) return;
+        var series = shell.Repository.Current?.Events.FirstOrDefault(item => item.Id == parentId);
+        if (series == null || series.RepeatWeekdays.Count == 0 || series.CancelledAt != null)
+        {
+            RefreshPortable();
+            return;
+        }
+        var occurrence = CalendarProjection.EventsForDay(new[] { series }, day, TimeSpan.Zero, TimeSpan.FromDays(1))
+            .FirstOrDefault(item => item.Id.StartsWith(parentId + "~", StringComparison.Ordinal));
+        if (occurrence == null)
+        {
+            RefreshPortable();
+            return;
+        }
+        shell.Run(() => shell.Repository.CompleteEventQueuedAsync(occurrence));
+    }
+
+    static bool IsLightPortableColor(Color color) => color.R * .299 + color.G * .587 + color.B * .114 > 160;
 
     Border PortableDayEmptyState(int completeCount) => PortableEmptyState(
         completeCount > 0 ? "今日任务已全部完成，真棒！" : "今天没有安排，留点时间给自己。",

@@ -1,0 +1,21 @@
+{
+  "Version": 1,
+  "Name": "极简深色",
+  "OverallTransparency": 0,
+  "BackgroundTransparency": 0,
+  "BorderTransparency": 70,
+  "TextTransparency": 0,
+  "Style": {
+    "TextColor": "#F4F6FA",
+    "MutedTextColor": "#A7B0BE",
+    "AccentColor": "#F08A5D",
+    "SectionColor": "#15181E",
+    "EventColor": "#232932",
+    "OutlineColor": "#3A4250",
+    "FillWindow": true,
+    "GlassStrength": 0,
+    "GlassRadius": 8,
+    "GlassFeather": 10,
+    "GlassTone": "dark"
+  }
+}

@@ -11,13 +11,18 @@ internal static class PortableAppearancePresetChecks
     {
         var presets = PortableAppearancePreset.BuiltIn;
         var defaults = new DesktopPreferences();
-        check(presets.Count == 4, "all four portable appearance JSON files load");
-        if (presets.Count != 4) return;
+        check(presets.Count == 5, "all five portable appearance JSON files load");
+        if (presets.Count != 5) return;
 
         var solid = presets.Single(preset => preset.FileName == PortableAppearancePreset.DefaultFile);
         var clear = presets.Single(preset => preset.Name == "清透描边");
         var soft = presets.Single(preset => preset.Name == "清透淡影");
         var frosted = presets.Single(preset => preset.Name == "磨砂玻璃");
+        var minimal = presets.Single(preset => preset.Name == "极简深色");
+        check(minimal is { BackgroundTransparency: 0, BorderTransparency: 70,
+            Style: { SectionColor: "#15181E", EventColor: "#232932", OutlineColor: "#3A4250",
+                TextColor: "#F4F6FA", AccentColor: "#F08A5D", FillWindow: true, GlassStrength: 0 } },
+            "the minimal dark preset keeps an opaque dark card without glass");
         check(clear is { OverallTransparency: 0, BackgroundTransparency: 100, BorderTransparency: 0, TextTransparency: 0,
             Style.GlassStrength: 0 }, "the clear outline preset uses the requested values without glass");
         var appliedOutline = clear.Apply(defaults);
@@ -115,7 +120,7 @@ internal static class PortableAppearancePresetChecks
 
             File.WriteAllText(file, source.Replace("\"Version\": 1", "\"Version\": 2"));
             try { PortableAppearancePreset.Import(file, local); check(false, "unsupported styles are rejected"); }
-            catch (JsonException) { check(PortableAppearancePreset.ReadFolder(local).Count == 6, "unsupported styles leave the saved directory unchanged"); }
+            catch (JsonException) { check(PortableAppearancePreset.ReadFolder(local).Count == 7, "unsupported styles leave the saved directory unchanged"); }
         }
         finally { root.Delete(recursive: true); }
 

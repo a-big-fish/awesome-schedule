@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -64,6 +65,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             WindowsDiagnostics.Record("windows_portable", "local_read", 0, 0, error: error);
             shell.Status.Text = "窗口设置读取失败，使用默认值。";
         }
+        shell.Repository.ConfigureOfflineMode(preferences.OfflineMode);
         tray = new Forms.NotifyIcon { Text = "Awesome Schedule",
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Visible = true };
         tray.MouseUp += (_, e) =>
@@ -88,7 +90,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         dayTimer.Tick += (_, _) => {
             if (shell.PreparingUpdate) return;
             if (portableDay != AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date) { portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date; RefreshPortable(); if (shell.Route == PageRoute.Today && !shell.FormDirty) schedule.ShowTasks(false); }
-            if(!shell.Repository.Busy&&!shell.Repository.SyncBusy&&!shell.Repository.RequiresSignIn&&shell.Repository.HasPendingSync)shell.Run(shell.Repository.SyncNowAsync);
+            if(!shell.Repository.OfflineMode&&!shell.Repository.Busy&&!shell.Repository.SyncBusy&&!shell.Repository.RequiresSignIn&&shell.Repository.HasPendingSync)shell.Run(shell.Repository.SyncNowAsync);
             UpdatePortableClock();
             shell.Run(CheckRemindersAsync);
         };
@@ -96,7 +98,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         automaticSyncTimer.Tick += (_, _) =>
         {
             var repository = shell.Repository;
-            if (exiting || repository.Current == null || repository.RequiresSignIn)
+            if (exiting || repository.OfflineMode || repository.Current == null || repository.RequiresSignIn)
             {
                 automaticSyncTimer.Interval = AutomaticSyncInterval;
                 return;
@@ -114,7 +116,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
 
     internal void UpdateCalendarSubscription()
     {
-        var owner = exiting || shell.PreparingUpdate ? null : shell.Repository.CalendarSubscriptionApi;
+        var owner = exiting || shell.PreparingUpdate || shell.Repository.OfflineMode ? null : shell.Repository.CalendarSubscriptionApi;
         if (owner == calendarSubscriptionOwner) return;
         calendarSubscription?.Cancel();
         calendarSubscriptionOwner = owner;
@@ -163,6 +165,34 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
     }
 
     internal bool SidebarCollapsed => preferences.SidebarCollapsed;
+    internal bool OfflineMode => preferences.OfflineMode;
+
+    internal async Task SetOfflineModeAsync(bool enabled)
+    {
+        if (enabled == preferences.OfflineMode && enabled == shell.Repository.OfflineMode) return;
+        if (enabled && shell.Repository.Current == null)
+            throw new ApiFailure(409, "纯离线模式需要先登录一次并缓存本机数据。");
+        var previous = preferences;
+        preferences = preferences with { OfflineMode = enabled };
+        if (!SavePreferences())
+        {
+            preferences = previous;
+            throw new ApiFailure(500, "离线模式设置保存失败，请检查目录权限或磁盘空间。");
+        }
+        try
+        {
+            await shell.Repository.SetOfflineModeAsync(enabled);
+        }
+        catch
+        {
+            preferences = previous;
+            SavePreferences();
+            shell.Repository.ConfigureOfflineMode(previous.OfflineMode);
+            throw;
+        }
+        UpdateCalendarSubscription();
+        if (!enabled) shell.Updates.Start();
+    }
 
     internal bool SaveSidebarCollapsed(bool collapsed)
     {
@@ -291,12 +321,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             portableTaskScroll = null;
             portableTimelineScroll = null;
             portableLocked = false;
-            portableShowCompleted = false;
-            portableShowingTasks = false;
-            portableRenderedPresentation = null;
-            portableRenderedTasks = [];
-            portableTimeOffset = null;
-            portableTaskOffset = 0;
+            ResetPortableView();
         };
         RefreshPortable();
         portable.ContentRendered += OnRendered;

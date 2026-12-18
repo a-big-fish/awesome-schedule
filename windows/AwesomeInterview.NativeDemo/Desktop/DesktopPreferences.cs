@@ -15,7 +15,9 @@ internal sealed record DesktopPreferences(
     int PortableAutoLockSeconds = 10,
     PortableStyle? PortableStyle = null,
     string? PortableStyleFile = null,
-    bool SidebarCollapsed = false)
+    bool SidebarCollapsed = false,
+    bool OfflineMode = false,
+    string PortableScene = "timeline")
 {
     internal bool UsesClearOutline => string.Equals(PortableStyleFile, PortableAppearancePreset.OutlineFile, StringComparison.OrdinalIgnoreCase)
         && PortableStyle is null or { GlassStrength: 0 };

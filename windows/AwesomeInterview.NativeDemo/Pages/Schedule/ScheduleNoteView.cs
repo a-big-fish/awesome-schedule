@@ -39,7 +39,7 @@ internal sealed partial class SchedulePages
             body.Children.Add(slot);
             dialog.Loaded += async (_, _) =>
             {
-                if (api == null || owner == null || api.Session?.UserId != owner)
+                if (api == null || owner == null || (api.Session != null && api.Session.UserId != owner))
                 {
                     status.Text = "连接账号后可查看备注图片。";
                     return;
@@ -50,7 +50,8 @@ internal sealed partial class SchedulePages
                 try
                 {
                     var noteImage = await api.LoadNoteImageAsync(part.Value).WaitAsync(cancellation);
-                    if (cancellation.IsCancellationRequested || api != Repository.Api || api.Session?.UserId != owner)
+                    if (cancellation.IsCancellationRequested || api != Repository.Api ||
+                        (api.Session != null && api.Session.UserId != owner))
                         return;
                     var image = new Image
                     {
@@ -62,7 +63,7 @@ internal sealed partial class SchedulePages
                     };
                     var open = Button("", () =>
                     {
-                        if (api == Repository.Api && api.Session?.UserId == owner)
+                        if (api == Repository.Api && (api.Session == null || api.Session.UserId == owner))
                             ScheduleNoteImageViewer.Show(dialog, noteImage);
                     });
                     open.Content = image;
@@ -85,6 +86,7 @@ internal sealed partial class SchedulePages
                     {
                         ApiFailure { Status: 301 or 302 or 303 or 307 or 308 or 401 or 403 } => "重新登录后可查看备注图片。",
                         ApiFailure { Status: 404 } => "备注图片已不可用。",
+                        ApiFailure { Status: 503 } => "纯离线模式已开启，且本机没有该图片缓存。",
                         HttpRequestException or OperationCanceledException => "暂时无法加载图片，请稍后重新打开日程。",
                         _ => "备注图片加载失败。"
                     };

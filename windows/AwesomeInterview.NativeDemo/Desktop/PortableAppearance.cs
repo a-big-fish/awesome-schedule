@@ -36,6 +36,14 @@ internal sealed partial class DesktopIntegration
     double PortableEventOutlineOpacity => !SystemParameters.HighContrast && ActivePortableStyle.GlassStrength > 0
         ? Math.Max(.78, PortableBorderOpacity) : PortableBorderOpacity;
     PortableStyle ActivePortableStyle => preferences.PortableStyle is { IsValid: true } style ? style : PortableStyle.Default;
+    bool IsDarkPortableStyle => IsDarkPortableColor(ActivePortableStyle.SectionColor) ||
+        (ActivePortableStyle.SectionColor == null && IsDarkPortableColor(ActivePortableStyle.TextColor));
+    static bool IsDarkPortableColor(string? color)
+    {
+        if (color is not { Length: 7 } || color[0] != '#') return false;
+        return int.TryParse(color.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out int value) &&
+            ((value >> 16 & 0xFF) * .299 + (value >> 8 & 0xFF) * .587 + (value & 0xFF) * .114) < 128;
+    }
     bool NeedsPortableLabelBacking => !preferences.UsesClearOutline &&
         (ActivePortableStyle.GlassStrength > 0 || PortableBackgroundOpacity * PortableOverallOpacity < .90);
     Border? portableNowLine;
@@ -63,8 +71,9 @@ internal sealed partial class DesktopIntegration
         bool pinned = button == portablePinTool && preferences.PortableTopmost;
         string fill = pinned ? "#EBF2FF" : "#F6F9FF";
         string ink = pinned ? "#2357CE" : "#192C46";
-        button.Background = active && (!preferences.UsesClearOutline || SystemParameters.HighContrast) ? Brush(fill) : PortableFill(fill);
-        button.Foreground = active ? Brush(PortableInkColor(ink)) : PortableInk(ink);
+        button.Background = active && (!preferences.UsesClearOutline || SystemParameters.HighContrast)
+            ? Brush(PortableFillColor(fill)) : PortableFill(fill);
+        button.Foreground = PortableInk(ink);
         UpdatePortableToolInk(button);
         SchedulePortableContrast();
     }
@@ -84,11 +93,20 @@ internal sealed partial class DesktopIntegration
     SolidColorBrush PortableEventOutline(string color) =>
         OpacityBrush(portableEventOutlineBrushes, color, PortableEventOutlineOpacity, ActivePortableStyle.OutlineColor);
 
-    string PortableFillColor(string color) => color == "#EDF3FF" ? ActivePortableStyle.EventColor ?? color : color;
+    string PortableFillColor(string color) => color switch
+    {
+        "#EDF3FF" => ActivePortableStyle.EventColor ?? (IsDarkPortableStyle ? "#232932" : color),
+        "#FFFFFF" => IsDarkPortableStyle ? "#232932" : color,
+        "#F6F9FF" => IsDarkPortableStyle ? "#232932" : color,
+        "#EBF2FF" => IsDarkPortableStyle ? "#2B3442" : color,
+        "#EEF0F3" => IsDarkPortableStyle ? "#1A1E25" : color,
+        "#F8FAFC" => IsDarkPortableStyle ? "#1B1F26" : color,
+        _ => color
+    };
     string PortableInkColor(string color) => color switch
     {
         "#192C46" or "#263650" => ActivePortableStyle.TextColor ?? color,
-        "#52647D" => ActivePortableStyle.MutedTextColor ?? color,
+        "#52647D" or "#8492A6" => ActivePortableStyle.MutedTextColor ?? color,
         PortableNowAccent or "#2357CE" => ActivePortableStyle.AccentColor ?? color,
         _ => color
     };
@@ -140,15 +158,18 @@ internal sealed partial class DesktopIntegration
         DockPanel.SetDock(done, Dock.Right);
         footer.Children.Add(done);
         var palette = new WrapPanel();
-        foreach (var (label, color) in new[] { ("雾白", "white"), ("浅蓝", "blue"), ("暖米", "warm") })
+        if (!IsDarkPortableStyle)
         {
-            var choice = CompactPortableButton(label, () =>
+            foreach (var (label, color) in new[] { ("雾白", "white"), ("浅蓝", "blue"), ("暖米", "warm") })
             {
-                preferences = preferences with { PortableColor = color, PortableStyle = ActivePortableStyle with { SectionColor = null } };
-                ApplyPortableAppearance();
-            });
-            choice.Margin = new(0, 0, 5, 0);
-            palette.Children.Add(choice);
+                var choice = CompactPortableButton(label, () =>
+                {
+                    preferences = preferences with { PortableColor = color, PortableStyle = ActivePortableStyle with { SectionColor = null } };
+                    ApplyPortableAppearance();
+                });
+                choice.Margin = new(0, 0, 5, 0);
+                palette.Children.Add(choice);
+            }
         }
         footer.Children.Add(palette);
         body.Children.Add(footer);
@@ -477,7 +498,7 @@ internal sealed partial class DesktopIntegration
             portableSurface.Background = portableWindowFill;
         }
         else portableSurface.Background = Brush(portableHoverActive ? "#04FFFFFF" : "#01FFFFFF");
-        var outline = Brush("#7992B6");
+        var outline = Brush(ActivePortableStyle.OutlineColor ?? "#7992B6");
         outline.Opacity = Math.Max(.48, PortableOverallOpacity * PortableBorderOpacity);
         portableSurface.BorderBrush = outline;
     }
@@ -493,9 +514,9 @@ internal sealed partial class DesktopIntegration
     {
         bool active = unlock.IsMouseOver || unlock.IsKeyboardFocused || SystemParameters.HighContrast;
         bool filled = SystemParameters.HighContrast || active && !preferences.UsesClearOutline && ActivePortableStyle.GlassStrength == 0;
-        unlock.Background = filled ? Brush("#F6F9FF") : Brushes.Transparent;
-        unlock.BorderBrush = active ? Brush("#ABBAD0") : Brush("#26657A98");
-        unlock.Foreground = Brush("#192C46");
+        unlock.Background = filled ? Brush(PortableFillColor("#F6F9FF")) : Brushes.Transparent;
+        unlock.BorderBrush = active ? Brush(ActivePortableStyle.OutlineColor ?? "#ABBAD0") : PortableOutline("#26657A98");
+        unlock.Foreground = PortableInk("#192C46");
         unlock.ContentTemplateSelector = filled ? null : PortableGlyphTemplateSelector.Instance;
         if (!filled) SchedulePortableContrast();
     }
@@ -505,18 +526,21 @@ internal sealed partial class DesktopIntegration
         body.Children.Add(Text("随身日程外观", 19, margin: new(0, 24, 0, 14)));
         AddPortableStyleControls(body);
         AddPortableTransparencyControls(body);
-        var palette = new ComboBox
+        if (!IsDarkPortableStyle)
         {
-            ItemsSource = new[] { "雾白", "浅蓝", "暖米" },
-            SelectedIndex = preferences.PortableColor == "blue" ? 1 : preferences.PortableColor == "warm" ? 2 : 0
-        };
-        palette.SelectionChanged += (_, _) =>
-        {
-            preferences = preferences with { PortableColor = palette.SelectedIndex == 1 ? "blue"
-                : palette.SelectedIndex == 2 ? "warm" : "white", PortableStyle = ActivePortableStyle with { SectionColor = null } };
-            ApplyPortableAppearance();
-        };
-        body.Children.Add(palette);
+            var palette = new ComboBox
+            {
+                ItemsSource = new[] { "雾白", "浅蓝", "暖米" },
+                SelectedIndex = preferences.PortableColor == "blue" ? 1 : preferences.PortableColor == "warm" ? 2 : 0
+            };
+            palette.SelectionChanged += (_, _) =>
+            {
+                preferences = preferences with { PortableColor = palette.SelectedIndex == 1 ? "blue"
+                    : palette.SelectedIndex == 2 ? "warm" : "white", PortableStyle = ActivePortableStyle with { SectionColor = null } };
+                ApplyPortableAppearance();
+            };
+            body.Children.Add(palette);
+        }
         var topmost = new CheckBox
         {
             Content = "随身日程置顶", IsChecked = preferences.PortableTopmost, Margin = new(0, 14, 0, 14)

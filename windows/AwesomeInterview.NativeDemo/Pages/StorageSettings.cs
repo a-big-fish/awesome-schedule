@@ -91,6 +91,11 @@ internal sealed partial class SettingsPage
 
     void ChangeInstallDirectory()
     {
+        if (desktop.OfflineMode)
+        {
+            Status.Text = "纯离线模式已开启，关闭并联网后再重新安装。";
+            return;
+        }
         using var picker = new Forms.FolderBrowserDialog
         {
             Description = "选择新的安装目录", UseDescriptionForTitle = true, SelectedPath = InstallRoot()

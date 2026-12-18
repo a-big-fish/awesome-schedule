@@ -17,6 +17,7 @@ internal sealed partial class SettingsPage
 
     void ShowWindowsUpdates(StackPanel body)
     {
+        body.Children.Add(Text("关于与版本", 19, margin: new(0, 0, 0, 12)));
         body.Children.Add(Text("Awesome Schedule", 22));
         body.Children.Add(Text($"当前版本 · Windows {WindowsUpdater.Version}", 14, "#64748B", new(0, 12, 0, 16)));
         body.Children.Add(Text(SignatureSummary(), 13, "#64748B", new(0, 0, 0, 16)));
@@ -70,11 +71,13 @@ internal sealed partial class SettingsPage
         void Refresh()
         {
             bool busy = updates.Checking || updates.Downloading;
-            check.IsEnabled = updates.UnavailableReason == null && !busy;
+            bool offline = desktop.OfflineMode;
+            check.IsEnabled = !offline && updates.UnavailableReason == null && !busy;
             download.IsEnabled = !busy;
             progressBar.Visibility = updates.Downloading ? Visibility.Visible : Visibility.Collapsed;
             progressBar.Value = updates.Progress;
-            string message = updates.UnavailableReason ?? updates.Message;
+            string message = offline ? "纯离线模式已开启，关闭并联网后可检查更新。"
+                : updates.UnavailableReason ?? updates.Message;
             if (message != lastMessage)
             {
                 lastMessage = message;
@@ -82,11 +85,11 @@ internal sealed partial class SettingsPage
                 UIElementAutomationPeer.FromElement(feedback)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             }
             var available = updates.Available;
-            download.Visibility = available != null && !updates.Downloaded ? Visibility.Visible : Visibility.Collapsed;
-            restart.Visibility = updates.Downloaded ? Visibility.Visible : Visibility.Collapsed;
-            releaseHeading.Text = available == null ? "" : $"新版本 {available.TargetFullRelease.Version}";
-            notesBox.Visibility = available == null ? Visibility.Collapsed : Visibility.Visible;
-            releaseNotes.Text = available == null ? "" : (string.IsNullOrWhiteSpace(available.TargetFullRelease.NotesMarkdown)
+            download.Visibility = !offline && available != null && !updates.Downloaded ? Visibility.Visible : Visibility.Collapsed;
+            restart.Visibility = !offline && updates.Downloaded ? Visibility.Visible : Visibility.Collapsed;
+            releaseHeading.Text = offline || available == null ? "" : $"新版本 {available.TargetFullRelease.Version}";
+            notesBox.Visibility = offline || available == null ? Visibility.Collapsed : Visibility.Visible;
+            releaseNotes.Text = offline || available == null ? "" : (string.IsNullOrWhiteSpace(available.TargetFullRelease.NotesMarkdown)
                 ? "此版本没有附带更新说明。"
                 : available.TargetFullRelease.NotesMarkdown);
         }

@@ -16,7 +16,8 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
     internal const string DefaultFile = "solid.json";
     internal const string SoftFile = "soft-silhouette.json";
     internal const string GlassFile = "frosted-glass.json";
-    static readonly string[] Packaged = [DefaultFile, OutlineFile, SoftFile, GlassFile];
+    internal const string MinimalDarkFile = "minimal-dark.json";
+    static readonly string[] Packaged = [DefaultFile, OutlineFile, SoftFile, GlassFile, MinimalDarkFile];
     static readonly PortableStyle PreviousBundledStyle = new(GlassStrength: 42);
     static readonly PortableStyle[] PreviousFrostedStyles =
     [

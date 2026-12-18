@@ -1,4 +1,4 @@
-﻿using AwesomeInterview.NativeDemo.Data;
+using AwesomeInterview.NativeDemo.Data;
 using AwesomeInterview.NativeDemo;
 using System.Net;
 using System.Net.Http;
@@ -524,6 +524,7 @@ PortableHoverChecks.Run(Check);
 PortableContrastChecks.Run(Check);
 PortableContrastStabilityChecks.Run(Check);
 PortableTimelineLayoutChecks.Run(Check);
+PortableSceneChecks.Run(Check);
 CalendarGestureChecks.Run(Check);
 PortableGlyphChecks.Run(Check);
 DesktopWindowBoundsChecks.Run(Check);
