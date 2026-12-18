@@ -51,7 +51,7 @@ internal sealed partial class SchedulePages
                 {
                     var noteImage = await api.LoadNoteImageAsync(part.Value).WaitAsync(cancellation);
                     if (cancellation.IsCancellationRequested || api != Repository.Api ||
-                        (api.Session != null && api.Session.UserId != owner))
+                        (api.Session != null && api.Session.UserId != owner) || Repository.Current?.UserId != owner)
                         return;
                     var image = new Image
                     {
@@ -63,7 +63,8 @@ internal sealed partial class SchedulePages
                     };
                     var open = Button("", () =>
                     {
-                        if (api == Repository.Api && (api.Session == null || api.Session.UserId == owner))
+                        if (api == Repository.Api && (api.Session == null || api.Session.UserId == owner) &&
+                            Repository.Current?.UserId == owner)
                             ScheduleNoteImageViewer.Show(dialog, noteImage);
                     });
                     open.Content = image;
