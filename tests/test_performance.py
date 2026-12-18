@@ -154,7 +154,21 @@ def test_mobile_stream_keeps_setup_errors_and_slow_samples_visible(tmp_path):
     ("/my-schedule/admin/performance", "GET", None),
     ("/my-schedule/telemetry", "POST", None),
     ("/api/mobile/v1/sync/events", "GET", "mobile_stream"),
-    ("/api/mobile/v1/sync/version", "GET", "mobile"),
+    ("/api/mobile/v1/sync/version", "GET", "mobile_version"),
+    ("/api/mobile/v1/bagu/plaza", "GET", "bagu"),
+    ("/api/mobile/v1/bagu/plaza/private-id", "GET", "bagu_detail"),
+    ("/api/mobile/v1/bagu/favorites/sync", "POST", "bagu_favorite"),
+    ("/api/mobile/v1/bagu/private-id/annotation", "POST", "bagu_annotation"),
+    ("/api/mobile/v1/bagu/private-id/review", "POST", "bagu_review"),
+    ("/api/mobile/v1/todo-sync/private-id", "POST", "todo_sync"),
+    ("/my-schedule/bagu/plaza", "GET", "bagu"),
+    ("/my-schedule/bagu/plaza/private-id", "GET", "bagu_detail"),
+    ("/my-schedule/bagu/private-id/annotation", "POST", "bagu_annotation"),
+    ("/my-schedule/resume/assistant/mock/sessions", "GET", "resume_assistant"),
+    ("/my-schedule/resume/assistant/mock/private-id", "GET", "resume_assistant"),
+    ("/my-schedule/resume/review", "POST", "resume_assistant"),
+    ("/download", "GET", "download"),
+    ("/download/android", "GET", "android_download"),
     ("/my-schedule/note-images/private-id", "GET", "note_image"),
     ("/my-schedule/resume/assistant/models/private-id", "DELETE", "resume_models"),
     ("/my-schedule/resume/assistant/reviews/private-id", "GET", "resume_reviews"),
@@ -172,6 +186,32 @@ def test_web_collector_matches_the_web_node_catalog():
     source = Path(__file__).resolve().parents[1] / "app/static/js/performance_collector.js"
     block = source.read_text(encoding="utf-8").split("const nodes = new Set([", 1)[1].split("]);", 1)[0]
     assert set(re.findall(r"'([a-z_]+)'", block)) == set(NODE_LABELS) - NATIVE_ONLY_NODES
+
+
+@pytest.mark.parametrize("path,method,node", [
+    ("/api/mobile/v1/snapshot", "GET", "mobile_snapshot"),
+    ("/api/mobile/v1/session", "GET", "mobile_session"),
+    ("/api/mobile/v1/events/parse", "POST", "event_parse"),
+    ("/api/mobile/v1/speech/transcribe", "POST", "speech"),
+    ("/api/mobile/v1/workspace/interviews", "GET", "interviews"),
+    ("/api/mobile/v1/workspace/resume", "GET", "resume_state"),
+    ("/api/mobile/v1/workspace/resume", "POST", "resume_upload"),
+    ("/api/mobile/v1/workspace/resume/document", "GET", "resume_file"),
+])
+def test_mobile_workspace_mappings_remain_stable(path, method, node):
+    assert node_for_path(path, method) == node
+
+
+def test_mobile_interpretation_keeps_voice_and_typed_nodes():
+    assert node_for_path("/api/mobile/v1/events/interpret", "POST", voice=True) == "voice_interpret"
+    assert node_for_path("/api/mobile/v1/events/interpret", "POST") == "event_interpret"
+
+
+def test_performance_batch_accepts_windows_toast_show():
+    batch = PerformanceBatch.model_validate({"samples": [
+        {"node": "windows_toast", "metric": "show", "duration": 10, "status": 200}]})
+    assert batch.samples[0].node == "windows_toast"
+    assert batch.samples[0].metric == "show"
 
 
 def test_database_phases_include_failed_queries_without_retaining_sql(monkeypatch):

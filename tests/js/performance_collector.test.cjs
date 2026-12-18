@@ -135,3 +135,28 @@ test('top navigation pages retain separate fixed monitoring nodes', async () => 
   assert.deepEqual(app.queued().map(sample => sample.node),
     [...expected.map(([, node]) => node), 'plaza_detail', 'interview_detail']);
 });
+
+test('bagu, download, mobile sync and resume assistant routes keep fixed nodes', async () => {
+  const app = browser();
+  const expected = [
+    ['/my-schedule/bagu/plaza', 'bagu'],
+    ['/my-schedule/bagu/plaza/private-id', 'bagu_detail'],
+    ['/my-schedule/bagu/private-id/annotation', 'bagu_annotation'],
+    ['/my-schedule/resume/assistant/mock/sessions', 'resume_assistant'],
+    ['/my-schedule/resume/assistant/mock/private-id', 'resume_assistant'],
+    ['/my-schedule/resume/review', 'resume_assistant'],
+    ['/download', 'download'],
+    ['/download/android', 'android_download'],
+    ['/api/mobile/v1/sync/version', 'mobile_version'],
+    ['/api/mobile/v1/bagu/plaza', 'bagu'],
+    ['/api/mobile/v1/bagu/plaza/private-id', 'bagu_detail'],
+    ['/api/mobile/v1/bagu/favorites/sync', 'bagu_favorite'],
+    ['/api/mobile/v1/bagu/private-id/annotation', 'bagu_annotation'],
+    ['/api/mobile/v1/bagu/private-id/review', 'bagu_review'],
+    ['/api/mobile/v1/todo-sync/private-id', 'todo_sync'],
+  ];
+  for (const [path] of expected) await app.context.window.fetch(path);
+  await app.fire(500);
+  assert.deepEqual(app.queued().map(sample => sample.node), expected.map(([, node]) => node));
+  assert.equal(JSON.stringify(app.queued()).includes('private'), false);
+});

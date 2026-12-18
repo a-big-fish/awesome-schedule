@@ -36,10 +36,15 @@ NODE_LABELS = {
     "windows_startup": "Windows 启动", "windows_sync": "Windows 工作区同步",
     "windows_outbox": "Windows 离线队列", "windows_cache": "Windows 本地缓存",
     "windows_portable": "Windows 随身日程", "windows_telemetry": "Windows 监控上报",
+    "windows_toast": "Windows 通知",
+    "bagu": "八股广场", "bagu_detail": "八股卡片详情", "bagu_annotation": "八股收藏/笔记",
+    "bagu_review": "八股复习", "bagu_favorite": "八股收藏同步",
+    "mobile_version": "客户端同步版本检查", "todo_sync": "客户端待办同步",
+    "download": "客户端下载页", "android_download": "Android 下载",
 }
 NATIVE_ONLY_NODES = {
     "windows_startup", "windows_sync", "windows_outbox", "windows_cache",
-    "windows_portable", "windows_telemetry", "mobile_stream",
+    "windows_portable", "windows_telemetry", "windows_toast", "mobile_stream",
 }
 METRIC_LABELS = {
     "request": "请求", "auth": "会话鉴权",
@@ -95,6 +100,7 @@ METRIC_LABELS = {
     "update_prepare": "更新前保存本机数据", "update_apply": "交接更新安装",
     "telemetry_overflow": "监控样本丢弃", "telemetry_send": "监控上报",
     "pdf_extract": "PDF 文本提取", "pdf_render": "PDF 排版生成", "markdown_render": "Markdown 导出生成",
+    "show": "通知显示",
 }
 DRAFT_CORRECTION = "draft_correction"
 DRAFT_CORRECTION_FIELDS = {"start_at": 1, "end_at": 2, "event_type": 4}
@@ -112,7 +118,7 @@ WINDOWS_CLIENT_METRICS = {
     "local_read", "local_write", "image_decode", "image_render",
     "portable_open", "portable_render", "contrast_sample",
     "update_check", "update_download", "update_prepare", "update_apply",
-    "telemetry_overflow", "telemetry_send",
+    "telemetry_overflow", "telemetry_send", "show",
 }
 CLIENT_METRICS |= WINDOWS_CLIENT_METRICS
 
@@ -153,6 +159,10 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
     if path in {"/auth/form-config", "/auth/forgot-password", "/auth/reset-password", "/auth/verify",
                 "/auth/resend-verification"}:
         return "account"
+    if path == "/download":
+        return "download"
+    if path == "/download/android":
+        return "android_download"
     if path.startswith("/download/windows/updates/"):
         return "windows_update"
     if path in {"/download/windows", "/download/windows/installer", "/download/windows/local"}:
@@ -161,10 +171,24 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
         tail = path[len("/api/mobile/v1"):]
         if tail == "/sync/events":
             return "mobile_stream"
+        if tail == "/sync/version":
+            return "mobile_version"
         if tail == "/session":
             return "mobile_session"
         if tail == "/snapshot":
             return "mobile_snapshot"
+        if tail == "/bagu/plaza":
+            return "bagu"
+        if tail.startswith("/bagu/plaza/"):
+            return "bagu_detail"
+        if tail == "/bagu/favorites/sync":
+            return "bagu_favorite"
+        if tail.startswith("/bagu/") and tail.endswith("/annotation"):
+            return "bagu_annotation"
+        if tail.startswith("/bagu/") and tail.endswith("/review"):
+            return "bagu_review"
+        if tail.startswith("/todo-sync/"):
+            return "todo_sync"
         if tail == "/workspace/interviews":
             return "interviews"
         if tail == "/workspace/resume":
@@ -215,8 +239,18 @@ def node_for_path(path: str, method: str = "GET", *, search: bool = False, voice
         return "resume_models"
     if tail == "/resume/assistant/reviews" or tail.startswith("/resume/assistant/reviews/"):
         return "resume_reviews"
+    if tail == "/resume/assistant/mock/sessions" or tail.startswith("/resume/assistant/mock/"):
+        return "resume_assistant"
+    if tail == "/resume/review":
+        return "resume_assistant"
     if tail == "/resume/current":
         return "resume_state"
+    if tail == "/bagu/plaza":
+        return "bagu"
+    if tail.startswith("/bagu/plaza/"):
+        return "bagu_detail"
+    if tail.startswith("/bagu/") and tail.endswith("/annotation"):
+        return "bagu_annotation"
     if tail.startswith(("/admin", "/telemetry")):
         return None
     if tail == "":

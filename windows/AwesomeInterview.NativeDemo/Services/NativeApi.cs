@@ -37,12 +37,30 @@ public sealed partial class NativeApi : IDisposable
             var resource = path["api/mobile/v1/".Length..];
             if (resource == "session") return "mobile_session";
             if (resource == "snapshot") return "mobile_snapshot";
+            if (resource == "sync/version") return "mobile_version";
+            if (resource == "sync/events") return "mobile_stream";
+            if (resource == "speech/transcribe") return "speech";
             if (resource == "workspace/interviews") return "interviews";
             if (resource == "workspace/resume/document") return "resume_file";
             if (resource == "workspace/resume") return method == "GET" ? "resume_state" : "resume_upload";
+            if (resource.StartsWith("workspace/experiences/", StringComparison.Ordinal))
+            {
+                if (resource.EndsWith("/draft", StringComparison.Ordinal)) return "draft";
+                if (resource.EndsWith("/document", StringComparison.Ordinal)) return "pdf";
+                return "experience_write";
+            }
+            if (resource == "bagu/plaza") return "bagu";
+            if (resource.StartsWith("bagu/plaza/", StringComparison.Ordinal)) return "bagu_detail";
+            if (resource == "bagu/favorites/sync") return "bagu_favorite";
+            if (resource.StartsWith("bagu/", StringComparison.Ordinal) && resource.EndsWith("/annotation", StringComparison.Ordinal)) return "bagu_annotation";
+            if (resource.StartsWith("bagu/", StringComparison.Ordinal) && resource.EndsWith("/review", StringComparison.Ordinal)) return "bagu_review";
+            if (resource.StartsWith("todo-sync/", StringComparison.Ordinal)) return "todo_sync";
             if (resource == "profile") return "profile";
-            if (resource == "calendar" || resource.StartsWith("todos", StringComparison.Ordinal) ||
-                resource.StartsWith("todo-sync", StringComparison.Ordinal)) return "calendar";
+            if (resource == "calendar" || resource.StartsWith("todos", StringComparison.Ordinal)) return "calendar";
+            if (resource.StartsWith("ideas", StringComparison.Ordinal)) return "ideas";
+            if (resource == "experiences") return method == "GET" ? "experiences" : "experience_write";
+            if (resource.StartsWith("experiences/", StringComparison.Ordinal)) return method == "GET" ? "editor" : "experience_write";
+            if (resource == "resume") return method == "GET" ? "resume_state" : "resume_upload";
             if (resource == "plaza")
             {
                 bool search = parts.Length == 2 && parts[1].Split('&').Any(field =>

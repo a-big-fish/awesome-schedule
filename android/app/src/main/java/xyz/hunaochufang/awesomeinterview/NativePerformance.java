@@ -53,24 +53,69 @@ final class NativePerformance {
 
     static String workspaceNode(String path, String method) {
         String base = path.split("\\?", 2)[0];
-        if (base.endsWith("/plaza")) {
-            android.net.Uri uri = android.net.Uri.parse(path);
-            for (String key : new String[]{"q", "title", "company", "technology"}) {
-                String value = uri.getQueryParameter(key);
-                if (value != null && !value.trim().isEmpty()) return "plaza_search";
+        boolean get = "GET".equals(method);
+        if (base.startsWith("/api/mobile/v1/")) {
+            String tail = base.substring("/api/mobile/v1".length());
+            if (tail.equals("/sync/version")) return "mobile_version";
+            if (tail.equals("/sync/events")) return "mobile_stream";
+            if (tail.equals("/snapshot")) return "mobile_snapshot";
+            if (tail.equals("/session")) return "mobile_session";
+            if (tail.equals("/events/parse")) return "event_parse";
+            if (tail.equals("/events/interpret")) return "event_interpret";
+            if (tail.equals("/speech/transcribe")) return "speech";
+            if (tail.equals("/bagu/plaza")) return "bagu";
+            if (tail.startsWith("/bagu/plaza/")) return "bagu_detail";
+            if (tail.equals("/bagu/favorites/sync")) return "bagu_favorite";
+            if (tail.startsWith("/bagu/") && tail.endsWith("/annotation")) return "bagu_annotation";
+            if (tail.startsWith("/bagu/") && tail.endsWith("/review")) return "bagu_review";
+            if (tail.startsWith("/todo-sync/")) return "todo_sync";
+            if (tail.equals("/workspace/interviews")) return "interviews";
+            if (tail.equals("/workspace/resume/document")) return "resume_file";
+            if (tail.equals("/workspace/resume")) return get ? "resume_state" : "resume_upload";
+            if (tail.startsWith("/workspace/experiences/")) {
+                if (tail.endsWith("/draft")) return "draft";
+                if (tail.endsWith("/document")) return "pdf";
+                return "experience_write";
             }
-            return "plaza";
+            if (tail.equals("/experiences/publish-note")) return "experience_write";
+            if (tail.equals("/experiences")) return get ? "experiences" : "experience_write";
+            if (tail.startsWith("/experiences/")) return get ? "editor" : "experience_write";
+            if (tail.equals("/plaza")) return plazaSearch(path) ? "plaza_search" : "plaza";
+            if (tail.startsWith("/plaza/")) return "plaza_detail";
+            if (tail.equals("/calendar")) return "calendar";
+            if (tail.startsWith("/todos")) return "calendar";
+            if (tail.startsWith("/ideas")) return "ideas";
+            if (tail.equals("/profile")) return "profile";
+            if (tail.equals("/resume")) return get ? "resume_state" : "resume_upload";
+            if (tail.startsWith("/events")) return get ? "calendar" : "event_write";
+            return "mobile";
         }
+        if (base.startsWith("/my-schedule/bagu/plaza/")) return "bagu_detail";
+        if (base.equals("/my-schedule/bagu/plaza")) return "bagu";
+        if (base.startsWith("/my-schedule/bagu/") && base.endsWith("/annotation")) return "bagu_annotation";
+        if (base.startsWith("/my-schedule/resume/assistant/mock/") || base.equals("/my-schedule/resume/review"))
+            return "resume_assistant";
+        if (base.endsWith("/plaza")) return plazaSearch(path) ? "plaza_search" : "plaza";
         if (base.contains("/plaza/")) return "plaza_detail";
-        if (base.endsWith("/calendar") || base.contains("/todo-sync/")) return "calendar";
+        if (base.endsWith("/calendar")) return "calendar";
+        if (base.contains("/todo-sync/")) return "todo_sync";
         if (base.contains("/calendar-sync/")) return "event_write";
         if (base.contains("/idea-sync/")) return "ideas";
         if (base.endsWith("/profile")) return "profile";
         if (base.endsWith("/resume") || base.endsWith("/parse-file"))
-            return base.endsWith("/parse-file") ? "parse" : method.equals("GET") ? "resume_state" : "resume_upload";
+            return base.endsWith("/parse-file") ? "parse" : get ? "resume_state" : "resume_upload";
         if (base.endsWith("/experiences")) return "experiences";
-        if (base.contains("/experiences/")) return method.equals("GET") ? "editor" : "experience_write";
+        if (base.contains("/experiences/")) return get ? "editor" : "experience_write";
         return "mobile";
+    }
+
+    private static boolean plazaSearch(String path) {
+        android.net.Uri uri = android.net.Uri.parse(path);
+        for (String key : new String[]{"q", "title", "company", "technology"}) {
+            String value = uri.getQueryParameter(key);
+            if (value != null && !value.trim().isEmpty()) return true;
+        }
+        return false;
     }
 
     synchronized void recordDraftCorrection(String node, int mask) {

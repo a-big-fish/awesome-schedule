@@ -9,7 +9,9 @@
     'editor', 'draft', 'experience_write', 'parse', 'pdf', 'markdown', 'export', 'interviews',
     'interview_detail', 'profile', 'login', 'register', 'logout', 'mobile', 'mobile_session', 'mobile_snapshot', 'resume_state', 'resume_file',
     'resume_upload', 'reference_titles', 'note_image', 'plaza_search',
-    'resume_assistant', 'resume_models', 'resume_reviews', 'speech', 'event_interpret', 'voice_interpret', 'windows_download', 'windows_update']);
+    'resume_assistant', 'resume_models', 'resume_reviews', 'speech', 'event_interpret', 'voice_interpret', 'windows_download', 'windows_update',
+    'bagu', 'bagu_detail', 'bagu_annotation', 'bagu_review', 'bagu_favorite',
+    'mobile_version', 'todo_sync', 'download', 'android_download']);
   const nodeFor = (value, method = 'GET') => {
     try {
       const url = new URL(value, location.href);
@@ -23,11 +25,20 @@
         .includes(path)) return 'account';
       if (path.startsWith('/download/windows/updates/')) return 'windows_update';
       if (['/download/windows', '/download/windows/installer', '/download/windows/local'].includes(path)) return 'windows_download';
+      if (path === '/download') return 'download';
+      if (path === '/download/android') return 'android_download';
       if (path === '/api/mobile/v1/speech/transcribe') return 'speech';
       if (path === '/api/mobile/v1/plaza') return ['q', 'company'].some(key => url.searchParams.get(key)?.trim()) ? 'plaza_search' : 'plaza';
       if (path === '/api/mobile/v1/events/interpret') return 'event_interpret';
       if (path === '/api/mobile/v1/session') return 'mobile_session';
       if (path === '/api/mobile/v1/snapshot') return 'mobile_snapshot';
+      if (path === '/api/mobile/v1/sync/version') return 'mobile_version';
+      if (path === '/api/mobile/v1/bagu/plaza') return 'bagu';
+      if (path.startsWith('/api/mobile/v1/bagu/plaza/')) return 'bagu_detail';
+      if (path === '/api/mobile/v1/bagu/favorites/sync') return 'bagu_favorite';
+      if (path.startsWith('/api/mobile/v1/bagu/') && path.endsWith('/annotation')) return 'bagu_annotation';
+      if (path.startsWith('/api/mobile/v1/bagu/') && path.endsWith('/review')) return 'bagu_review';
+      if (path.startsWith('/api/mobile/v1/todo-sync/')) return 'todo_sync';
       if (path.startsWith('/api/mobile/v1/')) return 'mobile';
       if (path.startsWith('/resumes/') && (/\/images\//.test(path) || /\/(pdf|download)$/.test(path))) return 'resume_file';
       if (!path.startsWith('/my-schedule')) return null;
@@ -37,7 +48,12 @@
       if (tail === '/resume/assistant') return 'resume_assistant';
       if (tail === '/resume/assistant/models' || tail.startsWith('/resume/assistant/models/')) return 'resume_models';
       if (tail === '/resume/assistant/reviews' || tail.startsWith('/resume/assistant/reviews/')) return 'resume_reviews';
+      if (tail === '/resume/assistant/mock/sessions' || tail.startsWith('/resume/assistant/mock/')) return 'resume_assistant';
+      if (tail === '/resume/review') return 'resume_assistant';
       if (tail === '/resume/current') return 'resume_state';
+      if (tail === '/bagu/plaza') return 'bagu';
+      if (tail.startsWith('/bagu/plaza/')) return 'bagu_detail';
+      if (tail.startsWith('/bagu/') && tail.endsWith('/annotation')) return 'bagu_annotation';
       if (tail === '/reference-title') return 'reference_titles';
       if (tail.startsWith('/admin') || tail.startsWith('/telemetry')) return null;
       if (tail === '') return 'calendar';
