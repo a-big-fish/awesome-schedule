@@ -14,7 +14,7 @@
 
 ### 随身日程场景（合成背景）
 
-壁纸、工作窗口、420 窄布局为 900×650 / 420×339；今日清单、本周打卡、外观面板为 1800×1300，滚动中间态为 2528×1622 的离屏渲染图（同一套真实控件，按 2 倍像素输出）。
+壁纸、工作窗口、420 窄布局为 900×650 / 420×339；今日清单、本周打卡、外观面板为 1800×1300 的离屏渲染图（同一套真实控件，按 2 倍像素输出）。
 
 | 文件 | 场景与验证点 |
 | --- | --- |
@@ -34,10 +34,10 @@
 | [settings-account.png](settings-account.png) | 左侧仅作导航；右侧单页滚动。用户名默认只读，右侧有「编辑」按钮；下方提供「退出登录」按钮与清除缓存提示。 |
 | [settings-account-edit.png](settings-account-edit.png) | 点击「编辑」进入编辑态，显示「保存 / 取消」。 |
 | [settings-nav.png](settings-nav.png) | 从「账号」点击左侧「桌面行为」，右侧平滑滚动到桌面分区，左侧高亮同步更新（截图为滚动完成后）。 |
-| [settings-scroll-mid.png](settings-scroll-mid.png) | 点击「桌面行为」后约 55ms 的滚动中间态：右侧位于「日程偏好」与「离线与同步」之间，左侧已高亮目标分区；日志记录滚动偏移 0 → 477.74 → 1028（约 535ms 停稳），验证是平滑滚动而不是切换页面。 |
-| [settings-desktop.png](settings-desktop.png) | 「桌面行为」分区向下滚动后，「空闲后自动鼠标穿透」下拉只显示描述「10 秒」，不再出现 `{ Seconds = 10, Label = 10 秒 }` 记录字符串。 |
-| [settings-offline.png](settings-offline.png) | 「离线与同步」分区：纯离线模式开关、在线/离线状态说明、多端同步与联网功能提醒。 |
-| [settings-offline-on.png](settings-offline-on.png) | 开启后：复选框选中、状态文案变为橙色、侧栏显示「纯离线模式 · 本机缓存」、底部状态显示「纯离线模式已开启：不会连接网络。」。 |
+| [settings-scroll-mid.png](settings-scroll-mid.png) | 点击「桌面行为」后约 60ms 的滚动中间态：右侧仍在「日程偏好 / 离线与同步」之间，左侧已高亮目标分区；独立 harness 日志记录滚动偏移 0 → 477.74 → 1028（约 535ms 停稳），验证是平滑滚动而不是切换页面。 |
+| [settings-desktop.jpg](settings-desktop.jpg) | 「桌面行为」分区：极简深色外观、边框 70%，「空闲后自动鼠标穿透」下拉只显示描述「10 秒」，不再出现 `{ Seconds = 10, Label = 10 秒 }` 记录字符串；未露出临时安装路径。 |
+| [settings-offline.png](settings-offline.png) | 「离线与同步」分区（在线态）：纯离线模式开关、多端同步与联网功能提醒；文案为「当前：在线，多端同步可用。开启纯离线模式后不会发起网络请求。」。 |
+| [settings-offline-on.jpg](settings-offline-on.jpg) | 开启后：复选框选中、状态文案变为橙色、侧栏显示「纯离线模式 · 本机缓存」、底部状态显示纯离线提示。 |
 | [appearance-panel.png](appearance-panel.png) | 浮窗「外观」面板：实色、清透描边、清透淡影、磨砂玻璃、极简深色五个预设，极简深色选中；浮窗在今日清单场景下仍可打开外观面板。 |
 
 ### 纯离线模式行为
