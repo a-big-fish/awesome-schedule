@@ -2,6 +2,15 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-18 · Windows 1.6.10 发布
+
+- codex/detail18 快进至 54e5d08，Tag windows-v1.6.10-20261218-03。北京时间 17:11 构建，日程侧栏、提醒、密码框及托盘菜单关闭重入修复。409 项检查通过，另见 Windows 日志的原生交互验证。
+- [下载页](https://schedule.hunaochufang.xyz/download/windows) 返回 200 并显示 1.6.10。[GitHub 镜像](https://github.com/a-big-fish/awesome-schedule/releases/tag/windows-v1.6.10-20261218-03) EXE 摘要一致。R2、GitHub 已移除 1.6.8 安装资产，保留版本记录。
+- 使用客户端 User-Agent 下载，EXE、MSI、更新包及清单签名逐一比对通过。更新清单 RSA 验签通过，安装程序未做 Authenticode 签名。
+- EXE SHA-256 6E99910FCB5D69412D86C0D8D045BC0C428AE492DF9244A7D9A1E92A5012DE31
+- MSI SHA-256 875ADD2BB01496CE758F8A05261AE850A2F44A06C15E979C2BB4789242DD35B3
+- 完整包 SHA-256 6A9C5D594B140450F31D3187A5107FBBB56EAE61C63ADB05B8AB355D4295856C
+
 ## 2026-12-18 · Windows 1.6.9 发布
 
 - 源码提交 `c4bfde0`，Tag `windows-v1.6.9-20261218-01`，版本 `1.6.9`。随身日程重叠日程改为按可用宽度自适应缩放：先等分列宽并缩放文字/内边距，缩到 48px 仍放不下才折叠到「另有 N 项重叠」。
