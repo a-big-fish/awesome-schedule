@@ -4,6 +4,13 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-18 · 性能监控节点映射补齐
+
+- 解决的问题：Android 客户端请求节点与服务端 `NODE_LABELS` 不一致，`/api/mobile/v1/sync/version`、`bagu/*`、`todo-sync/*`、`snapshot`、`session`、`events/parse`、`speech/transcribe`、`workspace/*` 等请求被归入 `mobile` 或错误节点，影响性能分组与长尾定位。
+- 方法：`NativePerformance.workspaceNode` 按服务端契约补齐 `/api/mobile/v1/*` 与 `/my-schedule/*` 映射；`/todo-sync/` 从 `calendar` 拆为 `todo_sync`；`/workspace/experiences/*` 区分 `draft`/`pdf`/`experience_write`；`/bagu/*` 区分列表/详情/收藏/笔记/复习；`/sync/events` 映射 `mobile_stream`，`/sync/version` 映射 `mobile_version`。
+- 验证：`assembleDebug`、`lintDebug` 通过（JDK 17，Android SDK `C:\Users\people\AppData\Local\Android\Sdk`）。未做真机运行验证。
+- 关联提交：`2bb5044`。
+
 ## 2026-12-18 · 联动系统闹钟
 
 - 解决的问题：Android 端只能用自己的通知提醒，无法把日程设为手机自带时钟 App 的闹钟。

@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-18 · 性能监控锚点补齐与 2026-12-18 性能巡检
+
+- 监控锚点：`app/core/performance.py` 新增 `bagu`、`bagu_detail`、`bagu_annotation`、`bagu_review`、`bagu_favorite`、`mobile_version`、`todo_sync`、`download`、`android_download`、`windows_toast` 节点与 `show` 指标；`node_for_path` 补齐 `/api/mobile/v1/sync/version`、`/api/mobile/v1/bagu/*`、`/api/mobile/v1/todo-sync/*`、`/my-schedule/bagu/*`、`/my-schedule/resume/assistant/mock/*`、`/my-schedule/resume/review`、`/download`、`/download/android` 映射。`windows_toast`/`show` 纳入 `NATIVE_ONLY_NODES`/`WINDOWS_CLIENT_METRICS`，修复 Windows Toast 遥测被 422 拒绝的问题。
+- Web 采集器：`app/static/js/performance_collector.js` 的 `nodes` 集合与 `nodeFor` 同步补齐上述 Web/移动节点，保持 `NODE_LABELS - NATIVE_ONLY_NODES` 一致。
+- 性能巡检：只读复算 `data/performance.sqlite3` 最近 7 天 22,094 条与修复后窗口 15,563 条，确认 12-15 服务端长尾修复生效（服务端 >10s=0、`db_release` 可见、`mobile_stream` 单列）；当前 24h P95 最高集中在客户端启动/首屏/同步。本地隔离压测（本地 PG + 合成数据）Web P95 340.5ms、移动 API P95 204.2ms、0 错误。完整报告见 [performance-review-2026-12-18.md](../governance/performance-review-2026-12-18.md)。
+- 验证：`uv run pytest -q tests` 681 passed / 8 skipped；`node --test tests/js/*.test.cjs` 169 passed；Windows Release 构建 + NativeChecks 511 项通过；Android `assembleDebug` + `lintDebug` 通过。`uv run pytest -q` 从根目录会误收集 `data/test-runtime/` 下的历史副本与 `docs/` 脚本，本次以 `tests` 目录为准。
+- 关联提交：`2bb5044`（节点映射与测试）；报告与日志随后提交。未推送 `main`。
+
 ## 2026-12-15 · 性能长尾观测与数据库故障快速失败
 
 - GitHub #10：只读复算最近 7 天 22,472 条性能样本并与服务端日志、逐条 trace 对齐，确认 Windows `mobile` 的 19–35 秒主要是 SSE/版本通知接口而非快照；Android 日历 37–45 秒与 Windows 503 集中在应用→数据库网络瞬断和 12-11 重启窗口。19–45 秒由三层叠加：借出连接时 `check_connection` 的无界往返、GET 共享连接只读 `COMMIT` 未计入阶段，以及重启时 admin/bootstrap/auth schema 锁竞争。完整证据与复算口径见 [性能排查记录](../governance/performance-review-2026-12-15.md)。

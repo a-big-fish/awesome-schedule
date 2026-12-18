@@ -2,6 +2,13 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-18 · 性能监控节点映射补齐
+
+- 解决的问题：Windows 客户端 `NativeApi.Node` 未覆盖 `sync/version`、`sync/events`、`bagu/*`、`todo-sync/*`、`speech/transcribe`、`workspace/experiences/*` 等路径，相关请求落入 `mobile`，与服务端节点分组不一致。
+- 方法：`NativeApi.Node` 补齐上述映射；`todo-sync` 从 `calendar` 拆为 `todo_sync`；`workspace/experiences/*` 区分 `draft`/`pdf`/`experience_write`；`bagu/*` 区分列表/详情/收藏/笔记/复习；`sync/events` 映射 `mobile_stream`，`sync/version` 映射 `mobile_version`。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks 511 项通过。未做真实桌面运行验证。
+- 关联提交：`2bb5044`。
+
 ## 2026-12-18 · 随身日程清单/打卡场景、纯离线模式与设置页改版
 
 - 关联提交：`a1e6e79`、`14386af`、`7b1df4a`、`a085af5`、`d300dc3`（基线 `ebc439e`，Windows 1.6.10）。

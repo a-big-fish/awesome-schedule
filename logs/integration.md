@@ -2,6 +2,12 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-18 · 性能监控锚点补齐与巡检报告（本地提交）
+
+- 本地提交 `2bb5044`：补齐服务端/Web/Android/Windows 性能节点映射与测试；随后提交 `governance/performance-review-2026-12-18.md` 与日志。未推送 `main`。
+- 验证：`uv run pytest -q tests` 681 passed / 8 skipped；`node --test tests/js/*.test.cjs` 169 passed；Windows Release + NativeChecks 511；Android `assembleDebug` + `lintDebug` 通过。
+- 性能巡检与本地压测结论见报告；GitHub issue 由主 Agent 提交。
+
 ## 2026-12-18 · Windows 1.6.10 发布
 
 - codex/detail18 快进至 54e5d08，Tag windows-v1.6.10-20261218-03。北京时间 17:11 构建，日程侧栏、提醒、密码框及托盘菜单关闭重入修复。409 项检查通过，另见 Windows 日志的原生交互验证。

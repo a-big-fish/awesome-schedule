@@ -2,6 +2,14 @@
 
 记录被多端消费的接口、解析、时间工具、语音和同步契约变更。每条记录写日期及任务、接口或行为变化、受影响消费者、兼容性、实际测试及结果、关联提交和剩余事项。维护规则见 [根治理](../AGENTS.md#任务恢复日志与验收)。
 
+## 2026-12-18 · 性能巡检与本地压测报告
+
+- 只读复算 `data/performance.sqlite3`（快照 2026-12-18 22:33:01，7 天 22,094 条，修复后窗口 15,563 条），确认 12-15 服务端长尾修复生效：服务端 >10s=0、`db_release` 可见、`mobile_stream` 单列；外部数据库网络仍抖动（12-16/12-17 100 条 503，均为快速失败）。
+- 当前 24h P95 最高在客户端侧：Windows 启动 14.1s（n=11）、Web 日历 load 8.1s/lcp 7.3s/ttfb 7.0s（n=7–8）、Android 请求 3.0–3.5s、Windows 后台同步 2.4s（n=192）。新发现 Android SSE 401 重试风暴（57 条 401）与 Web 首屏 1.566MB（`logo2.png` 959KB 占 61.2%）。
+- 本地隔离压测（本地 PG 17 + 合成数据，未连接生产）：Web 42.95 rps / P95 340.5ms / 0 错误；移动 API 67.11 rps / P95 204.2ms / 0 错误；SSE 5 并发首字节 55–133ms。
+- 报告：[performance-review-2026-12-18.md](../governance/performance-review-2026-12-18.md)；GitHub issue 草稿见本地 `docs/tasks/2026-12-18-performance/issue-body.md`。
+- 关联提交：`2bb5044`（节点映射）；报告与日志随后提交。未推送 `main`。
+
 ## 2026-12-11 · 八股广场随机分页和收藏同步
 
 - `GET /api/mobile/v1/bagu/plaza` 新增可选 `seed`、`marked_only` 和响应 `has_more`。同一随机种子下按稳定顺序分页；列表中的分类先用于搜索和计数，再分页。Android 兼容旧接口响应。
