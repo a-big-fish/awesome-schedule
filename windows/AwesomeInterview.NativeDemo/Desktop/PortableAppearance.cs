@@ -38,7 +38,6 @@ internal sealed partial class DesktopIntegration
     PortableStyle ActivePortableStyle => preferences.PortableStyle is { IsValid: true } style ? style : PortableStyle.Default;
     bool NeedsPortableLabelBacking => !preferences.UsesClearOutline &&
         (ActivePortableStyle.GlassStrength > 0 || PortableBackgroundOpacity * PortableOverallOpacity < .90);
-    Forms.ToolStripMenuItem? unlockPortable;
     Border? portableNowLine;
     TextBlock? portableClock;
     Window? portableUnlock;
@@ -311,7 +310,6 @@ internal sealed partial class DesktopIntegration
 
         UpdatePortableTools();
         RestartPortableIdleTimer();
-        if (unlockPortable != null) unlockPortable.Enabled = locked;
         if (!locked) portable.Activate();
     }
 

@@ -18,6 +18,7 @@ public partial class App : System.Windows.Application
     {
         startupTimestamp = Stopwatch.GetTimestamp();
         VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        WindowsToast.Initialize();
 
         // The lease must outlive the window, including the time it spends hidden in the tray.
         using var instance = DesktopSingleInstance.StartOrActivate();

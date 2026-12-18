@@ -2,6 +2,16 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-18 · 托盘圆角菜单与原生消息提醒
+
+- 解决的问题：托盘右键菜单是 WinForms 原生直角菜单，与圆角浮窗风格不一致；提醒使用 `NotifyIcon.ShowBalloonTip`，不是带操作按钮的原生 Toast。
+- 方法：
+  - 新增 `Desktop/TrayMenu.cs`（WPF 无边框透明窗口，圆角 12、白底、阴影、圆角菜单项与悬停高亮），`DesktopIntegration` 改为 `NotifyIcon.MouseUp` 右键时弹出，菜单项与原来一致。
+  - 新增 `Desktop/WindowsToast.cs`，用 WinRT `ToastNotificationManager` 发送 `ToastGeneric` 通知，带「延后 1/5/15 分钟」按钮；`App.Main` 启动时设置进程 AUMID `velopack.AwesomeInterviewWindows`；`DesktopReminders` 优先 Toast，不可用时回退托盘气泡；延后按钮进入延后队列，由每分钟检查再次弹出。
+  - 「设置与版本 → 桌面行为」新增「发送测试提醒」按钮。
+- 验证：Release 构建 0 错误；NativeChecks 391 项通过。实机截图：原生 Toast 显示标题、正文与三个延后按钮；圆角托盘菜单显示全部菜单项。 [验收记录](../windows/acceptance/2026-12-15/README.md)
+- 已知限制：原生 Toast 需要进程通过带 AUMID 的安装快捷方式启动，开发构建直接运行会回退托盘气泡；多显示器菜单定位与延后按钮完整计时链路未验证。
+
 ## 2026-12-15 · 修复会话过期保存提示与离线 401 竞态
 
 - 问题（GitHub #12）：会话过期（`RequiresSignIn`）后保存日程、优先级、完成状态、点子等队列操作仍提示“已保存到本机，联网后自动同步”，覆盖过期提示；401 后恢复网络也不会补传。待办 `MutateAsync` 把 `RequireOnline` 的本地离线 401 误判为会话失效，离线操作可能被置为过期；真正服务端 401/403 才应要求重新登录。

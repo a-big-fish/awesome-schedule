@@ -21,7 +21,6 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
 {
     DesktopPreferences preferences = new(PortableStyle: new(FillWindow: true));
     Forms.NotifyIcon? tray;
-    Forms.ToolStripMenuItem? portableMenu;
     Window? portable;
     DockPanel? portableContent;
     NativeWindowPlacement? portablePlacement;
@@ -65,17 +64,12 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             WindowsDiagnostics.Record("windows_portable", "local_read", 0, 0, error: error);
             shell.Status.Text = "窗口设置读取失败，使用默认值。";
         }
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("打开主窗口", null, (_, _) => shell.Dispatcher.Invoke(shell.RestoreMain));
-        portableMenu = new Forms.ToolStripMenuItem("开启随身日程");
-        portableMenu.Click += (_, _) => shell.Dispatcher.Invoke(TogglePortable);
-        menu.Items.Add(portableMenu);
-        unlockPortable=new Forms.ToolStripMenuItem("恢复随身日程交互"){Enabled=false};unlockPortable.Click+=(_,_)=>shell.Dispatcher.Invoke(()=>SetPortableLocked(false));menu.Items.Add(unlockPortable);
-        menu.Items.Add("设置", null, (_, _) => shell.Dispatcher.Invoke(() => { shell.RestoreMain(); showSettings(); }));
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("退出应用", null, (_, _) => shell.Dispatcher.Invoke(() => { if (!shell.PreparingUpdate && shell.CanLeaveForm()) { exiting = true; shell.Close(); } }));
-        tray = new Forms.NotifyIcon { Text = "Awesome Schedule", ContextMenuStrip = menu,
+        tray = new Forms.NotifyIcon { Text = "Awesome Schedule",
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!), Visible = true };
+        tray.MouseUp += (_, e) =>
+        {
+            if (e.Button == Forms.MouseButtons.Right) shell.Dispatcher.Invoke(() => ShowTrayMenu(showSettings));
+        };
         tray.DoubleClick += (_, _) => shell.Dispatcher.Invoke(shell.RestoreMain);
         tray.BalloonTipClicked+=(_,_)=>shell.Dispatcher.Invoke(OpenNotification);
         shell.Closing += (_, args) => {
@@ -151,6 +145,21 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
     {
         exiting = true;
         shell.Close();
+    }
+
+    void ShowTrayMenu(Action showSettings)
+    {
+        var menu = new TrayMenu();
+        menu.Add("打开主窗口", shell.RestoreMain);
+        menu.Add(portable != null ? "关闭随身日程" : "开启随身日程", TogglePortable);
+        menu.Add("恢复随身日程交互", () => SetPortableLocked(false), portableLocked);
+        menu.Add("设置", () => { shell.RestoreMain(); showSettings(); });
+        menu.AddSeparator();
+        menu.Add("退出应用", () =>
+        {
+            if (!shell.PreparingUpdate && shell.CanLeaveForm()) { exiting = true; shell.Close(); }
+        });
+        menu.ShowAtCursor(shell);
     }
 
     internal bool SidebarCollapsed => preferences.SidebarCollapsed;
@@ -288,10 +297,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             portableRenderedTasks = [];
             portableTimeOffset = null;
             portableTaskOffset = 0;
-            if (unlockPortable != null) unlockPortable.Enabled = false;
-            portableMenu!.Text = "开启随身日程";
         };
-        portableMenu!.Text = "关闭随身日程";
         RefreshPortable();
         portable.ContentRendered += OnRendered;
         portable.Show();
@@ -379,6 +385,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         save.HorizontalAlignment = HorizontalAlignment.Left;
         body.Children.Add(save);
         body.Children.Add(Button("开启 / 关闭随身日程", TogglePortable));
+        body.Children.Add(Button("发送测试提醒", ShowTestReminder));
         AddPortablePreferences(body);
     }
 

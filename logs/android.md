@@ -4,6 +4,13 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-18 · 联动系统闹钟
+
+- 解决的问题：Android 端只能用自己的通知提醒，无法把日程设为手机自带时钟 App 的闹钟。
+- 方法：`AndroidManifest.xml` 增加 `com.android.alarm.permission.SET_ALARM`；`NativeEventScreen` 详情页新增「设为系统闹钟」按钮（「⋯」更多菜单同步加入），调用 `AlarmClock.ACTION_SET_ALARM`，传入开始时间、标题、`EXTRA_SKIP_UI=true`，重复日程按 `repeat_weekdays` 映射 `EXTRA_DAYS`；找不到时钟 App 时回退为不跳过 UI，仍失败则提示。
+- 验证：`assembleDebug -PusbFixture=true --no-daemon` 通过。真机装 `versionCode 1505` 验收包，配合合成夹具打开「合成面试 · 后端二面」，点击后系统提示「闹钟 23小时 13分钟后响铃」，系统时钟 App 出现「11:00 上午 | 合成面试 · 后端二面」且开关开启。 [验收记录](../app/acceptance/2026-12-18/android-system-alarm/README.md)
+- 已知限制：重复日程的 `EXTRA_DAYS` 映射只经代码审查；未验证无时钟 App 的 ROM 回退提示。首次点击因缺少 `SET_ALARM` 权限崩溃，已补权限并复测通过。
+
 ## 2026-12-15 · GitHub #15 B3 登录后跨账号保存竞态（fail-closed）
 
 - 基线 `1a60368` 经主线 rebase 到 `9351fb2`；#13–#16 初轮提交 `7dd6f91`、`13c943d`；本修复提交 `60d2da3`（`fix(android/issues): 关闭登录后跨账号保存竞态`）。

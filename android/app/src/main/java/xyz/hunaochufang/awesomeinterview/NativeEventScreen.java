@@ -1098,6 +1098,14 @@ final class NativeEventScreen extends LinearLayout {
         reminders.addView(summary, new LayoutParams(0, -2, 1));
         card.addView(reminders, new LayoutParams(-1, -2));
         if (!cancelled) {
+            LinearLayout alarmRow = new LinearLayout(getContext());
+            alarmRow.setPadding(0, dp(12), 0, 0);
+            Button alarm = NativeButtons.make(getContext(), "设为系统闹钟", NativeButtons.Role.OUTLINED);
+            alarm.setOnClickListener(v -> setSystemAlarm());
+            alarmRow.addView(alarm, new LinearLayout.LayoutParams(-1, -2));
+            card.addView(alarmRow, new LinearLayout.LayoutParams(-1, -2));
+        }
+        if (!cancelled) {
             LinearLayout status = new LinearLayout(getContext());
             status.setPadding(0, dp(16), 0, 0);
             card.addView(status, new LayoutParams(-1, -2));
@@ -1166,6 +1174,7 @@ final class NativeEventScreen extends LinearLayout {
 
     private void showMoreMenu(View anchor, boolean occurrence, boolean series, boolean canEndSeries, boolean overdue) {
         android.widget.PopupMenu menu = new android.widget.PopupMenu(getContext(), anchor);
+        menu.getMenu().add("设为系统闹钟").setOnMenuItemClickListener(item -> { setSystemAlarm(); return true; });
         if ("interview".equals(event.optString("type")))
             menu.getMenu().add("查看当前简历").setOnMenuItemClickListener(item -> { actions.openResume(); return true; });
         if (overdue) {
@@ -1184,6 +1193,43 @@ final class NativeEventScreen extends LinearLayout {
             return true;
         });
         menu.show();
+    }
+
+    /** Opens the phone's own clock app with this event's start time prefilled. */
+    private void setSystemAlarm() {
+        ZonedDateTime when = parseDate(event.optString("start_at"), ZonedDateTime.now(ZONE));
+        android.content.Intent intent = new android.content.Intent(android.provider.AlarmClock.ACTION_SET_ALARM);
+        intent.putExtra(android.provider.AlarmClock.EXTRA_HOUR, when.getHour());
+        intent.putExtra(android.provider.AlarmClock.EXTRA_MINUTES, when.getMinute());
+        String title = event.optString("title", "日程提醒");
+        intent.putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, title);
+        intent.putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true);
+        JSONArray repeat = event.optJSONArray("repeat_weekdays");
+        if (repeat != null && repeat.length() > 0) {
+            java.util.ArrayList<Integer> days = new java.util.ArrayList<>();
+            for (int i = 0; i < repeat.length(); i++) {
+                int weekday = repeat.optInt(i, -1); // 0 = Monday .. 6 = Sunday
+                if (weekday < 0 || weekday > 6) continue;
+                int calendarDay = ((weekday + 1) % 7) + 1; // Calendar.MONDAY=2 .. SUNDAY=1
+                if (!days.contains(calendarDay)) days.add(calendarDay);
+            }
+            if (!days.isEmpty()) intent.putExtra(android.provider.AlarmClock.EXTRA_DAYS, days);
+        }
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(intent);
+            android.widget.Toast.makeText(getContext(),
+                    "已设为系统闹钟 " + String.format(java.util.Locale.ROOT, "%02d:%02d", when.getHour(), when.getMinute()),
+                    android.widget.Toast.LENGTH_SHORT).show();
+        } catch (android.content.ActivityNotFoundException | SecurityException error) {
+            // Some ROMs only accept the clock app's own intent; try without skipping the UI.
+            intent.removeExtra(android.provider.AlarmClock.EXTRA_SKIP_UI);
+            try {
+                getContext().startActivity(intent);
+            } catch (android.content.ActivityNotFoundException | SecurityException ignored) {
+                android.widget.Toast.makeText(getContext(), "未找到系统时钟应用", android.widget.Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private void addLink(String title, String url) {
