@@ -199,7 +199,7 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
             ? "当前：纯离线模式。不会发起网络请求；多端同步已暂停。"
             : Repository.Current == null
                 ? "当前：未登录。首次使用纯离线模式前，需要先联网登录一次并生成缓存。"
-                : "当前：在线。关闭纯离线模式后可以继续使用多端同步。",
+                : "当前：在线，多端同步可用。开启纯离线模式后不会发起网络请求。",
             14, offline ? "#A85B23" : "#52627D", new(0, 0, 0, 12));
         body.Children.Add(state);
 
