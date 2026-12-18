@@ -67,8 +67,8 @@ internal sealed class UpdateCoordinator : IDisposable
     {
         if (OfflineNetwork.IsOffline)
         {
-            Message = "纯离线模式已开启，不会检查更新。";
-            Notify();
+            // Leave the previous online message untouched: the settings page renders its own
+            // pure-offline notice, and a stale "offline" message must not survive the next switch.
             return;
         }
         if (updater.UnavailableReason != null || Volatile.Read(ref disposed) ||
@@ -126,8 +126,7 @@ internal sealed class UpdateCoordinator : IDisposable
     {
         if (OfflineNetwork.IsOffline)
         {
-            Message = "纯离线模式已开启，不会下载更新。";
-            Notify();
+            // Downloading is hidden offline; stop silently without touching the last online state.
             return;
         }
         if (Volatile.Read(ref disposed) || Interlocked.CompareExchange(ref operation, 1, 0) != 0)

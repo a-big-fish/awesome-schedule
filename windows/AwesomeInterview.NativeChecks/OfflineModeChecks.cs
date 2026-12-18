@@ -1073,8 +1073,8 @@ static class OfflineModeChecks
                 await coordinator.CheckAsync(manual: true);
                 await coordinator.DownloadAsync();
                 check(feedRequests == 0 && !coordinator.Checking && !coordinator.Downloading &&
-                      coordinator.Message.Contains("纯离线模式") && !coordinator.UpdateAvailable,
-                    "manual update check and download stop locally without any feed or package request");
+                      coordinator.Message == "" && !coordinator.UpdateAvailable,
+                    "manual update check and download stop locally without any feed/package request or stale offline message");
                 var updaterError = await Error(() => updater.CheckAsync());
                 var sourceError = await Error(() => source.GetReleaseFeed(null!, SignedWindowsUpdateSource.PackageId, "win"));
                 check(updaterError is UpdatePreparationException && updaterError.Message.Contains("纯离线模式") &&
