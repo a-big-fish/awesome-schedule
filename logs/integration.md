@@ -2,6 +2,12 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-18 · Windows 1.6.8 与 Android 1.4.8 发布
+
+- Windows：源码提交 `789745c`，Tag `windows-v1.6.8-20261218-01`，版本 `1.6.8`。托盘右键菜单改为圆角 WPF 菜单；提醒改用 Windows 原生 Toast（带延后 1/5/15 分钟按钮），不可用时回退托盘气泡；设置新增「发送测试提醒」。R2 清单、下载页与 GitHub Release 已更新。
+- Android：源码提交 `789745c`，Tag `android-v1.4.8-20261218-01`，版本 `1.4.8`、`versionCode 1338`。日程详情新增「设为系统闹钟」，调用系统时钟 App 的 `AlarmClock.ACTION_SET_ALARM`，补 `SET_ALARM` 权限。正式包用 `assembleRelease` + zipalign + apksigner 签名（沿用渠道 debug 证书），公网清单已更新，真机安装后验证系统时钟出现对应闹钟。
+- 两端按治理只保留最近两个版本安装包（Android 1337/1338，Windows 1.6.7/1.6.8），旧产物已从 R2 清理。
+
 ## 2026-12-15 · GitHub #10–#16 修复与验收
 
 - 基线 `1a60368`（本地与 `origin/main` 一致）。在独立工作树按端修复并重放到整合分支 `codex/github-issues-20261215`：Web 提交 `62fe527`（#11）、Windows 提交 `5ba578b`（#12）、服务端性能提交 `84ba982`/`324480d`/`9351fb2`/`4274e97`（#10）、Android 提交 `7dd6f91`/`13c943d`/`60d2da3`/`c9e4601`（#13–#16）；日志与性能报告作为后续文档提交。主工作区原有 iOS 未提交改动未触碰。
