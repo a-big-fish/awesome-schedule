@@ -20,28 +20,24 @@ internal static class CalendarWorkspaceChecks
             Entry("main", 880, 1060, 20), Entry("extends", 900, 915, 10),
             Entry("triple-one", 950, 990, 16), Entry("triple-two", 960, 991, 17)
         };
-        var cards = CalendarTimelineLayout.Arrange(fixtures).ToDictionary(card => card.Segment.Item.Id);
+        var cards = CalendarTimelineLayout.Arrange(fixtures, title => title.Split('\n').Max(line => line.Length) * 14).ToDictionary(card => card.Segment.Item.Id);
         check(new[] { "early", "bridge", "late" }.All(id => cards[id].ColumnCount == 2) &&
             cards["early"].Column == cards["late"].Column,
             "day timeline reuses columns based on simultaneous events, including staggered chains");
         var solo = cards["solo"];
-        var compact = CalendarTimelineLayout.CardBounds(solo, 800);
-        check(solo.ColumnCount == 1 && compact is (8, 360) &&
-            CalendarTimelineLayout.CardBounds(solo, 1700) == compact &&
-            CalendarTimelineLayout.CardBounds(solo, 240).Width == 224,
-            "single day cards stay compact at half and full screen widths and still fit narrow views");
-        var firstOverlap = CalendarTimelineLayout.CardBounds(cards["early"], 800);
-        var secondOverlap = CalendarTimelineLayout.CardBounds(cards["bridge"], 800);
-        check(firstOverlap.Left + firstOverlap.Width + 8 == secondOverlap.Left &&
-            secondOverlap.Left + secondOverlap.Width + 8 == 800,
-            "concurrent day cards divide the available width with a gap and keep their positions");
-        check(cards["tie-high"].Column < cards["tie-low"].Column && cards["extends"].ColumnSpan == 2,
-            "same-start priority is stable and cards span only columns without overlapping events");
-        double minimum = CalendarTimelineLayout.MinimumWidth(3);
-        check(CalendarTimelineLayout.CardBounds(cards["triple-one"], minimum).Width >= 100 &&
-            CalendarTimelineLayout.CardBounds(cards["triple-one"], 1200).Width >
-            CalendarTimelineLayout.CardBounds(cards["triple-one"], minimum).Width,
-            "day cards grow with the viewport and stay usable when a crowded timeline scrolls horizontally");
+        check(solo.ColumnCount == 1 && solo.Left == 8 && solo.Width < cards["triple-one"].Width,
+            "short titles take less space even in a single lane");
+        check(cards["early"].Left + cards["early"].Width + 8 == cards["bridge"].Left &&
+            cards["early"].Left == cards["late"].Left, "day lanes pack to title widths and keep a gap");
+        check(cards["tie-high"].Column < cards["tie-low"].Column, "same-start priority is stable");
+        const string eleven = "一二三四五六七八九十甲";
+        check(CalendarTimelineLayout.WrapTitle(eleven + "乙") == eleven + "\n乙" &&
+            CalendarTimelineLayout.WrapTitle("1234567890😀Z") == "1234567890😀\nZ",
+            "wrap at eleven graphemes without splitting emoji");
+        var wide = CalendarTimelineLayout.Arrange(fixtures, _ => 500);
+        check(wide.All(card => card.Width == 3 + 10 + 11 * 14 + 14) &&
+            CalendarTimelineLayout.MinimumWidth(wide) == 16 + 3 * 181 + 16,
+            "each card reserves one em and the canvas contains all three lanes");
         var legacy = JsonSerializer.Deserialize<DesktopPreferences>("{}")!;
         var restored = JsonSerializer.Deserialize<DesktopPreferences>(
             JsonSerializer.Serialize(legacy with { SidebarCollapsed = true }))!;

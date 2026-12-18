@@ -137,9 +137,12 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             CalendarProjection.Segment(item, day, workStart, workEnd) is { } time
                 ? new CalendarTimelineLayout.Segment(item, time.Start, time.End) : null)
             .OfType<CalendarTimelineLayout.Segment>();
-        var positions = CalendarTimelineLayout.Arrange(segments);
-        double minWidth = Gutter + CalendarTimelineLayout.MinimumWidth(
-            positions.Count == 0 ? 0 : positions.Max(item => item.ColumnCount));
+        var typeface = new Typeface(FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+        var dpi = VisualTreeHelper.GetDpi(Owner).PixelsPerDip;
+        var positions = CalendarTimelineLayout.Arrange(segments, text =>
+            new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface,
+                CalendarTimelineLayout.TitleSize, Brushes.Black, dpi).WidthIncludingTrailingWhitespace);
+        double minWidth = Gutter + CalendarTimelineLayout.MinimumWidth(positions);
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new() { Width = new(Gutter) });
@@ -184,10 +187,10 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             bool after = CalendarProjection.DisplayTime(item.EndAt) > day.AddDays(1);
             string timeLabel = before ? "跨天 · 前一天延续" : after ? "跨天 · 延续到次日"
                 : $"{CalendarProjection.DisplayTime(item.StartAt):HH:mm}–{CalendarProjection.DisplayTime(item.EndAt):HH:mm}";
-            var card = CalendarEntry(item, item.Title, 15, timeLabel: timeLabel,
+            var card = CalendarEntry(item, position.Title, 15, timeLabel: timeLabel,
                 dragHint: "按住卡片拖动：上下改时间，左右调优先级");
             card.FontFamily = FontFamily;
-            card.Padding = new(12, 5, 12, 5);
+            card.Padding = new(CalendarTimelineLayout.LeftPadding, 5, CalendarTimelineLayout.TitleSize, 5);
             card.MinHeight = 0;
             if (card.Content is StackPanel stack)
             {
@@ -197,7 +200,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 stack.HorizontalAlignment = HorizontalAlignment.Stretch;
                 if (stack.Children[0] is TextBlock title)
                 {
-                    title.FontSize = 14;
+                    title.FontSize = CalendarTimelineLayout.TitleSize;
                     title.FontWeight = FontWeights.SemiBold;
                     title.TextAlignment = TextAlignment.Left;
                     title.TextWrapping = TextWrapping.Wrap;
@@ -332,8 +335,9 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
                 double shownTo = Math.Clamp(timelineScroll.VerticalOffset + timelineScroll.ViewportHeight - top,
                     shownFrom, innerHeight);
                 double shown = shownTo - shownFrom;
-                bool showTime = shown >= 36;
-                bool showPriority = shown >= 53;
+                double titleSpace = title.Text.Contains('\n') ? 38 : 19;
+                bool showTime = shown >= titleSpace + 17;
+                bool showPriority = shown >= titleSpace + 34;
                 stack.Margin = new(0, shownFrom, 0, innerHeight - shownTo);
                 stack.Children[1].Visibility = showTime ? Visibility.Visible : Visibility.Collapsed;
                 stack.Children[2].Visibility = showPriority ? Visibility.Visible : Visibility.Collapsed;
@@ -361,7 +365,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             }
             foreach (var (card, position) in cards)
             {
-                var (left, width) = CalendarTimelineLayout.CardBounds(position, available);
+                var (left, width) = (position.Left, position.Width);
                 var (from, to) = (position.Segment.Start, position.Segment.End);
                 Canvas.SetLeft(card, left);
                 Canvas.SetTop(card, (from - day).TotalHours * timelineHeight / 24);

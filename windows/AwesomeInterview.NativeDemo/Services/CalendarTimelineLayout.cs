@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
+using System.Text;
 
 namespace AwesomeInterview.NativeDemo.Data;
 
@@ -8,13 +10,34 @@ internal static class CalendarTimelineLayout
 {
     const double Inset = 8;
     const double Gap = 8;
-    const double MinimumCardWidth = 104;
-    const double MaximumSingleCardWidth = 360;
+    internal const double TitleSize = 14;
+    internal const double LeftPadding = 10;
+    const double Chrome = 3 + LeftPadding + TitleSize; // left border and one em of trailing space
+    const int LineLimit = 11;
+
+    internal static string WrapTitle(string text)
+    {
+        var output = new StringBuilder();
+        var elements = StringInfo.GetTextElementEnumerator(text);
+        int count = 0;
+        while (elements.MoveNext())
+        {
+            string value = elements.GetTextElement();
+            if (value is "\r" or "\n" or "\r\n") count = 0;
+            else if (++count > LineLimit)
+            {
+                output.Append('\n');
+                count = 1;
+            }
+            output.Append(value);
+        }
+        return output.ToString();
+    }
 
     internal sealed record Segment(EventData Item, DateTime Start, DateTime End);
-    internal sealed record Card(Segment Segment, int Column, int ColumnCount, int ColumnSpan);
+    internal sealed record Card(Segment Segment, int Column, int ColumnCount, string Title, double Left, double Width);
 
-    internal static IReadOnlyList<Card> Arrange(IEnumerable<Segment> segments)
+    internal static IReadOnlyList<Card> Arrange(IEnumerable<Segment> segments, Func<string, double> measure)
     {
         var ordered = segments.OrderBy(segment => segment.Start)
             .ThenByDescending(segment => segment.Item.Priority)
@@ -41,30 +64,25 @@ internal static class CalendarTimelineLayout
                 else columns[column].Add(segment);
             }
 
+            // Reused lanes share their left edge, but each card fits its own title.
+            double left = Inset;
             for (int column = 0; column < columns.Count; column++)
-            foreach (var segment in columns[column])
             {
-                // A card can extend right until it meets a column with an event at the same time.
-                int edge = column + 1;
-                while (edge < columns.Count && !columns[edge].Any(other =>
-                    other.Start < segment.End && segment.Start < other.End))
-                    edge++;
-                result.Add(new(segment, column, columns.Count, edge - column));
+                double widest = 0;
+                foreach (var segment in columns[column])
+                {
+                    string title = WrapTitle(segment.Item.Title);
+                    double width = Chrome + Math.Clamp(Math.Ceiling(measure(title)), 64, LineLimit * TitleSize);
+                    result.Add(new(segment, column, columns.Count, title, left, width));
+                    widest = Math.Max(widest, width);
+                }
+                left += widest + Gap;
             }
             first = last;
         }
         return result;
     }
 
-    internal static double MinimumWidth(int columns) =>
-        2 * Inset + Math.Max(0, columns) * MinimumCardWidth + Math.Max(0, columns - 1) * Gap;
-
-    internal static (double Left, double Width) CardBounds(Card card, double availableWidth)
-    {
-        double columnWidth = Math.Max(0, availableWidth - 2 * Inset - (card.ColumnCount - 1) * Gap)
-            / card.ColumnCount;
-        if (card.ColumnCount == 1) columnWidth = Math.Min(columnWidth, MaximumSingleCardWidth);
-        return (Inset + card.Column * (columnWidth + Gap),
-            card.ColumnSpan * columnWidth + (card.ColumnSpan - 1) * Gap);
-    }
+    internal static double MinimumWidth(IEnumerable<Card> cards) =>
+        cards.Select(card => card.Left + card.Width).DefaultIfEmpty(Inset).Max() + Inset;
 }
