@@ -330,3 +330,12 @@
 - 非临期底色统一 #F1F4F8，四档期限色不变，优先级仅由低彩度 OKLCH 细边线和原数字表达。移除旧重复绿色覆盖，保留完成和废除配色。图例同步。
 - 日视图 SSR/本地列计算和浏览器尺寸排布均划分常规/重复组，重复从右向左，窄窗口维持最小内容宽度；拖动只比较同组任务。日期板保留日期语义。
 - Node 定向 17 项通过，日程页 pytest 31 项通过，合成 Chrome fixture 实测精确背景 RGB 和重复任务贴右。
+
+## 2026-12-21 · 期限自动优先级 21–30 与常态底色 #EAF2FF
+
+- 契约：手动优先级 1–20 继续持久化/同步；期限自动优先级 21–30 仅用于显示排序，不写入 API/数据库。剩余时间上界 72/48/36/24/18/12/6/3/2/1h 分别映射 21–30，逾期 30；超过 72h、重复、已完成、已废除沿用手动优先级。
+- 服务端：`_event_view` 增加 `auto_priority`/`effective_priority`；`_week_day_segments` 按 effective 分列，相同 effective 按手动优先级降序；周板排序同步；月视图保持日期语义。
+- Web：模板/JS 的 `data-priority` 用 effective，新增 `data-manual-priority`/`data-auto-priority`，边线 `--event-priority` 仍用手动 1–20；`refreshDeadlineTones` 同步更新优先级文本/属性；临期卡片横向拖动被排除，普通任务仍限 1–20；常态底色改为 `#EAF2FF`，四档期限色不变；图例标题说明自动优先级 21–30。
+- 验证：`node --test tests/js/*.test.cjs` 180 通过；`uv run pytest -q tests` 690 passed / 8 skipped；Edge headless CDP 本地隔离验收 23 张合成卡片，常态底色 `rgb(234,242,255)`、四档期限色、21–30 显示与重叠左序均通过。[Web 验收](../app/acceptance/2026-12-21/web-auto-priority/README.md)
+- 未验证：浏览器实际横向拖动、月视图/窄屏、跨阈值实时刷新；未推送/发布。
+- 关联提交：`ebf757b`。

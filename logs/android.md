@@ -313,3 +313,10 @@
 
 - 中性底色与期限色共享，优先级边线低彩度。日视图普通/重复独立区域，宽度不足可横向滚动，周视图对应日期内分开显示，重复横向优先级手势镜像。
 - Debug、lintDebug、CalendarLayoutTest 及 Redmi 合成夹具真机验证通过。[截图](../app/acceptance/2026-12-21/android-priority-repeat/layout.png)。
+
+## 2026-12-21 · 期限自动优先级 21–30
+
+- 契约：手动优先级 1–20 继续持久化/同步；自动优先级 21–30 仅显示排序，不写入 API/数据库；72/48/36/24/18/12/6/3/2/1h → 21–30，逾期 30；>72h/重复/完成/废除沿用手动。
+- `CalendarPriority` 增加 `AUTO_LIMITS`、`autoPriority`、`nextAutoChange`，`State` 增加 `effective`；`nextChange` 取期限色与自动阈值较早者。`NativeDashboard` 排序先 effective 后手动 level，卡片/拖拽提示显示 effective；临期卡片横向拖动被忽略，纵向时间拖动保留；边线仍用 level、背景仍用 deadlineFill；图例说明补充自动优先级。`AgendaWidget` 的 `AgendaRow` 区分 effective 与 manualPriority，小组件按 effective 排序、边线仍用手动。
+- 验证：主机 `CalendarLayoutTest` 通过（含自动优先级映射/排序/边线断言）；`assembleDebug lintDebug` 成功（0 error，54 warnings/1 hint）。未做真机拖拽/小组件截图复验。
+- 关联提交：`ebf757b`。

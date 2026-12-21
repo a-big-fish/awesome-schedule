@@ -161,3 +161,9 @@
 
 - 基线 27932f9。背景专用于期限、优先级通过细边线和数字表达。日时间轴常规从左、重复从右，独立占用横向空间。周/月日期列维持日期语义。
 - 并行执行器额度不足，主 Agent 串行完成三端改动。Web 定向测试及 Chrome 合成实测、Windows 构建及 529 项检查、Android 构建 lint 与 JVM、Redmi 真实夹具验收通过。未发布。
+
+## 2026-12-21 · 三端期限自动优先级 21–30 与 Web 配色
+
+- 基线 `b0c66cf`。Web/Server、Android、Windows 三端实现期限自动优先级 21–30（仅显示排序，不写入 API/数据库）；手动优先级 1–20 继续持久化/同步；72/48/36/24/18/12/6/3/2/1h → 21–30，逾期 30；>72h/重复/完成/废除沿用手动。Web 常态底色改为 `#EAF2FF`，四档期限色不变；临期卡片横向拖动不改自动优先级。
+- 验证：Web `node` 180 通过、Python 690 passed / 8 skipped；Android `assembleDebug lintDebug` 成功、主机 `CalendarLayoutTest` 通过；Windows Release 构建成功、NativeChecks 556 通过；Web Edge headless 验收 4 张截图、Windows WPF 离屏验收 4 张截图。未推送/发布。
+- 关联提交：`ebf757b`。
