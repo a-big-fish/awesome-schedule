@@ -13,7 +13,56 @@ internal sealed partial class SchedulePages
 {
     event Action<DateTimeOffset>? DeadlineColorsChanged;
 
-    internal void RefreshDeadlineColors() => DeadlineColorsChanged?.Invoke(DateTimeOffset.UtcNow);
+    string? autoPrioritySignature;
+
+    internal void RefreshDeadlineColors()
+    {
+        var now = DateTimeOffset.UtcNow;
+        DeadlineColorsChanged?.Invoke(now);
+        RefreshAutoPriority(now);
+    }
+
+    // Deadline-driven priority 21-30 only changes when an event crosses a threshold.
+    // Re-render only when the visible signature changes so the hourly tick and foreground
+    // activation refresh text and ordering without resetting the selected view or scroll.
+    void RefreshAutoPriority(DateTimeOffset now)
+    {
+        if (Route != PageRoute.Calendar) return;
+        if (System.Windows.Input.Mouse.Captured != null) return;
+        if (AutoPrioritySignature(now) == autoPrioritySignature) return;
+        RenderCalendar(preservePosition: true);
+    }
+
+    string AutoPrioritySignature(DateTimeOffset now)
+    {
+        if (Repository.Current == null) return "";
+        var days = calendarView switch
+        {
+            "week" => WeekDays(),
+            "month" => MonthDays(),
+            _ => new[] { selected.Date }
+        };
+        var items = days.SelectMany(VisibleCalendarItems);
+        return CalendarAutoPriority.Signature(items, now);
+    }
+
+    IEnumerable<DateTime> WeekDays()
+    {
+        var first = selected.Date.AddDays(-(((int)selected.DayOfWeek + 6) % 7));
+        for (int offset = 0; offset < 7; offset++) yield return first.AddDays(offset);
+    }
+
+    IEnumerable<DateTime> MonthDays()
+    {
+        var monthStart = new DateTime(selected.Year, selected.Month, 1);
+        var first = monthStart.AddDays(-(((int)monthStart.DayOfWeek + 6) % 7));
+        for (int week = 0; week < 6; week++)
+        {
+            var start = first.AddDays(week * 7);
+            if (start >= monthStart.AddMonths(1)) break;
+            for (int offset = 0; offset < 7; offset++) yield return start.AddDays(offset);
+        }
+    }
 
     // Register only active, non-recurring event visuals while they are loaded.
     // An hourly/foreground refresh touches only the background when its band changes.
@@ -55,7 +104,7 @@ internal sealed partial class SchedulePages
 
     static string EventTooltip(EventData item,string? dragHint=null)
     {
-        var lines=new List<string>{item.Title,$"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}",$"类型：{TypeLabel(item.Type)} · 优先级 {item.Priority}"};
+        var lines=new List<string>{item.Title,$"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}",$"类型：{TypeLabel(item.Type)} · 优先级 {CalendarAutoPriority.Effective(item, DateTimeOffset.UtcNow)}"};
         if(!string.IsNullOrWhiteSpace(item.LocationText))lines.Add($"地点：{item.LocationText}");
         if(!string.IsNullOrWhiteSpace(item.RoomNumber))lines.Add($"会议号：{item.RoomNumber}");
         if(!string.IsNullOrWhiteSpace(item.Note)){
@@ -78,7 +127,7 @@ internal sealed partial class SchedulePages
         stack.Children.Add(titleBlock);
         if(showMeta){
             var timeText=new TextBlock{Text=timeLabel??$"{item.Local(item.StartAt):HH:mm}–{item.Local(item.EndAt):HH:mm}",FontSize=10,Foreground=Brush("#52647D"),TextTrimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center,Margin=new(0,2,0,0),MaxWidth=180};
-            var priorityText=new TextBlock{Text=$"优先级 {item.Priority}",FontSize=10,Foreground=Brush("#52647D"),TextAlignment=TextAlignment.Center,Margin=new(0,1,0,0),MaxWidth=140};
+            var priorityText=new TextBlock{Text=$"优先级 {CalendarAutoPriority.Effective(item, DateTimeOffset.UtcNow)}",FontSize=10,Foreground=Brush("#52647D"),TextAlignment=TextAlignment.Center,Margin=new(0,1,0,0),MaxWidth=140};
             stack.Children.Add(timeText);stack.Children.Add(priorityText);
         }
         button.Content=stack;
@@ -99,7 +148,7 @@ internal sealed partial class SchedulePages
         button.VerticalContentAlignment=VerticalAlignment.Stretch;
         button.Margin=new(0);
         button.ToolTip=EventTooltip(item,dragHint);
-        System.Windows.Automation.AutomationProperties.SetName(button,$"{item.Title}，优先级 {item.Priority}");
+        System.Windows.Automation.AutomationProperties.SetName(button,$"{item.Title}，优先级 {CalendarAutoPriority.Effective(item, DateTimeOffset.UtcNow)}");
         return button;
     }
 
@@ -123,8 +172,10 @@ internal sealed partial class SchedulePages
         var days=Enumerable.Range(0,7).Select(i=>first.AddDays(i)).ToList();
         var dayItems=days.Select(day=>VisibleCalendarItems(day).OrderBy(item=>item.StartAt).ToList()).ToList();
         var keys=new List<string>();
+        var now=DateTimeOffset.UtcNow;
         foreach(var item in dayItems.SelectMany(list=>list)
-            .OrderByDescending(item=>item.Priority).ThenBy(item=>item.StartAt).ThenBy(item=>item.Id,StringComparer.Ordinal))
+            .OrderByDescending(item=>CalendarAutoPriority.Effective(item,now)).ThenByDescending(item=>item.Priority)
+            .ThenBy(item=>item.StartAt).ThenBy(item=>item.Id,StringComparer.Ordinal))
             if(!keys.Contains(item.Id.Split('~')[0]))keys.Add(item.Id.Split('~')[0]);
         grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
         for(int row=0;row<Math.Max(1,keys.Count);row++)grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -151,7 +202,7 @@ internal sealed partial class SchedulePages
                 var label=new StackPanel();
                 label.Children.Add(Text(before?"跨天 · 前一天延续":after?"跨天 · 延续到次日":$"{CalendarProjection.DisplayTime(item.StartAt):HH:mm} — {CalendarProjection.DisplayTime(item.EndAt):HH:mm}",11,"#52647D"));
                 label.Children.Add(new TextBlock{Text=item.Title,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxHeight=38,FontSize=13,FontWeight=FontWeights.SemiBold,Margin=new(0,5,0,0)});
-                label.Children.Add(Text($"{TypeLabel(item.Type)} · 优先级 {item.Priority}",10,"#52647D",new(0,2,0,0)));
+                label.Children.Add(Text($"{TypeLabel(item.Type)} · 优先级 {CalendarAutoPriority.Effective(item,now)}",10,"#52647D",new(0,2,0,0)));
                 card.Content=label;card.Padding=new(9,8,9,8);card.Margin=new(8,2,8,8);
                 Grid.SetColumn(card,i);Grid.SetRow(card,row);grid.Children.Add(card);
                 EnableCalendarDrag(grid, card, item, day);

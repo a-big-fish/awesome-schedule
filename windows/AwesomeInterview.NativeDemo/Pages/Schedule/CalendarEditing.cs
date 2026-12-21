@@ -130,6 +130,8 @@ internal sealed partial class SchedulePages
         var action = CalendarAction.None;
         var pending = (Start: start, End: end);
         int priority = item.Priority;
+        const string AutoPriorityHint = "临期任务自动优先级 21–30，不可拖动；请在编辑器中修改手动优先级";
+        bool Auto() => CalendarAutoPriority.For(item, DateTimeOffset.UtcNow) != null;
         bool pressed = false, editing = false, moved = false;
         Point origin = default;
         double top = 0, originalHeight = 0;
@@ -171,7 +173,9 @@ internal sealed partial class SchedulePages
             Panel.SetZIndex(card, 4);
             AdornerLayer.GetAdornerLayer(card)?.Add(handles);
             card.Cursor = Cursors.SizeAll;
-            Status.Text = (repeat ? "调整整个重复系列。" : "") + "拖动右上角改开始、左下角改结束。上下移动，左右调优先级，Esc 取消。";
+            Status.Text = (repeat ? "调整整个重复系列。" : "") + (Auto()
+                ? "上下移动改时间；临期自动优先级 21–30 不可拖动，Esc 取消。"
+                : "拖动右上角改开始、左下角改结束。上下移动，左右调优先级，Esc 取消。");
         };
         card.PreviewMouseLeftButtonDown += (_, e) =>
         {
@@ -205,10 +209,21 @@ internal sealed partial class SchedulePages
             string label;
             if (action == CalendarAction.Priority)
             {
-                priority = Math.Clamp(item.Priority + (int)Math.Round((repeat ? delta.X : -delta.X) / 20), 1, 20);
-                card.Cursor = Cursors.SizeWE;
-                ApplyPriorityColors(card, item, priority);
-                label = $"优先级 {priority} / 20";
+                if (Auto())
+                {
+                    // Deadline-driven priority 21-30 is display-only, so a horizontal drag
+                    // leaves it untouched; the manual value stays editable in the editor.
+                    priority = item.Priority;
+                    card.Cursor = Cursors.Arrow;
+                    label = AutoPriorityHint;
+                }
+                else
+                {
+                    priority = Math.Clamp(item.Priority + (int)Math.Round((repeat ? delta.X : -delta.X) / 20), 1, 20);
+                    card.Cursor = Cursors.SizeWE;
+                    ApplyPriorityColors(card, item, priority);
+                    label = $"优先级 {priority} / 20";
+                }
             }
             else
             {
@@ -227,7 +242,7 @@ internal sealed partial class SchedulePages
                 else if (action == CalendarAction.Move) card.RenderTransform = new TranslateTransform(0, shift);
                 label = $"{pending.Start:MM-dd HH:mm} – {pending.End:MM-dd HH:mm}";
             }
-            Status.Text = $"{label}，松开保存，Esc 取消";
+            Status.Text = action == CalendarAction.Priority && Auto() ? label : $"{label}，松开保存，Esc 取消";
             badge?.Invoke(Canvas.GetLeft(card), point.Y, label);
             e.Handled = true;
         };
@@ -250,6 +265,12 @@ internal sealed partial class SchedulePages
             if (!pressed && e.Key is Key.Left or Key.Right)
             {
                 Clear();
+                if (Auto())
+                {
+                    Status.Text = AutoPriorityHint;
+                    e.Handled = true;
+                    return;
+                }
                 int next = Math.Clamp(item.Priority + ((e.Key == Key.Right) == repeat ? 1 : -1), 1, 20);
                 if (next != item.Priority) Run(() => SetPriorityTimelineAsync(item, next));
                 e.Handled = true;

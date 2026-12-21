@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta
+from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
 
@@ -59,6 +60,7 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert "面试、笔试、课程与其他安排集中查看" not in page
             legend = re.search(r'<div class="calendar-deadline-legend".*?</div>', page, re.S)
             assert legend is not None
+            assert "期限紧迫度（临期自动优先级 21–30，边线为手动优先级）" in legend.group()
             assert "超过72小时 · 常态" in legend.group()
             assert "1小时内 / 逾期" in legend.group()
             assert re.findall(r'data-deadline-tone="([^"]+)"', legend.group()) == [
@@ -782,12 +784,126 @@ def test_deadline_tones_exclude_inactive_occurrences_and_recompute_on_defer():
     assert view["deadline_tone"] == "urgent"
     assert view["deadline_at"] == event.end_at.timestamp() * 1000
     assert view["priority"] == 12
+    assert view["auto_priority"] == 27
+    assert view["effective_priority"] == 27
     for changes in ({"completed_at": now}, {"cancelled_at": now}, {"id": event.id + "~2026-12-18"}):
-        assert _event_view(event.model_copy(update=changes), now)["deadline_at"] is None
+        inactive = _event_view(event.model_copy(update=changes), now)
+        assert inactive["deadline_at"] is None
+        assert inactive["auto_priority"] is None
+        assert inactive["effective_priority"] == 12
     overdue = event.model_copy(update={"end_at": now - timedelta(hours=1)})
     assert _event_view(overdue, now)["deadline_tone"] == "imminent"
+    assert _event_view(overdue, now)["auto_priority"] == 30
+    assert _event_view(overdue, now)["effective_priority"] == 30
     recovered = overdue.model_copy(update={"end_at": now + timedelta(days=4)})
     assert _event_view(recovered, now)["deadline_tone"] == ""
+    assert _event_view(recovered, now)["auto_priority"] is None
+    assert _event_view(recovered, now)["effective_priority"] == 12
+
+
+def test_auto_priority_maps_remaining_time_to_display_only_21_to_30():
+    from app.controller.personal_schedule_controller import _auto_priority
+
+    assert [_auto_priority(hours * 3600) for hours in (72, 48, 36, 24, 18, 12, 6, 3, 2, 1)] == [
+        21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+    assert _auto_priority(0) == 30
+    assert _auto_priority(-1) == 30
+    assert _auto_priority(72 * 3600 + 1) is None
+    assert _auto_priority(48 * 3600 + 1) == 21
+    assert _auto_priority(48 * 3600) == 22
+
+
+def test_calendar_normal_background_uses_light_blue():
+    css = Path("app/static/css/personal_calendar_workspace.css").read_text(encoding="utf-8")
+    assert "var(--deadline-fill, #EAF2FF)" in css
+    assert ".deadline-normal { background: #EAF2FF; }" in css
+
+
+def test_dashboard_renders_effective_priority_and_manual_border_in_every_view():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    ending = service.create_manual(
+        title="临期任务", event_type="personal", priority=5,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=5),
+    )
+    far = service.create_manual(
+        title="远期任务", event_type="personal", priority=12, confirm_overlap=True,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(days=4),
+    )
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            for view in ("day", "week", "month"):
+                page = client.get(f"/my-schedule?view={view}&date_value={now.date().isoformat()}").text
+                ending_tag = re.search(r'<a[^>]*data-priority="27"[^>]*>', page).group(0)
+                assert 'data-manual-priority="5"' in ending_tag
+                assert 'data-auto-priority="1"' in ending_tag
+                far_tag = re.search(r'<a[^>]*data-priority="12"[^>]*>', page).group(0)
+                assert 'data-manual-priority="12"' in far_tag
+                assert "data-auto-priority" not in far_tag
+                assert "--event-priority: 5;" in page
+                assert "--event-priority: 12;" in page
+                assert "优先级 27" in page
+                assert "优先级 12" in page
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_effective_priority_orders_overlapping_columns_and_week_board_rows():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    auto = service.create_manual(
+        title="临期任务", event_type="personal", priority=5, confirm_overlap=True,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=5),
+    )
+    manual = service.create_manual(
+        title="手动高优先级", event_type="personal", priority=20, confirm_overlap=True,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(days=4),
+    )
+    context = _dashboard_context(service, now.date(), "day")
+    entries = {item["id"]: item for item in context["entries"]}
+    assert entries[auto.id]["column"] == 1
+    assert entries[manual.id]["column"] == 2
+    week = _dashboard_context(service, now.date(), "week")
+    segments = {item["id"]: item for day in week["calendar_days"] for item in day["week_segments"]}
+    assert segments[auto.id]["board_row"] < segments[manual.id]["board_row"]
+
+
+def test_same_effective_priority_breaks_ties_by_manual_priority():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    low = service.create_manual(
+        title="低手动", event_type="personal", priority=5, confirm_overlap=True,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=5),
+    )
+    high = service.create_manual(
+        title="高手动", event_type="personal", priority=12, confirm_overlap=True,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=5),
+    )
+    context = _dashboard_context(service, now.date(), "day")
+    entries = {item["id"]: item for item in context["entries"]}
+    assert entries[high.id]["column"] == 1
+    assert entries[low.id]["column"] == 2
+
+
+def test_month_view_keeps_start_time_order_instead_of_priority():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    day = date(2026, 12, 2)
+    early = service.create_manual(
+        title="早开始低优先级", event_type="personal", priority=2, confirm_overlap=True,
+        start_at=datetime(2026, 12, 2, 9, tzinfo=zone), end_at=datetime(2026, 12, 2, 10, tzinfo=zone),
+    )
+    late = service.create_manual(
+        title="晚开始高优先级", event_type="personal", priority=20, confirm_overlap=True,
+        start_at=datetime(2026, 12, 2, 11, tzinfo=zone), end_at=datetime(2026, 12, 2, 12, tzinfo=zone),
+    )
+    context = _dashboard_context(service, day, "month")
+    entries = next(item["entries"] for item in context["calendar_days"] if item["date"] == day)
+    assert [item["id"] for item in entries] == [early.id, late.id]
 
 
 def test_form_default_reminder_preserves_explicit_disabled_on_edit():

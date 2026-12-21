@@ -16,6 +16,22 @@
     if (remaining <= 24 * 3600000) return 'today';
     return remaining <= 72 * 3600000 ? 'soon' : '';
   }
+  const AUTO_PRIORITY_THRESHOLDS = [[1,30],[2,29],[3,28],[6,27],[12,26],[18,25],[24,24],[36,23],[48,22],[72,21]];
+  function autoPriorityFromRemaining(remaining) {
+    if (!Number.isFinite(remaining)) return null;
+    for (const [hours, priority] of AUTO_PRIORITY_THRESHOLDS) if (remaining <= hours * 3600000) return priority;
+    return null;
+  }
+  // Display-only priority 21-30; repeats, completed and cancelled tasks keep the manual value.
+  function autoPriority(event, now) {
+    if (event.completed_at || event.cancelled_at || event.repeat_weekdays?.length || String(event.id).includes('~')) return null;
+    const end = Number.isFinite(event.end) ? event.end : Date.parse(event.end_at);
+    if (!Number.isFinite(end)) return null;
+    return autoPriorityFromRemaining(end - now);
+  }
+  function effectivePriority(event, now) {
+    return autoPriority(event, now) ?? priorityNumber(event.priority, event.priority_scale ?? 20);
+  }
   function deadlineAttributes(event, now) {
     if (event.completed_at || event.cancelled_at || event.repeat_weekdays?.length || String(event.id).includes("~") || !Number.isFinite(event.end))
       return '';
@@ -23,13 +39,35 @@
   }
   function refreshDeadlineTones(root, now = Date.now()) {
     for (const card of root.querySelectorAll('[data-deadline-at]')) {
-      const tone = deadlineTone(Number(card.dataset.deadlineAt) - now);
+      const remaining = Number(card.dataset.deadlineAt) - now;
+      const tone = deadlineTone(remaining);
       if (card.dataset.deadlineTone !== tone) card.dataset.deadlineTone = tone;
+      if (card.dataset.manualPriority === undefined && card.dataset.priority === undefined) continue;
+      const auto = autoPriorityFromRemaining(remaining);
+      const manual = Number(card.dataset.manualPriority) || 10;
+      const effective = auto ?? manual;
+      if (card.dataset.priority !== String(effective)) card.dataset.priority = String(effective);
+      if (auto != null) {
+        if (card.dataset.autoPriority !== '1') card.dataset.autoPriority = '1';
+      } else if (card.dataset.autoPriority !== undefined) {
+        delete card.dataset.autoPriority;
+      }
+      const line = card.querySelector?.('.event-priority-line');
+      if (line) line.textContent = `优先级 ${effective}`;
+      else if (card.childNodes?.length === 1 && card.firstChild?.nodeType === 3) {
+        card.firstChild.textContent = card.firstChild.textContent.replace(/优先级 \d+/, `优先级 ${effective}`);
+      }
+      for (const name of ['aria-label', 'title']) {
+        const value = card.getAttribute?.(name);
+        if (value && /优先级 \d+/.test(value)) card.setAttribute(name, value.replace(/优先级 \d+/, `优先级 ${effective}`));
+      }
     }
   }
-  const priorityAttribute = e => ` data-priority="${priorityNumber(e.priority)}" data-priority-order="${esc(e.priority_order)}"`;
-  const priorityStyle = e => `--event-priority:${priorityNumber(e.priority)};`;
-  const priorityText = e => ` · 优先级 ${priorityNumber(e.priority)}`;
+  const effectiveOf = e => e.effective_priority ?? priorityNumber(e.priority);
+  const manualOf = e => priorityNumber(e.priority);
+  const priorityAttribute = e => ` data-priority="${effectiveOf(e)}" data-manual-priority="${manualOf(e)}" data-priority-order="${esc(e.priority_order)}"${e.auto_priority != null ? ' data-auto-priority="1"' : ''}`;
+  const priorityStyle = e => `--event-priority:${manualOf(e)};`;
+  const priorityText = e => ` · 优先级 ${effectiveOf(e)}`;
   const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const shift = (day, n) => new Date(Date.parse(day+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
   const weekday = day => (new Date(day+'T00:00:00Z').getUTCDay()+6)%7;
@@ -154,6 +192,10 @@
       }
     }
     expanded.sort((a,b)=>a.start-b.start||a.id.localeCompare(b.id));
+    for (const item of expanded) {
+      item.auto_priority = autoPriority(item, now);
+      item.effective_priority = item.auto_priority ?? priorityNumber(item.priority);
+    }
     function segment(event,day) {
       const start=wallMs(day,0),end=start+DAY;
       if(event.skip_weekends&&weekday(day)>=5||event.start>=end||event.end<=start)return null;
@@ -207,20 +249,21 @@
     if (current.length) clusters.push(current);
     for (const cluster of clusters) {
       const lanes = [];
-      const sorted = cluster.slice().sort((a, b) => (b.priority - a.priority)
+      const sorted = cluster.slice().sort((a, b) => (effectiveOf(b) - effectiveOf(a))
+        || (manualOf(b) - manualOf(a))
         || ((a.priority_order || '') < (b.priority_order || '') ? -1
           : (a.priority_order || '') > (b.priority_order || '') ? 1 : 0));
       for (const item of sorted) {
         let first = 0;
         lanes.forEach((lane, index) => {
-          if (lane.some(entry => entry.start < item.endMin && item.startMin < entry.end && entry.priority > item.priority))
+          if (lane.some(entry => entry.start < item.endMin && item.startMin < entry.end && entry.priority > effectiveOf(item)))
             first = Math.max(first, index + 1);
         });
         let lane = first;
         while (lane < lanes.length && lanes[lane].some(entry => entry.start < item.endMin && item.startMin < entry.end))
           lane += 1;
         if (lane === lanes.length) lanes.push([]);
-        lanes[lane].push({start: item.startMin, end: item.endMin, priority: item.priority});
+        lanes[lane].push({start: item.startMin, end: item.endMin, priority: effectiveOf(item)});
         item.column = lane + 1;
       }
       for (const item of cluster) item.columns = lanes.length;
@@ -234,14 +277,14 @@
     return `<div class="calendar-day-heading"><h2>${heading}</h2></div>`+summaries(ctx,[ctx.selected])+`<div class="time-table personal-time-table"><div class="time-grid-wrap" style="--hour-height:88px;--start-hour:${first}"><div class="time-labels">`+
       Array.from({length:last-first+1},(_,i)=>`<span class="time-label" style="top:${i*88}px">${hm((first+i)*60)}</span>`).join('')+
       `</div><div class="time-grid" data-now-grid data-calendar-date="${ctx.selected}" data-time-zone="${ZONE}" data-start-minute="${first*60}" data-end-minute="${last*60}" style="height:${(last-first)*88}px"><div class="now-line" data-now-line ${ctx.selected!==ctx.today?'hidden':''} style="top:${(p.minutes/60-first)*88}px"><span class="now-line-label">当前时间 ${hm(p.minutes)}</span></div>`+
-      items.map(e=>`<a class="event-card ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} aria-label="${title(e)}${priorityText(e)} · ${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}" href="${url(e)}" style="${priorityStyle(e)}--start-min:${e.startMin};--duration:${e.endMin-e.startMin};--column:${e.column};--columns:${e.columns}"><div class="personal-event-content"><div class="event-head"><span class="event-title">${title(e)}</span><span class="event-time">${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}</span></div><div class="event-meta">${labels[e.type]}${e.location_text?' · '+esc(e.location_text):''}${e.before?' · 从前一天延续':''}${e.after?' · 延续到次日':''}${e.completed_at?' · 已完成':''}</div><div class="event-priority-line">优先级 ${e.priority}</div></div></a>`).join('')+
+      items.map(e=>`<a class="event-card ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} aria-label="${title(e)}${priorityText(e)} · ${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}" href="${url(e)}" style="${priorityStyle(e)}--start-min:${e.startMin};--duration:${e.endMin-e.startMin};--column:${e.column};--columns:${e.columns}"><div class="personal-event-content"><div class="event-head"><span class="event-title">${title(e)}</span><span class="event-time">${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}</span></div><div class="event-meta">${labels[e.type]}${e.location_text?' · '+esc(e.location_text):''}${e.before?' · 从前一天延续':''}${e.after?' · 延续到次日':''}${e.completed_at?' · 已完成':''}</div><div class="event-priority-line">优先级 ${effectiveOf(e)}</div></div></a>`).join('')+
       '</div></div></div>'+(!count?'<div class="empty-state"><div class="empty-title">这一天还没有安排</div></div>':'');
   }
   function weekHTML(ctx) {
     const lists=ctx.dates.map(day=>ctx.expanded.map(e=>ctx.segment(e,day)).filter(Boolean)),keys=[];
-    for(const e of lists.flat().sort((a,b)=>priorityNumber(b.priority)-priorityNumber(a.priority)||Number(parts(a.start).day===parts(a.end-1).day)-Number(parts(b.start).day===parts(b.end-1).day)||a.start-b.start))if(!keys.includes(e.id.split('~')[0]))keys.push(e.id.split('~')[0]);
+    for(const e of lists.flat().sort((a,b)=>effectiveOf(b)-effectiveOf(a)||manualOf(b)-manualOf(a)||Number(parts(a.start).day===parts(a.end-1).day)-Number(parts(b.start).day===parts(b.end-1).day)||a.start-b.start))if(!keys.includes(e.id.split('~')[0]))keys.push(e.id.split('~')[0]);
     return `<div class="calendar-day-heading"><h2>${ctx.dates[0]} — ${ctx.dates.at(-1).slice(5)} · ${lists.flat().filter((e,i,a)=>a.findIndex(x=>x.id===e.id)===i).length} 项安排</h2></div><div class="calendar-week-board" aria-label="周日程，按任务对齐"><div class="calendar-board-heading">`+ctx.dates.map((d,i)=>`<a href="${nav('day',d)}" class="${d===ctx.today?'is-today':''}"><span>周${'一二三四五六日'[i]}</span><strong>${Number(d.slice(8))}</strong><small>${lists[i].length} 项安排</small></a>`).join('')+'</div>'+summaries(ctx,ctx.dates)+
-      `<div class="calendar-board-columns" style="--board-rows:${Math.max(1,keys.length)}">`+ctx.dates.map((d,i)=>`<div class="calendar-board-day ${d===ctx.today?'is-today':''}">`+lists[i].map(e=>{const key=e.id.split('~')[0],row=keys.indexOf(key)+1;return `<a class="calendar-board-event ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} href="${url(e)}" data-board-key="${esc(key)}" data-board-row="${row}" style="${priorityStyle(e)}grid-row:${row}"><span class="calendar-board-label">${e.repeat_weekdays?.length?'重复任务':e.before||e.after?'跨天 · 当日安排':labels[e.type]}</span><strong>${title(e)}</strong><small>${hm(e.startMin)}—${hm(e.endMin)}</small><small class="event-priority-line">优先级 ${e.priority}</small>${e.before&&ctx.segment(e,shift(d,-1))?'<span class="calendar-task-arrow from-left" aria-label="从前一天延续">←</span>':''}${e.after&&ctx.segment(e,shift(d,1))?'<span class="calendar-task-arrow to-right" aria-label="延续到次日">→</span>':''}</a>`}).join('')+'</div>').join('')+'</div></div>';
+      `<div class="calendar-board-columns" style="--board-rows:${Math.max(1,keys.length)}">`+ctx.dates.map((d,i)=>`<div class="calendar-board-day ${d===ctx.today?'is-today':''}">`+lists[i].map(e=>{const key=e.id.split('~')[0],row=keys.indexOf(key)+1;return `<a class="calendar-board-event ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} href="${url(e)}" data-board-key="${esc(key)}" data-board-row="${row}" style="${priorityStyle(e)}grid-row:${row}"><span class="calendar-board-label">${e.repeat_weekdays?.length?'重复任务':e.before||e.after?'跨天 · 当日安排':labels[e.type]}</span><strong>${title(e)}</strong><small>${hm(e.startMin)}—${hm(e.endMin)}</small><small class="event-priority-line">优先级 ${effectiveOf(e)}</small>${e.before&&ctx.segment(e,shift(d,-1))?'<span class="calendar-task-arrow from-left" aria-label="从前一天延续">←</span>':''}${e.after&&ctx.segment(e,shift(d,1))?'<span class="calendar-task-arrow to-right" aria-label="延续到次日">→</span>':''}</a>`}).join('')+'</div>').join('')+'</div></div>';
   }
   function monthHTML(ctx) {
     let html=`<div class="calendar-day-heading"><h2>${ctx.selected.slice(0,4)} 年 ${Number(ctx.selected.slice(5,7))} 月</h2></div><div class="personal-period-calendar personal-period-month"><div class="personal-period-weekdays">${[...'一二三四五六日'].map(d=>`<span>周${d}</span>`).join('')}</div><div class="personal-period-grid">`;
@@ -281,7 +324,7 @@
     page.body.append(root);
     return page;
   }
-  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber,deadlineTone,refreshDeadlineTones};
+  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
   else {
     window.awesomeInterviewCalendarModel=api;

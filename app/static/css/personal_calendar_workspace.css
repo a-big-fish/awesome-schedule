@@ -23,7 +23,7 @@
 .personal-dashboard-page .personal-calendar a[data-priority]:not(.is-completed, .is-cancelled) {
   --priority-mix: calc((var(--event-priority, 10) - 1) / 19);
   --priority-hue: calc(239 + var(--priority-mix) * 58);
-  background-color: var(--deadline-fill, #f1f4f8);
+  background-color: var(--deadline-fill, #EAF2FF);
   border-inline-start-color: #555bd3;
   border-inline-start-color: oklch(calc(63% - var(--priority-mix) * 12%) calc(.10 + var(--priority-mix) * .04) var(--priority-hue));
   color: var(--text);
@@ -46,7 +46,7 @@
   display: inline-block; width: 15px; height: 12px; border-radius: 3px;
   background: var(--deadline-fill); border: 1px solid #c7cfd9;
 }
-.deadline-normal { background: #f1f4f8; }
+.deadline-normal { background: #EAF2FF; }
 .personal-dashboard-page .personal-upcoming-item[data-deadline-tone]:not([data-deadline-tone=""]) {
   background-color: var(--deadline-fill, transparent);
 }

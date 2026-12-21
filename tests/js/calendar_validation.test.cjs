@@ -147,3 +147,46 @@ test('short day cards cut above any text line that would be partially hidden', (
   assert.equal(cutoff(8, lines()), 2);
   assert.equal(cutoff(-1, lines()), 0);
 });
+
+test('auto priority cards stay left and keep their manual priority for drag limits', () => {
+  const {packDayCards} = require('../../app/static/js/personal_calendar_filter.js');
+  const card = (id, priority, manual, start, auto) => ({
+    id, dataset: {priority, manualPriority: manual, priorityOrder: id, autoPriority: auto ? '1' : undefined},
+    classList: {contains: () => false},
+    style: {getPropertyValue: key => key === '--start-min' ? start : 120}
+  });
+  const normal = card('normal', 20, 20, 480, false);
+  const auto = card('auto', 27, 5, 480, true);
+  const placed = packDayCards([normal, auto], () => 100, undefined, undefined, 600);
+  const byId = Object.fromEntries(placed.map(item => [item.card.id, item]));
+  assert.equal(byId.auto.left, 10);
+  assert.equal(byId.auto.auto, true);
+  assert.equal(byId.auto.manualPriority, 5);
+  assert.equal(byId.normal.left, 130);
+  assert.equal(byId.normal.auto, false);
+  assert.equal(byId.normal.manualPriority, 20);
+});
+
+test('equal effective priority orders by manual priority before the existing order key', () => {
+  const {packDayCards} = require('../../app/static/js/personal_calendar_filter.js');
+  const card = (id, priority, manual, start) => ({
+    id, dataset: {priority, manualPriority: manual, priorityOrder: id},
+    classList: {contains: () => false},
+    style: {getPropertyValue: key => key === '--start-min' ? start : 120}
+  });
+  const low = card('low', 27, 5, 480);
+  const high = card('high', 27, 12, 480);
+  const placed = packDayCards([low, high], () => 100, undefined, undefined, 600);
+  const byId = Object.fromEntries(placed.map(item => [item.card.id, item]));
+  assert.equal(byId.high.left, 10);
+  assert.equal(byId.low.left, 130);
+});
+
+test('drag slots use manual priority levels and never offer auto priorities', () => {
+  const source = {priority: 10, manualPriority: 10, left: 230, order: 'p'};
+  const peers = [{priority: 27, manualPriority: 5, order: 'm3'}, {priority: 14, manualPriority: 14, order: 'm4'}];
+  const slots = makeSlots(source, peers, (priority, order) => priority > 20 ? 10 : priority >= 14 ? 120 : 230);
+  assert.ok(slots.every(slot => slot.priority >= 1 && slot.priority <= 20));
+  assert.ok(slots.some(slot => slot.priority === 15));
+  assert.ok(!slots.some(slot => slot.priority === 27));
+});

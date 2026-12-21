@@ -14,15 +14,18 @@
   }
 
   const isRepeat = card => card.classList?.contains('is-repeating') || (card.getAttribute?.('href') || '').includes('~');
-  function packGroup(cards, measureWidth, rank, orderKey) {
+  function packGroup(cards, measureWidth, rank, orderKey, manualRank = card => Number(card.dataset.manualPriority) || rank(card)) {
     const placed = [];
     const ordered = cards.slice().sort((a, b) => rank(b) - rank(a)
+      || manualRank(b) - manualRank(a)
       || (orderKey(a) < orderKey(b) ? -1 : Number(orderKey(a) > orderKey(b))));
     for (const card of ordered) {
       const start = dayStart(card);
       const end = start + dayDuration(card);
       const width = measureWidth(card);
       const priority = rank(card);
+      const manualPriority = manualRank(card);
+      const auto = card.dataset.autoPriority === '1' || priority > 20;
       const overlaps = placed.filter(item => item.start < end && item.end > start)
         .sort((a, b) => a.left - b.left);
       let left = Math.max(10, ...overlaps.filter(item => item.priority > priority)
@@ -31,15 +34,15 @@
         if (left + width + 20 <= prior.left) break;
         left = Math.max(left, prior.left + prior.width + 20);
       }
-      placed.push({card, left, width, start, end, priority, order: orderKey(card)});
+      placed.push({card, left, width, start, end, priority, manualPriority, auto, order: orderKey(card)});
     }
     return placed;
   }
   // Ordinary and recurring lanes reserve independent horizontal space even
   // when their time ranges do not overlap. Recurring lanes grow from the right.
-  function packDayCards(cards, measureWidth, rank = priorityRank, orderKey = priorityOrder, viewport = 0) {
-    const ordinary = packGroup(cards.filter(card => !isRepeat(card)), measureWidth, rank, orderKey);
-    const repeats = packGroup(cards.filter(isRepeat), measureWidth, rank, orderKey);
+  function packDayCards(cards, measureWidth, rank = priorityRank, orderKey = priorityOrder, viewport = 0, manualRank) {
+    const ordinary = packGroup(cards.filter(card => !isRepeat(card)), measureWidth, rank, orderKey, manualRank);
+    const repeats = packGroup(cards.filter(isRepeat), measureWidth, rank, orderKey, manualRank);
     const extent = items => items.length ? Math.max(...items.map(item => item.left + item.width + 10)) : 0;
     const width = Math.max(viewport, extent(ordinary) + extent(repeats));
     return ordinary.map(item => ({...item, repeated: false})).concat(
@@ -74,7 +77,7 @@
       const context = document.createElement('canvas').getContext('2d');
       const wrap = grid.closest('.time-grid-wrap');
       const viewport = Math.max(0, wrap.clientWidth - (wrap.querySelector('.time-labels')?.offsetWidth || 0));
-      const pack = (cards, measure, rank, order) => packDayCards(cards, measure, rank, order, viewport);
+      const pack = (cards, measure, rank, order, manual) => packDayCards(cards, measure, rank, order, viewport, manual);
       const placed = pack(dayCards, card => {
         const title = card.querySelector('.event-title'), time = card.querySelector('.event-time');
         const measure = element => {

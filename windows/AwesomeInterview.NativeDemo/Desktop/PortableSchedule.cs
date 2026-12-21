@@ -402,7 +402,10 @@ internal sealed partial class DesktopIntegration
         var normalLaneEnds = new List<double>();
         var repeatLaneEnds = new List<double>();
         var cards = new List<(Button Button, PortableGlassStrip Label, Border Pad, PortableGlyphText Title, TextBlock? Hours, int Lane, bool Repeated)>();
-        foreach (var task in tasks.OrderBy(item => item.StartTime).ThenByDescending(item => item.Event.Priority).ThenBy(item => item.EndTime))
+        var now = DateTimeOffset.UtcNow;
+        foreach (var task in tasks.OrderBy(item => item.StartTime)
+            .ThenByDescending(item => CalendarAutoPriority.Effective(item.Event, now))
+            .ThenByDescending(item => item.Event.Priority).ThenBy(item => item.EndTime))
         {
             bool repeated = CalendarDeadlinePalette.IsRepeating(task.Event);
             var laneEnds = repeated ? repeatLaneEnds : normalLaneEnds;

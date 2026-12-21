@@ -41,15 +41,18 @@ internal static class CalendarTimelineLayout
         internal double LeftAt(double available) => RightAligned ? available - Left - Width : Left;
     }
 
-    internal static IReadOnlyList<Card> Arrange(IEnumerable<Segment> segments, Func<string, double> measure)
+    internal static IReadOnlyList<Card> Arrange(IEnumerable<Segment> segments, Func<string, double> measure,
+        DateTimeOffset? now = null)
     {
+        var at = now ?? DateTimeOffset.UtcNow;
         var groups = segments.ToLookup(segment => CalendarDeadlinePalette.IsRepeating(segment.Item));
-        return Pack(groups[false], measure).Concat(Pack(groups[true], measure)).ToArray();
+        return Pack(groups[false], measure, at).Concat(Pack(groups[true], measure, at)).ToArray();
     }
 
-    static IReadOnlyList<Card> Pack(IEnumerable<Segment> segments, Func<string, double> measure)
+    static IReadOnlyList<Card> Pack(IEnumerable<Segment> segments, Func<string, double> measure, DateTimeOffset now)
     {
         var ordered = segments.OrderBy(segment => segment.Start)
+            .ThenByDescending(segment => CalendarAutoPriority.Effective(segment.Item, now))
             .ThenByDescending(segment => segment.Item.Priority)
             .ThenBy(segment => segment.Item.PriorityOrder, StringComparer.Ordinal)
             .ThenBy(segment => segment.Item.Id, StringComparer.Ordinal)

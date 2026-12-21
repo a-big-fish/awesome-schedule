@@ -6,6 +6,7 @@
   const hoverLeft = slot => slot.hoverLeft ?? slot.left;
   const changedSlot = (source, slot) => slot.priority !== source.priority || slot.order !== source.order;
   const digits = '0123456789abcdefghijklmnopqrstuvwxyz';
+  const manualOf = item => Number.isFinite(item.manualPriority) ? item.manualPriority : Math.min(20, item.priority);
 
   // Existing keys always end with a nonzero digit, so there is room between any two keys.
   function between(lower = '', upper) {
@@ -20,20 +21,21 @@
   }
 
   function makeSlots(source, peers, place) {
-    const levels = [...new Set(peers.map(item => item.priority))].sort((a, b) => b - a);
-    const ranks = new Set([source.priority, Math.min(20, levels[0] + 1), Math.max(1, levels.at(-1) - 1)]);
+    const sourceManual = manualOf(source);
+    const levels = [...new Set(peers.map(manualOf))].filter(level => level >= 1 && level <= 20).sort((a, b) => b - a);
+    const ranks = new Set([sourceManual, Math.min(20, levels[0] + 1), Math.max(1, levels.at(-1) - 1)]);
     levels.forEach((level, index) => {
       ranks.add(level);
       const next = levels[index + 1];
       if (level - next > 1) ranks.add(Math.floor((level + next) / 2));
     });
     const sorted = [...ranks].sort((a, b) =>
-      Number(b === source.priority) - Number(a === source.priority)
+      Number(b === sourceManual) - Number(a === sourceManual)
       || Number(levels.includes(a)) - Number(levels.includes(b))
-      || Math.abs(a - source.priority) - Math.abs(b - source.priority));
-    const slots = new Map([[source.left, {left: source.left, priority: source.priority, order: source.order}]]);
+      || Math.abs(a - sourceManual) - Math.abs(b - sourceManual));
+    const slots = new Map([[source.left, {left: source.left, priority: sourceManual, order: source.order}]]);
     for (const priority of sorted) {
-      const keys = [...new Set(peers.filter(item => item.priority === priority).map(item => item.order))].sort();
+      const keys = [...new Set(peers.filter(item => manualOf(item) === priority).map(item => item.order))].sort();
       const options = new Set([source.order]);
       if (keys.length) {
         for (let i = 0; i <= keys.length; i++) options.add(between(keys[i - 1], keys[i]));
@@ -45,12 +47,12 @@
       }
     }
     const positions = [...slots.values()].sort((a, b) => a.left - b.left);
-    if (source.priority > 1 && levels.includes(source.priority)) {
+    if (sourceManual > 1 && levels.includes(sourceManual)) {
       // At the right edge of a tied group, moving after it and dropping one level
       // can have the same layout. Give the lower level a distinct pointer target.
-      const priority = source.priority - 1;
+      const priority = sourceManual - 1;
       const left = place(priority, source.order);
-      const index = positions.findIndex(slot => slot.left === left && slot.priority === source.priority);
+      const index = positions.findIndex(slot => slot.left === left && slot.priority === sourceManual);
       if (index !== -1) {
         const direction = source.repeated ? -1 : 1;
         const adjacent = positions[index + direction];
@@ -78,7 +80,7 @@
     const hint = document.createElement('div');
     hint.className = 'calendar-priority-drag-hint';
     const help = document.createElement('span');
-    help.textContent = '长按后左右拖动：普通任务向左提高优先级，重复任务向右提高优先级';
+    help.textContent = '长按后左右拖动：普通任务向左提高优先级，重复任务向右提高优先级；临期自动优先级 21–30 不可拖动，请在编辑器中修改手动优先级';
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     hint.append(help, status);
@@ -319,7 +321,8 @@
       }
       placements = placed;
       const active = placed.filter(({card}) => !card.matches('.is-completed, .is-cancelled'));
-      eligible = new Map(active.filter(item => active.some(peer => overlaps(item, peer)))
+      const draggable = active.filter(item => !item.auto && !(Number(item.card.dataset.priority) > 20));
+      eligible = new Map(draggable.filter(item => active.some(peer => overlaps(item, peer)))
         .map(item => [item.card, item]));
       hint.hidden = !eligible.size;
       calendar.classList.toggle('has-priority-drag', eligible.size > 0);
@@ -331,7 +334,8 @@
       const sizes = new Map(placed.map(item => [item.card, item]));
       projectDrop = (source, priority, order) =>
         pack(cards, card => sizes.get(card).width, card => card === source.card ? priority : sizes.get(card).priority,
-          card => card === source.card ? order : sizes.get(card).order);
+          card => card === source.card ? order : sizes.get(card).order,
+          card => card === source.card ? priority : sizes.get(card).manualPriority);
       slotsFor = source => makeSlots(source, active.filter(peer => overlaps(source, peer)), (priority, order) =>
         projectDrop(source, priority, order).find(item => item.card === source.card).left);
     };

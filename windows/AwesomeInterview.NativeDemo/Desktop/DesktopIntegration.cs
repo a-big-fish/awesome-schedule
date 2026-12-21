@@ -31,6 +31,7 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
     NativeApi? calendarSubscriptionOwner;
     CancellationTokenSource? calendarSubscription;
     DateTime portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date;
+    string? portableAutoPrioritySignature;
     bool exiting;
     string PreferencesPath => preferencesPath ?? AppPaths.DesktopSettings;
 
@@ -88,16 +89,21 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         };
         shell.Closed += (_, _) => { exiting = true; UpdateCalendarSubscription(); dayTimer.Stop(); automaticSyncTimer.Stop(); portable?.Close(); tray?.Dispose(); System.Windows.Application.Current.Shutdown(); };
         var deadlineRefreshHour = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 3600;
-        shell.Activated += (_, _) => schedule.RefreshDeadlineColors();
+        shell.Activated += (_, _) =>
+        {
+            schedule.RefreshDeadlineColors();
+            RefreshPortableAutoPriority();
+        };
         dayTimer.Tick += (_, _) => {
             if (shell.PreparingUpdate) return;
-            if (portableDay != AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date) { portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date; RefreshPortable(); if (shell.Route == PageRoute.Today && !shell.FormDirty) schedule.ShowTasks(false); }
+            if (portableDay != AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date) { portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date; RefreshPortable(); portableAutoPrioritySignature = PortableAutoPrioritySignature(); if (shell.Route == PageRoute.Today && !shell.FormDirty) schedule.ShowTasks(false); }
             if(!shell.Repository.OfflineMode&&!shell.Repository.Busy&&!shell.Repository.SyncBusy&&!shell.Repository.RequiresSignIn&&shell.Repository.HasPendingSync)shell.Run(shell.Repository.SyncNowAsync);
             var hour = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 3600;
             if (hour != deadlineRefreshHour)
             {
                 deadlineRefreshHour = hour;
                 schedule.RefreshDeadlineColors();
+                RefreshPortableAutoPriority();
             }
             UpdatePortableClock();
             shell.Run(CheckRemindersAsync);
@@ -329,9 +335,12 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             portableTaskScroll = null;
             portableTimelineScroll = null;
             portableLocked = false;
+            portableAutoPrioritySignature = null;
             ResetPortableView();
         };
         RefreshPortable();
+        portableAutoPrioritySignature = PortableAutoPrioritySignature();
+        portable.Activated += (_, _) => RefreshPortableAutoPriority();
         portable.ContentRendered += OnRendered;
         portable.Show();
 
@@ -420,6 +429,27 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
         body.Children.Add(Button("开启 / 关闭随身日程", TogglePortable));
         body.Children.Add(Button("发送测试提醒", ShowTestReminder));
         AddPortablePreferences(body);
+    }
+
+    string PortableAutoPrioritySignature()
+    {
+        var today = CalendarProjection.Now.Date;
+        var visible = schedule.EventsFor(today)
+            .Where(item => item.CancelledAt == null && (portableShowCompleted || item.CompletedAt == null));
+        return CalendarAutoPriority.Signature(visible, DateTimeOffset.UtcNow);
+    }
+
+    // The portable timeline sorts overlapping cards by effective priority too, so the
+    // hourly tick and foreground activation refresh it when a deadline threshold is crossed.
+    void RefreshPortableAutoPriority()
+    {
+        if (portableContent == null) return;
+        var signature = PortableAutoPrioritySignature();
+        if (signature == portableAutoPrioritySignature) return;
+        portableAutoPrioritySignature = signature;
+        if (portableScene != PortableSceneKinds.Timeline) return;
+        portableRenderedPresentation = null;
+        RefreshPortable();
     }
 
 }

@@ -25,10 +25,11 @@
           {% set start_minute = item.start_minutes %}
           {% set end_minute = start_minute + item.duration_minutes %}
           {% set time_range = '%02d:%02d–%02d:%02d'|format(start_minute // 60, start_minute % 60, end_minute // 60, end_minute % 60) %}
-          <a class="event-card type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}{% if item.duration_minutes < 30 %} is-short{% endif %}" data-priority="{{ item.priority }}"{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} data-priority-order="{{ item.priority_order or '' }}" aria-label="{{ item.title }} · 优先级 {{ item.priority }} · {{ time_range }}" href="/my-schedule/events/{{ item.id }}"
+          {% set effective_priority = item.get('effective_priority') or item.priority %}
+          <a class="event-card type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}{% if item.duration_minutes < 30 %} is-short{% endif %}" data-priority="{{ effective_priority }}" data-manual-priority="{{ item.priority }}"{% if item.get('auto_priority') is not none %} data-auto-priority="1"{% endif %}{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} data-priority-order="{{ item.priority_order or '' }}" aria-label="{{ item.title }} · 优先级 {{ effective_priority }} · {{ time_range }}" href="/my-schedule/events/{{ item.id }}"
              style="--event-priority: {{ item.priority }}; --start-min: {{ item.start_minutes }}; --duration: {{ item.duration_minutes }}; --column: {{ item.column }}; --columns: {{ item.columns }};">
             <div class="personal-event-content"><div class="event-head"><span class="event-title">{{ item.title }}{% if item.cancelled_at %} · 已废除{% endif %}</span><span class="event-time">{{ time_range }}</span></div>
-            <div class="event-meta">{{ item.type_label }}{% if item.completed_at %} · 已完成{% endif %}{% if item.location_text %} · {{ item.location_text }}{% endif %}{% if item.continues_before %} · 从前一天延续{% endif %}{% if item.continues_after %} · 延续到次日{% endif %}</div><div class="event-priority-line">优先级 {{ item.priority }}</div></div>
+            <div class="event-meta">{{ item.type_label }}{% if item.completed_at %} · 已完成{% endif %}{% if item.location_text %} · {{ item.location_text }}{% endif %}{% if item.continues_before %} · 从前一天延续{% endif %}{% if item.continues_after %} · 延续到次日{% endif %}</div><div class="event-priority-line">优先级 {{ effective_priority }}</div></div>
           </a>
           {% endfor %}
         </div>
@@ -36,12 +37,13 @@
     </div>
     <div class="personal-event-list{% if entries %} has-timeline-events{% endif %}">
     {% for item in entries %}
-      <a data-priority="{{ item.priority }}"{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} style="--event-priority: {{ item.priority }};" class="personal-event-card type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}" href="/my-schedule/events/{{ item.id }}">
+      {% set effective_priority = item.get('effective_priority') or item.priority %}
+      <a data-priority="{{ effective_priority }}" data-manual-priority="{{ item.priority }}"{% if item.get('auto_priority') is not none %} data-auto-priority="1"{% endif %}{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} data-priority-order="{{ item.priority_order or '' }}" style="--event-priority: {{ item.priority }};" class="personal-event-card type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}" href="/my-schedule/events/{{ item.id }}">
         <span class="personal-type-pill">{{ item.type_label }}</span>
         <span class="personal-event-time">{{ item.start_time.strftime('%H:%M') }}–{{ item.end_time.strftime('%H:%M') }}</span>
         <strong>{{ item.title }}{% if item.repeat_weekdays %}<small class="personal-repeat-stats"> · 连续完成 {{ item.repeat_streak }} 天 · 累积未完成 {{ item.repeat_missed }} 天</small>{% endif %}{% if item.cancelled_at %} · 已废除{% endif %}{% if item.completed_at %} · 已完成{% endif %}</strong>
         {% if item.location_text %}<span class="muted-text">{{ item.location_text }}</span>{% endif %}
-        <span class="event-priority-line">优先级 {{ item.priority }}</span>
+        <span class="event-priority-line">优先级 {{ effective_priority }}</span>
       </a>
     {% else %}
       <div class="empty-state"><div class="empty-title">这一天还没有安排</div><p>可手动添加，或粘贴会议邀请解析。</p></div>
@@ -54,9 +56,10 @@
       <div class="calendar-board-columns" style="--board-rows: {{ [board_row_count|default(1), 1]|max }};">
       {% for day in calendar_days %}<div class="calendar-board-day{% if day.is_today %} is-today{% endif %}">
         {% for item in day.week_segments %}
-        <a data-priority="{{ item.priority }}"{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} class="calendar-board-event type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}" href="/my-schedule/events/{{ item.id }}" data-board-key="{{ item.board_key|default(item.id.split('~')[0]) }}" data-board-row="{{ item.board_row|default(loop.index) }}" style="--event-priority: {{ item.priority }}; grid-row: {{ item.board_row|default(loop.index) }};">
+        {% set effective_priority = item.get('effective_priority') or item.priority %}
+        <a data-priority="{{ effective_priority }}" data-manual-priority="{{ item.priority }}"{% if item.get('auto_priority') is not none %} data-auto-priority="1"{% endif %}{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} data-priority-order="{{ item.priority_order or '' }}" class="calendar-board-event type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}" href="/my-schedule/events/{{ item.id }}" data-board-key="{{ item.board_key|default(item.id.split('~')[0]) }}" data-board-row="{{ item.board_row|default(loop.index) }}" style="--event-priority: {{ item.priority }}; grid-row: {{ item.board_row|default(loop.index) }};">
           <span class="calendar-board-label">{{ '重复任务' if item.repeat_weekdays else '跨天 · 当日安排' if item.continues_before or item.continues_after else item.type_label }}</span>
-          <strong>{{ item.title }}{% if item.cancelled_at %} · 已废除{% endif %}</strong><small>{{ item.board_start|default(item.start_time.strftime('%H:%M')) }}—{{ item.board_end|default(item.end_time.strftime('%H:%M')) }}</small><small class="event-priority-line">优先级 {{ item.priority }}</small>
+          <strong>{{ item.title }}{% if item.cancelled_at %} · 已废除{% endif %}</strong><small>{{ item.board_start|default(item.start_time.strftime('%H:%M')) }}—{{ item.board_end|default(item.end_time.strftime('%H:%M')) }}</small><small class="event-priority-line">优先级 {{ effective_priority }}</small>
           {% if item.board_before %}<span class="calendar-task-arrow from-left" aria-label="从前一天延续">←</span>{% endif %}{% if item.board_after %}<span class="calendar-task-arrow to-right" aria-label="延续到次日">→</span>{% endif %}
         </a>{% endfor %}
       </div>{% endfor %}
@@ -73,10 +76,11 @@
           <a class="personal-period-date" href="/my-schedule?view=day&amp;date_value={{ day.date.isoformat() }}" aria-label="查看 {{ day.date.isoformat() }} 的日程">{{ day.date.strftime('%m/%d') if selected_view == 'week' or not day.in_month else day.date.day }}</a>
           <div class="personal-period-events"{% if day.month_lane_count %} style="grid-template-rows: repeat({{ day.month_lane_count }}, 20px);"{% endif %}>
             {% for item in day.entries %}
-            <a data-priority="{{ item.priority }}"{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} class="personal-period-event type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}{% if item.continues_before %} continues-before{% endif %}{% if item.continues_after %} continues-after{% endif %}"
+            {% set effective_priority = item.get('effective_priority') or item.priority %}
+            <a data-priority="{{ effective_priority }}" data-manual-priority="{{ item.priority }}"{% if item.get('auto_priority') is not none %} data-auto-priority="1"{% endif %}{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} data-priority-order="{{ item.priority_order or '' }}" class="personal-period-event type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}{% if item.continues_before %} continues-before{% endif %}{% if item.continues_after %} continues-after{% endif %}"
                style="--event-priority: {{ item.priority }}; grid-row: {{ item.month_lane + 1 }};" href="/my-schedule/events/{{ item.id }}"
-               aria-label="{{ item.title }} · 优先级 {{ item.priority }}{% if item.cancelled_at %} · 已废除{% endif %} · {{ item.start_time.strftime('%m/%d %H:%M') }}–{{ item.end_time.strftime('%m/%d %H:%M') }}{% if item.completed_at %} · 已完成{% endif %}"
-               title="{{ item.title }} · 优先级 {{ item.priority }}{% if item.cancelled_at %} · 已废除{% endif %} · {{ item.start_time.strftime('%m/%d %H:%M') }}–{{ item.end_time.strftime('%m/%d %H:%M') }}{% if item.continues_before %} · 从前一天延续{% endif %}{% if item.continues_after %} · 延续到次日{% endif %}{% if item.completed_at %} · 已完成{% endif %}">{% if item.continues_before %}← {% endif %}{% if item.completed_at %}✓ {% endif %}{{ item.title }}{% if item.cancelled_at %} · 已废除{% endif %}{% if item.continues_after %} →{% endif %}</a>
+               aria-label="{{ item.title }} · 优先级 {{ effective_priority }}{% if item.cancelled_at %} · 已废除{% endif %} · {{ item.start_time.strftime('%m/%d %H:%M') }}–{{ item.end_time.strftime('%m/%d %H:%M') }}{% if item.completed_at %} · 已完成{% endif %}"
+               title="{{ item.title }} · 优先级 {{ effective_priority }}{% if item.cancelled_at %} · 已废除{% endif %} · {{ item.start_time.strftime('%m/%d %H:%M') }}–{{ item.end_time.strftime('%m/%d %H:%M') }}{% if item.continues_before %} · 从前一天延续{% endif %}{% if item.continues_after %} · 延续到次日{% endif %}{% if item.completed_at %} · 已完成{% endif %}">{% if item.continues_before %}← {% endif %}{% if item.completed_at %}✓ {% endif %}{{ item.title }}{% if item.cancelled_at %} · 已废除{% endif %}{% if item.continues_after %} →{% endif %}</a>
             {% endfor %}
           </div>
         </div>

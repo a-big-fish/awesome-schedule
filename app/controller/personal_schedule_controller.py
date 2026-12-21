@@ -140,10 +140,13 @@ def _form_priority(value: str | int) -> int:
 
 
 def _day_priority_order(item: dict[str, Any]) -> str:
-    if item.get("priority_order"):
-        return item["priority_order"]
-    identity = re.sub(r"[^0-9a-z]", "", item["id"].split("~", 1)[0].lower())
-    return f"m{item['start_minutes']:04d}{1440 - item['duration_minutes']:04d}{identity}m"
+    manual = int(item.get("priority", DEFAULT_EVENT_PRIORITY))
+    base = item.get("priority_order")
+    if not base:
+        identity = re.sub(r"[^0-9a-z]", "", item["id"].split("~", 1)[0].lower())
+        base = f"m{item['start_minutes']:04d}{1440 - item['duration_minutes']:04d}{identity}m"
+    # Only a sort key: manual priority breaks ties after the effective priority.
+    return f"{100 - manual:03d}{base}"
 
 
 def _calendar_event_data(event: PersonalEvent) -> dict[str, Any]:
@@ -180,18 +183,35 @@ def _deadline_tone(seconds_remaining: float) -> str:
     return ""
 
 
+AUTO_PRIORITY_THRESHOLDS = (
+    (1, 30), (2, 29), (3, 28), (6, 27), (12, 26),
+    (18, 25), (24, 24), (36, 23), (48, 22), (72, 21),
+)
+
+
+def _auto_priority(seconds_remaining: float) -> int | None:
+    """Map remaining time to a display-only priority 21-30; None beyond 72 hours."""
+    for hours, priority in AUTO_PRIORITY_THRESHOLDS:
+        if seconds_remaining <= hours * 3600:
+            return priority
+    return None
+
+
 def _event_view(event: PersonalEvent, now: datetime) -> dict[str, Any]:
     start = event.start_at.astimezone(DISPLAY_ZONE)
     end = event.end_at.astimezone(DISPLAY_ZONE)
     status = "finished" if now >= end else "ongoing" if now >= start else "upcoming"
     deadline_at = (None if event.repeat_weekdays or "~" in event.id or event.completed_at or event.cancelled_at
                    else end.timestamp() * 1000)
+    auto_priority = None if deadline_at is None else _auto_priority((end - now).total_seconds())
     return {
         **event.model_dump(mode="json"),
         "start_time": start,
         "end_time": end,
         "deadline_at": deadline_at,
         "deadline_tone": _deadline_tone((end - now).total_seconds()) if deadline_at is not None else "",
+        "auto_priority": auto_priority,
+        "effective_priority": auto_priority if auto_priority is not None else event.priority,
         "completed_time": event.completed_at.astimezone(DISPLAY_ZONE) if event.completed_at else None,
         "start_minutes": start.hour * 60 + start.minute,
         "duration_minutes": int((end - start).total_seconds() // 60),
@@ -236,7 +256,11 @@ def _week_day_segments(events: list[dict[str, Any]], day: date) -> list[dict[str
     ordinary = [item for item in segments if not repeated(item)]
     recurring = [item for item in segments if repeated(item)]
     for group in (ordinary, recurring):
-        _assign_entry_columns(group, lambda item: item.get("priority", DEFAULT_EVENT_PRIORITY), _day_priority_order)
+        _assign_entry_columns(
+            group,
+            lambda item: item.get("effective_priority", item.get("priority", DEFAULT_EVENT_PRIORITY)),
+            _day_priority_order,
+        )
     if recurring:
         normal_width = max((item["columns"] for item in ordinary), default=0)
         repeat_width = max(item["columns"] for item in recurring)
@@ -383,7 +407,8 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
     originals_by_id = {item["id"]: item for item in calendar_views}
     if selected_view == "week":
         board_items = sorted((item for day in calendar_days for item in day["week_segments"]),
-                             key=lambda item: (-item.get("priority", DEFAULT_EVENT_PRIORITY),
+                             key=lambda item: (-item.get("effective_priority", item.get("priority", DEFAULT_EVENT_PRIORITY)),
+                                               -item.get("priority", DEFAULT_EVENT_PRIORITY),
                                                item["start_time"].date() == item["end_time"].date(),
                                                item["start_time"], item["id"]))
         for item in board_items:

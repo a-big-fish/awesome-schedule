@@ -28,8 +28,10 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
 
     void RenderCalendar(bool centerToday = false, bool preservePosition = false)
     {
+        autoPrioritySignature = AutoPrioritySignature(DateTimeOffset.UtcNow);
         Point? offset = preservePosition && calendarScroll is { IsLoaded: true } previous
             ? new Point(previous.HorizontalOffset, previous.VerticalOffset) : null;
+        double? outerOffset = preservePosition ? Viewport.VerticalOffset : null;
         calendarScroll = null;
         var dayLayout = calendarView == "day" && Repository.Current != null ? new DockPanel() : null;
         Begin(PageRoute.Calendar, "日历与日程", "日历与日程", "用日、周、月视图查看你的安排", dayLayout);
@@ -56,6 +58,13 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         if (calendarView == "month") RenderMonth(centerToday);
         else if (calendarView == "week") RenderWeek(first);
         else RenderTimeline(dayLayout!, first, centerToday, offset.HasValue);
+        if (outerOffset is { } outer && outer > 0)
+        {
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (Route == PageRoute.Calendar) Viewport.ScrollToVerticalOffset(outer);
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         if (offset is { } saved && calendarScroll is { } nextScroll)
         {
             nextScroll.Loaded += (_, _) => Dispatcher.InvokeAsync(() =>
@@ -69,7 +78,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
     WrapPanel BuildDeadlineLegend()
     {
         var legend = new WrapPanel { Margin = new(0, 0, 0, 12), VerticalAlignment = VerticalAlignment.Center };
-        var title = Text("期限紧迫度（边线为优先级）", 12, "#52647D", new(0, 0, 12, 4));
+        var title = Text("期限紧迫度（临期自动优先级 21–30，边线为手动优先级）", 12, "#52647D", new(0, 0, 12, 4));
         title.FontWeight = FontWeights.SemiBold;
         legend.Children.Add(title);
         foreach (var (label, color) in new[]
@@ -91,7 +100,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             entry.Children.Add(Text(label, 12, "#52647D"));
             legend.Children.Add(entry);
         }
-        legend.ToolTip = "底色表示期限，细边线表示优先级。重复、已完成及已废除的日程不参与期限变色。";
+        legend.ToolTip = "底色表示期限，细边线表示手动优先级 1–20。72 小时内未完成、未废除的普通日程按剩余时间显示自动优先级 21–30（越临期数值越大），仅用于显示排序，不写入服务器或本地数据库；手动优先级仍可在编辑器中修改。重复、已完成及已废除的日程沿用手动优先级，不参与期限变色。";
         return legend;
     }
 
@@ -171,7 +180,8 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         var dpi = VisualTreeHelper.GetDpi(Owner).PixelsPerDip;
         var positions = CalendarTimelineLayout.Arrange(segments, text =>
             new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface,
-                CalendarTimelineLayout.TitleSize, Brushes.Black, dpi).WidthIncludingTrailingWhitespace);
+                CalendarTimelineLayout.TitleSize, Brushes.Black, dpi).WidthIncludingTrailingWhitespace,
+            DateTimeOffset.UtcNow);
         double minWidth = Gutter + CalendarTimelineLayout.MinimumWidth(positions);
 
         var grid = new Grid();
@@ -416,7 +426,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             else if (args.VerticalChange != 0) UpdateVisibleLabels();
             if (args.ViewportHeightChange != 0 || args.ExtentHeightChange != 0) CenterNow();
         };
-        var hint = Text("长按选中，拖动右上角改开始时间、左下角改结束时间。上下移动，左右调优先级。点击空白处预选时段。", 12, "#64748B", new(0, 7, 0, 0));
+        var hint = Text("长按选中，拖动右上角改开始时间、左下角改结束时间。上下移动，左右调手动优先级；临期自动优先级 21–30 不可拖动。点击空白处预选时段。", 12, "#64748B", new(0, 7, 0, 0));
         DockPanel.SetDock(hint, Dock.Bottom);
         layout.Children.Add(hint);
         var timelineSurface = Surface(timelineScroll, new(8));

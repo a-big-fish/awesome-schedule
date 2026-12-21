@@ -218,3 +218,106 @@ test('recurring lanes reserve the right side even when their times do not overla
   ]);
   assert.deepEqual(projected.map(e => [e.column, e.columns]), [[1, 2], [2, 2]]);
 });
+
+test('auto priority maps remaining time to 21-30 and keeps manual values for inactive tasks', () => {
+  const hour = 3600000;
+  const at = hours => ({id: 'task', end: now + hours * hour});
+  assert.deepEqual([72, 48, 36, 24, 18, 12, 6, 3, 2, 1].map(hours => model.autoPriority(at(hours), now)),
+    [21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
+  assert.equal(model.autoPriority(at(0), now), 30);
+  assert.equal(model.autoPriority(at(-1), now), 30);
+  assert.equal(model.autoPriority(at(72.01), now), null);
+  assert.equal(model.autoPriority({id: 'repeat', end: now + hour, repeat_weekdays: [1]}, now), null);
+  assert.equal(model.autoPriority({id: 'done', end: now + hour, completed_at: new Date(now).toISOString()}, now), null);
+  assert.equal(model.autoPriority({id: 'cancelled', end: now + hour, cancelled_at: new Date(now).toISOString()}, now), null);
+  assert.equal(model.autoPriority({id: 'series~2026-11-13', end: now + hour}, now), null);
+});
+
+test('effective priority prefers the auto value and falls back to the manual priority', () => {
+  const hour = 3600000;
+  assert.equal(model.effectivePriority({id: 'task', end: now + 5 * hour, priority: 5}, now), 27);
+  assert.equal(model.effectivePriority({id: 'task', end: now + 100 * hour, priority: 5}, now), 5);
+  assert.equal(model.effectivePriority({id: 'repeat', end: now + 5 * hour, priority: 5, repeat_weekdays: [1]}, now), 5);
+  assert.equal(model.effectivePriority({id: 'done', end: now + 5 * hour, priority: 5, completed_at: new Date(now).toISOString()}, now), 5);
+});
+
+test('projection computes auto and effective priority from the full end', () => {
+  const day = '2026-11-13';
+  const ending = event({id: 'ending', start_at: day + 'T08:00:00+08:00', end_at: new Date(now + 5 * 3600000).toISOString(), priority: 5, priority_scale: 20});
+  const repeat = event({id: 'repeat', start_at: day + 'T08:00:00+08:00', end_at: day + 'T18:00:00+08:00', repeat_weekdays: [4], priority: 5, priority_scale: 20});
+  const ctx = model.project(snapshot([ending, repeat]), day, 'day', now);
+  const byId = Object.fromEntries(ctx.expanded.map(item => [item.id, item]));
+  assert.equal(byId.ending.auto_priority, 27);
+  assert.equal(byId.ending.effective_priority, 27);
+  assert.equal(byId['repeat~2026-11-13'].auto_priority, null);
+  assert.equal(byId['repeat~2026-11-13'].effective_priority, 5);
+});
+
+test('effective priority decides the left lane and manual priority breaks ties', () => {
+  const byId = Object.fromEntries(model.assignDayColumns([
+    {id: 'manual', startMin: 0, endMin: 60, priority: 20, effective_priority: 20},
+    {id: 'auto', startMin: 0, endMin: 60, priority: 5, effective_priority: 27},
+  ]).map(item => [item.id, item]));
+  assert.equal(byId.auto.column, 1);
+  assert.equal(byId.manual.column, 2);
+  const tied = Object.fromEntries(model.assignDayColumns([
+    {id: 'low-manual', startMin: 0, endMin: 60, priority: 5, effective_priority: 27},
+    {id: 'high-manual', startMin: 0, endMin: 60, priority: 12, effective_priority: 27},
+  ]).map(item => [item.id, item]));
+  assert.equal(tied['high-manual'].column, 1);
+  assert.equal(tied['low-manual'].column, 2);
+});
+
+test('day, week, month and cross-day markup show the effective priority and keep the manual border', () => {
+  const day = '2026-11-13';
+  const ending = event({id: 'ending', start_at: day + 'T08:00:00+08:00', end_at: new Date(now + 5 * 3600000).toISOString(), priority: 5, priority_scale: 20});
+  const cross = event({id: 'cross', start_at: '2026-11-12T20:00:00+08:00', end_at: new Date(now + 5 * 3600000).toISOString(), priority: 5, priority_scale: 20});
+  const dayHtml = model.dayHTML(model.project(snapshot([ending, cross]), day, 'day', now));
+  assert.match(dayHtml, /data-priority="27"/);
+  assert.match(dayHtml, /data-manual-priority="5"/);
+  assert.match(dayHtml, /data-auto-priority="1"/);
+  assert.match(dayHtml, /--event-priority:5;/);
+  assert.match(dayHtml, /优先级 27/);
+  const crossHtml = dayHtml.split('calendar-cross-summary')[1].split('</div>')[0];
+  assert.match(crossHtml, /data-priority="27"/);
+  assert.match(crossHtml, /data-manual-priority="5"/);
+  assert.match(crossHtml, /data-auto-priority="1"/);
+  assert.match(crossHtml, /--event-priority:5;/);
+  assert.match(crossHtml, /优先级 27/);
+  const week = model.weekHTML(model.project(snapshot([ending, cross]), day, 'week', now));
+  assert.match(week, /data-priority="27"/);
+  assert.match(week, /data-manual-priority="5"/);
+  assert.match(week, /data-auto-priority="1"/);
+  assert.match(week, /--event-priority:5;/);
+  assert.match(week, /优先级 27/);
+  const month = model.monthHTML(model.project(snapshot([ending, cross]), day, 'month', now));
+  assert.match(month, /data-priority="27"/);
+  assert.match(month, /data-manual-priority="5"/);
+  assert.match(month, /data-auto-priority="1"/);
+  assert.match(month, /--event-priority:5;/);
+  assert.match(month, /优先级 27/);
+});
+
+test('deadline refresh recomputes auto priority, attributes and visible text', () => {
+  const hour = 3600000;
+  const line = {textContent: '优先级 5'};
+  const attrs = {'aria-label': '任务 · 优先级 5 · 08:00–09:00', title: '任务 · 优先级 5'};
+  const card = {
+    dataset: {deadlineAt: String(now + 5 * hour), deadlineTone: 'today', priority: '5', manualPriority: '5'},
+    querySelector: selector => selector === '.event-priority-line' ? line : null,
+    getAttribute: name => attrs[name],
+    setAttribute: (name, value) => { attrs[name] = value; },
+  };
+  model.refreshDeadlineTones({querySelectorAll: () => [card]}, now);
+  assert.equal(card.dataset.deadlineTone, 'urgent');
+  assert.equal(card.dataset.priority, '27');
+  assert.equal(card.dataset.autoPriority, '1');
+  assert.equal(line.textContent, '优先级 27');
+  assert.equal(attrs['aria-label'], '任务 · 优先级 27 · 08:00–09:00');
+  assert.equal(attrs.title, '任务 · 优先级 27');
+  const later = {...card, dataset: {deadlineAt: String(now + 100 * hour), deadlineTone: 'soon', priority: '27', manualPriority: '5', autoPriority: '1'}};
+  model.refreshDeadlineTones({querySelectorAll: () => [later]}, now);
+  assert.equal(later.dataset.deadlineTone, '');
+  assert.equal(later.dataset.priority, '5');
+  assert.equal(later.dataset.autoPriority, undefined);
+});

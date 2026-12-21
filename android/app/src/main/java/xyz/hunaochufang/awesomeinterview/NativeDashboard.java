@@ -125,11 +125,12 @@ final class NativeDashboard extends LinearLayout {
         boolean waiting;
         enum Motion { NONE, START, END, MOVE, PRIORITY }
         Motion motion = Motion.NONE;
-        final int baseStart, baseEnd, basePriority;
-        final boolean series;
+        final int baseStart, baseEnd, basePriority, effectivePriority;
+        final boolean series, autoPriority;
         int start, priority;
 
-        Drag(CalendarProjection.Segment segment, View card, float downX, float downY) {
+        Drag(CalendarProjection.Segment segment, View card, float downX, float downY,
+                CalendarPriority.State state) {
             this.segment = segment;
             this.card = card;
             this.height = card.getHeight();
@@ -139,6 +140,8 @@ final class NativeDashboard extends LinearLayout {
             this.baseStart = segment.startMinute;
             this.baseEnd = segment.endMinute;
             this.basePriority = CalendarPriority.base(segment.event);
+            this.effectivePriority = state.effective();
+            this.autoPriority = state.effective() > 20 || state.effective() != basePriority;
             this.series = CalendarPriority.isRepeating(segment.event);
             this.start = baseStart;
             this.priority = basePriority;
@@ -585,7 +588,7 @@ final class NativeDashboard extends LinearLayout {
             row.addView(text(labels[i], 15, INK, false));
             body.addView(row, new LayoutParams(-1, dp(44)));
         }
-        TextView note = text("底色表示期限，细边线表示优先级。重复、已完成及已废除的日程不参与期限变色。", 13, INK, false);
+        TextView note = text("底色表示期限，细边线表示手动优先级。临期任务按剩余时间自动获得 21–30 的显示优先级并靠左排列，手动优先级 1–20 由细边线表示。重复、已完成及已废除的日程不参与期限变色。", 13, INK, false);
         note.setPadding(0, dp(8), 0, 0);
         body.addView(note, new LayoutParams(-1, -2));
         new AlertDialog.Builder(getContext()).setTitle("期限紧迫度对照表")
@@ -1187,11 +1190,13 @@ final class NativeDashboard extends LinearLayout {
             float end = item.after ? 0 : radius;
             shape.setCornerRadii(new float[]{start, start, start, start, end, end, end, end});
             card.setBackground(shape);
-            card.setContentDescription(title + "，" + time + "，优先级 " + state.level());
+            card.setContentDescription(title + "，" + time + "，优先级 " + state.effective());
             card.setOnClickListener(view -> previewEvent(item.event));
             if (!showingDemo()) {
                 card.setOnLongClickListener(view -> beginDrag(item, view));
-                card.setContentDescription(card.getContentDescription() + (alignEnd
+                card.setContentDescription(card.getContentDescription() + (state.effective() > 20
+                        ? "，长按后上下改时间，自动优先级不可拖动，请在编辑器修改手动优先级"
+                        : alignEnd
                         ? "，长按后上下改时间，右移提高优先级，左移降低"
                         : "，长按后上下改时间，左移提高优先级，右移降低"));
             }
@@ -1323,7 +1328,7 @@ final class NativeDashboard extends LinearLayout {
         clearDraft();
         stopTimelineScroll();
         scroll.requestDisallowInterceptTouchEvent(true);
-        drag = new Drag(segment, card, rawX, rawY);
+        drag = new Drag(segment, card, rawX, rawY, priority(segment));
         card.setPressed(false);
         int gripColor = colors(segment).grip();
         card.setForeground(new android.graphics.drawable.Drawable() {
@@ -1405,6 +1410,12 @@ final class NativeDashboard extends LinearLayout {
             current.motion = Math.abs(dx) > Math.abs(dy) ? Drag.Motion.PRIORITY : Drag.Motion.MOVE;
         }
         if (current.motion == Drag.Motion.PRIORITY) {
+            if (current.autoPriority) {
+                current.motion = Drag.Motion.NONE;
+                current.card.setTranslationX(0);
+                dragHint.setText(dragLabel(current));
+                return;
+            }
             current.priority = CalendarPriority.clamp(current.basePriority + Math.round((current.series ? dx : -dx) / dp(14)));
             current.card.setTranslationX(Math.max(-dp(96), Math.min(dp(96), dx)));
         } else if (!current.segment.event.optBoolean("all_day")) {
@@ -1430,6 +1441,10 @@ final class NativeDashboard extends LinearLayout {
 
     private String dragLabel(Drag current) {
         String time = formatTime(current.start) + "–" + formatTime(current.end);
+        if (current.autoPriority) {
+            String priority = "优先级 " + current.effectivePriority + "（自动，不可拖动，请在编辑器修改手动优先级）";
+            return current.series ? time + " · " + priority + " · 整组重复日程" : time + " · " + priority;
+        }
         String priority = "优先级 " + current.priority;
         return current.series ? time + " · " + priority + " · 整组重复日程" : time + " · " + priority;
     }
@@ -1683,7 +1698,8 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private java.util.Comparator<CalendarProjection.Segment> priorityOrder() {
-        return java.util.Comparator.comparingInt((CalendarProjection.Segment entry) -> priority(entry).level()).reversed()
+        return java.util.Comparator.comparingInt((CalendarProjection.Segment entry) -> priority(entry).effective()).reversed()
+                .thenComparing(java.util.Comparator.comparingInt((CalendarProjection.Segment entry) -> priority(entry).level()).reversed())
                 .thenComparing(java.util.Comparator.comparingLong(CalendarProjection.Segment::durationSeconds).reversed())
                 .thenComparing(segment -> segment.event.optString("priority_order", "~"))
                 .thenComparing(segment -> segment.startsAt)

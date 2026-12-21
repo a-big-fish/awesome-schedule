@@ -107,6 +107,7 @@ internal data class WidgetOptions(val todo: Boolean = false, val titles: Boolean
 private data class AgendaRow(
     val title: String,
     val priority: Int,
+    val manualPriority: Int,
     val order: String,
     val start: Int? = null,
     val end: Int? = null,
@@ -206,7 +207,7 @@ object AgendaWidget : GlanceAppWidget() {
             val priority = CalendarPriority.at(segment, now.epochSecond)
             AgendaRow(
                 if (options.titles) event.optString("title") else context.getString(R.string.widget_hidden_event),
-                priority.level(), rank(event.optString("priority_order")),
+                priority.effective(), priority.level(), rank(event.optString("priority_order")),
                 segment.startMinute, segment.endMinute, event.optBoolean("all_day"),
                 segment.before, segment.after, priority.deadlineFill(),
             )
@@ -218,7 +219,8 @@ object AgendaWidget : GlanceAppWidget() {
             .map { item ->
                 AgendaRow(
                     if (options.titles) item.optString("title") else context.getString(R.string.widget_todo_hidden),
-                    item.optInt("priority", 10), rank(item.optString("priority_order")),
+                    item.optInt("priority", 10), item.optInt("priority", 10),
+                    rank(item.optString("priority_order")),
                 )
             }
         if (OfflineStore.prefs(context).getString("user_id", null) != owner)
@@ -398,7 +400,7 @@ object AgendaWidget : GlanceAppWidget() {
             append(time(row.start ?: 0)).append("–").append(time(row.end ?: 0))
             if (row.endAfterToday) append("›")
         }
-        val priorityColor = ColorProvider(Color(CalendarPalette.forPriority(row.priority).accent()))
+        val priorityColor = ColorProvider(Color(CalendarPalette.forPriority(row.manualPriority).accent()))
         val from = if (row.allDay) 0f else ((row.start ?: 0) / 1440f).coerceIn(0f, 1f)
         val until = if (row.allDay) 1f else ((row.end ?: 0) / 1440f).coerceIn(0f, 1f)
         var modifier = GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 3.dp)
