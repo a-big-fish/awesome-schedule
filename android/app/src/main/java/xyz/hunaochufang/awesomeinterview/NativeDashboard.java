@@ -339,6 +339,7 @@ final class NativeDashboard extends LinearLayout {
                 ? (pendingScroll == null ? scroll.getScrollY() : pendingScroll) : -1;
         stopTimelineScroll();
         priorityNow = java.time.Instant.now().getEpochSecond();
+        timelineToday = LocalDate.now(ZONE);
         nextPriorityChange = Long.MAX_VALUE;
         priorities.clear();
         pinnedLabels.clear();
@@ -442,6 +443,9 @@ final class NativeDashboard extends LinearLayout {
         for (JSONObject event : events.subList(0, Math.min(events.size(), 5))) {
             TextView row = text(event.optString("title"), 15, INK, false);
             NativeButtons.style(row, NativeButtons.Role.OUTLINED);
+            var state = CalendarPriority.at(event, priorityNow);
+            nextPriorityChange = Math.min(nextPriorityChange, state.nextChange());
+            if (state.deadlineFill() != 0) row.setBackground(background(state.deadlineFill(), 12, LINE));
             row.setOnClickListener(view -> actions.openEvent(event.optString("id")));
             parent.addView(row, new LinearLayout.LayoutParams(-1, dp(48)));
         }
@@ -744,7 +748,7 @@ final class NativeDashboard extends LinearLayout {
             for (CalendarProjection.Segment segment : events) {
                 JSONObject event = segment.event;
                 body.addView(NativeScheduleUi.choice(getContext(), event,
-                        colors(segment).accent(), () -> {
+                        colors(segment).accent(), priority(segment).deadlineFill(), () -> {
                             dialog.dismiss();
                             previewEvent(event);
                         }));
@@ -1133,7 +1137,7 @@ final class NativeDashboard extends LinearLayout {
             boolean allDay = item.event.optBoolean("all_day");
             String time = allDay ? "全天" : (item.isSpanning() ? "跨天 · " : "")
                     + formatTime(item.startMinute) + "–" + formatTime(item.endMinute);
-            String detail = state.urgent() ? "6 小时内到期" : time;
+            String detail = time;
 
             FrameLayout card = new FrameLayout(getContext());
             var shape = background(palette.fill(), 7, palette.accent());
@@ -1142,8 +1146,7 @@ final class NativeDashboard extends LinearLayout {
             float end = item.after ? 0 : radius;
             shape.setCornerRadii(new float[]{start, start, start, start, end, end, end, end});
             card.setBackground(shape);
-            card.setContentDescription(title + "，" + time + "，优先级 " + state.level()
-                    + (state.urgent() ? "，" + detail : ""));
+            card.setContentDescription(title + "，" + time + "，优先级 " + state.level());
             card.setOnClickListener(view -> previewEvent(item.event));
             if (!showingDemo()) {
                 card.setOnLongClickListener(view -> beginDrag(item, view));
@@ -1426,9 +1429,9 @@ final class NativeDashboard extends LinearLayout {
     private final Runnable updateCalendar = this::updateCalendarTime;
 
     private void updateCalendarTime() {
-        if (!calendarVisible || !calendar) return;
+        if (!calendarVisible) return;
         var now = java.time.ZonedDateTime.now(ZONE);
-        if (!now.toLocalDate().equals(timelineToday) || now.toEpochSecond() >= nextPriorityChange) {
+        if (!now.toLocalDate().equals(timelineToday) || now.toEpochSecond() >= nextPriorityChange || now.toEpochSecond() < priorityNow) {
             timelineToday = now.toLocalDate();
             render();
             return;
@@ -1446,7 +1449,7 @@ final class NativeDashboard extends LinearLayout {
 
     private void scheduleCalendarUpdate() {
         removeCallbacks(updateCalendar);
-        if (!calendarVisible || !calendar) return;
+        if (!calendarVisible) return;
         var now = java.time.ZonedDateTime.now(ZONE);
         long nowMillis = now.toInstant().toEpochMilli();
         long next = timelineToday.plusDays(1).atStartOfDay(ZONE).toInstant().toEpochMilli();
@@ -1459,7 +1462,7 @@ final class NativeDashboard extends LinearLayout {
         super.onVisibilityAggregated(visible);
         calendarVisible = visible;
         removeCallbacks(updateCalendar);
-        if (visible && calendar) post(updateCalendar);
+        if (visible) post(updateCalendar);
     }
 
     @Override protected void onDetachedFromWindow() {
@@ -1629,7 +1632,6 @@ final class NativeDashboard extends LinearLayout {
 
     private java.util.Comparator<CalendarProjection.Segment> priorityOrder() {
         return java.util.Comparator.comparingInt((CalendarProjection.Segment entry) -> priority(entry).level()).reversed()
-                .thenComparing(entry -> !priority(entry).urgent())
                 .thenComparing(java.util.Comparator.comparingLong(CalendarProjection.Segment::durationSeconds).reversed())
                 .thenComparing(segment -> segment.event.optString("priority_order", "~"))
                 .thenComparing(segment -> segment.startsAt)

@@ -79,14 +79,14 @@ final class NativeScheduleUi {
         return box;
     }
 
-    static View choice(Context context, JSONObject event, int accent, Runnable open) {
+    static View choice(Context context, JSONObject event, int accent, int deadlineFill, Runnable open) {
         Timing timing = timing(event);
         LinearLayout row = new LinearLayout(context);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(context, 62));
         row.setPadding(dp(context, 12), dp(context, 9), dp(context, 10), dp(context, 9));
         row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22007a7f),
-                shape(context, Color.WHITE), null));
+                shape(context, deadlineFill == 0 ? Color.WHITE : deadlineFill), null));
         View stripe = new View(context);
         GradientDrawable mark = new GradientDrawable();
         mark.setColor(accent);

@@ -1,45 +1,52 @@
 package xyz.hunaochufang.awesomeinterview;
 
 import java.util.HashSet;
+import java.time.Instant;
+import org.json.JSONObject;
+import org.json.JSONArray;
 import java.util.List;
 
 /** Host-side checks for calendar rules that do not require an Android runtime. */
 public final class CalendarLayoutTest {
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         deadlinePriority();
         overlapLanes();
         priorityColors();
         System.out.println("PASS: deadline priority, overlap lanes and OKLCH palette");
     }
 
-    private static void deadlinePriority() {
+    private static void deadlinePriority() throws Exception {
         long end = 2_000_000L;
         long day = 86_400L;
         long sixHours = 6 * 3_600L;
-        assert CalendarPriority.at(10, true, false, end, end - 8 * day)
-                .equals(new CalendarPriority.State(10, false, end - 7 * day));
-        assert CalendarPriority.at(10, true, false, end, end - 7 * day)
-                .equals(new CalendarPriority.State(11, false, end - 3 * day));
-        assert CalendarPriority.at(10, true, false, end, end - 3 * day)
-                .equals(new CalendarPriority.State(12, false, end - day));
-        assert CalendarPriority.at(10, true, false, end, end - day)
-                .equals(new CalendarPriority.State(14, false, end - sixHours));
-        assert CalendarPriority.at(10, true, false, end, end - sixHours)
-                .equals(new CalendarPriority.State(20, true, end));
-        assert CalendarPriority.at(1, true, false, end, end - sixHours)
-                .equals(new CalendarPriority.State(20, true, end));
-        assert CalendarPriority.at(18, true, false, end, end - day)
-                .equals(new CalendarPriority.State(20, false, end - sixHours));
-        assert CalendarPriority.at(19, true, false, end, end - 6 * day)
-                .equals(new CalendarPriority.State(20, false, end - sixHours));
-        assert CalendarPriority.at(20, true, false, end, end - 30 * day)
-                .equals(new CalendarPriority.State(20, false, end - sixHours));
-        assert CalendarPriority.at(20, true, false, end, end - sixHours)
-                .equals(new CalendarPriority.State(20, true, end));
-        assert CalendarPriority.at(10, true, true, end, end - 1).level() == 10;
-        assert CalendarPriority.at(10, false, false, end, end - 1).level() == 10;
-        assert CalendarPriority.at(10, true, false, end, end).level() == 10;
-        assert !CalendarPriority.at(20, true, false, end, end).urgent();
+        assert CalendarPriority.at(10, false, false, end, end - 3 * day - 1)
+                .equals(new CalendarPriority.State(10, 0, end - 3 * day));
+        assert CalendarPriority.at(10, false, false, end, end - 3 * day)
+                .equals(new CalendarPriority.State(10, 0xfffff7e7, end - day));
+        assert CalendarPriority.at(10, false, false, end, end - day)
+                .equals(new CalendarPriority.State(10, 0xfffff0d5, end - sixHours));
+        assert CalendarPriority.at(10, false, false, end, end - sixHours)
+                .equals(new CalendarPriority.State(10, 0xfffce4dc, end - 3600));
+        for (long now : new long[]{end - 3600, end, end + day})
+            assert CalendarPriority.at(10, false, false, end, now)
+                    .equals(new CalendarPriority.State(10, 0xfffbe1e5, Long.MAX_VALUE));
+        assert CalendarPriority.at(10, true, false, end, end).deadlineFill() == 0;
+        assert CalendarPriority.at(10, false, true, end, end).deadlineFill() == 0;
+        assert CalendarPriority.at(20, false, false, end + 4 * day, end).deadlineFill() == 0;
+        JSONObject event = new JSONObject().put("id", "test").put("priority", 11)
+                .put("end_at", Instant.ofEpochSecond(end).toString());
+        assert CalendarPriority.at(event, end + 1).deadlineFill() == 0xfffbe1e5;
+        event.put("completed_at", Instant.ofEpochSecond(end).toString());
+        assert CalendarPriority.at(event, end + 1).deadlineFill() == 0;
+        event.remove("completed_at");
+        event.put("end_at", Instant.ofEpochSecond(end + 4 * day).toString());
+        assert CalendarPriority.at(event, end + 1).deadlineFill() == 0;
+        event.put("end_at", Instant.ofEpochSecond(end).toString());
+        event.put("repeat_weekdays", new JSONArray().put(1));
+        assert CalendarPriority.at(event, end - 1).deadlineFill() == 0;
+        event.remove("repeat_weekdays");
+        assert CalendarPriority.at(event, end - 1).level() == 11;
+
     }
 
     private static void overlapLanes() {
@@ -74,11 +81,17 @@ public final class CalendarLayoutTest {
         }
         assert fills.size() == 20 && accents.size() == 20;
         assert CalendarPalette.forPriority(21).equals(CalendarPalette.forPriority(20));
-        var urgent = CalendarPalette.forEvent(new CalendarPriority.State(20, true, 0), false);
-        assert urgent.fill() != CalendarPalette.forPriority(20).fill();
-        assert urgent.title() == 0xffffed75;
-        assertGripContrast(urgent);
-        assertGripContrast(CalendarPalette.forEvent(new CalendarPriority.State(10, false, 0), true));
+        for (int fill : new int[]{0xfffff7e7, 0xfffff0d5, 0xfffce4dc, 0xfffbe1e5}) {
+            for (int level = 1; level <= 20; level++) {
+                var deadline = CalendarPalette.forEvent(new CalendarPriority.State(level, fill, 0), false);
+                assert deadline.fill() == fill;
+                assert deadline.title() == CalendarPalette.forPriority(level).title();
+                assert deadline.accent() == CalendarPalette.forPriority(level).accent();
+                assert (luminance(fill, 0) + .05) / (luminance(deadline.secondary(), 0) + .05) >= 4.5;
+                assertGripContrast(deadline);
+            }
+        }
+        assertGripContrast(CalendarPalette.forEvent(new CalendarPriority.State(10, 0, 0), true));
     }
 
     private static void assertGripContrast(CalendarPalette.Colors colors) {

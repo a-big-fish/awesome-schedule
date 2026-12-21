@@ -51,6 +51,10 @@ public final class LocalEventParserTest {
                     || !draft.getString("start_at").equals("2026-12-0" + first + "T09:30+08:00")
                     || !draft.getString("end_at").equals("2026-12-0" + last + "T17:00+08:00")) throw new AssertionError(draft);
         }
+        if (!parse("明天下午三点开会", now).getJSONArray("reminder_offsets_minutes").toString().equals("[0]"))
+            throw new AssertionError("Default reminder");
+        if (parse("明天下午三点开会不用提醒", now).getJSONArray("reminder_offsets_minutes").length() != 0)
+            throw new AssertionError("Explicitly disabled reminder");
         JSONObject interview = parse("明天下午三点和字节面试，地点望京，提前半小时提醒", now);
         if (!interview.getString("event_type").equals("interview") || !interview.getString("location_text").equals("望京")
                 || interview.getJSONArray("reminder_offsets_minutes").getInt(0) != 30) throw new AssertionError(interview);
@@ -83,6 +87,6 @@ public final class LocalEventParserTest {
         if (!parse("过会儿1点开会", now).getString("start_at").startsWith("2026-12-02T13:00")
                 || !parse("等会儿一点开会", now.withHour(23)).getString("start_at").startsWith("2026-12-03T01:00"))
             throw new AssertionError("relative clock");
-        System.out.println(count + " corpus cases + 4 spoken date ranges + interview + 11 boundary cases passed");
+        System.out.println(count + " corpus cases + 4 spoken date ranges + interview + 11 boundary cases + 2 reminder cases passed");
     }
 }

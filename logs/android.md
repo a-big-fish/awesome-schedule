@@ -4,6 +4,13 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-21 · 日程期限强调色与默认提醒
+
+- 日程卡片使用 72 / 24 / 6 / 1 小时四级低饱和暖色背景，最后一级延续到逾期，保持原优先级、位置和边线。完成、废除与重复系列使用正常配色。日历、清单、跨天选项与桌面组件复用共用规则。日历按下一阈值调度，无逐帧计算，现有分钟时间线不触发重建；回到前台或恢复、延期后重新判断。
+- 新建日程默认开始时提醒，本机文本规则保留明确提前值、不提醒等指令，已有日程空提醒值保留。
+- 验证：JDK17 CalendarLayoutTest、LocalEventParserTest 通过，`assembleDebug lintDebug -PusbFixture=true --offline` 成功，Redmi 独立包实测不操作情况下由 #FFF0D5 进入 #FCE4DC、默认开始提醒勾选成功。[合成数据真机验收](../app/acceptance/2026-12-21/android-deadline-reminder/README.md)。
+- 本次没有触发真实通知或正式发版，桌面组件修改经过编译检查。
+
 ## 2026-12-18 · 性能监控节点映射补齐
 
 - 解决的问题：Android 客户端请求节点与服务端 `NODE_LABELS` 不一致，`/api/mobile/v1/sync/version`、`bagu/*`、`todo-sync/*`、`snapshot`、`session`、`events/parse`、`speech/transcribe`、`workspace/*` 等请求被归入 `mobile` 或错误节点，影响性能分组与长尾定位。

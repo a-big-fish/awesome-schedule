@@ -113,6 +113,7 @@ private data class AgendaRow(
     val allDay: Boolean = false,
     val startBeforeToday: Boolean = false,
     val endAfterToday: Boolean = false,
+    val deadlineFill: Int = 0,
 )
 private data class AgendaContent(
     val options: WidgetOptions, val signedIn: Boolean,
@@ -202,11 +203,12 @@ object AgendaWidget : GlanceAppWidget() {
         val calendar = CalendarProjection.forDay(scheduled, today, start, end)
             .filter { it.event.isNull("completed_at") }.map { segment ->
             val event = segment.event
+            val priority = CalendarPriority.at(segment, now.epochSecond)
             AgendaRow(
                 if (options.titles) event.optString("title") else context.getString(R.string.widget_hidden_event),
-                CalendarPriority.at(segment, now.epochSecond).level(), rank(event.optString("priority_order")),
+                priority.level(), rank(event.optString("priority_order")),
                 segment.startMinute, segment.endMinute, event.optBoolean("all_day"),
-                segment.before, segment.after,
+                segment.before, segment.after, priority.deadlineFill(),
             )
         }
         val due = snapshot.optJSONArray("todos")
@@ -399,7 +401,9 @@ object AgendaWidget : GlanceAppWidget() {
         val priorityColor = ColorProvider(Color(CalendarPalette.forPriority(row.priority).accent()))
         val from = if (row.allDay) 0f else ((row.start ?: 0) / 1440f).coerceIn(0f, 1f)
         val until = if (row.allDay) 1f else ((row.end ?: 0) / 1440f).coerceIn(0f, 1f)
-        Column(GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 3.dp)) {
+        var modifier = GlanceModifier.fillMaxWidth().clickable(open).padding(vertical = 3.dp)
+        if (row.deadlineFill != 0) modifier = modifier.background(ColorProvider(Color(row.deadlineFill)))
+        Column(modifier) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, GlanceModifier.width(91.dp), style = TextStyle(color = muted, fontSize = 11.sp), maxLines = 1)
                 Text(row.title, GlanceModifier.defaultWeight(),

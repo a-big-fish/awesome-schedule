@@ -8,7 +8,6 @@ final class CalendarPalette {
 
     private static final Colors[] LEVELS = new Colors[20];
     private static final Colors INACTIVE = new Colors(0xfff1f4f6, 0xff687a89);
-    private static final Colors URGENT = new Colors(0xff881d33, 0xffb22d43, 0xffffed75, 0xffffedab, color(.97, .06, Math.toRadians(25)));
 
     static {
         for (int index = 0; index < LEVELS.length; index++) {
@@ -26,7 +25,9 @@ final class CalendarPalette {
 
     static Colors forEvent(CalendarPriority.State priority, boolean inactive) {
         if (inactive) return INACTIVE;
-        return priority.urgent() ? URGENT : forPriority(priority.level());
+        Colors colors = forPriority(priority.level());
+        if (priority.deadlineFill() == 0) return colors;
+        return new Colors(priority.deadlineFill(), colors.accent(), colors.title(), 0xff526474, colors.grip());
     }
 
     // OKLab conversion coefficients from Björn Ottosson, also used by PortableOklch on Windows.

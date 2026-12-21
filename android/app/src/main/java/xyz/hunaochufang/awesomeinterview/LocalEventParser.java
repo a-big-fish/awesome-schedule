@@ -106,6 +106,9 @@ final class LocalEventParser {
         if (text.replace("这周每天", "").replace("这个月每天", "").matches("(?s).*(每周|每天|每月|老地方).*")
                 || text.matches("^(删除|取消|修改|改期).*"))
             throw new IllegalArgumentException("请用手动表单确认重复规则、地点或操作。");
+        boolean noReminder = text.matches("(?s).*(?:不需要提醒|不用提醒|不要提醒|无需提醒|不必提醒|不设置提醒|不设提醒|关闭提醒|取消提醒|不提醒).*");
+        text = text.replaceAll("不需要提醒|不用提醒|不要提醒|无需提醒|不必提醒|不设置提醒|不设提醒|关闭提醒|取消提醒|不提醒", "");
+        text = text.replaceAll("开始时提醒我?|开始时通知我?", "");
         JSONArray reminders = new JSONArray(), assumptions = new JSONArray();
         int delay = -1, duration = 60;
         Matcher length = LENGTH.matcher(text);
@@ -126,6 +129,8 @@ final class LocalEventParser {
             length.appendReplacement(cleaned, "");
         }
         text = length.appendTail(cleaned).toString().trim();
+        if (noReminder) reminders = new JSONArray();
+        else if (reminders.length() == 0) reminders.put(0);
         LocalDate today = now.toLocalDate(), day = today, last = null;
         boolean tomorrowEnd = text.contains("到次日");
         if (tomorrowEnd) text = text.replace("到次日", "到");

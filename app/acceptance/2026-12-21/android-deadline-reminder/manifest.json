@@ -1,0 +1,22 @@
+{
+  "device": "Redmi (23124RN87C)",
+  "package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "version_code": 1532,
+  "version_name": "1.4.0-alpha4.532-84284fa.20261221120256",
+  "apk_sha256": "2548799ca00f99f647cf13fe17c6e7cfceb09d5b96574846416f94479c19c285",
+  "synthetic": true,
+  "screenshots": [
+    {
+      "file": "deadline-before.png",
+      "test": "calendar-deadline only 6h20s left at initial render, warm fill #FFF0D5, sampled at (200,550)."
+    },
+    {
+      "file": "deadline-after.png",
+      "test": "After threshold, without interaction, fill changes to #FCE4DC at (200,550)."
+    },
+    {
+      "file": "default-reminder.png",
+      "test": "event-reminders with no saved event, start time switch on, earlier options off."
+    }
+  ]
+}

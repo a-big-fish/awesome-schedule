@@ -604,6 +604,7 @@ final class NativeEventScreen extends LinearLayout {
         updateTimeLabels();
         body.addView(timeRow);
         JSONArray saved = initial == null ? null : initial.optJSONArray("reminder_offsets_minutes");
+        if (saved == null && eventId == null) saved = new JSONArray().put(0);
         boolean[] reminders = addReminderChoices(saved);
         LinearLayout essentials = optionalSection("地点与备注");
         EditText location = field(essentials, "地点", NativeWorkspace.value(initial, "location_text"));
