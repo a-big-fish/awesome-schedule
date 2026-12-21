@@ -145,3 +145,10 @@
 
 - 发布源码 46d2cdc，Web 公网 app.js 返回 200 并含 resumeWhenIdle。Windows 1.6.5，Tag windows-v1.6.5-20261214-01，公开 EXE SHA-256 BC0B868A0B69C7193081C88EB377F4F80161EA8EFF2624AF36DB3FD48EB72364。R2 清单、签名、完整包、MSI 和 EXE 逐字节核对，GitHub EXE 和 ZIP 验证通过。更新清单有 RSA 签名，安装程序无 Authenticode 签名。
 - Android 1.4.6 / 1336 误用占位服务地址，已回退清单并撤下安装包。修正版 1.4.7 / 1337，Tag android-v1.4.7-20261214-02，明确指定 https://schedule.hunaochufang.xyz，正式 Release 构建，沿用原渠道证书。公开清单与 APK 逐字节验证，SHA-256 f55dd2a84e8edcf577eb55c35494e3b544e0964c1ebd78188d33dbdf899bbd04。保留 1335、1337。增加发布前调试标志和默认地址检查。未覆盖用户设备正式版。
+
+## 2026-12-21 · 三端期限强调色与默认开始提醒
+
+- 基线 84284fa，Web/Server 7e472ce、Android 13f0e30、Windows e2f062e（控件验收 d04cc7c）。四档低彩度高明度 OKLCH 暖色映射为固定 sRGB 背景 #FFF7E7、#FFF0D5、#FCE4DC、#FBE1E5，分别在剩余 72、24、6、1 小时以内使用，逾期保持最后一档。重复、完成及废除排除，按实际结束时间重算，不改变存储优先级及同步协议。
+- Web/Windows 在载入、恢复前台及每小时刷新，Android 按可见日程期限档位切换或恢复前台更新，桌面小组件沿用既有刷新频率。新建默认开始时提醒 [0]，已有设置和显式关闭不变，解析端支持明确提前提醒及不提醒。
+- 联合复验 pytest 684 通过、8 跳过；退出阶段 pytest 临时目录清理有权限警告，进程退出 0。Node 170 通过；Windows Release 构建成功，NativeChecks 528 通过，真实 WPF 离屏控件验收 10 通过；Android Debug、lint、JVM 检查及 Redmi 独立验收包真机测试通过，颜色取样确认阈值自动过渡。Web 本地合成数据浏览器验证通过。
+- 尚未验证真实通知投递、Android 桌面小组件真机显示、Windows 多屏实际交互。此次为本地源码交付，未推送或发布。
