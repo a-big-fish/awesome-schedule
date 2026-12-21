@@ -173,14 +173,25 @@ def _calendar_mutation(request: Request, service: PersonalScheduleService,
                         headers={"Cache-Control": "no-store"})
 
 
+def _deadline_tone(seconds_remaining: float) -> str:
+    for hours, tone in ((1, "imminent"), (6, "urgent"), (24, "today"), (72, "soon")):
+        if seconds_remaining <= hours * 3600:
+            return tone
+    return ""
+
+
 def _event_view(event: PersonalEvent, now: datetime) -> dict[str, Any]:
     start = event.start_at.astimezone(DISPLAY_ZONE)
     end = event.end_at.astimezone(DISPLAY_ZONE)
     status = "finished" if now >= end else "ongoing" if now >= start else "upcoming"
+    deadline_at = (None if event.repeat_weekdays or "~" in event.id or event.completed_at or event.cancelled_at
+                   else end.timestamp() * 1000)
     return {
         **event.model_dump(mode="json"),
         "start_time": start,
         "end_time": end,
+        "deadline_at": deadline_at,
+        "deadline_tone": _deadline_tone((end - now).total_seconds()) if deadline_at is not None else "",
         "completed_time": event.completed_at.astimezone(DISPLAY_ZONE) if event.completed_at else None,
         "start_minutes": start.hour * 60 + start.minute,
         "duration_minutes": int((end - start).total_seconds() // 60),
@@ -416,6 +427,7 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
 def _new_page(request: Request, *, error: str | None = None, warnings: list[str] | None = None,
               values: dict[str, Any] | None = None, preview: bool = False, status_code: int = 200):
     form_values = dict(values or {})
+    form_values.setdefault("reminder_offsets_minutes", [0])
     if not values:
         form_values["workday_only"] = True
     now = datetime.now(DISPLAY_ZONE).replace(second=0, microsecond=0)
@@ -707,6 +719,8 @@ async def parse_personal_invitation(
         return JSONResponse({"event": {key: value for key, value in parsed.items()
                                         if key not in {"source", "raw_text"}}},
                             headers={"Cache-Control": "no-store"})
+    if "title" in form:
+        parsed["reminder_offsets_minutes"] = form.getlist("reminder_offsets_minutes")
     return _new_page(request, preview=True, values=parsed)
 
 

@@ -29,9 +29,13 @@ def test_priority_sync_defaults_to_normal_and_legacy_edits_preserve_existing_pri
             return client.post(f"/my-schedule/calendar-sync/{operation_id}",
                                json={"action": action, "event_id": event_id, "event": values}, headers=headers)
 
-        assert post("create", event, operation).json()["event"]["priority"] == 10
+        created = post("create", event, operation).json()["event"]
+        assert created["priority"] == 10
+        assert created["reminder_offsets_minutes"] == [0]
         assert post("edit", {**event, "priority": "high"}, uuid4()).json()["event"]["priority"] == 18
-        assert post("edit", {**event, "title": "旧客户端"}, uuid4()).json()["event"]["priority"] == 18
+        edited = post("edit", {**event, "title": "旧客户端"}, uuid4()).json()["event"]
+        assert edited["priority"] == 18
+        assert edited["reminder_offsets_minutes"] == [0]
         for invalid in (0, 21, 101, "invalid", 1.5, 10.0, True):
             assert post("edit", {**event, "priority": invalid}, uuid4()).status_code == 422
         legacy = {"action": "priority", "event_id": event_id, "priority": 37, "priority_scale": 100}

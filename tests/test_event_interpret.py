@@ -362,3 +362,15 @@ def test_interpret_endpoint_is_authenticated_and_does_not_write(tmp_path):
         assert ambiguous.json()["errors"][0]["code"] == "ambiguous_clock"
         assert client.post("/api/mobile/v1/events/interpret", json={"text": ""},
                            headers={"X-CSRF-Token": csrf}).status_code == 422
+
+
+def test_new_drafts_default_to_start_reminder_and_respect_explicit_off_and_offset():
+    for suffix, expected in (("", [0]), ("，不用提醒", []), ("，开始时提醒", [0]),
+                             ("，提前10分钟提醒", [10])):
+        text = "明天下午三点提交报告" + suffix
+        assert _draft(text).reminder_offsets_minutes == expected
+        settings = Settings(_env_file=None, event_text_parser_engine="rules")
+        request = EventInterpretRequest(text=text, now=NOW)
+        draft = asyncio.run(EventInterpretService(settings).interpret(request)).draft
+        assert draft.reminder_offsets_minutes == expected
+        assert draft.title == "提交报告"

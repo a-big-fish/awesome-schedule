@@ -193,7 +193,7 @@ def create_event(payload: NativeEventInput, request: Request, background: Backgr
                       start_at=payload.start_at, end_at=payload.end_at,
                       timezone=payload.timezone, position=payload.position,
                       location_text=payload.location_text, note=payload.note,
-                      reminder_offsets_minutes=payload.reminder_offsets_minutes,
+                      reminder_offsets_minutes=payload.reminder_offsets_minutes if "reminder_offsets_minutes" in payload.model_fields_set else [0],
                       skip_weekends=payload.skip_weekends,
                       workday_only=payload.workday_only,
                       all_day=payload.all_day,
@@ -224,9 +224,8 @@ def update_event(event_id: str, payload: NativeEventInput, request: Request, bac
             start_at=payload.start_at, end_at=payload.end_at,
             timezone=payload.timezone, position=payload.position,
             location_text=payload.location_text, note=payload.note,
-            reminder_offsets_minutes=payload.reminder_offsets_minutes,
             **{key: value for key, value in payload.model_dump(mode="python", exclude_unset=True).items()
-               if key in {"skip_weekends", "workday_only", "all_day", "repeat_weekdays", "location_url", "reference_links"}},
+               if key in {"skip_weekends", "workday_only", "all_day", "repeat_weekdays", "location_url", "reference_links", "reminder_offsets_minutes"}},
             confirm_overlap=payload.confirm_overlap,
         )
     except LookupError as error:

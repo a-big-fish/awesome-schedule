@@ -760,3 +760,40 @@ def test_invitation_parse_failure_html_keeps_submitted_fields():
             assert service.list_events() == []
     finally:
         app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_deadline_tones_exclude_inactive_occurrences_and_recompute_on_defer():
+    from app.controller.personal_schedule_controller import _deadline_tone, _event_view
+    from app.model.personal_event import PersonalEvent
+
+    now = datetime(2026, 12, 18, 14, tzinfo=ZoneInfo("Asia/Shanghai"))
+    assert [_deadline_tone(hours * 3600) for hours in (73, 72, 24, 6, 1, -1)] == [
+        "", "soon", "today", "urgent", "imminent", "imminent"]
+    event = PersonalEvent(title="任务", type="personal", start_at=now - timedelta(days=2),
+                          end_at=now + timedelta(hours=5), priority=12)
+    view = _event_view(event, now)
+    assert view["deadline_tone"] == "urgent"
+    assert view["deadline_at"] == event.end_at.timestamp() * 1000
+    assert view["priority"] == 12
+    for changes in ({"completed_at": now}, {"cancelled_at": now}, {"id": event.id + "~2026-12-18"}):
+        assert _event_view(event.model_copy(update=changes), now)["deadline_at"] is None
+    overdue = event.model_copy(update={"end_at": now - timedelta(hours=1)})
+    assert _event_view(overdue, now)["deadline_tone"] == "imminent"
+    recovered = overdue.model_copy(update={"end_at": now + timedelta(days=4)})
+    assert _event_view(recovered, now)["deadline_tone"] == ""
+
+
+def test_form_default_reminder_preserves_explicit_disabled_on_edit():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    event = service.create_manual(title="不提醒任务", event_type="personal",
+                                  start_at=now, end_at=now + timedelta(hours=1), reminder_offsets_minutes=[])
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            new = client.get("/my-schedule/new").text.split('<template id="local-event-form-template">')[0]
+            edit = client.get(f"/my-schedule/events/{event.id}/edit").text.split('<template id="local-event-form-template">')[0]
+            assert re.search(r'name="reminder_offsets_minutes" value="0"[^>]*checked', new)
+            assert not re.search(r'name="reminder_offsets_minutes" value="\d+"[^>]*checked', edit)
+    finally:
+        app.dependency_overrides.clear()

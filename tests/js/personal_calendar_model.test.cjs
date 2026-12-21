@@ -164,3 +164,30 @@ test('month skips hidden completed history but keeps sidebar and visible events'
   ]), '2026-11-13', 'month', now);
   assert.deepEqual(ctx.expanded.map(e=>e.id), ['overdue','today','visible']);
 });
+
+test('deadline colors cover exact cutoffs, exclude repeats/completion/cancellation and use the full end', () => {
+  const hour = 3600000;
+  assert.deepEqual([72*hour+1,72*hour,24*hour,6*hour,hour,-hour].map(model.deadlineTone),
+    ['', 'soon', 'today', 'urgent', 'imminent', 'imminent']);
+  const day = '2026-11-13';
+  const ending = event({id: 'ending', end_at: new Date(now + 6*hour).toISOString(), priority_scale:20, priority:5});
+  const repeat = event({id: 'repeat', start_at: day+'T08:00:00+08:00', end_at:day+'T18:00:00+08:00',repeat_weekdays:[4]});
+  const completed = {...ending, id:'completed', completed_at:new Date(now).toISOString()};
+  const cancelled = {...ending, id:'cancelled', cancelled_at:new Date(now).toISOString()};
+  for (const view of ['day', 'week', 'month']) {
+    const ctx = model.project(snapshot([ending, repeat, completed, cancelled]), day, view, now);
+    const html = model[view + 'HTML'](ctx) + model.sideHTML(ctx, '', true);
+    const links = id => [...html.matchAll(/<a[^>]+>/g)].map(m => m[0]).filter(tag => tag.includes('/events/'+id));
+    assert(links('ending').length);
+    assert(links('ending').every(tag => tag.includes('data-deadline-tone="urgent"')));
+    for (const id of ['repeat','completed','cancelled'])
+      assert(links(id).every(tag => !tag.includes('data-deadline-at')));
+    const postponed = {...ending,end_at:new Date(now+96*hour).toISOString()};
+    const restored = model.project(snapshot([postponed]),day,view,now);
+    assert.match(model[view+'HTML'](restored), /data-deadline-tone=""/);
+  }
+  const card = {dataset:{deadlineAt:String(now+7*hour),deadlineTone:'today'}};
+  const root = {querySelectorAll:() => [card]};
+  model.refreshDeadlineTones(root, now+hour);
+  assert.equal(card.dataset.deadlineTone, 'urgent');
+});

@@ -230,7 +230,7 @@ class PersonalScheduleService:
             room_number=room_number,
             meeting_url=meeting_url,
             resume_id=profile.resume_id if profile else None,
-            reminder_offsets_minutes=reminder_offsets_minutes or [],
+            reminder_offsets_minutes=[0] if reminder_offsets_minutes is None else reminder_offsets_minutes,
         )
         if idea_event_id:
             event.id = idea_event_id
@@ -291,7 +291,7 @@ class PersonalScheduleService:
             reference_links=reference_links or [],
             note=note or None,
             resume_id=profile.resume_id if profile and resolved_type == "interview" else None,
-            reminder_offsets_minutes=reminder_offsets_minutes or [],
+            reminder_offsets_minutes=[0] if reminder_offsets_minutes is None else reminder_offsets_minutes,
         )
 
     def create_from_invitation(self, raw_text: str, confirm_overlap: bool = False, **kwargs) -> PersonalEvent:

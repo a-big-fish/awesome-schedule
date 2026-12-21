@@ -58,7 +58,7 @@ class EventDraft(BaseModel):
     position: str | None = Field(default=None, max_length=200)
     note: str | None = Field(default=None, max_length=20000)
     priority: int = Field(default=10, ge=1, le=20)
-    reminder_offsets_minutes: list[int] = Field(default_factory=list, max_length=len(REMINDER_OFFSETS_MINUTES))
+    reminder_offsets_minutes: list[int] = Field(default_factory=lambda: [0], max_length=len(REMINDER_OFFSETS_MINUTES))
     repeat_weekdays: list[int] = Field(default_factory=list, max_length=7)
     reference_links: list[ReferenceLink] = Field(default_factory=list, max_length=20)
     source_text: str = Field(min_length=1, max_length=500)

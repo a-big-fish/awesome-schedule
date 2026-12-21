@@ -6,6 +6,7 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.controller.schema.event_interpret_dto import EventDraft, EventInterpretRequest
+from app.service.event_text_parser.reminders import NO_REMINDER, START_REMINDER
 
 _WEEKDAYS = {"一": 0, "二": 1, "三": 2, "四": 3, "五": 4, "六": 5, "日": 6, "天": 6}
 _CN_DIGITS = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
@@ -264,9 +265,12 @@ class RuleEventParser:
         if parsed_date is not None and date_phrases and _BARE_DAY_RE.fullmatch(date_phrases[0]):
             assumptions.append(f"只说了几号，已按最近的 {parsed_date.month} 月 {parsed_date.day} 日处理")
 
-        reminder_offsets: list[int] = []
-        reminder_match = _REMINDER_RE.search(text)
-        if reminder_match:
+        reminder_offsets: list[int] = [0]
+        explicit_off = NO_REMINDER.search(text)
+        reminder_match = explicit_off or START_REMINDER.search(text) or _REMINDER_RE.search(text)
+        if explicit_off:
+            reminder_offsets = []
+        elif reminder_match and reminder_match.re is _REMINDER_RE:
             raw = reminder_match.group(1).replace(" ", "")
             if raw == "半小时":
                 minutes = 30

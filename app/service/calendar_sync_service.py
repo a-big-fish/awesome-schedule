@@ -97,6 +97,13 @@ class CalendarSyncService:
                 if command.event is None:
                     raise ValueError("缺少日程内容")
                 values = command.event.model_dump(mode="python", exclude={"source", "raw_text", "source_idea_id"} | omitted)
+                # Keep the original request fingerprint for old outbox receipts. Only the
+                # actual create operation gets the new default when the sender omitted reminders.
+                if "reminder_offsets_minutes" not in supplied:
+                    if command.action == "create":
+                        values["reminder_offsets_minutes"] = [0]
+                    else:
+                        values.pop("reminder_offsets_minutes", None)
                 if "priority" in values:
                     values["priority"] = normalize_legacy_priority(values["priority"], command.priority_scale)
                 values["reference_links"] = [link.model_dump(mode="json") for link in command.event.reference_links]

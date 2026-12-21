@@ -23,8 +23,8 @@
 .personal-dashboard-page .personal-calendar a[data-priority]:not(.is-completed, .is-cancelled) {
   --priority-mix: calc((var(--event-priority, 10) - 1) / 19);
   --priority-hue: calc(239 + var(--priority-mix) * 58);
-  background-color: #ebefff;
-  background-color: oklch(calc(98% - var(--priority-mix) * 7%) calc(.018 + var(--priority-mix) * .05) var(--priority-hue));
+  background-color: var(--deadline-fill, #ebefff);
+  background-color: var(--deadline-fill, oklch(calc(98% - var(--priority-mix) * 7%) calc(.018 + var(--priority-mix) * .05) var(--priority-hue)));
   border-inline-start-color: #555bd3;
   border-inline-start-color: oklch(calc(63% - var(--priority-mix) * 12%) calc(.15 + var(--priority-mix) * .1) var(--priority-hue));
   color: var(--text);
@@ -32,6 +32,15 @@
 .personal-dashboard-page .personal-calendar a[data-priority]:not(.is-completed, .is-cancelled) :is(.event-meta, .event-time, .calendar-board-label) {
   color: oklch(43% .045 260);
 }
+/* Low-chroma, high-lightness OKLCH accents with shared sRGB equivalents. */
+[data-deadline-tone="soon"] { --deadline-fill: #fff7e7; }
+[data-deadline-tone="today"] { --deadline-fill: #fff0d5; }
+[data-deadline-tone="urgent"] { --deadline-fill: #fce4dc; }
+[data-deadline-tone="imminent"] { --deadline-fill: #fbe1e5; }
+.personal-dashboard-page .personal-upcoming-item[data-deadline-tone]:not([data-deadline-tone=""]) {
+  background-color: var(--deadline-fill, transparent);
+}
+.personal-dashboard-page .personal-upcoming-item[data-deadline-tone]:not([data-deadline-tone=""]) span { color: #526474; }
 .personal-priority-form {
   display: flex;
   flex-wrap: wrap;

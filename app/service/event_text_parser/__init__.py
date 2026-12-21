@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.core.performance import measure_phase, request_timings
 from app.service.event_text_parser.glm import EventTextParserError, GlmEventParser
 from app.service.event_text_parser.glm_slot import try_glm_slot
+from app.service.event_text_parser.reminders import reminder_request
 from app.service.schedule_nlp import Config, Result, parse
 
 
@@ -51,12 +52,13 @@ class EventInterpretService:
                         workday_start=time.fromisoformat(request.workday_start),
                         workday_end=time.fromisoformat(request.workday_end))
         timings = request_timings.get()
+        parser_text, reminders = reminder_request(request.text)
         with measure_phase("event_rules"):
-            result = await asyncio.to_thread(parse, request.text, now, request.timezone,
+            result = await asyncio.to_thread(parse, parser_text, now, request.timezone,
                                              request.custom_locations, config)
         if result.status != "success":
             raise LocalScheduleError(result)
-        local = self._draft(result, request)
+        local = self._draft(result, request).model_copy(update={"reminder_offsets_minutes": reminders})
         if not use_shared_glm or self.settings.event_text_parser_engine != "glm":
             return EventInterpretResponse(engine="rules", draft=local)
         fallback = "unavailable"
