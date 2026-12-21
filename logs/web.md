@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-18 · Web 首屏 logo 优化
+
+- 解决的问题：`app/static/img/logo2.png` 为 1254×1254、958,977 字节，页面仅以 38×38/42×42 显示，却占 `/my-schedule` 首屏静态资源 1,566,131 字节的 61.2%，拖慢慢网下的 `load`/`lcp`。
+- 方法：将 `logo2.png` 替换为 128×128 优化 PNG（17,053 字节，保留 3x DPI 所需分辨率）；`base.html`、`personal_base.html`、`portal.html`、`client_download.html`、`_auth_login_panel.html` 的品牌 logo 增加 `decoding="async"`，避免图片解码阻塞主线程。未采用“空白占位 + 异步加载”方案：图片已降至 17KB，直接加载更简单且避免首屏 logo 闪烁；如后续仍需非阻塞加载，可再评估。
+- 验证：`tests/test_guest_browsing.py`、`tests/test_page_and_api.py` 21 项通过；首屏静态资源估算从 1,566,131 字节降至约 624,207 字节（减少约 0.94MB）。浏览器 `load`/`lcp` 与生产复测待观察。
+- 关联提交：见本次提交。
+
 ## 2026-12-18 · 性能监控锚点补齐与 2026-12-18 性能巡检
 
 - 监控锚点：`app/core/performance.py` 新增 `bagu`、`bagu_detail`、`bagu_annotation`、`bagu_review`、`bagu_favorite`、`mobile_version`、`todo_sync`、`download`、`android_download`、`windows_toast` 节点与 `show` 指标；`node_for_path` 补齐 `/api/mobile/v1/sync/version`、`/api/mobile/v1/bagu/*`、`/api/mobile/v1/todo-sync/*`、`/my-schedule/bagu/*`、`/my-schedule/resume/assistant/mock/*`、`/my-schedule/resume/review`、`/download`、`/download/android` 映射。`windows_toast`/`show` 纳入 `NATIVE_ONLY_NODES`/`WINDOWS_CLIENT_METRICS`，修复 Windows Toast 遥测被 422 拒绝的问题。

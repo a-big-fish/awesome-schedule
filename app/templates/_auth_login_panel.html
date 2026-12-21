@@ -1,7 +1,7 @@
 <section class="auth-login-panel" aria-label="登录">
   {% if not embedded %}<a class="auth-panel-exit" href="/my-schedule/experiences/plaza" aria-label="关闭登录，浏览面经广场">×</a>{% endif %}
   <div class="auth-scan-side">
-    <img src="{{ asset_url('img/logo2.png') }}" alt="" width="42" height="42">
+    <img src="{{ asset_url('img/logo2.png') }}" alt="" width="42" height="42" decoding="async">
     <h2>扫码登录</h2>
     <button type="button" class="auth-qr-placeholder" data-auth-unavailable="扫码登录正在开发">
       <svg viewBox="0 0 80 80" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="4"><path d="M8 30V8h22M50 8h22v22M72 50v22H50M30 72H8V50"/><rect x="21" y="21" width="12" height="12"/><rect x="47" y="21" width="12" height="12"/><rect x="21" y="47" width="12" height="12"/><path d="M47 47h12v12H47zM40 12v54"/></g></svg>
