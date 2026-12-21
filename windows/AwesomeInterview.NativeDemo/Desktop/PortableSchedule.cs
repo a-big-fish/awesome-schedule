@@ -225,9 +225,9 @@ internal sealed partial class DesktopIntegration
             today.ToString("yyyy-MM-dd"), scene, showCompleted ? "1" : "0", online ? "1" : "0", busy ? "1" : "0"
         };
         foreach (var task in tasks)
-            parts.Add($"t:{task.Event.Id}:{task.Title}:{task.Completed}:{task.StartTime.TotalMinutes}:{task.EndTime.TotalMinutes}");
+            parts.Add($"t:{task.Event.Id}:{task.Title}:{task.Completed}:{task.StartTime.TotalMinutes}:{task.EndTime.TotalMinutes}:{task.Event.EndAt.UtcTicks}:{task.Event.RepeatWeekdays.Count}:{task.Event.CancelledAt?.UtcTicks}");
         foreach (var item in todayView.Items)
-            parts.Add($"i:{item.Kind}:{item.Event?.Id ?? item.Todo?.Id}:{item.Title}:{item.Detail}:{item.Completed}");
+            parts.Add($"i:{item.Kind}:{item.Event?.Id ?? item.Todo?.Id}:{item.Title}:{item.Detail}:{item.Completed}:{item.Event?.EndAt.UtcTicks}:{item.Event?.RepeatWeekdays.Count}:{item.Event?.CancelledAt?.UtcTicks}");
         if (weekView != null)
         {
             parts.Add($"w:{weekView.WeekStart:yyyy-MM-dd}:{weekView.Completed}/{weekView.Planned}");
@@ -448,6 +448,11 @@ internal sealed partial class DesktopIntegration
             card.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             card.VerticalContentAlignment = VerticalAlignment.Stretch;
             card.Background = PortableFill(task.Completed ? "#EEF0F3" : "#EDF3FF");
+            schedule.TrackDeadlineBackground(card, task.Event, color =>
+            {
+                card.Background = PortableFill(color ?? "#EDF3FF");
+                SchedulePortableContrast(resetCadence: false);
+            });
             card.BorderBrush = PortableEventOutline(task.Completed ? "#A1ADBE" : "#869AB8");
             AutomationProperties.SetName(card, $"{task.Title}，{task.Hours}");
             Canvas.SetTop(card, top);
@@ -703,6 +708,14 @@ internal sealed partial class DesktopIntegration
             else TogglePortableTodayItem(item);
         };
         row.Children.Add(titleButton);
+        if (item.Event is { } ev)
+        {
+            schedule.TrackDeadlineBackground(row, ev, color =>
+            {
+                row.Background = color == null ? Brushes.Transparent : PortableFill(color);
+                SchedulePortableContrast(resetCadence: false);
+            });
+        }
         return row;
     }
 

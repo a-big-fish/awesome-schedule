@@ -36,8 +36,8 @@ internal sealed partial class SchedulePages
         DockPanel.SetDock(actions,Dock.Right);row.Children.Add(actions);
         var detail=Button(item.Title,()=>ShowEventDetail(item));detail.HorizontalContentAlignment=HorizontalAlignment.Left;detail.BorderBrush=Brushes.Transparent;detail.Background=Brushes.Transparent;detail.Padding=new(0,0,12,0);
         var body=new StackPanel();var title=Text(item.Title,16,item.CompletedAt!=null?"#68778A":"#192C46");title.FontWeight=FontWeights.SemiBold;
-        if(item.CompletedAt!=null)title.TextDecorations=TextDecorations.Strikethrough;body.Children.Add(title);body.Children.Add(Text($"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}    {TypeLabel(item.Type)}",12,"#64748B",new(0,7,0,0)));detail.Content=body;row.Children.Add(detail);
-        return Surface(row,new(18,14,14,14));
+        if(item.CompletedAt!=null)title.TextDecorations=TextDecorations.Strikethrough;body.Children.Add(title);body.Children.Add(Text($"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}    {TypeLabel(item.Type)}",12,"#52647D",new(0,7,0,0)));detail.Content=body;row.Children.Add(detail);
+        return EventSurface(item,row,new(18,14,14,14));
     }
     static string TypeLabel(string type)=>type switch{"personal"=>"个人事项","meeting"=>"普通会议","interview"=>"面试","exam"=>"笔试","course"=>"课程","recruiting"=>"招聘活动",_=>type};
 
@@ -75,7 +75,7 @@ internal sealed partial class SchedulePages
         Content.Children.Add(Text($"逾期未完成  {rows.Count}",18,"#A85B23",new(0,20,0,12)));
         foreach(var item in rows)
         {
-            var body=new StackPanel();body.Children.Add(Button(item.Title,()=>ShowEventDetail(item)));body.Children.Add(Text($"原结束 {item.Local(item.EndAt):yyyy-MM-dd HH:mm}",12,"#64748B",new(0,6,0,10)));
+            var body=new StackPanel();body.Children.Add(Button(item.Title,()=>ShowEventDetail(item)));body.Children.Add(Text($"原结束 {item.Local(item.EndAt):yyyy-MM-dd HH:mm}",12,"#52647D",new(0,6,0,10)));
             var actions=new WrapPanel();var done=Button("完成",()=>Run(()=>Repository.CompleteEventQueuedAsync(item)));actions.Children.Add(done);
             actions.Children.Add(Button("备注完成",()=>ShowCompletionNote(item,Owner)));
             if(item.RepeatWeekdays.Count==0){
@@ -87,7 +87,7 @@ internal sealed partial class SchedulePages
                 });actions.Children.Add(defer);
                 actions.Children.Add(Button("废除",()=>{if(Confirm("废除日程","废除后保留记录，以不同颜色显示，并停止提醒。","废除","取消"))Run(()=>Repository.CancelEventQueuedAsync(item));}));
             }
-            foreach(var button in actions.Children.OfType<Button>())button.IsEnabled=!Repository.Busy;body.Children.Add(actions);Content.Children.Add(Surface(body));
+            foreach(var button in actions.Children.OfType<Button>())button.IsEnabled=!Repository.Busy;body.Children.Add(actions);Content.Children.Add(EventSurface(item,body));
         }
     }
 

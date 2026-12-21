@@ -87,10 +87,18 @@ internal sealed partial class DesktopIntegration(MainWindow shell, SchedulePages
             }
         };
         shell.Closed += (_, _) => { exiting = true; UpdateCalendarSubscription(); dayTimer.Stop(); automaticSyncTimer.Stop(); portable?.Close(); tray?.Dispose(); System.Windows.Application.Current.Shutdown(); };
+        var deadlineRefreshHour = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 3600;
+        shell.Activated += (_, _) => schedule.RefreshDeadlineColors();
         dayTimer.Tick += (_, _) => {
             if (shell.PreparingUpdate) return;
             if (portableDay != AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date) { portableDay = AwesomeInterview.NativeDemo.Data.CalendarProjection.Now.Date; RefreshPortable(); if (shell.Route == PageRoute.Today && !shell.FormDirty) schedule.ShowTasks(false); }
             if(!shell.Repository.OfflineMode&&!shell.Repository.Busy&&!shell.Repository.SyncBusy&&!shell.Repository.RequiresSignIn&&shell.Repository.HasPendingSync)shell.Run(shell.Repository.SyncNowAsync);
+            var hour = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 3600;
+            if (hour != deadlineRefreshHour)
+            {
+                deadlineRefreshHour = hour;
+                schedule.RefreshDeadlineColors();
+            }
             UpdatePortableClock();
             shell.Run(CheckRemindersAsync);
         };

@@ -564,6 +564,7 @@ Check(calendarPriority.Select(p => ((System.Windows.Media.SolidColorBrush)p.Back
     "all 20 priorities have distinct backgrounds and accents from the Web OKLCH scale");
 Check(CalendarPriorityPalette.For(0) == calendarPriority[0] && CalendarPriorityPalette.For(21) == calendarPriority[^1],
     "priority colors are safe for values outside the supported scale");
+CalendarDeadlineChecks.Run(Check);
 await WindowsUpdateChecks.RunAsync(Check);
 await ScheduleNoteImageChecks.RunAsync(Check);
 await WindowsTelemetryChecks.RunAsync(Check);

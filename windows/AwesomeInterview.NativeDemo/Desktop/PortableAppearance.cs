@@ -96,6 +96,9 @@ internal sealed partial class DesktopIntegration
     string PortableFillColor(string color) => color switch
     {
         "#EDF3FF" => ActivePortableStyle.EventColor ?? (IsDarkPortableStyle ? "#232932" : color),
+        CalendarDeadlinePalette.Approaching or CalendarDeadlinePalette.Soon or
+            CalendarDeadlinePalette.Urgent or CalendarDeadlinePalette.Critical =>
+            IsDarkPortableStyle ? CalendarDeadlinePalette.ForDark(color) : color,
         "#FFFFFF" => IsDarkPortableStyle ? "#232932" : color,
         "#F6F9FF" => IsDarkPortableStyle ? "#232932" : color,
         "#EBF2FF" => IsDarkPortableStyle ? "#2B3442" : color,

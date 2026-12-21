@@ -334,7 +334,7 @@ internal sealed partial class SchedulePages
             existing?.RepeatWeekdays.Count > 0 ? "修改将应用到整个重复系列。" : null));
         var offsets = ReminderPlanner.Offsets;
         var checks = offsets.Select(x => new CheckBox {
-            Content = ReminderLabel(x), IsChecked = existing?.ReminderOffsetsMinutes.Contains(x) ?? false
+            Content = ReminderLabel(x), IsChecked = existing?.ReminderOffsetsMinutes.Contains(x) ?? (x == 0)
         }).ToArray();
         foreach (var check in checks) check.Click += (_, _) => MarkDirty();
         scheduleFields.Children.Add(ChoiceSection("系统提醒", "\uEA8F", checks,

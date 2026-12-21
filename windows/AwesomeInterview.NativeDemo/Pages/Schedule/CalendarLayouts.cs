@@ -11,11 +11,46 @@ namespace AwesomeInterview.NativeDemo;
 
 internal sealed partial class SchedulePages
 {
-    static void ApplyPriorityColors(Button card, int priority)
+    event Action<DateTimeOffset>? DeadlineColorsChanged;
+
+    internal void RefreshDeadlineColors() => DeadlineColorsChanged?.Invoke(DateTimeOffset.UtcNow);
+
+    // Register only active, non-recurring event visuals while they are loaded.
+    // An hourly/foreground refresh touches only the background when its band changes.
+    internal void TrackDeadlineBackground(FrameworkElement element, EventData item, Action<string?> paint)
+    {
+        if (!CalendarDeadlinePalette.AppliesTo(item)) return;
+        string? current = CalendarDeadlinePalette.For(item, DateTimeOffset.UtcNow);
+        paint(current);
+        void Refresh(DateTimeOffset now)
+        {
+            string? next = CalendarDeadlinePalette.For(item, now);
+            if (next == current) return;
+            current = next;
+            paint(next);
+        }
+        element.Loaded += (_, _) =>
+        {
+            Refresh(DateTimeOffset.UtcNow);
+            DeadlineColorsChanged += Refresh;
+        };
+        element.Unloaded += (_, _) => DeadlineColorsChanged -= Refresh;
+    }
+
+    static void ApplyPriorityColors(Button card, EventData item, int priority)
     {
         var colors = CalendarPriorityPalette.For(priority);
-        card.Background = colors.Background;
+        string? deadline = CalendarDeadlinePalette.For(item, DateTimeOffset.UtcNow);
+        card.Background = deadline == null ? colors.Background : Brush(deadline);
         card.BorderBrush = colors.Accent;
+    }
+
+    Border EventSurface(EventData item, UIElement child, Thickness? padding = null)
+    {
+        var surface = Surface(child, padding);
+        TrackDeadlineBackground(surface, item, color =>
+            surface.Background = color == null ? System.Windows.Media.Brushes.White : Brush(color));
+        return surface;
     }
 
     static string EventTooltip(EventData item,string? dragHint=null)
@@ -53,7 +88,12 @@ internal sealed partial class SchedulePages
             button.Background = Brush(cancelled ? "#F9E9E9" : "#EFF2F5");
             button.BorderBrush = Brush(cancelled ? "#BA7B80" : "#8492A6");
         }
-        else ApplyPriorityColors(button, item.Priority);
+        else
+        {
+            ApplyPriorityColors(button, item, item.Priority);
+            TrackDeadlineBackground(button, item, color =>
+                button.Background = color == null ? CalendarPriorityPalette.For(item.Priority).Background : Brush(color));
+        }
         button.BorderThickness=new(3,0,0,0);
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         button.VerticalContentAlignment=VerticalAlignment.Stretch;

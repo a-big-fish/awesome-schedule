@@ -158,7 +158,7 @@ internal sealed partial class SchedulePages
                 Canvas.SetTop(card, top);
                 card.Height = originalHeight;
             }
-            ApplyPriorityColors(card, item.Priority);
+            ApplyPriorityColors(card, item, item.Priority);
             reset?.Invoke();
             Status.Text = "";
         }
@@ -207,7 +207,7 @@ internal sealed partial class SchedulePages
             {
                 priority = Math.Clamp(item.Priority + (int)Math.Round(delta.X / 20), 1, 20);
                 card.Cursor = Cursors.SizeWE;
-                ApplyPriorityColors(card, priority);
+                ApplyPriorityColors(card, item, priority);
                 label = $"优先级 {priority} / 20";
             }
             else
