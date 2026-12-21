@@ -191,3 +191,30 @@ test('deadline colors cover exact cutoffs, exclude repeats/completion/cancellati
   model.refreshDeadlineTones(root, now+hour);
   assert.equal(card.dataset.deadlineTone, 'urgent');
 });
+
+test('recurring lanes reserve the right side even when their times do not overlap ordinary tasks', () => {
+  const {packDayCards} = require('../../app/static/js/personal_calendar_filter.js');
+  const card = (id, priority, start, repeated) => ({
+    id, dataset: {priority, priorityOrder: id},
+    classList: {contains: name => repeated && name === 'is-repeating'},
+    style: {getPropertyValue: key => key === '--start-min' ? start : 120}
+  });
+  const normal = card('normal', 10, 480, false);
+  const high = card('repeat-high', 20, 800, true);
+  const low = card('repeat-low', 5, 800, true);
+  const cards = [normal, low, high];
+  const wide = Object.fromEntries(packDayCards(cards, () => 100, undefined, undefined, 600)
+    .map(item => [item.card.id, item]));
+  assert.equal(wide.normal.left, 10);
+  assert.equal(wide['repeat-high'].left + 100, 590);
+  assert(wide['repeat-low'].left < wide['repeat-high'].left);
+  const narrow = Object.fromEntries(packDayCards(cards, () => 100, undefined, undefined, 200)
+    .map(item => [item.card.id, item]));
+  assert(narrow.normal.left + narrow.normal.width < narrow['repeat-low'].left);
+  assert(narrow['repeat-low'].left + 100 < narrow['repeat-high'].left);
+  const projected = model.assignDayColumns([
+    {id: 'ordinary', startMin: 480, endMin: 600, priority: 10},
+    {id: 'series~2026-12-21', startMin: 700, endMin: 800, priority: 20, repeat_weekdays: [0]}
+  ]);
+  assert.deepEqual(projected.map(e => [e.column, e.columns]), [[1, 2], [2, 2]]);
+});

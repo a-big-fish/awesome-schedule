@@ -1,0 +1,14 @@
+{
+  "device": "23124RN87C",
+  "package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "version_code": "1538",
+  "version_name": "1.4.0-alpha4.538-27932f9.20261221154749",
+  "apk_sha256": "0fd89975efeee929e63a4158156c32f9f4003c502bf6080d9de5190440bf98b3",
+  "synthetic": true,
+  "screenshots": [
+    {
+      "file": "layout.png",
+      "test": "普通任务 x=[123,315]，重复任务 x=[556,720]，两者不交叉且重复任务右边紧贴视口"
+    }
+  ]
+}

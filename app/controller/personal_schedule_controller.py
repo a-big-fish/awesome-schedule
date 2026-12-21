@@ -230,7 +230,22 @@ def _week_day_segments(events: list[dict[str, Any]], day: date) -> list[dict[str
             "continues_before": start < day_start,
             "continues_after": end > day_end,
         })
-    _assign_entry_columns(segments, lambda item: item.get("priority", DEFAULT_EVENT_PRIORITY), _day_priority_order)
+    def repeated(item):
+        return bool(item.get("repeat_weekdays")) or "~" in item["id"]
+
+    ordinary = [item for item in segments if not repeated(item)]
+    recurring = [item for item in segments if repeated(item)]
+    for group in (ordinary, recurring):
+        _assign_entry_columns(group, lambda item: item.get("priority", DEFAULT_EVENT_PRIORITY), _day_priority_order)
+    if recurring:
+        normal_width = max((item["columns"] for item in ordinary), default=0)
+        repeat_width = max(item["columns"] for item in recurring)
+        total = normal_width + repeat_width
+        for item in ordinary:
+            item["columns"] = total
+        for item in recurring:
+            item["column"] = total + 1 - item["column"]
+            item["columns"] = total
     return segments
 
 

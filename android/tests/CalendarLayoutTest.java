@@ -79,7 +79,7 @@ public final class CalendarLayoutTest {
             fills.add(colors.fill());
             accents.add(colors.accent());
         }
-        assert fills.size() == 20 && accents.size() == 20;
+        assert fills.size() == 1 && accents.size() == 20;
         assert CalendarPalette.forPriority(21).equals(CalendarPalette.forPriority(20));
         for (int fill : new int[]{0xfffff7e7, 0xfffff0d5, 0xfffce4dc, 0xfffbe1e5}) {
             for (int level = 1; level <= 20; level++) {

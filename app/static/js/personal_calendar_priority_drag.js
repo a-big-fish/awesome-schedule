@@ -2,7 +2,7 @@
   const HOLD_MS = 800;
   const MOVEMENT_TOLERANCE = 8;
   const states = new WeakMap();
-  const overlaps = (a, b) => a !== b && a.start < b.end && b.start < a.end;
+  const overlaps = (a, b) => a !== b && !!a.repeated === !!b.repeated && a.start < b.end && b.start < a.end;
   const hoverLeft = slot => slot.hoverLeft ?? slot.left;
   const changedSlot = (source, slot) => slot.priority !== source.priority || slot.order !== source.order;
   const digits = '0123456789abcdefghijklmnopqrstuvwxyz';
@@ -52,10 +52,12 @@
       const left = place(priority, source.order);
       const index = positions.findIndex(slot => slot.left === left && slot.priority === source.priority);
       if (index !== -1) {
-        const next = positions[index + 1];
+        const direction = source.repeated ? -1 : 1;
+        const adjacent = positions[index + direction];
         const reach = Math.min(72, Math.max(28, (source.width ?? 80) * .6));
-        const distance = next ? Math.min(reach, (next.left - left) / 2) : reach;
-        positions.splice(index + 1, 0, {left, priority, order: source.order, hoverLeft: left + distance});
+        const distance = adjacent ? Math.min(reach, Math.abs(adjacent.left - left) / 2) : reach;
+        positions.splice(index + (direction > 0 ? 1 : 0), 0,
+          {left, priority, order: source.order, hoverLeft: left + direction * distance});
       }
     }
     return positions;
@@ -76,7 +78,7 @@
     const hint = document.createElement('div');
     hint.className = 'calendar-priority-drag-hint';
     const help = document.createElement('span');
-    help.textContent = '长按后左右拖动：同组内调整顺序，拖到同分组右侧可降级';
+    help.textContent = '长按后左右拖动：普通任务向左提高优先级，重复任务向右提高优先级';
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     hint.append(help, status);

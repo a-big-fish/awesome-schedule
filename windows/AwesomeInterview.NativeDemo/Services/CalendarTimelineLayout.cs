@@ -35,9 +35,19 @@ internal static class CalendarTimelineLayout
     }
 
     internal sealed record Segment(EventData Item, DateTime Start, DateTime End);
-    internal sealed record Card(Segment Segment, int Column, int ColumnCount, string Title, double Left, double Width);
+    internal sealed record Card(Segment Segment, int Column, int ColumnCount, string Title, double Left, double Width)
+    {
+        internal bool RightAligned => CalendarDeadlinePalette.IsRepeating(Segment.Item);
+        internal double LeftAt(double available) => RightAligned ? available - Left - Width : Left;
+    }
 
     internal static IReadOnlyList<Card> Arrange(IEnumerable<Segment> segments, Func<string, double> measure)
+    {
+        var groups = segments.ToLookup(segment => CalendarDeadlinePalette.IsRepeating(segment.Item));
+        return Pack(groups[false], measure).Concat(Pack(groups[true], measure)).ToArray();
+    }
+
+    static IReadOnlyList<Card> Pack(IEnumerable<Segment> segments, Func<string, double> measure)
     {
         var ordered = segments.OrderBy(segment => segment.Start)
             .ThenByDescending(segment => segment.Item.Priority)
@@ -83,6 +93,11 @@ internal static class CalendarTimelineLayout
         return result;
     }
 
-    internal static double MinimumWidth(IEnumerable<Card> cards) =>
-        cards.Select(card => card.Left + card.Width).DefaultIfEmpty(Inset).Max() + Inset;
+    internal static double MinimumWidth(IEnumerable<Card> cards)
+    {
+        var groups = cards.ToLookup(card => card.RightAligned);
+        double Extent(IEnumerable<Card> group) =>
+            group.Select(card => card.Left + card.Width + Inset).DefaultIfEmpty(0).Max();
+        return Math.Max(2 * Inset, Extent(groups[false]) + Extent(groups[true]));
+    }
 }

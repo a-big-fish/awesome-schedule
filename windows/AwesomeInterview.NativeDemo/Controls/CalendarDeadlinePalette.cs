@@ -12,9 +12,11 @@ internal static class CalendarDeadlinePalette
     internal const string Urgent = "#FCE4DC";
     internal const string Critical = "#FBE1E5";
 
+    internal static bool IsRepeating(EventData item) =>
+        item.RepeatWeekdays.Count != 0 || item.Id.Contains('~');
+
     internal static bool AppliesTo(EventData item) =>
-        item.CompletedAt == null && item.CancelledAt == null &&
-        item.RepeatWeekdays.Count == 0 && !item.Id.Contains('~');
+        item.CompletedAt == null && item.CancelledAt == null && !IsRepeating(item);
 
     internal static string? For(EventData item, DateTimeOffset now)
     {

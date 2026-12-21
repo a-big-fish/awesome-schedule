@@ -559,9 +559,9 @@ if (server != null && cookie != null) {
     }
 } else Console.WriteLine("Real-account acceptance pending login; no simulated result claimed as real.");
 var calendarPriority = Enumerable.Range(1, 20).Select(CalendarPriorityPalette.For).ToArray();
-Check(calendarPriority.Select(p => ((System.Windows.Media.SolidColorBrush)p.Background).Color).Distinct().Count() == 20 &&
+Check(calendarPriority.Select(p => ((System.Windows.Media.SolidColorBrush)p.Background).Color).Distinct().Count() == 1 &&
     calendarPriority.Select(p => ((System.Windows.Media.SolidColorBrush)p.Accent).Color).Distinct().Count() == 20,
-    "all 20 priorities have distinct backgrounds and accents from the Web OKLCH scale");
+    "all 20 priorities share a neutral background and have distinct accents from the Web OKLCH scale");
 Check(CalendarPriorityPalette.For(0) == calendarPriority[0] && CalendarPriorityPalette.For(21) == calendarPriority[^1],
     "priority colors are safe for values outside the supported scale");
 CalendarDeadlineChecks.Run(Check);

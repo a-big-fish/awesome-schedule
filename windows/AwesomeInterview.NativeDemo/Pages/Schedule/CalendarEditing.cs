@@ -122,7 +122,7 @@ internal sealed partial class SchedulePages
         if (DragBlocker(item, day) is string reason) { ShowDragBlocker(card, reason); return; }
         var start = item.Local(item.StartAt);
         var end = item.Local(item.EndAt);
-        bool repeat = item.RepeatWeekdays.Count != 0;
+        bool repeat = CalendarDeadlinePalette.IsRepeating(item);
         bool first = height == null || CalendarProjection.DisplayTime(item.StartAt).Date == day.Date;
         bool last = height == null || CalendarProjection.DisplayTime(item.EndAt) <= day.Date.AddDays(1);
         var handles = new RangeHandles(card, first, last) { IsHitTestVisible = false };
@@ -205,7 +205,7 @@ internal sealed partial class SchedulePages
             string label;
             if (action == CalendarAction.Priority)
             {
-                priority = Math.Clamp(item.Priority + (int)Math.Round(delta.X / 20), 1, 20);
+                priority = Math.Clamp(item.Priority + (int)Math.Round((repeat ? delta.X : -delta.X) / 20), 1, 20);
                 card.Cursor = Cursors.SizeWE;
                 ApplyPriorityColors(card, item, priority);
                 label = $"优先级 {priority} / 20";
@@ -250,7 +250,7 @@ internal sealed partial class SchedulePages
             if (!pressed && e.Key is Key.Left or Key.Right)
             {
                 Clear();
-                int next = Math.Clamp(item.Priority + (e.Key == Key.Right ? 1 : -1), 1, 20);
+                int next = Math.Clamp(item.Priority + ((e.Key == Key.Right) == repeat ? 1 : -1), 1, 20);
                 if (next != item.Priority) Run(() => SetPriorityTimelineAsync(item, next));
                 e.Handled = true;
             }

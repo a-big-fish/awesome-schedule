@@ -69,12 +69,12 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
     WrapPanel BuildDeadlineLegend()
     {
         var legend = new WrapPanel { Margin = new(0, 0, 0, 12), VerticalAlignment = VerticalAlignment.Center };
-        var title = Text("期限紧迫度", 12, "#52647D", new(0, 0, 12, 4));
+        var title = Text("期限紧迫度（边线为优先级）", 12, "#52647D", new(0, 0, 12, 4));
         title.FontWeight = FontWeights.SemiBold;
         legend.Children.Add(title);
         foreach (var (label, color) in new[]
         {
-            ("超过72小时 · 原色", "#E9F0FF"),
+            ("超过72小时 · 常态", CalendarPriorityPalette.NormalFill),
             ("72小时内", CalendarDeadlinePalette.Approaching),
             ("24小时内", CalendarDeadlinePalette.Soon),
             ("6小时内", CalendarDeadlinePalette.Urgent),
@@ -91,7 +91,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             entry.Children.Add(Text(label, 12, "#52647D"));
             legend.Children.Add(entry);
         }
-        legend.ToolTip = "按剩余完成时间显示。超过72小时以及重复、已完成或已废除的日程沿用原配色。";
+        legend.ToolTip = "底色表示期限，细边线表示优先级。重复、已完成及已废除的日程不参与期限变色。";
         return legend;
     }
 
@@ -398,7 +398,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             }
             foreach (var (card, position) in cards)
             {
-                var (left, width) = (position.Left, position.Width);
+                var (left, width) = (position.LeftAt(available), position.Width);
                 var (from, to) = (position.Segment.Start, position.Segment.End);
                 Canvas.SetLeft(card, left);
                 Canvas.SetTop(card, (from - day).TotalHours * timelineHeight / 24);

@@ -176,6 +176,21 @@
   // Same contract as the server's _assign_entry_columns: overlapping events always get
   // distinct lanes, and priority only decides who is placed first (leftmost).
   function assignDayColumns(items) {
+    const recurring = items.filter(e => e.repeat_weekdays?.length || e.id.includes('~'));
+    const ordinary = items.filter(e => !recurring.includes(e));
+    assignGroupColumns(ordinary);
+    assignGroupColumns(recurring);
+    if (recurring.length) {
+      const total = Math.max(0, ...ordinary.map(e => e.columns)) + Math.max(...recurring.map(e => e.columns));
+      for (const e of ordinary) e.columns = total;
+      for (const e of recurring) {
+        e.column = total + 1 - e.column;
+        e.columns = total;
+      }
+    }
+    return items;
+  }
+  function assignGroupColumns(items) {
     const ordered = items.slice().sort((a, b) => a.startMin - b.startMin
       || (b.endMin - b.startMin) - (a.endMin - a.startMin) || a.id.localeCompare(b.id));
     const clusters = [];

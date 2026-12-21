@@ -13,8 +13,8 @@ final class CalendarPalette {
         for (int index = 0; index < LEVELS.length; index++) {
             double mix = index / 19d;
             double hue = Math.toRadians(239 + mix * 58);
-            LEVELS[index] = new Colors(color(.98 - mix * .07, .018 + mix * .05, hue),
-                    color(.63 - mix * .12, .15 + mix * .10, hue),
+            LEVELS[index] = new Colors(0xfff1f4f8,
+                    color(.63 - mix * .12, .10 + mix * .04, hue),
                     0xff17293d, 0xff617383, color(.31, .12, hue));
         }
     }

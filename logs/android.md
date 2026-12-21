@@ -308,3 +308,8 @@
 ## 2026-12-21 · 日历紧迫度图例
 
 - 日期栏新增紧迫度按钮，弹窗说明五档并复用实际背景色。Debug 构建、lintDebug、独立验收包真机点击及六项 UI 文本确认通过。[截图](../app/acceptance/2026-12-21/android-deadline-legend/legend.png)。
+
+## 2026-12-21 · 优先级与期限配色统一，重复任务右侧独立排列
+
+- 中性底色与期限色共享，优先级边线低彩度。日视图普通/重复独立区域，宽度不足可横向滚动，周视图对应日期内分开显示，重复横向优先级手势镜像。
+- Debug、lintDebug、CalendarLayoutTest 及 Redmi 合成夹具真机验证通过。[截图](../app/acceptance/2026-12-21/android-priority-repeat/layout.png)。

@@ -1006,18 +1006,29 @@ public final class MainActivity extends Activity {
                 }
             }
         }
-        if ("calendar-now".equals(screen) || "calendar-deadline".equals(screen)) {
+        if ("calendar-now".equals(screen) || "calendar-deadline".equals(screen) || "calendar-repeat-layout".equals(screen)) {
             try {
                 var now = java.time.ZonedDateTime.now(CalendarProjection.DISPLAY_ZONE);
                 var midnight = now.toLocalDate().atStartOfDay(CalendarProjection.DISPLAY_ZONE);
-                boolean deadline = "calendar-deadline".equals(screen);
+                boolean repeatLayout = "calendar-repeat-layout".equals(screen);
+                boolean deadline = "calendar-deadline".equals(screen) || repeatLayout;
                 var start = now.minusHours(1).isBefore(midnight) ? midnight : now.minusHours(1);
                 JSONObject event = new JSONObject().put("id", "fixture-in-progress")
                         .put("title", deadline ? "跨天维护窗口" : "正在进行的日程").put("type", "meeting")
                         .put("start_at", (deadline ? midnight.minusHours(4) : start).toOffsetDateTime().toString())
                         .put("end_at", (deadline ? now.plusHours(6).plusSeconds(20) : midnight.plusDays(1))
                                 .toOffsetDateTime().toString());
-                JSONObject fixture = new JSONObject().put("events", new JSONArray().put(event));
+                JSONArray events = new JSONArray().put(event);
+                if (repeatLayout) {
+                    event.put("title", "临期普通任务").put("priority", 20);
+                    events.put(new JSONObject().put("id", "fixture-repeat")
+                            .put("title", "每日重复任务").put("type", "personal").put("priority", 10)
+                            .put("timezone", CalendarProjection.DISPLAY_ZONE.getId())
+                            .put("repeat_weekdays", new JSONArray().put(now.getDayOfWeek().getValue() - 1))
+                            .put("start_at", midnight.plusHours(8).toOffsetDateTime().toString())
+                            .put("end_at", midnight.plusHours(22).toOffsetDateTime().toString()));
+                }
+                JSONObject fixture = new JSONObject().put("events", events);
                 if (getPackageName().endsWith(".acceptance"))
                     fixture.put("user_id", "calendar-fixture").put("server_time", now.toInstant().toString());
                 initialHomePending = false;

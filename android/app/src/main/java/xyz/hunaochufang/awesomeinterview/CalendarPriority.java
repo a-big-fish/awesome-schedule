@@ -32,9 +32,13 @@ final class CalendarPriority {
         }
     }
 
-    private static State at(JSONObject event, long end, long now) {
+    static boolean isRepeating(JSONObject event) {
         var weekdays = event.optJSONArray("repeat_weekdays");
-        boolean repeated = (weekdays != null && weekdays.length() > 0) || event.optString("id").contains("~");
+        return (weekdays != null && weekdays.length() > 0) || event.optString("id").contains("~");
+    }
+
+    private static State at(JSONObject event, long end, long now) {
+        boolean repeated = isRepeating(event);
         boolean inactive = !event.isNull("completed_at") || !event.isNull("cancelled_at");
         return at(base(event), repeated, inactive, end, now);
     }

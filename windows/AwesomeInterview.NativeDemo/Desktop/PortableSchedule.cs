@@ -399,10 +399,13 @@ internal sealed partial class DesktopIntegration
         body.Children.Add(overflow);
         body.Children.Add(timeView);
 
-        var laneEnds = new List<double>();
-        var cards = new List<(Button Button, PortableGlassStrip Label, Border Pad, PortableGlyphText Title, TextBlock? Hours, int Lane)>();
-        foreach (var task in tasks.OrderBy(item => item.StartTime).ThenBy(item => item.EndTime))
+        var normalLaneEnds = new List<double>();
+        var repeatLaneEnds = new List<double>();
+        var cards = new List<(Button Button, PortableGlassStrip Label, Border Pad, PortableGlyphText Title, TextBlock? Hours, int Lane, bool Repeated)>();
+        foreach (var task in tasks.OrderBy(item => item.StartTime).ThenByDescending(item => item.Event.Priority).ThenBy(item => item.EndTime))
         {
+            bool repeated = CalendarDeadlinePalette.IsRepeating(task.Event);
+            var laneEnds = repeated ? repeatLaneEnds : normalLaneEnds;
             const double minimumHeight = 19;
             double height = Math.Max(minimumHeight, (task.EndTime - task.StartTime).TotalHours * PortableHourHeight);
             double top = Math.Min(task.StartTime.TotalHours * PortableHourHeight, PortableDayHeight - height);
@@ -453,11 +456,11 @@ internal sealed partial class DesktopIntegration
                 card.Background = PortableFill(color ?? "#EDF3FF");
                 SchedulePortableContrast(resetCadence: false);
             });
-            card.BorderBrush = PortableEventOutline(task.Completed ? "#A1ADBE" : "#869AB8");
+            card.BorderBrush = PortableEventOutline(task.Completed ? "#A1ADBE" : ((SolidColorBrush)CalendarPriorityPalette.For(task.Event.Priority).Accent).Color.ToString());
             AutomationProperties.SetName(card, $"{task.Title}，{task.Hours}");
             Canvas.SetTop(card, top);
             timeline.Children.Add(card);
-            cards.Add((card, labelGlass, pad, title, hours, lane));
+            cards.Add((card, labelGlass, pad, title, hours, lane, repeated));
         }
 
         var nowInk = PortableInk(PortableNowAccent);
@@ -482,9 +485,13 @@ internal sealed partial class DesktopIntegration
             if (portableTimelineScroll != timeView) return;
             const double gap = 3;
             double available = Math.Max(0, timeline.ActualWidth - PortableTimeGutter - 7);
-            int laneCount = laneEnds.Count;
+            int laneCount = normalLaneEnds.Count + repeatLaneEnds.Count;
             var lanes = PortableTimelineLayout.Lanes(available, laneCount, gap);
             int visibleLanes = lanes.VisibleLanes;
+            int normalVisible = Math.Min(normalLaneEnds.Count, visibleLanes);
+            if (normalLaneEnds.Count > 0 && repeatLaneEnds.Count > 0 && visibleLanes > 1)
+                normalVisible = Math.Min(normalVisible, visibleLanes - 1);
+            int repeatVisible = Math.Min(repeatLaneEnds.Count, visibleLanes - normalVisible);
             double width = lanes.Width;
             if (available != previousAvailable)
             {
@@ -492,19 +499,19 @@ internal sealed partial class DesktopIntegration
                 portableTimelineAvailableWidth = available;
                 portableTimelineOccupiedWidth = laneCount == 0
                     ? Math.Min(128, available)
-                    : width * visibleLanes + gap * (visibleLanes - 1);
+                    : repeatVisible > 0 ? available : width * visibleLanes + gap * (visibleLanes - 1);
                 UpdatePortableGuides(portableTimelineGuideTime);
             }
             // Narrow lanes also shrink their text and padding so the title stays readable.
             double scale = Math.Clamp(width / 100.0, 0.5, 1.0);
             int hidden = 0;
-            foreach (var (card, label, pad, title, hours, lane) in cards)
+            foreach (var (card, label, pad, title, hours, lane, repeated) in cards)
             {
-                bool fits = lane < visibleLanes;
+                bool fits = lane < (repeated ? repeatVisible : normalVisible);
                 card.Visibility = fits ? Visibility.Visible : Visibility.Collapsed;
                 if (!fits) { hidden++; continue; }
                 card.Width = width;
-                Canvas.SetLeft(card, PortableTimeGutter + lane * (width + gap));
+                Canvas.SetLeft(card, PortableTimeGutter + (repeated ? available - width - lane * (width + gap) : lane * (width + gap)));
                 title.FontSize = Math.Max(8, 11 * scale);
                 if (hours != null) hours.FontSize = Math.Max(7, 10 * scale);
                 double vertical = (card.Height >= 37 ? 4 : 2) * scale;

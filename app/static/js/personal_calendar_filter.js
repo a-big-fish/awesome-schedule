@@ -13,7 +13,8 @@
     return card.dataset.priorityOrder || `m${padded(minutes)}${padded(1440 - duration)}${identity}m`;
   }
 
-  function packDayCards(cards, measureWidth, rank = priorityRank, orderKey = priorityOrder) {
+  const isRepeat = card => card.classList?.contains('is-repeating') || (card.getAttribute?.('href') || '').includes('~');
+  function packGroup(cards, measureWidth, rank, orderKey) {
     const placed = [];
     const ordered = cards.slice().sort((a, b) => rank(b) - rank(a)
       || (orderKey(a) < orderKey(b) ? -1 : Number(orderKey(a) > orderKey(b))));
@@ -34,6 +35,17 @@
     }
     return placed;
   }
+  // Ordinary and recurring lanes reserve independent horizontal space even
+  // when their time ranges do not overlap. Recurring lanes grow from the right.
+  function packDayCards(cards, measureWidth, rank = priorityRank, orderKey = priorityOrder, viewport = 0) {
+    const ordinary = packGroup(cards.filter(card => !isRepeat(card)), measureWidth, rank, orderKey);
+    const repeats = packGroup(cards.filter(isRepeat), measureWidth, rank, orderKey);
+    const extent = items => items.length ? Math.max(...items.map(item => item.left + item.width + 10)) : 0;
+    const width = Math.max(viewport, extent(ordinary) + extent(repeats));
+    return ordinary.map(item => ({...item, repeated: false})).concat(
+      repeats.map(item => ({...item, left: width - item.left - item.width, repeated: true})));
+  }
+
   function packOverlaps(elements, bounds, place) {
     const rows = elements.map((element) => ({element, ...bounds(element)}))
       .sort((a, b) => a.start - b.start || b.end - a.end);
@@ -60,7 +72,10 @@
     const grid = calendar.querySelector('.time-grid');
     if (grid && dayCards.length) {
       const context = document.createElement('canvas').getContext('2d');
-      const placed = packDayCards(dayCards, card => {
+      const wrap = grid.closest('.time-grid-wrap');
+      const viewport = Math.max(0, wrap.clientWidth - (wrap.querySelector('.time-labels')?.offsetWidth || 0));
+      const pack = (cards, measure, rank, order) => packDayCards(cards, measure, rank, order, viewport);
+      const placed = pack(dayCards, card => {
         const title = card.querySelector('.event-title'), time = card.querySelector('.event-time');
         const measure = element => {
           if (!element) return 0;
@@ -75,7 +90,7 @@
         card.style.left = `${left}px`; card.style.width = `${width}px`;
       }
       grid.style.minWidth = `${Math.max(0, ...placed.map(item => item.left + item.width + 10))}px`;
-      window.awesomeInterviewPriorityDrag?.update(grid, dayCards, placed, packDayCards);
+      window.awesomeInterviewPriorityDrag?.update(grid, dayCards, placed, pack);
     } else if (grid) {
       grid.style.minWidth = '';
       window.awesomeInterviewPriorityDrag?.update(grid, [], [], packDayCards);
@@ -200,6 +215,18 @@
       button.setAttribute('aria-pressed', String(incomplete));
     };
     apply(incompletePreference);
+    const wrap = calendar.querySelector('.time-grid-wrap');
+    if (wrap && typeof ResizeObserver !== 'undefined') {
+      let width = wrap.clientWidth;
+      const observer = new ResizeObserver(() => {
+        if (!calendar.isConnected) { observer.disconnect(); return; }
+        if (width === wrap.clientWidth) return;
+        width = wrap.clientWidth;
+        if (!wrap.querySelector('[data-priority-gesture]')) repack(calendar);
+      });
+      observer.observe(wrap);
+      wrap.addEventListener('personal:priority-drag-ended', () => repack(calendar));
+    }
     keepDayTitlesVisible(calendar);
     button.addEventListener('click', () => {
       const incomplete = !calendar.classList.contains('hide-completed');
@@ -207,6 +234,7 @@
       incompletePreference = incomplete;
     });
   }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = {packDayCards}; return; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   document.addEventListener('personal:navigated', init);

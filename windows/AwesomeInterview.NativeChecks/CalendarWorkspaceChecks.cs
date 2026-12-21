@@ -38,6 +38,18 @@ internal static class CalendarWorkspaceChecks
         check(wide.All(card => card.Width == 3 + 10 + 11 * 14 + 14) &&
             CalendarTimelineLayout.MinimumWidth(wide) == 16 + 3 * 181 + 16,
             "each card reserves one em and the canvas contains all three lanes");
+        var regular = Entry("ordinary", 480, 600, 10);
+        var repeatHigh = Entry("series~2026-12-21", 800, 920, 20);
+        var repeatLow = Entry("other~2026-12-21", 800, 920, 5);
+        var separate = CalendarTimelineLayout.Arrange(new[] { regular, repeatLow, repeatHigh }, _ => 80);
+        var byId = separate.ToDictionary(card => card.Segment.Item.Id);
+        double minimum = CalendarTimelineLayout.MinimumWidth(separate);
+        var right = byId[repeatHigh.Item.Id];
+        var leftRepeat = byId[repeatLow.Item.Id];
+        check(right.RightAligned && right.LeftAt(600) + right.Width == 592 &&
+            leftRepeat.LeftAt(600) < right.LeftAt(600) &&
+            byId["ordinary"].LeftAt(minimum) + byId["ordinary"].Width < leftRepeat.LeftAt(minimum),
+            "recurring lanes start at the right and reserve space independent of ordinary time ranges");
         var legacy = JsonSerializer.Deserialize<DesktopPreferences>("{}")!;
         var restored = JsonSerializer.Deserialize<DesktopPreferences>(
             JsonSerializer.Serialize(legacy with { SidebarCollapsed = true }))!;
