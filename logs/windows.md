@@ -331,9 +331,9 @@
 
 - 编辑遇到有标题的时间冲突时自动确认一次，成功后短暂显示提示。新增仍需确认，保留 412 保护。Release 构建及 295 项 NativeChecks 通过，未连接真实账号。
 
-## 2026-12-18 · 日程期限强调色与默认开始提醒
+## 2026-12-21 · 日程期限强调色与默认开始提醒
 
 - 基线 84284fa。非重复、未完成且未废除的日程在距实际 EndAt 72、24、6、1 小时以内逐档使用 #FFF7E7、#FFF0D5、#FCE4DC、#FBE1E5 背景，逾期仍使用最后一档。日、周、月、今日及逾期列表，以及随身时间表和今日清单共用规则。既有优先级边框、布局和排序保持。极简深色使用对应深色底，透明预设继续遵守背景透明度；重复系列和实例、已完成或废除日程不应用期限颜色。
 - 载入时、前台激活时及既有分钟计时器的整小时切换刷新已载入卡片，仅档位变化时改背景。编辑、恢复、延期随快照重新生成；随身日程的指纹同时记录真实结束时间，避免跨天任务在裁剪时段相同时沿用旧色。
 - 新建编辑器默认勾选开始时提醒，已有日程（包括显式无提醒的草稿）按原设置回填。
-- `dotnet build windows/AwesomeInterview.NativeDemo/AwesomeInterview.NativeDemo.csproj -c Release -p:NuGetAudit=false` 成功，3 个既有警告。`dotnet run --project windows/AwesomeInterview.NativeChecks/AwesomeInterview.NativeChecks.csproj -c Release -p:NuGetAudit=false` 528 项通过，含期限边界、过期恢复/延期、完成/废除/重复排除和浅/深色文字对比度。未做真实桌面交互及多显示器验收，未发布安装包。
+- `dotnet build windows/AwesomeInterview.NativeDemo/AwesomeInterview.NativeDemo.csproj -c Release -p:NuGetAudit=false` 成功，3 个既有警告。`dotnet run --project windows/AwesomeInterview.NativeChecks/AwesomeInterview.NativeChecks.csproj -c Release -p:NuGetAudit=false` 528 项通过，含期限边界、过期恢复/延期、完成/废除/重复排除和浅/深色文字对比度。实测真实 WPF 控件离屏渲染 10 项通过，包括四档实际颜色、时钟推进、恢复/延期重建、创建和既有日程提醒框；合成数据、隔离目录、无网络客户端。截图见 [2026-12-21 验收](../windows/acceptance/2026-12-21/deadline-reminder/README.md)。未做真实桌面交互及多显示器验收，未发布安装包。
