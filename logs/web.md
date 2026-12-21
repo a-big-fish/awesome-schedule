@@ -347,4 +347,4 @@
 - 响应式：1/2、1/4、2:3、1:1 典型视口调整工具栏换行、看板最小宽度与卡片密度、右侧栏堆叠；1000px 以下移动导航默认收起，浮动“新点子”在 1000px 以下缩为紧凑胶囊、420px 以下缩为图标。
 - 验证：`node --test tests/js/*.test.cjs` 182 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 43 通过；`uv run pytest -q tests` 696 passed / 8 skipped；Edge headless CDP 本地隔离验收 13 张合成截图无横向溢出/按钮重叠，22 项交互检查通过。[Web 验收](../app/acceptance/2026-12-21/web-responsive/README.md)
 - 未验证：真实触屏/移动浏览器、Safari/Firefox、系统缩放/字体放大、屏幕阅读器朗读；未推送/发布。
-- 关联提交：未提交（工作区）。
+- 关联提交：`68de637`。
