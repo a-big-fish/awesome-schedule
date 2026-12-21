@@ -2,9 +2,9 @@
 <template id="local-calendar-template">
   <main>
     <h1 class="visually-hidden">我的日程</h1>
-    <div class="personal-layout has-quick-calendar">
+    <div class="personal-layout has-quick-calendar quick-calendar-collapsed">
       {% include '_personal_quick_calendar.html' %}
-      <section class="card personal-calendar hide-completed" data-calendar-completed="incomplete">
+      <section class="card personal-calendar hide-completed" data-calendar-completed="incomplete" data-board-collapsed="true">
         {% include '_personal_calendar_toolbar.html' %}
         <div data-local-calendar-view></div>
       </section>

@@ -433,9 +433,25 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
             if indexes:
                 cross_day_summary.append({**item, "summary_first": min(indexes) + 1,
                                           "summary_last": max(indexes) + 2})
+    board_active_rows: set[int] = set()
+    if selected_view == "week":
+        for day in calendar_days:
+            for item in day["week_segments"]:
+                if not item["completed_at"] and not item["cancelled_at"]:
+                    board_active_rows.add(item["board_row"])
+    board_active_row_numbers = sorted(board_active_rows)
+    board_visible_row_numbers = set(board_active_row_numbers[:5])
+    board_display_rows = {row: index + 1 for index, row in enumerate(board_active_row_numbers)}
+    for row in board_rows.values():
+        board_display_rows.setdefault(row, 1)
     return {
         "calendar_bootstrap": _calendar_payload(service.owner_id, all_events, workday_start, workday_end),
         "board_row_count": len(board_rows),
+        "board_active_row_count": len(board_active_row_numbers),
+        "board_visible_row_numbers": board_visible_row_numbers,
+        "board_display_rows": board_display_rows,
+        "board_visible_rows": min(max(len(board_active_row_numbers), 1), 5),
+        "board_collapsed": len(board_active_row_numbers) > 5,
         "cross_day_summary": cross_day_summary,
         "selected_date": selected_date,
         "today_date": now.date(),

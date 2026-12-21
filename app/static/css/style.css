@@ -1241,7 +1241,7 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
   .personal-dashboard-page .personal-toolbar .section-title { font-size: 25px; }
   .personal-dashboard-page .personal-toolbar .section-description { max-width: 23ch; font-size: 13px; }
   .personal-dashboard-page .personal-toolbar .btn { padding: 9px 12px; font-size: 13px; white-space: nowrap; }
-  .personal-dashboard-page .personal-layout { gap: 12px; padding: 12px 12px 20px; }
+  .personal-dashboard-page .personal-layout { gap: 12px; padding: 0 0 16px; }
   .personal-dashboard-page .personal-calendar,
   .personal-dashboard-page .personal-upcoming { padding: 16px; }
   .personal-dashboard-page .personal-time-table { display: none; }

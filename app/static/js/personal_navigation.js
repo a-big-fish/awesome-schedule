@@ -14,9 +14,9 @@
 
   // Collapsing the menu changes page height and can move scrollY back across
   // the threshold. Arm each expansion once instead of reopening on scroll.
-  const hasSectionIndex = () => document.querySelector('.account-profile-main, .personal-ideas-page') !== null;
-  const initiallyOpen = window.scrollY < 96 && !hasSectionIndex();
-  let collapseAt = initiallyOpen ? 96 : null;
+  // Keep the narrow-screen navigation closed on load so it never covers the
+  // calendar toolbar. The menu button opens it and scrolling closes it again.
+  let collapseAt = null;
   const setOpen = (open) => {
     header.dataset.mobileNavOpen = String(open);
     button.setAttribute('aria-expanded', String(open));
@@ -56,7 +56,7 @@
     event.preventDefault();
     focusIdeaSection(link.hash.slice(1));
   });
-  setOpen(initiallyOpen);
+  setOpen(false);
   updateSettingsNavigation();
   restoreIdeaSection();
   window.addEventListener('hashchange', updateSettingsNavigation);
@@ -76,9 +76,8 @@
     link.addEventListener('click', () => { collapseAt = null; setOpen(false); });
   });
   document.addEventListener('personal:navigated', () => {
-    const open = !hasSectionIndex();
-    collapseAt = open ? 96 : null;
-    setOpen(open);
+    collapseAt = null;
+    setOpen(false);
     updateSettingsNavigation();
     restoreIdeaSection();
   });

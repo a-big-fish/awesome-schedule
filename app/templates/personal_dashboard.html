@@ -7,9 +7,9 @@
 <h1 class="visually-hidden">我的日程</h1>
 {% set completed_query = '&show_completed=false' if not show_completed else '' %}
 
-<div class="personal-layout has-quick-calendar">
+<div class="personal-layout has-quick-calendar quick-calendar-collapsed">
   {% include '_personal_quick_calendar.html' %}
-  <section class="card personal-calendar hide-completed" data-next-deadline="{{ next_deadline.isoformat() if next_deadline else '' }}" data-calendar-completed="incomplete" data-selected-date="{{ selected_date.isoformat() }}" data-selected-view="{{ selected_view }}">
+  <section class="card personal-calendar hide-completed" data-next-deadline="{{ next_deadline.isoformat() if next_deadline else '' }}" data-calendar-completed="incomplete" data-selected-date="{{ selected_date.isoformat() }}" data-selected-view="{{ selected_view }}" data-board-collapsed="true">
     {% include '_personal_calendar_toolbar.html' %}
     <div class="calendar-day-heading"><h2>{{ period_title }}</h2></div>
     {% if selected_view == 'day' %}
@@ -51,19 +51,26 @@
     </div>
     {% elif selected_view == 'week' %}
     <div class="calendar-week-board" aria-label="周日程，按任务对齐">
-      <div class="calendar-board-heading">{% for day in calendar_days %}<a href="/my-schedule?view=day&amp;date_value={{ day.date.isoformat() }}" {% if day.is_today %}class="is-today"{% endif %}><span>{{ ['周一','周二','周三','周四','周五','周六','周日'][loop.index0] }}</span><strong>{{ day.date.day }}</strong><small>{{ day.week_segments|length }} 项安排</small></a>{% endfor %}</div>
-      {% include '_personal_cross_day_summary.html' %}
-      <div class="calendar-board-columns" style="--board-rows: {{ [board_row_count|default(1), 1]|max }};">
-      {% for day in calendar_days %}<div class="calendar-board-day{% if day.is_today %} is-today{% endif %}">
-        {% for item in day.week_segments %}
-        {% set effective_priority = item.get('effective_priority') or item.priority %}
-        <a data-priority="{{ effective_priority }}" data-manual-priority="{{ item.priority }}"{% if item.get('auto_priority') is not none %} data-auto-priority="1"{% endif %}{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} data-priority-order="{{ item.priority_order or '' }}" class="calendar-board-event type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}" href="/my-schedule/events/{{ item.id }}" data-board-key="{{ item.board_key|default(item.id.split('~')[0]) }}" data-board-row="{{ item.board_row|default(loop.index) }}" style="--event-priority: {{ item.priority }}; grid-row: {{ item.board_row|default(loop.index) }};">
-          <span class="calendar-board-label">{{ '重复任务' if item.repeat_weekdays else '跨天 · 当日安排' if item.continues_before or item.continues_after else item.type_label }}</span>
-          <strong>{{ item.title }}{% if item.cancelled_at %} · 已废除{% endif %}</strong><small>{{ item.board_start|default(item.start_time.strftime('%H:%M')) }}—{{ item.board_end|default(item.end_time.strftime('%H:%M')) }}</small><small class="event-priority-line">优先级 {{ effective_priority }}</small>
-          {% if item.board_before %}<span class="calendar-task-arrow from-left" aria-label="从前一天延续">←</span>{% endif %}{% if item.board_after %}<span class="calendar-task-arrow to-right" aria-label="延续到次日">→</span>{% endif %}
-        </a>{% endfor %}
-      </div>{% endfor %}
+      <div class="calendar-board-scroll">
+        <div class="calendar-board-heading">{% for day in calendar_days %}<a href="/my-schedule?view=day&amp;date_value={{ day.date.isoformat() }}" {% if day.is_today %}class="is-today"{% endif %}><span>{{ ['周一','周二','周三','周四','周五','周六','周日'][loop.index0] }}</span><strong>{{ day.date.day }}</strong><small>{{ day.week_segments|length }} 项安排</small></a>{% endfor %}</div>
+        {% include '_personal_cross_day_summary.html' %}
+        <div class="calendar-board-columns" id="calendar-board-columns" style="--board-rows: {{ board_visible_rows|default(1) }};">
+        {% for day in calendar_days %}<div class="calendar-board-day{% if day.is_today %} is-today{% endif %}">
+          {% for item in day.week_segments %}
+          {% set effective_priority = item.get('effective_priority') or item.priority %}
+          <a data-priority="{{ effective_priority }}" data-manual-priority="{{ item.priority }}"{% if item.get('auto_priority') is not none %} data-auto-priority="1"{% endif %}{% if item.deadline_at is not none %} data-deadline-at="{{ item.deadline_at }}" data-deadline-tone="{{ item.deadline_tone }}"{% endif %} data-priority-order="{{ item.priority_order or '' }}" class="calendar-board-event type-{{ item.type }}{% if item.repeat_weekdays %} is-repeating{% endif %}{% if item.completed_at %} is-completed{% endif %}{% if item.cancelled_at %} is-cancelled{% endif %}{% if board_collapsed and item.board_row not in board_visible_row_numbers %} is-row-hidden{% endif %}" href="/my-schedule/events/{{ item.id }}" data-board-key="{{ item.board_key|default(item.id.split('~')[0]) }}" data-board-row="{{ item.board_row|default(loop.index) }}" style="--event-priority: {{ item.priority }}; grid-row: {{ board_display_rows[item.board_row]|default(1) }};">
+            <span class="calendar-board-label">{{ '重复任务' if item.repeat_weekdays else '跨天 · 当日安排' if item.continues_before or item.continues_after else item.type_label }}</span>
+            <strong>{{ item.title }}{% if item.cancelled_at %} · 已废除{% endif %}</strong><small>{{ item.board_start|default(item.start_time.strftime('%H:%M')) }}—{{ item.board_end|default(item.end_time.strftime('%H:%M')) }}</small><small class="event-priority-line">优先级 {{ effective_priority }}</small>
+            {% if item.board_before %}<span class="calendar-task-arrow from-left" aria-label="从前一天延续">←</span>{% endif %}{% if item.board_after %}<span class="calendar-task-arrow to-right" aria-label="延续到次日">→</span>{% endif %}
+          </a>{% endfor %}
+        </div>{% endfor %}
+        </div>
       </div>
+      {% if board_row_count > 5 %}
+      <div class="calendar-board-footer">
+        <button type="button" class="calendar-board-toggle" data-board-toggle aria-expanded="false" aria-controls="calendar-board-columns"{% if not board_collapsed %} hidden{% endif %}>展开全部 {{ board_active_row_count }} 行</button>
+      </div>
+      {% endif %}
     </div>
     {% else %}
     <div class="personal-period-calendar personal-period-{{ selected_view }}">

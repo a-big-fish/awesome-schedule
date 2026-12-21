@@ -1,0 +1,1209 @@
+{
+  "date": "2026-12-21",
+  "baseline": "4dad282",
+  "service": {
+    "url": "http://127.0.0.1:8911",
+    "dataset": "responsive",
+    "mode": "local",
+    "storage": "memory",
+    "lightUrl": "http://127.0.0.1:8912",
+    "lightDataset": "light"
+  },
+  "browser": "Microsoft Edge headless CDP",
+  "screenshots": [
+    {
+      "file": "layout-341x384.png",
+      "viewport": "341x384",
+      "documentWidth": 341,
+      "documentHeight": 2050,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 444,
+          "width": 339,
+          "height": 779,
+          "top": 444,
+          "left": 1,
+          "right": 340,
+          "bottom": 1223
+        },
+        "scrollWidth": 640,
+        "clientWidth": 339,
+        "scrollHeight": 779,
+        "clientHeight": 779,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "layout-480x540.png",
+      "viewport": "480x540",
+      "documentWidth": 480,
+      "documentHeight": 1948,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 368,
+          "width": 478,
+          "height": 779,
+          "top": 368,
+          "left": 1,
+          "right": 479,
+          "bottom": 1147
+        },
+        "scrollWidth": 640,
+        "clientWidth": 478,
+        "scrollHeight": 779,
+        "clientHeight": 779,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "layout-683x768.png",
+      "viewport": "683x768",
+      "documentWidth": 683,
+      "documentHeight": 1966,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 380,
+          "width": 681,
+          "height": 779,
+          "top": 380,
+          "left": 1,
+          "right": 682,
+          "bottom": 1159
+        },
+        "scrollWidth": 681,
+        "clientWidth": 681,
+        "scrollHeight": 779,
+        "clientHeight": 779,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "layout-800x1200.png",
+      "viewport": "800x1200",
+      "documentWidth": 800,
+      "documentHeight": 1799,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 380,
+          "width": 798,
+          "height": 606,
+          "top": 380,
+          "left": 1,
+          "right": 799,
+          "bottom": 986
+        },
+        "scrollWidth": 798,
+        "clientWidth": 798,
+        "scrollHeight": 606,
+        "clientHeight": 606,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "layout-900x900.png",
+      "viewport": "900x900",
+      "documentWidth": 900,
+      "documentHeight": 1775,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 356,
+          "width": 898,
+          "height": 606,
+          "top": 356,
+          "left": 1,
+          "right": 899,
+          "bottom": 962
+        },
+        "scrollWidth": 898,
+        "clientWidth": 898,
+        "scrollHeight": 606,
+        "clientHeight": 606,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "layout-960x1080.png",
+      "viewport": "960x1080",
+      "documentWidth": 960,
+      "documentHeight": 1775,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 356,
+          "width": 958,
+          "height": 606,
+          "top": 356,
+          "left": 1,
+          "right": 959,
+          "bottom": 962
+        },
+        "scrollWidth": 958,
+        "clientWidth": 958,
+        "scrollHeight": 606,
+        "clientHeight": 606,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "quick-calendar-collapsed-1440x1080.png",
+      "viewport": "1440x1080",
+      "documentWidth": 1440,
+      "documentHeight": 1080,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": null,
+      "boardCards": {
+        "total": 0,
+        "visible": 0,
+        "hidden": 0,
+        "allRows": 0,
+        "visibleRows": 0
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": null,
+        "ariaModal": null,
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": null
+    },
+    {
+      "file": "quick-calendar-desktop-open-1440x1080.png",
+      "viewport": "1440x1080",
+      "documentWidth": 1440,
+      "documentHeight": 1080,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": false,
+        "width": 200,
+        "height": 384,
+        "role": null,
+        "ariaModal": null,
+        "focusInside": false
+      },
+      "quickToggleExpanded": "true",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 235,
+          "y": 334,
+          "width": 828,
+          "height": 624,
+          "top": 334,
+          "left": 235,
+          "right": 1063,
+          "bottom": 958
+        },
+        "scrollWidth": 828,
+        "clientWidth": 828,
+        "scrollHeight": 624,
+        "clientHeight": 624,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "quick-calendar-drawer-341x384.png",
+      "viewport": "341x384",
+      "documentWidth": 341,
+      "documentHeight": 2050,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": false,
+        "width": 300,
+        "height": 384,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": true
+      },
+      "quickToggleExpanded": "true",
+      "backdropHidden": false,
+      "drawerOpenClass": true,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 444,
+          "width": 339,
+          "height": 779,
+          "top": 444,
+          "left": 1,
+          "right": 340,
+          "bottom": 1223
+        },
+        "scrollWidth": 640,
+        "clientWidth": 339,
+        "scrollHeight": 779,
+        "clientHeight": 779,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "quick-calendar-drawer-480x540.png",
+      "viewport": "480x540",
+      "documentWidth": 480,
+      "documentHeight": 1948,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": false,
+        "width": 320,
+        "height": 540,
+        "role": "dialog",
+        "ariaModal": "true",
+        "focusInside": true
+      },
+      "quickToggleExpanded": "true",
+      "backdropHidden": false,
+      "drawerOpenClass": true,
+      "boardScroll": {
+        "rect": {
+          "x": 1,
+          "y": 368,
+          "width": 478,
+          "height": 779,
+          "top": 368,
+          "left": 1,
+          "right": 479,
+          "bottom": 1147
+        },
+        "scrollWidth": 640,
+        "clientWidth": 478,
+        "scrollHeight": 779,
+        "clientHeight": 779,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "week-collapsed-5-rows-1440x1080.png",
+      "viewport": "1440x1080",
+      "documentWidth": 1440,
+      "documentHeight": 1080,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "展开全部 17 行",
+        "hidden": false,
+        "ariaExpanded": "false",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 5,
+        "hidden": 23,
+        "allRows": 19,
+        "visibleRows": 5
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": null,
+        "ariaModal": null,
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 17,
+          "y": 310,
+          "width": 983,
+          "height": 648,
+          "top": 310,
+          "left": 17,
+          "right": 1000,
+          "bottom": 958
+        },
+        "scrollWidth": 983,
+        "clientWidth": 983,
+        "scrollHeight": 648,
+        "clientHeight": 648,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "week-expanded-all-rows-1440x2200.png",
+      "viewport": "1440x2200",
+      "documentWidth": 1440,
+      "documentHeight": 2200,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": {
+        "text": "收起至 5 行",
+        "hidden": false,
+        "ariaExpanded": "true",
+        "visible": true
+      },
+      "boardCards": {
+        "total": 28,
+        "visible": 26,
+        "hidden": 2,
+        "allRows": 19,
+        "visibleRows": 17
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": null,
+        "ariaModal": null,
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 17,
+          "y": 310,
+          "width": 983,
+          "height": 1768,
+          "top": 310,
+          "left": 17,
+          "right": 1000,
+          "bottom": 2078
+        },
+        "scrollWidth": 983,
+        "clientWidth": 983,
+        "scrollHeight": 1768,
+        "clientHeight": 1768,
+        "scrollTop": 0
+      }
+    },
+    {
+      "file": "week-light-3-rows-1440x1080.png",
+      "viewport": "1440x1080",
+      "documentWidth": 1440,
+      "documentHeight": 1080,
+      "horizontalOverflow": false,
+      "overflowers": 0,
+      "buttonOverlaps": 0,
+      "boardToggle": null,
+      "boardCards": {
+        "total": 3,
+        "visible": 3,
+        "hidden": 0,
+        "allRows": 3,
+        "visibleRows": 3
+      },
+      "quickCalendar": {
+        "hidden": true,
+        "width": 0,
+        "height": 0,
+        "role": null,
+        "ariaModal": null,
+        "focusInside": false
+      },
+      "quickToggleExpanded": "false",
+      "backdropHidden": true,
+      "drawerOpenClass": false,
+      "boardScroll": {
+        "rect": {
+          "x": 17,
+          "y": 310,
+          "width": 983,
+          "height": 705,
+          "top": 310,
+          "left": 17,
+          "right": 1000,
+          "bottom": 1015
+        },
+        "scrollWidth": 983,
+        "clientWidth": 983,
+        "scrollHeight": 705,
+        "clientHeight": 705,
+        "scrollTop": 0
+      }
+    }
+  ],
+  "interactionChecks": {
+    "passed": 22,
+    "failed": 0,
+    "steps": [
+      {
+        "name": "initial quick calendar is collapsed",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-21",
+          "selectedDate": "2026-12-21",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "initial week board is collapsed to five rows",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-21",
+          "selectedDate": "2026-12-21",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "board toggle text names the full row count",
+        "pass": true,
+        "detail": "展开全部 17 行"
+      },
+      {
+        "name": "narrow quick calendar opens as a dialog drawer",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-21",
+          "selectedDate": "2026-12-21",
+          "selectedView": "week",
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "quickToggleLabel": "收起快速跳转日历",
+          "backdropHidden": false,
+          "drawerClass": true,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": true,
+          "activeTag": "BUTTON",
+          "activeLabel": "关闭快速跳转日历",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": false,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "opening the drawer moves focus inside it",
+        "pass": true,
+        "detail": "BUTTON / 关闭快速跳转日历"
+      },
+      {
+        "name": "month switch redraws without navigating",
+        "pass": true,
+        "detail": {
+          "before": "2026年12月",
+          "after": "2027年1月",
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-21"
+        }
+      },
+      {
+        "name": "Escape closes the drawer and returns focus to the toggle",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-21",
+          "selectedDate": "2026-12-21",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2027年1月",
+          "focusInsideQuick": false,
+          "activeTag": "BUTTON",
+          "activeLabel": "展开快速跳转日历",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "clicking the backdrop closes the drawer",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-21",
+          "selectedDate": "2026-12-21",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2027年1月",
+          "focusInsideQuick": false,
+          "activeTag": "BUTTON",
+          "activeLabel": "展开快速跳转日历",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "choosing a date closes the narrow drawer and navigates",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "client navigation rebuilds a collapsed week board",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "board expands to all visible rows",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "收起至 5 行",
+          "boardToggleExpanded": "true",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 17,
+          "visibleCards": 26,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "switching to all events keeps the board expanded",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "收起至 5 行",
+          "boardToggleExpanded": "true",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 19,
+          "visibleCards": 28,
+          "hideCompleted": false,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "board collapses again while all events stay visible",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 19 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": false,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "switching back to incomplete events keeps the board collapsed",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": "dialog",
+          "quickAriaModal": "true",
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "960px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "desktop breakpoint starts with the quick calendar collapsed",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "quickToggleLabel": "展开快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": null,
+          "quickAriaModal": null,
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": true,
+          "columns": "984.578px 405.406px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "desktop quick calendar opens as an inline panel without a backdrop",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "quickToggleLabel": "收起快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": null,
+          "quickAriaModal": null,
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": false,
+          "columns": "200px 830.156px 341.828px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "desktop layout reserves the quick calendar column",
+        "pass": true,
+        "detail": "200px 830.156px 341.828px"
+      },
+      {
+        "name": "desktop quick calendar stays open after client navigation",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-29",
+          "selectedDate": "2026-12-29",
+          "selectedView": "week",
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "quickToggleLabel": "收起快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": null,
+          "quickAriaModal": null,
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "boardToggleControls": null,
+          "visibleRows": 1,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": false,
+          "columns": "200px 830.156px 341.828px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "a week with five or fewer rows hides the collapse control",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-29",
+          "selectedDate": "2026-12-29",
+          "selectedView": "week",
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "quickToggleLabel": "收起快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": null,
+          "quickAriaModal": null,
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "boardToggleControls": null,
+          "visibleRows": 1,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": false,
+          "columns": "200px 830.156px 341.828px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "returning to a busy week rebuilds a collapsed board",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "quickToggleLabel": "收起快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": null,
+          "quickAriaModal": null,
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": false,
+          "columns": "200px 830.156px 341.828px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "desktop quick calendar stays open after the return navigation",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "quickToggleLabel": "收起快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": null,
+          "quickAriaModal": null,
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": false,
+          "columns": "200px 830.156px 341.828px",
+          "overflow": false
+        }
+      },
+      {
+        "name": "returning to week view through client navigation keeps the collapse control",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8911/my-schedule?view=week&date_value=2026-12-22",
+          "selectedDate": "2026-12-22",
+          "selectedView": "week",
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "quickToggleLabel": "收起快速跳转日历",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "quickRole": null,
+          "quickAriaModal": null,
+          "quickHeading": "2026年12月",
+          "focusInsideQuick": false,
+          "activeTag": "BODY",
+          "activeLabel": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "boardToggleHidden": false,
+          "boardToggleText": "展开全部 17 行",
+          "boardToggleExpanded": "false",
+          "boardToggleControls": "calendar-board-columns",
+          "visibleRows": 5,
+          "visibleCards": 5,
+          "hideCompleted": true,
+          "quickCollapsedClass": false,
+          "columns": "200px 830.156px 341.828px",
+          "overflow": false
+        }
+      }
+    ]
+  }
+}

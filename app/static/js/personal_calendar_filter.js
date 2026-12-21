@@ -68,6 +68,34 @@
     }
     finish();
   }
+  const BOARD_ROW_LIMIT = 5;
+  // The week board keeps its priority order. Collapsing only hides whole rows,
+  // so a task that spans several days stays on one visual row.
+  function repackBoard(calendar) {
+    const board = calendar.querySelector('.calendar-board-columns');
+    if (!board) return;
+    const cards = [...calendar.querySelectorAll('.calendar-board-event')];
+    const hideCompleted = calendar.classList.contains('hide-completed');
+    const active = cards.filter(card => !hideCompleted
+      || (!card.classList.contains('is-completed') && !card.classList.contains('is-cancelled')));
+    const rowNumbers = [...new Set(active.map(card => Number(card.dataset.boardRow)))].sort((a, b) => a - b);
+    const collapsed = calendar.dataset.boardCollapsed !== 'false';
+    const visibleRows = collapsed ? rowNumbers.slice(0, BOARD_ROW_LIMIT) : rowNumbers;
+    const visible = new Set(visibleRows);
+    for (const card of cards) {
+      const row = Number(card.dataset.boardRow);
+      card.classList.toggle('is-row-hidden', !visible.has(row));
+      const index = rowNumbers.indexOf(row);
+      if (index >= 0) card.style.gridRow = String(index + 1);
+    }
+    board.style.setProperty('--board-rows', String(Math.max(1, visibleRows.length)));
+    const toggle = calendar.querySelector('[data-board-toggle]');
+    if (!toggle) return;
+    const collapsible = rowNumbers.length > BOARD_ROW_LIMIT;
+    toggle.hidden = !collapsible;
+    toggle.setAttribute('aria-expanded', String(collapsible ? !collapsed : true));
+    toggle.textContent = collapsed ? `展开全部 ${rowNumbers.length} 行` : `收起至 ${BOARD_ROW_LIMIT} 行`;
+  }
   function repack(calendar) {
     const visible = (selector) => [...calendar.querySelectorAll(selector)]
       .filter((element) => !calendar.classList.contains('hide-completed') || (!element.classList.contains('is-completed') && !element.classList.contains('is-cancelled')));
@@ -98,11 +126,7 @@
       grid.style.minWidth = '';
       window.awesomeInterviewPriorityDrag?.update(grid, [], [], packDayCards);
     }
-    const boardCards = visible('.calendar-board-event');
-    const boardRows = [...new Set(boardCards.map(item => Number(item.dataset.boardRow)))].sort((a,b) => a-b);
-    for (const card of boardCards) card.style.gridRow = String(boardRows.indexOf(Number(card.dataset.boardRow)) + 1);
-    const board = calendar.querySelector('.calendar-board-columns');
-    if (board?.style) board.style.setProperty('--board-rows', String(Math.max(1, boardRows.length)));
+    repackBoard(calendar);
     calendar.querySelectorAll('.personal-week-day').forEach((day) => {
       packOverlaps([...day.querySelectorAll('.personal-week-event')].filter((element) =>
         !calendar.classList.contains('hide-completed') || (!element.classList.contains('is-completed') && !element.classList.contains('is-cancelled'))),
@@ -207,6 +231,7 @@
     const calendar = document.querySelector('.personal-calendar[data-calendar-completed]');
     if (!calendar || boundCalendars.has(calendar)) return;
     boundCalendars.add(calendar);
+    if (calendar.dataset.boardCollapsed === undefined) calendar.dataset.boardCollapsed = 'true';
     const button = calendar.querySelector('[data-calendar-toggle]');
     calendar.querySelectorAll('.personal-period-month .personal-period-event').forEach((item) => {
       item.dataset.originalLane ||= item.style.gridRow;
@@ -230,6 +255,24 @@
       observer.observe(wrap);
       wrap.addEventListener('personal:priority-drag-ended', () => repack(calendar));
     }
+    const board = calendar.querySelector('.calendar-board-columns');
+    if (board && typeof ResizeObserver !== 'undefined') {
+      let width = board.clientWidth;
+      const observer = new ResizeObserver(() => {
+        if (!calendar.isConnected) { observer.disconnect(); return; }
+        if (width === board.clientWidth) return;
+        width = board.clientWidth;
+        repack(calendar);
+      });
+      observer.observe(board);
+    }
+    calendar.addEventListener?.('click', (event) => {
+      const toggle = event.target.closest?.('[data-board-toggle]');
+      if (!toggle) return;
+      const collapsed = calendar.dataset.boardCollapsed !== 'false';
+      calendar.dataset.boardCollapsed = String(!collapsed);
+      repack(calendar);
+    });
     keepDayTitlesVisible(calendar);
     button.addEventListener('click', () => {
       const incomplete = !calendar.classList.contains('hide-completed');

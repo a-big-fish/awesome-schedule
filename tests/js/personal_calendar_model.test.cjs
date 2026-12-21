@@ -321,3 +321,26 @@ test('deadline refresh recomputes auto priority, attributes and visible text', (
   assert.equal(later.dataset.priority, '5');
   assert.equal(later.dataset.autoPriority, undefined);
 });
+
+test('week markup collapses to five rows and keeps the toggle for client navigation', () => {
+  const day = '2026-11-09';
+  const events = Array.from({length: 7}, (_, index) => {
+    const date = model.shift(day, index);
+    return event({
+      id: `w${index}`,
+      start_at: `${date}T10:00:00+08:00`,
+      end_at: `${date}T11:00:00+08:00`,
+      priority: 10 + index,
+    });
+  });
+  const html = model.weekHTML(model.project(snapshot(events), day, 'week', now));
+  assert.match(html, /id="calendar-board-columns"/);
+  assert.match(html, /--board-rows:5/);
+  assert.match(html, /data-board-toggle[^>]*aria-expanded="false"[^>]*aria-controls="calendar-board-columns"/);
+  assert.match(html, /展开全部 7 行/);
+  assert.equal((html.match(/is-row-hidden/g) || []).length, 2);
+  const short = model.weekHTML(model.project(snapshot(events.slice(0, 3)), day, 'week', now));
+  assert.doesNotMatch(short, /data-board-toggle/);
+  assert.doesNotMatch(short, /is-row-hidden/);
+  assert.match(short, /--board-rows:3/);
+});

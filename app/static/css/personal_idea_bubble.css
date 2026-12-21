@@ -27,6 +27,21 @@
   .idea-bubble { right: 20px; bottom: calc(84px + env(safe-area-inset-bottom)); width: 214px; }
   .idea-bubble-panel { max-height: calc(100dvh - 240px); overflow-y: auto; }
 }
+@media (max-width: 1000px) {
+  .idea-bubble { right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); width: 104px; }
+  .idea-bubble > summary { grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: 36px; column-gap: 6px; padding: 6px 8px; border-radius: 14px; }
+  .idea-bubble-icon { width: 28px; height: 28px; grid-row: 1; border-radius: 8px; }
+  .idea-bubble-icon::after { display: none; }
+  .idea-bubble-icon svg { width: 20px; height: 22px; }
+  .idea-bubble-label { grid-column: 2; grid-row: 1; font-size: 13px; line-height: 36px; }
+  .idea-bubble-preview, .idea-bubble-arrow { display: none; }
+}
+@media (max-width: 420px) {
+  .idea-bubble { width: 56px; }
+  .idea-bubble > summary { grid-template-columns: 32px; grid-template-rows: 36px; column-gap: 0; padding: 6px; }
+  .idea-bubble-label { display: none; }
+  .idea-bubble-icon { width: 32px; height: 32px; }
+}
 
 .idea-bubble-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .idea-capture-dialog {

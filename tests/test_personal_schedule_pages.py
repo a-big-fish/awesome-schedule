@@ -871,6 +871,186 @@ def test_effective_priority_orders_overlapping_columns_and_week_board_rows():
     assert segments[auto.id]["board_row"] < segments[manual.id]["board_row"]
 
 
+def test_week_board_collapses_to_five_rows_and_offers_a_toggle():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    monday = now.date() - timedelta(days=now.weekday())
+    for index in range(7):
+        day = monday + timedelta(days=index)
+        service.create_manual(
+            title=f"折叠任务{index + 1}", event_type="personal", priority=10 + index,
+            start_at=datetime(day.year, day.month, day.day, 10, tzinfo=zone),
+            end_at=datetime(day.year, day.month, day.day, 11, tzinfo=zone),
+        )
+    context = _dashboard_context(service, monday, "week")
+    assert context["board_active_row_count"] == 7
+    assert context["board_collapsed"] is True
+    assert context["board_visible_rows"] == 5
+    assert len(context["board_visible_row_numbers"]) == 5
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get(f"/my-schedule?view=week&date_value={monday.isoformat()}").text
+        assert 'id="calendar-board-columns"' in page
+        assert 'style="--board-rows: 5;"' in page
+        toggle = re.search(r'<button[^>]*data-board-toggle[^>]*>[^<]*</button>', page)
+        assert toggle is not None
+        assert 'aria-expanded="false"' in toggle.group()
+        assert 'aria-controls="calendar-board-columns"' in toggle.group()
+        assert "展开全部 7 行" in toggle.group()
+        assert page.count("is-row-hidden") == 2
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_week_board_with_five_or_fewer_rows_has_no_collapse_toggle():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    monday = now.date() - timedelta(days=now.weekday())
+    for index in range(3):
+        day = monday + timedelta(days=index)
+        service.create_manual(
+            title=f"少量任务{index + 1}", event_type="personal", priority=10 + index,
+            start_at=datetime(day.year, day.month, day.day, 9, tzinfo=zone),
+            end_at=datetime(day.year, day.month, day.day, 10, tzinfo=zone),
+        )
+    context = _dashboard_context(service, monday, "week")
+    assert context["board_active_row_count"] == 3
+    assert context["board_collapsed"] is False
+    assert context["board_visible_rows"] == 3
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get(f"/my-schedule?view=week&date_value={monday.isoformat()}").text
+        assert 'style="--board-rows: 3;"' in page
+        assert "data-board-toggle" not in page
+        assert "is-row-hidden" not in page
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_week_board_collapse_counts_only_incomplete_rows():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    monday = now.date() - timedelta(days=now.weekday())
+    events = []
+    for index in range(8):
+        day = monday + timedelta(days=index % 7)
+        events.append(service.create_manual(
+            title=f"过滤任务{index + 1}", event_type="personal", priority=10 + index,
+            confirm_overlap=True,
+            start_at=datetime(day.year, day.month, day.day, 12, tzinfo=zone),
+            end_at=datetime(day.year, day.month, day.day, 13, tzinfo=zone),
+        ))
+    service.set_event_completed(events[0].id, True)
+    service.update_event(events[1].id, confirm_overlap=True, cancelled_at=now)
+    context = _dashboard_context(service, monday, "week")
+    assert context["board_active_row_count"] == 6
+    assert context["board_collapsed"] is True
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get(f"/my-schedule?view=week&date_value={monday.isoformat()}").text
+        toggle = re.search(r'<button[^>]*data-board-toggle[^>]*>[^<]*</button>', page)
+        assert toggle is not None
+        assert "展开全部 6 行" in toggle.group()
+        assert 'aria-expanded="false"' in toggle.group()
+        assert " hidden" not in toggle.group()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_week_board_toggle_exists_when_only_completed_rows_are_hidden():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    monday = now.date() - timedelta(days=now.weekday())
+    events = []
+    for index in range(7):
+        day = monday + timedelta(days=index)
+        events.append(service.create_manual(
+            title=f"完成过滤任务{index + 1}", event_type="personal", priority=10 + index,
+            start_at=datetime(day.year, day.month, day.day, 12, tzinfo=zone),
+            end_at=datetime(day.year, day.month, day.day, 13, tzinfo=zone),
+        ))
+    for event in events[:3]:
+        service.set_event_completed(event.id, True)
+    context = _dashboard_context(service, monday, "week")
+    assert context["board_row_count"] == 7
+    assert context["board_active_row_count"] == 4
+    assert context["board_collapsed"] is False
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get(f"/my-schedule?view=week&date_value={monday.isoformat()}").text
+        toggle = re.search(r'<button[^>]*data-board-toggle[^>]*>[^<]*</button>', page)
+        assert toggle is not None
+        assert " hidden>" in toggle.group()
+        assert "展开全部 4 行" in toggle.group()
+        assert "is-row-hidden" not in page
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_week_board_ssr_rows_skip_hidden_completed_rows():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    monday = now.date() - timedelta(days=now.weekday()) + timedelta(days=28)
+    for index in range(6):
+        day = monday + timedelta(days=index)
+        service.create_manual(
+            title=f"行映射任务{index + 1}", event_type="personal", priority=10 + index,
+            start_at=datetime(day.year, day.month, day.day, 10, tzinfo=zone),
+            end_at=datetime(day.year, day.month, day.day, 11, tzinfo=zone),
+        )
+    completed = service.create_manual(
+        title="行映射已完成", event_type="personal", priority=20,
+        start_at=datetime(monday.year, monday.month, monday.day, 8, tzinfo=zone),
+        end_at=datetime(monday.year, monday.month, monday.day, 9, tzinfo=zone),
+    )
+    service.set_event_completed(completed.id, True)
+    context = _dashboard_context(service, monday, "week")
+    assert context["board_row_count"] == 7
+    assert context["board_active_row_count"] == 6
+    assert context["board_collapsed"] is True
+    assert context["board_visible_rows"] == 5
+    assert context["board_display_rows"][1] == 1
+    assert context["board_display_rows"][6] == 5
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get(f"/my-schedule?view=week&date_value={monday.isoformat()}").text
+        assert 'style="--board-rows: 5;"' in page
+        toggle = re.search(r'<button[^>]*data-board-toggle[^>]*>[^<]*</button>', page)
+        assert toggle is not None and "展开全部 6 行" in toggle.group()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_quick_calendar_starts_collapsed_with_a_toolbar_toggle():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule?view=week").text
+        assert 'class="personal-layout has-quick-calendar quick-calendar-collapsed"' in page
+        aside = re.search(r'<aside class="personal-quick-calendar"[^>]*>', page)
+        assert aside is not None and " hidden>" in aside.group()
+        toggle = re.search(r'<button[^>]*data-quick-calendar-toggle[^>]*>', page)
+        assert toggle is not None
+        assert 'aria-expanded="false"' in toggle.group()
+        assert 'aria-label="展开快速跳转日历"' in toggle.group()
+        assert 'aria-controls="personal-quick-calendar"' in toggle.group()
+        assert '<div class="quick-calendar-backdrop" data-quick-calendar-backdrop hidden></div>' in page
+        assert "data-quick-calendar-close" in page
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_same_effective_priority_breaks_ties_by_manual_priority():
     zone = ZoneInfo("Asia/Shanghai")
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())

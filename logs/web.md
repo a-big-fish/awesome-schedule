@@ -339,3 +339,12 @@
 - 验证：`node --test tests/js/*.test.cjs` 180 通过；`uv run pytest -q tests` 690 passed / 8 skipped；Edge headless CDP 本地隔离验收 23 张合成卡片，常态底色 `rgb(234,242,255)`、四档期限色、21–30 显示与重叠左序均通过。[Web 验收](../app/acceptance/2026-12-21/web-auto-priority/README.md)
 - 未验证：浏览器实际横向拖动、月视图/窄屏、跨阈值实时刷新；未推送/发布。
 - 关联提交：`ebf757b`。
+
+## 2026-12-21 · 周视图折叠、快速日历默认折叠与响应式优化
+
+- 基线 4dad282。周看板超过 5 行时默认只显示前 5 行，底部提供“展开全部 N 行 / 收起至 5 行”按钮（`aria-expanded`、`aria-controls`，键盘可操作）；SSR 与客户端导航（`weekHTML` + `repack`）同时支持，尊重“全部/未完成”过滤，折叠状态在 repack/resize 后保持；行数不超过 5 不显示按钮。
+- 快速跳转日历桌面与窄屏默认折叠；桌面展开为左侧卡片，窄屏（1150px 以下）为带遮罩的左侧抽屉，含关闭按钮、点击遮罩/Esc 关闭、焦点移入和回到切换按钮；保留翻月不请求服务器、日期跳转和 `personal:navigated` 重新初始化。
+- 响应式：1/2、1/4、2:3、1:1 典型视口调整工具栏换行、看板最小宽度与卡片密度、右侧栏堆叠；1000px 以下移动导航默认收起，浮动“新点子”在 1000px 以下缩为紧凑胶囊、420px 以下缩为图标。
+- 验证：`node --test tests/js/*.test.cjs` 182 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 43 通过；`uv run pytest -q tests` 696 passed / 8 skipped；Edge headless CDP 本地隔离验收 13 张合成截图无横向溢出/按钮重叠，22 项交互检查通过。[Web 验收](../app/acceptance/2026-12-21/web-responsive/README.md)
+- 未验证：真实触屏/移动浏览器、Safari/Firefox、系统缩放/字体放大、屏幕阅读器朗读；未推送/发布。
+- 关联提交：未提交（工作区）。
