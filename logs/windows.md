@@ -337,3 +337,7 @@
 - 载入时、前台激活时及既有分钟计时器的整小时切换刷新已载入卡片，仅档位变化时改背景。编辑、恢复、延期随快照重新生成；随身日程的指纹同时记录真实结束时间，避免跨天任务在裁剪时段相同时沿用旧色。
 - 新建编辑器默认勾选开始时提醒，已有日程（包括显式无提醒的草稿）按原设置回填。
 - `dotnet build windows/AwesomeInterview.NativeDemo/AwesomeInterview.NativeDemo.csproj -c Release -p:NuGetAudit=false` 成功，3 个既有警告。`dotnet run --project windows/AwesomeInterview.NativeChecks/AwesomeInterview.NativeChecks.csproj -c Release -p:NuGetAudit=false` 528 项通过，含期限边界、过期恢复/延期、完成/废除/重复排除和浅/深色文字对比度。实测真实 WPF 控件离屏渲染 10 项通过，包括四档实际颜色、时钟推进、恢复/延期重建、创建和既有日程提醒框；合成数据、隔离目录、无网络客户端。截图见 [2026-12-21 验收](../windows/acceptance/2026-12-21/deadline-reminder/README.md)。未做真实桌面交互及多显示器验收，未发布安装包。
+
+## 2026-12-21 · 日历紧迫度图例
+
+- 日、周、月视图显示紧凑可换行的对照表，四档直接复用期限调色板常量。Release 构建成功，0 错误，3 项既有警告。

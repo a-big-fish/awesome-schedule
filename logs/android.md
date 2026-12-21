@@ -304,3 +304,7 @@
 - 基线 1400f08。关闭云端解析时直接从输入及缓存工作时间生成草稿，不请求 Cookie、CSRF 或远端解析。无会话与部分云端失败也回退设备规则。保存仍遵守原账号策略。多事项、重复规则和歧义时间可手动填写。
 - JDK 17 编译并运行 android/tests/LocalEventParserTest.java（Android org.json），40 条共享语料 + 16 条扩展用例通过。成功样例核对起止、标题、地点和全天，非成功样例检查未错误生成草稿。
 - gradlew.bat --offline assembleDebug lintDebug -PusbFixture=true 通过，lint 0 错误、52 警告、1 提示。[Redmi 合成输入及预览](../app/acceptance/2026-12-15/android-local-parser/README.md) 未登录通过。未用真实账号保存，未测试音频。其他问题跟踪 GitHub #11–#16。
+
+## 2026-12-21 · 日历紧迫度图例
+
+- 日期栏新增紧迫度按钮，弹窗说明五档并复用实际背景色。Debug 构建、lintDebug、独立验收包真机点击及六项 UI 文本确认通过。[截图](../app/acceptance/2026-12-21/android-deadline-legend/legend.png)。

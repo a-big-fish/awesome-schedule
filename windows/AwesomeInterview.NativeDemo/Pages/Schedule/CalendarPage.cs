@@ -36,6 +36,7 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
         if (NeedAccount()) return;
         var toolbar = BuildCalendarToolbar();
         Content.Children.Add(toolbar);
+        Content.Children.Add(BuildDeadlineLegend());
         AddSyncStatus(limitHeight: dayLayout != null);
         var datebar=new Grid{Margin=new(0,0,0,16)};
         datebar.ColumnDefinitions.Add(new(){Width=new(44)});datebar.ColumnDefinitions.Add(new());datebar.ColumnDefinitions.Add(new(){Width=GridLength.Auto});datebar.ColumnDefinitions.Add(new(){Width=new(44)});
@@ -65,6 +66,35 @@ internal sealed partial class SchedulePages(MainWindow shell, WorkspaceProfile a
             }, System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
+    WrapPanel BuildDeadlineLegend()
+    {
+        var legend = new WrapPanel { Margin = new(0, 0, 0, 12), VerticalAlignment = VerticalAlignment.Center };
+        var title = Text("期限紧迫度", 12, "#52647D", new(0, 0, 12, 4));
+        title.FontWeight = FontWeights.SemiBold;
+        legend.Children.Add(title);
+        foreach (var (label, color) in new[]
+        {
+            ("超过72小时 · 原色", "#E9F0FF"),
+            ("72小时内", CalendarDeadlinePalette.Approaching),
+            ("24小时内", CalendarDeadlinePalette.Soon),
+            ("6小时内", CalendarDeadlinePalette.Urgent),
+            ("1小时内 / 逾期", CalendarDeadlinePalette.Critical)
+        })
+        {
+            var entry = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 14, 4) };
+            entry.Children.Add(new Border
+            {
+                Background = Brush(color), BorderBrush = Brush("#C7CFD9"), BorderThickness = new(1),
+                CornerRadius = new(3), Width = 15, Height = 12, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new(0, 0, 5, 0)
+            });
+            entry.Children.Add(Text(label, 12, "#52647D"));
+            legend.Children.Add(entry);
+        }
+        legend.ToolTip = "按剩余完成时间显示。超过72小时以及重复、已完成或已废除的日程沿用原配色。";
+        return legend;
+    }
+
     Grid BuildCalendarToolbar()
     {
         var views = new StackPanel

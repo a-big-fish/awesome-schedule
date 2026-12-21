@@ -12,6 +12,8 @@ final class CalendarPriority {
 
     private CalendarPriority() { }
 
+    static int deadlineFillAt(int index) { return FILLS[index]; }
+
     static int base(JSONObject event) {
         return clamp(event.optInt("priority", 10));
     }

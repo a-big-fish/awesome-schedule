@@ -1,0 +1,14 @@
+{
+  "device": "23124RN87C",
+  "package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "version_code": "1537",
+  "version_name": "1.4.0-alpha4.537-32cbd8b.20261221133126",
+  "apk_sha256": "79d6484d097ade9820dc31250c2cfa78325c27a84ddd6b4608bba98d67f5a21f",
+  "synthetic": true,
+  "screenshots": [
+    {
+      "file": "legend.png",
+      "test": "日历日期栏点击紧迫度，显示全部五档和排除说明"
+    }
+  ]
+}

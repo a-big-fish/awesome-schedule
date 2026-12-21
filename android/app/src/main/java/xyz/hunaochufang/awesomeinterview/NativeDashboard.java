@@ -537,6 +537,12 @@ final class NativeDashboard extends LinearLayout {
                 (picker, year, month, day) -> selectDate(LocalDate.of(year, month + 1, day)),
                 selected.getYear(), selected.getMonthValue() - 1, selected.getDayOfMonth()).show());
         dateRow.addView(dateHeading, new LayoutParams(0, -2, 1));
+        TextView urgency = NativeButtons.make(getContext(), "紧迫度", NativeButtons.Role.TEXT);
+        urgency.setTextSize(13);
+        urgency.setPadding(dp(6), 0, dp(6), 0);
+        urgency.setContentDescription("查看期限紧迫度对照表");
+        urgency.setOnClickListener(view -> showDeadlineLegend());
+        dateRow.addView(urgency, new LayoutParams(-2, dp(48)));
         addPeriodArrow(dateRow, -1);
         addPeriodArrow(dateRow, 1);
 
@@ -561,6 +567,29 @@ final class NativeDashboard extends LinearLayout {
         if (mode == CalendarMode.FULL_MONTH)
             addResizeHandle(calendarHeader, "⌃", "收起全屏月视图", () -> changeMode(CalendarMode.MONTH));
         calendarHeader.addView(periodHeader, new LayoutParams(-1, -2));
+    }
+
+    private void showDeadlineLegend() {
+        LinearLayout body = vertical(24, 12, 24, 8);
+        String[] labels = {"超过72小时 · 原优先级色", "72小时内 · 浅黄", "24小时内 · 暖黄",
+                "6小时内 · 浅橙", "1小时内 / 逾期 · 柔红"};
+        for (int i = 0; i < labels.length; i++) {
+            LinearLayout row = new LinearLayout(getContext());
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            View swatch = new View(getContext());
+            int fill = i == 0 ? CalendarPalette.forPriority(10).fill() : CalendarPriority.deadlineFillAt(i - 1);
+            swatch.setBackground(background(fill, 4, LINE));
+            LinearLayout.LayoutParams swatchParams = new LayoutParams(dp(28), dp(22));
+            swatchParams.setMarginEnd(dp(12));
+            row.addView(swatch, swatchParams);
+            row.addView(text(labels[i], 15, INK, false));
+            body.addView(row, new LayoutParams(-1, dp(44)));
+        }
+        TextView note = text("根据剩余完成时间显示；重复、已完成及已废除的日程沿用原配色。", 13, INK, false);
+        note.setPadding(0, dp(8), 0, 0);
+        body.addView(note, new LayoutParams(-1, -2));
+        new AlertDialog.Builder(getContext()).setTitle("期限紧迫度对照表")
+                .setView(body).setPositiveButton("关闭", null).show();
     }
 
     private void renderCalendar(int previousOffset) {

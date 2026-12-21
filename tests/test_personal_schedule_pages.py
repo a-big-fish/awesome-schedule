@@ -57,6 +57,13 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert 'class="visually-hidden">我的日程' in page  # heading kept for screen readers
             assert not re.search(r'<div class="personal-toolbar"\s*>', page)
             assert "面试、笔试、课程与其他安排集中查看" not in page
+            legend = re.search(r'<div class="calendar-deadline-legend".*?</div>', page, re.S)
+            assert legend is not None
+            assert "超过72小时 · 原色" in legend.group()
+            assert "1小时内 / 逾期" in legend.group()
+            assert re.findall(r'data-deadline-tone="([^"]+)"', legend.group()) == [
+                "soon", "today", "urgent", "imminent"
+            ]
     finally:
         app.dependency_overrides.clear()
 

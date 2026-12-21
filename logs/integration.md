@@ -152,3 +152,7 @@
 - Web/Windows 在载入、恢复前台及每小时刷新，Android 按可见日程期限档位切换或恢复前台更新，桌面小组件沿用既有刷新频率。新建默认开始时提醒 [0]，已有设置和显式关闭不变，解析端支持明确提前提醒及不提醒。
 - 联合复验 pytest 684 通过、8 跳过；退出阶段 pytest 临时目录清理有权限警告，进程退出 0。Node 170 通过；Windows Release 构建成功，NativeChecks 528 通过，真实 WPF 离屏控件验收 10 通过；Android Debug、lint、JVM 检查及 Redmi 独立验收包真机测试通过，颜色取样确认阈值自动过渡。Web 本地合成数据浏览器验证通过。
 - 尚未验证真实通知投递、Android 桌面小组件真机显示、Windows 多屏实际交互。此次为本地源码交付，未推送或发布。
+
+## 2026-12-21 · 三端期限紧迫度图例
+
+- 基线 32cbd8b。三端添加统一色标，Web 与 Windows 常驻、Android 弹窗。Web 定向 4 项 pytest 通过，Windows Release 构建通过，Android Debug/lint 和 Redmi 合成验收通过。本地源码修改未发布。
