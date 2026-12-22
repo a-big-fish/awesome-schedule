@@ -387,7 +387,7 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
         prev_date = selected_date - timedelta(days=1)
         next_date = selected_date + timedelta(days=1)
         period_title = f"{selected_date} {WEEKDAY_NAMES[selected_date.weekday()]} · {len(views)} 项安排"
-        period_meta = f"{len(views)} 项安排"
+        period_meta = f"{selected_date:%Y-%m-%d} · {len(views)} 项安排"
     if period_dates:
         events_by_day = _month_day_entries(calendar_views, period_dates) if selected_view == "month" else {}
         month_week_lanes: dict[date, int] = {}

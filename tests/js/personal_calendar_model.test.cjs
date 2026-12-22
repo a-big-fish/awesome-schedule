@@ -355,13 +355,16 @@ test('day, week and month markup no longer repeat the period title', () => {
   }
 });
 
-test('period meta stays compact beside the pager date', () => {
+test('day meta carries the date and count; week and month stay compact', () => {
   const day = '2026-11-13';
   const data = snapshot([
     event({id: 'a', start_at: day + 'T09:00:00+08:00', end_at: day + 'T10:00:00+08:00'}),
     event({id: 'b', start_at: '2026-11-12T09:00:00+08:00', end_at: '2026-11-14T10:00:00+08:00'}),
   ]);
-  assert.equal(model.periodMeta(model.project(data, day, 'day', now)), '2 项安排');
+  assert.equal(model.periodMeta(model.project(data, day, 'day', now)), '2026-11-13 · 2 项安排');
   assert.equal(model.periodMeta(model.project(data, day, 'week', now)), '11-09 — 11-15 · 2 项安排');
   assert.equal(model.periodMeta(model.project(data, day, 'month', now)), '2 项安排');
+  assert.equal(model.weekdayName(day), '星期五');
+  assert.equal(model.weekdayName('2026-11-15'), '星期日');
+  assert.equal(model.weekdayName('2026-11-16'), '星期一');
 });

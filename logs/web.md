@@ -372,4 +372,12 @@
 - 现象：开发服务器热重载时，`app/windows_reload.py` 的 `_sources` 用 `root.rglob("*.py")` 扫描；当编辑器/构建工具在扫描期间删除或重命名目录时，`rglob` 自身抛出 `FileNotFoundError`，重载器进程退出，开发服务器停止热重载。日志中的 `timeout graceful shutdown exceeded` / `CancelledError` 是 15 秒优雅停机上限取消长连接（如 SSE）的正常结果，不是数据损坏。
 - 方法：`_sources` 改用 `os.walk(root, onerror=...)` 忽略扫描期间消失的目录，并继续跳过 `stat()` 时消失的文件；新增 `test_reload_source_scan_ignores_directories_removed_during_scan`。
 - 验证：`uv run pytest -q tests/test_server_entrypoint.py` 7 passed。
+- 关联提交：`0f1c91e`。
+
+## 2026-12-22 · 日视图日期块显示星期几并加粗两行
+
+- 日视图日期块改为两行加粗：第一行星期几（如“星期二”），第二行 `YYYY-MM-DD · N 项安排`（如“2026-12-22 · 8 项安排”）；周/月视图保持“YYYY 年 MM 月”+范围/计数语义。
+- SSR 使用 `selected_weekday`/`period_meta`；客户端 `render()` 使用 `weekdayName`/`periodMeta`，翻页后星期与日期同步更新；`≤420px` 字号略缩，1/2、1/4 屏不溢出。
+- 验证：`node --test tests/js/*.test.cjs` 193 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 700 passed / 8 skipped；Edge headless CDP 本地隔离验收 15 张截图无横向溢出/控件重叠。[Web 验收](../app/acceptance/2026-12-22/web-date-weekday/README.md)
+- 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
 - 关联提交：见本次提交。

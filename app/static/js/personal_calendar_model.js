@@ -71,6 +71,7 @@
   const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const shift = (day, n) => new Date(Date.parse(day+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
   const weekday = day => (new Date(day+'T00:00:00Z').getUTCDay()+6)%7;
+  const weekdayName = day => `星期${'一二三四五六日'[weekday(day)]}`;
   const hm = minutes => `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`;
   function parts(ms, zone=ZONE) {
     if(!formats.has(zone)) formats.set(zone,new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
@@ -294,10 +295,10 @@
       html+=days.map((d,i)=>`<div class="personal-period-day ${d.slice(0,7)!==ctx.selected.slice(0,7)?'outside-month':''} ${d===ctx.today?'is-today':''}${d===ctx.selected?' is-selected':''}"><a class="personal-period-date" href="${nav('day',d)}" aria-label="查看 ${d} 的日程">${d.slice(0,7)!==ctx.selected.slice(0,7)?d.slice(5).replace('-','/'):Number(d.slice(8))}</a><div class="personal-period-events">`+lists[i].map(e=>`<a class="personal-period-event ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} style="${priorityStyle(e)}grid-row:${keys.indexOf(e.id.split('~')[0])+1}" href="${url(e)}" title="${esc(e.title)}${priorityText(e)}" aria-label="${title(e)}${priorityText(e)}">${e.before?'← ':''}${e.completed_at?'✓ ':''}${title(e)}${e.after?' →':''}</a>`).join('')+'</div></div>').join('');
     }return html+'</div></div>';
   }
-  // Compact period summary shown beside the pager date instead of a second title row.
+  // Second pager line: the day shows `YYYY-MM-DD · N 项安排`; week and month keep the range/count.
   function periodMeta(ctx) {
     if (ctx.view === 'day') {
-      return `${ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean).length} 项安排`;
+      return `${ctx.selected} · ${ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean).length} 项安排`;
     }
     if (ctx.view === 'week') {
       const unique = new Set();
@@ -340,7 +341,7 @@
     page.body.append(root);
     return page;
   }
-  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,periodMeta,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
+  const api={parts,wallMs,shift,weekday,weekdayName,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,periodMeta,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
   else {
     window.awesomeInterviewCalendarModel=api;

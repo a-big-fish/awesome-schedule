@@ -2,9 +2,10 @@
 .personal-dashboard-page .personal-calendar { padding: 0; overflow: hidden; }
 .calendar-workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
 .calendar-date-navigation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
-.calendar-date-block { display: grid; justify-items: center; min-width: 0; text-align: center; }
-.calendar-date-block strong { line-height: 1.4; white-space: nowrap; }
-.calendar-period-meta { color: var(--muted); font-size: 11px; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calendar-date-block { display: grid; justify-items: center; gap: 1px; min-width: 0; text-align: center; }
+/* Two bold lines: the weekday (or month) sits above the date and item count. */
+.calendar-date-block strong { font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: .01em; white-space: nowrap; }
+.calendar-period-meta { color: #33456e; font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .calendar-date-navigation .date-nav { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 38px; padding: 0; flex: none; }
 .calendar-toolbar-end { display: flex; gap: 10px; align-items: center; }
 .calendar-toolbar-end .personal-view-switch { margin: 0; padding: 3px; gap: 2px; background: #f3f5fa; border-radius: 9px; }
@@ -333,7 +334,7 @@ body.personal-dashboard-page.calendar-top-collapsed .calendar-top-toggle { min-h
 .calendar-toolbar-end{justify-content:flex-end}.calendar-workspace-toolbar .personal-toolbar-actions{flex-wrap:wrap;gap:8px}
 @media(max-width:1100px){.calendar-workspace-toolbar{grid-template-columns:1fr 1fr}.calendar-date-navigation{grid-column:1/-1;grid-row:1}.calendar-toolbar-end{justify-content:flex-end}.calendar-workspace-toolbar .personal-toolbar-actions{justify-content:flex-start}}
 @media(max-width:640px){.calendar-workspace-toolbar .btn,.calendar-toolbar-end .personal-view-switch a{font-size:12px;padding:7px 9px}.calendar-workspace-toolbar{gap:12px}.calendar-toolbar-end{gap:6px}}
-@media(max-width:420px){.calendar-workspace-toolbar{grid-template-columns:minmax(0,1fr)}.calendar-date-navigation{grid-column:1;grid-row:1;gap:6px 8px}.calendar-date-block strong{font-size:15px}.calendar-legend-label{display:none}.calendar-workspace-toolbar .personal-toolbar-actions{grid-column:1;grid-row:2}.calendar-toolbar-end{grid-column:1;grid-row:3;justify-content:flex-start;flex-wrap:wrap}}
+@media(max-width:420px){.calendar-workspace-toolbar{grid-template-columns:minmax(0,1fr)}.calendar-date-navigation{grid-column:1;grid-row:1;gap:6px 8px}.calendar-date-block strong{font-size:15px}.calendar-period-meta{font-size:11px}.calendar-legend-label{display:none}.calendar-workspace-toolbar .personal-toolbar-actions{grid-column:1;grid-row:2}.calendar-toolbar-end{grid-column:1;grid-row:3;justify-content:flex-start;flex-wrap:wrap}}
 @media(max-width:700px){.calendar-board-heading>a{padding:10px 4px;gap:6px}.calendar-board-heading strong{width:28px;height:28px;font-size:15px}.calendar-board-day{padding:10px 5px;gap:10px}.calendar-board-event{min-height:92px;padding:10px 8px;gap:8px}.calendar-board-event strong{font-size:11px;line-height:1.5}}
 @media(max-width:640px){.calendar-board-footer{padding:8px 10px}.calendar-board-toggle{min-height:34px;padding:6px 14px;font-size:12px}}
 @media(max-width:820px){.calendar-board-event{padding:8px}.calendar-board-event strong{font-size:11px}}

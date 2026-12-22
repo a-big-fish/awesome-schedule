@@ -73,8 +73,9 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert re.findall(r'data-deadline-tone="([^"]+)"', legend.group()) == [
                 "soon", "today", "urgent", "imminent"
             ]
-            # The item count stays as compact text beside the date.
-            assert re.search(r'data-calendar-period-meta>\d+ 项安排<', page)
+            # The pager date block shows the weekday above the date and item count.
+            assert re.search(r'<div class="calendar-date-block"><strong>星期[一二三四五六日]</strong>', page)
+            assert re.search(r'data-calendar-period-meta>\d{4}-\d{2}-\d{2} · \d+ 项安排<', page)
             assert 'data-top-toggle' in page
     finally:
         app.dependency_overrides.clear()
@@ -1067,7 +1068,7 @@ def test_quick_calendar_starts_collapsed_with_a_toolbar_toggle():
         app.dependency_overrides.clear()
 
 
-def test_period_meta_stays_compact_beside_the_pager_date():
+def test_pager_date_block_shows_weekday_above_the_date_and_count():
     zone = ZoneInfo("Asia/Shanghai")
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
     for day in (21, 22, 23):
@@ -1079,7 +1080,8 @@ def test_period_meta_stays_compact_beside_the_pager_date():
     day_context = _dashboard_context(service, date(2026, 12, 22), "day")
     week_context = _dashboard_context(service, date(2026, 12, 22), "week")
     month_context = _dashboard_context(service, date(2026, 12, 22), "month")
-    assert day_context["period_meta"] == "1 项安排"
+    assert day_context["period_meta"] == "2026-12-22 · 1 项安排"
+    assert day_context["selected_weekday"] == "星期二"
     assert week_context["period_meta"] == "12-21 — 12-27 · 3 项安排"
     assert month_context["period_meta"] == "3 项安排"
     app.dependency_overrides[get_personal_schedule_service] = lambda: service
@@ -1088,15 +1090,19 @@ def test_period_meta_stays_compact_beside_the_pager_date():
             day = client.get("/my-schedule?view=day&date_value=2026-12-22").text
             week = client.get("/my-schedule?view=week&date_value=2026-12-22").text
             month = client.get("/my-schedule?view=month&date_value=2026-12-22").text
-        assert 'data-calendar-period-meta>1 项安排<' in day
-        assert '2026-12-22 星期二' not in day
+        # Day view: weekday on the first line, date and count on the second.
+        assert ('<div class="calendar-date-block"><strong>星期二</strong>'
+                '<span class="calendar-period-meta" data-calendar-period-meta>'
+                '2026-12-22 · 1 项安排</span></div>') in day
+        assert '2026-12-22 星期二' not in day  # no single-line duplicate of the old detail title
+        assert '2026 / 12 / 22' not in day
         assert 'data-calendar-period-meta>12-21 — 12-27 · 3 项安排<' in week
         assert '2026-12-21 — 12-27' not in week
         assert 'data-calendar-period-meta>3 项安排<' in month
         assert '2026 年 12 月 · 3 项安排' not in month
-        # The date title lives only in the pager, and the count sits beside it.
-        assert day.count("2026 / 12 / 22") == 1
+        # Week and month keep the month title on the first line.
         assert week.count("2026 年 12 月") == 1
+        assert month.count("2026 年 12 月") == 1
     finally:
         app.dependency_overrides.clear()
 
