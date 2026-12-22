@@ -384,4 +384,5 @@ test('pager date and count are separate lines; month shows only the count', () =
   assert.equal(model.weekdayName(day), '星期五');
   assert.equal(model.weekdayName('2026-11-15'), '星期日');
   assert.equal(model.weekdayName('2026-11-16'), '星期一');
+  assert.equal(model.weekdayName('2026-12-22'), '星期二');
 });

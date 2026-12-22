@@ -298,6 +298,8 @@ test('the local detail keeps the priority slider for events further out', async 
 
 test('client navigation rewrites the pager date line and the count line separately', () => {
   assert.match(source, /querySelector\('\[data-calendar-period-date\]'\)/);
-  assert.match(source, /periodDate\.textContent=model\.periodDate\(ctx\)/);
+  // Day view: <strong> holds the date, the period-date span holds the weekday.
+  assert.match(source, /querySelector\('\.calendar-date-navigation strong'\)\.textContent=view==='day'\?day:/);
+  assert.match(source, /periodDate\.textContent=view==='day'\?model\.weekdayName\(day\):model\.periodDate\(ctx\)/);
   assert.match(source, /periodMeta\.textContent=model\.periodMeta\(ctx\)/);
 });

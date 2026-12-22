@@ -83,11 +83,14 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert 'class="calendar-subtoolbar-hint"' in subtoolbar.group(1)
             assert 'data-calendar-toggle' not in subtoolbar.group(1)
             assert 'data-top-toggle' not in subtoolbar.group(1)
-            # The pager date block shows weekday, date and count on three separate lines.
-            assert re.search(
-                r'<div class="calendar-date-block"><strong>星期[一二三四五六日]</strong>'
-                r'<span class="calendar-date-value" data-calendar-period-date>\d{4}-\d{2}-\d{2}</span>'
+            # The pager date block shows date, weekday and count on three separate lines.
+            block = re.search(
+                r'<div class="calendar-date-block"><strong>(\d{4}-\d{2}-\d{2})</strong>'
+                r'<span class="calendar-date-value" data-calendar-period-date>(星期[一二三四五六日])</span>'
                 r'<span class="calendar-period-meta" data-calendar-period-meta>\d+ 项安排</span></div>', page)
+            assert block is not None
+            shown = date.fromisoformat(block.group(1))
+            assert block.group(2) == "星期" + "一二三四五六日"[shown.weekday()]
             assert 'data-top-toggle' in page
     finally:
         app.dependency_overrides.clear()
@@ -1097,7 +1100,7 @@ def test_quick_calendar_starts_collapsed_with_a_toolbar_toggle():
         app.dependency_overrides.clear()
 
 
-def test_pager_date_block_shows_weekday_date_and_count_on_separate_lines():
+def test_pager_date_block_shows_date_weekday_and_count_on_separate_lines():
     zone = ZoneInfo("Asia/Shanghai")
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
     for day in (21, 22, 23):
@@ -1122,19 +1125,25 @@ def test_pager_date_block_shows_weekday_date_and_count_on_separate_lines():
             day = client.get("/my-schedule?view=day&date_value=2026-12-22").text
             week = client.get("/my-schedule?view=week&date_value=2026-12-22").text
             month = client.get("/my-schedule?view=month&date_value=2026-12-22").text
-        # Day view: weekday, date and count each on their own line.
-        assert ('<div class="calendar-date-block"><strong>星期二</strong>'
+        # Day view: date, weekday and count each on their own line.
+        assert ('<div class="calendar-date-block"><strong>2026-12-22</strong>'
                 '<span class="calendar-date-value" data-calendar-period-date>'
-                '2026-12-22</span>'
+                '星期二</span>'
                 '<span class="calendar-period-meta" data-calendar-period-meta>'
                 '1 项安排</span></div>') in day
         assert '2026-12-22 星期二' not in day  # no single-line duplicate of the old detail title
         assert '2026 / 12 / 22' not in day
-        assert 'data-calendar-period-date>12-21 — 12-27<' in week
-        assert 'data-calendar-period-meta>3 项安排<' in week
+        # Week and month keep their existing lines and never gain a weekday.
+        assert ('<div class="calendar-date-block"><strong>2026 年 12 月</strong>'
+                '<span class="calendar-date-value" data-calendar-period-date>'
+                '12-21 — 12-27</span>'
+                '<span class="calendar-period-meta" data-calendar-period-meta>'
+                '3 项安排</span></div>') in week
         assert '2026-12-21 — 12-27' not in week
-        assert 'data-calendar-period-date></span>' in month
-        assert 'data-calendar-period-meta>3 项安排<' in month
+        assert ('<div class="calendar-date-block"><strong>2026 年 12 月</strong>'
+                '<span class="calendar-date-value" data-calendar-period-date></span>'
+                '<span class="calendar-period-meta" data-calendar-period-meta>'
+                '3 项安排</span></div>') in month
         assert '2026 年 12 月 · 3 项安排' not in month
         # Week and month keep the month title on the first line.
         assert week.count("2026 年 12 月") == 1

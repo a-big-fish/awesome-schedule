@@ -407,3 +407,11 @@
 - 验证：`node --test tests/js/*.test.cjs` 196 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 702 passed / 8 skipped；Edge headless CDP 本地隔离验收 18 张截图无横向溢出/控件重叠，28 项交互检查通过。[Web 验收](../app/acceptance/2026-12-22/web-top-collapse/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
 - 关联提交：`0ed6567`。
+
+## 2026-12-22 · 日期与星期几位置调换
+
+- 日视图日期块三行顺序改为：日期（`2026-12-22`，16px/700）→ 星期几（`星期二`，16px/700）→ 条目数（`8 项安排`，12px/700）；字号、字重、居中、浅蓝圆角块、箭头间距不变。
+- SSR 模板与客户端 `render()` 同步交换；周/月视图保持“2026 年 12 月 / 范围 / 计数”语义，不显示星期几；日视图日期保留 `tabular-nums`。
+- 验证：`node --test tests/js/*.test.cjs` 196 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 见交付记录；Edge headless CDP 本地隔离验收 12 张截图无横向溢出/控件重叠。[Web 验收](../app/acceptance/2026-12-22/web-date-weekday-swap/README.md)
+- 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
+- 关联提交：见本次提交。

@@ -13,11 +13,14 @@
 .calendar-workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
 .calendar-date-navigation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 24px; min-width: 0; }
 .calendar-date-block { display: grid; justify-items: center; gap: 2px; min-width: 196px; padding: 6px 18px; border-radius: 14px; background: #f5f8ff; text-align: center; }
-/* Three lines in the day view: weekday, date, count. Week keeps month, range, count;
-   month keeps month, count. The weekday/month and the date share one bold size. */
+/* Three lines in the day view: date, weekday, count. Week keeps month, range, count;
+   month keeps month, count. The date/weekday/month share one bold size. */
 .calendar-date-block strong,
 .calendar-date-value { font-size: 16px; font-weight: 700; line-height: 1.3; letter-spacing: .01em; white-space: nowrap; }
 .calendar-date-value { font-variant-numeric: tabular-nums; }
+/* The date moved into <strong> in the day view; keep its tabular digits without
+   changing the week/month month label. */
+.personal-calendar[data-selected-view="day"] .calendar-date-block strong { font-variant-numeric: tabular-nums; }
 .calendar-date-value:empty { display: none; }
 .calendar-period-meta { color: #33456e; font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .calendar-date-navigation .date-nav { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 40px; padding: 0; flex: none; }
