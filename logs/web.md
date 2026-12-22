@@ -388,4 +388,4 @@
 - 修复：`app/main.py` 增加启动窗口 `startup_ready` 门禁，元数据 schema 预热期间需要数据库的请求快速 503（`Retry-After: 1`），避免重启后 5–6 秒等待；`performance_collector.js` 忽略后台标签页和 >30s 的 longtask。新增 `test_startup_gate_fails_fast_while_metadata_warmup_runs`、`background and implausibly long longtasks are ignored`。
 - 验证：`uv run pytest -q tests/test_server_entrypoint.py` 8 passed；`node --test tests/js/performance_collector.test.cjs` 10 passed；全量测试见交付记录。
 - 报告：[performance-review-2026-12-22.md](../governance/performance-review-2026-12-22.md)；GitHub issue #18 已提交，并在 #10 留下复测评论。
-- 关联提交：见本次提交。
+- 关联提交：`bcbb28b`。

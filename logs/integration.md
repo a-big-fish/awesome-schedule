@@ -172,4 +172,4 @@
 
 - 只读复算最近两天 4,666 条；服务端 >10s=0、>5s 1 条（6.11s 重启后 DB 预热/抖动）；请求级 503 24 条（外部 DB 网络抖动）；客户端 >10s 4 条（Web 11.1/11.4s、load 10.0s、longtask 70.8s 伪影）。
 - 修复：`app/main.py` 启动窗口 `startup_ready` 门禁 + `performance_collector.js` longtask 采集忽略后台/>30s；测试通过。报告 [performance-review-2026-12-22.md](../governance/performance-review-2026-12-22.md)；GitHub issue #18 已提交，并在 #10 留下复测评论。
-- 关联提交：见本次提交。
+- 关联提交：`bcbb28b`。
