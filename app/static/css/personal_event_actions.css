@@ -1,0 +1,105 @@
+/* Detail title actions, locked priority notes and the long-press notice. */
+
+.personal-event-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.personal-event-title-row h1 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.personal-detail-delete {
+  flex: none;
+  margin: 18px 0 0;
+}
+
+/* A quiet grey action: deleting is available but never the loudest thing on screen. */
+.btn.secondary.personal-delete-button,
+.btn.secondary.personal-confirm-delete {
+  border-color: #d8dee8;
+  background: #f4f6fa;
+  color: #667085;
+  box-shadow: none;
+}
+.btn.secondary.personal-delete-button:hover,
+.btn.secondary.personal-confirm-delete:hover {
+  border-color: #c2c9d6;
+  background: #e9edf4;
+  color: #475467;
+}
+.personal-delete-button:focus-visible,
+.personal-confirm-delete:focus-visible {
+  outline: 2px solid #98a2b3;
+  outline-offset: 2px;
+}
+
+.personal-priority-field { display: grid; gap: 6px; }
+.personal-priority-locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.personal-priority-locked-value {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #eef1f7;
+  color: #475467;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-priority-notice {
+  position: fixed;
+  z-index: 1200;
+  left: 50%;
+  bottom: 2rem;
+  transform: translateX(-50%);
+  max-width: min(32rem, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: .75rem 1.1rem;
+  border-radius: .75rem;
+  background: #172542;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.6;
+  box-shadow: 0 12px 32px rgb(16 30 60 / 28%);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+  animation: calendar-priority-notice-in 180ms ease-out;
+}
+@keyframes calendar-priority-notice-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-priority-notice { animation: none; }
+}
+
+/* Deadline cards explain themselves on a long press instead of showing a native callout. */
+.personal-calendar [data-auto-priority="1"] { -webkit-touch-callout: none; }
+
+.personal-confirm-dialog {
+  width: min(420px, calc(100vw - 28px));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 26px;
+  color: var(--text);
+  background: #fff;
+  box-shadow: 0 24px 70px rgb(16 30 60 / 22%);
+}
+.personal-confirm-dialog::backdrop { background: rgb(16 30 60 / 45%); }
+.personal-confirm-dialog h2 { margin: 0 0 8px; font-size: 20px; }
+.personal-confirm-dialog p { margin: 0; color: var(--muted); line-height: 1.7; }
+.personal-confirm-dialog .settings-actions { margin-top: 22px; }
+
+@media (max-width: 640px) {
+  .personal-event-title-row { gap: 8px; }
+  .personal-detail-delete { margin-top: 14px; }
+}

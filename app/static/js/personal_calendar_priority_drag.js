@@ -7,6 +7,94 @@
   const changedSlot = (source, slot) => slot.priority !== source.priority || slot.order !== source.order;
   const digits = '0123456789abcdefghijklmnopqrstuvwxyz';
   const manualOf = item => Number.isFinite(item.manualPriority) ? item.manualPriority : Math.min(20, item.priority);
+  const AUTO_HOLD_MESSAGE = '日程逼近结束日期，暂不允许调整优先级。';
+  const AUTO_CARD_SELECTOR = '.event-card, .personal-event-card, .calendar-board-event, .personal-period-event, .calendar-cross-item';
+  const autoPress = {current: null, suppress: null, notice: null, timer: 0};
+
+  // Deadline cards show a display-only 21-30 priority. They never drag, but a long
+  // press explains why instead of silently doing nothing.
+  function autoCard(target) {
+    const card = target?.closest?.(AUTO_CARD_SELECTOR);
+    if (!card || !card.closest?.('.personal-calendar')) return null;
+    if (card.dataset?.autoPriority !== '1' && !(Number(card.dataset?.priority) > 20)) return null;
+    if (card.matches?.('.is-completed, .is-cancelled')) return null;
+    return card;
+  }
+
+  function cancelAutoPress() {
+    if (!autoPress.current) return;
+    clearTimeout(autoPress.current.timer);
+    autoPress.current = null;
+  }
+
+  function showAutoHoldNotice() {
+    let notice = autoPress.notice;
+    if (!notice?.isConnected) {
+      notice = document.createElement('div');
+      notice.className = 'calendar-priority-notice';
+      notice.setAttribute('role', 'status');
+      notice.setAttribute('aria-live', 'polite');
+      document.body.append(notice);
+      autoPress.notice = notice;
+    }
+    notice.textContent = AUTO_HOLD_MESSAGE;
+    clearTimeout(autoPress.timer);
+    autoPress.timer = setTimeout(() => {
+      notice.remove();
+      if (autoPress.notice === notice) autoPress.notice = null;
+    }, 3600);
+  }
+
+  function bindAutoHold() {
+    document.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      autoPress.suppress = null;
+      const card = autoCard(event.target);
+      if (!card) return;
+      cancelAutoPress();
+      autoPress.current = {
+        card, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+        timer: setTimeout(() => {
+          const press = autoPress.current;
+          if (!press || press.card !== card) return;
+          autoPress.current = null;
+          autoPress.suppress = card;
+          showAutoHoldNotice();
+        }, HOLD_MS),
+      };
+    });
+    document.addEventListener('pointermove', event => {
+      const press = autoPress.current;
+      if (!press || event.pointerId !== press.pointerId) return;
+      if (Math.hypot(event.clientX - press.startX, event.clientY - press.startY) > MOVEMENT_TOLERANCE
+        || !press.card.contains?.(event.target)) cancelAutoPress();
+    });
+    document.addEventListener('pointerup', event => {
+      if (autoPress.current?.pointerId === event.pointerId) cancelAutoPress();
+    });
+    document.addEventListener('pointercancel', event => {
+      if (autoPress.current?.pointerId === event.pointerId) cancelAutoPress();
+    });
+    document.addEventListener('pointerout', event => {
+      const press = autoPress.current;
+      if (press?.card.contains?.(event.target) && !press.card.contains?.(event.relatedTarget)) cancelAutoPress();
+    });
+    document.addEventListener('contextmenu', event => {
+      if (autoCard(event.target)) event.preventDefault();
+    });
+    document.addEventListener('click', event => {
+      const suppress = autoPress.suppress;
+      if (event.detail && suppress?.contains?.(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        autoPress.suppress = null;
+      }
+    }, true);
+    document.addEventListener('personal:navigated', () => {
+      cancelAutoPress();
+      autoPress.suppress = null;
+    });
+  }
 
   // Existing keys always end with a nonzero digit, so there is room between any two keys.
   function between(lower = '', upper) {
@@ -80,7 +168,7 @@
     const hint = document.createElement('div');
     hint.className = 'calendar-priority-drag-hint';
     const help = document.createElement('span');
-    help.textContent = '长按后左右拖动：普通任务向左提高优先级，重复任务向右提高优先级；临期自动优先级 21–30 不可拖动，请在编辑器中修改手动优先级';
+    help.textContent = '长按后左右拖动：普通任务向左提高优先级，重复任务向右提高优先级；临期自动优先级 21–30 不可调整，长按可查看原因';
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     hint.append(help, status);
@@ -347,6 +435,9 @@
     states.get(grid)(cards, placed, pack);
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = {between, makeSlots, nearestSlot};
+  if (typeof document !== 'undefined') bindAutoHold();
+  if (typeof module !== 'undefined' && module.exports) module.exports = {
+    between, makeSlots, nearestSlot, AUTO_HOLD_MESSAGE, autoCard,
+  };
   else window.awesomeInterviewPriorityDrag = {update};
 })();

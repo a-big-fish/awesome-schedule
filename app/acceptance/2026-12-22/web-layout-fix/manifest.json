@@ -1,0 +1,7343 @@
+{
+  "date": "2026-12-22",
+  "baseline": "e30abae",
+  "note": "Local isolated server with synthetic in-memory events; no production, real accounts, real schedules or object storage.",
+  "screenshots": [
+    {
+      "file": "half-683x768-zoom100-collapsed.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 683,
+        "height": 768
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 683,
+        "height": 768
+      },
+      "viewport": {
+        "width": 683,
+        "height": 768
+      },
+      "document": {
+        "scrollWidth": 683,
+        "scrollHeight": 2259,
+        "clientWidth": 683,
+        "clientHeight": 768
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 187,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 73,
+            "width": 40,
+            "height": 40,
+            "top": 73,
+            "left": 21,
+            "right": 61,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 73,
+            "width": 79,
+            "height": 41,
+            "top": 73,
+            "left": 69,
+            "right": 148,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 72,
+            "width": 113,
+            "height": 43,
+            "top": 72,
+            "left": 156,
+            "right": 269,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 185,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 185,
+            "right": 221,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 344,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 344,
+            "right": 380,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 392,
+            "y": 20,
+            "width": 106,
+            "height": 32,
+            "top": 20,
+            "left": 392,
+            "right": 498,
+            "bottom": 52
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 399,
+            "y": 72,
+            "width": 64,
+            "height": 43,
+            "top": 72,
+            "left": 399,
+            "right": 463,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 476,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 476,
+            "right": 511,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 513,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 513,
+            "right": 548,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 550,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 550,
+            "right": 585,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 598,
+            "y": 73,
+            "width": 64,
+            "height": 41,
+            "top": 73,
+            "left": 598,
+            "right": 662,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 471,
+            "y": 136,
+            "width": 98,
+            "height": 32,
+            "top": 136,
+            "left": 471,
+            "right": 569,
+            "bottom": 168
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 577,
+            "y": 136,
+            "width": 87,
+            "height": 32,
+            "top": 136,
+            "left": 577,
+            "right": 664,
+            "bottom": 168
+          }
+        }
+      ]
+    },
+    {
+      "file": "half-683x768-zoom100-expanded.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 683,
+        "height": 768
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 683,
+        "height": 768
+      },
+      "viewport": {
+        "width": 683,
+        "height": 768
+      },
+      "document": {
+        "scrollWidth": 683,
+        "scrollHeight": 2406,
+        "clientWidth": 683,
+        "clientHeight": 768
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 334,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 135,
+            "width": 40,
+            "height": 40,
+            "top": 135,
+            "left": 21,
+            "right": 61,
+            "bottom": 175
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 135,
+            "width": 79,
+            "height": 41,
+            "top": 135,
+            "left": 69,
+            "right": 148,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 134,
+            "width": 113,
+            "height": 43,
+            "top": 134,
+            "left": 156,
+            "right": 269,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 185,
+            "y": 79,
+            "width": 36,
+            "height": 38,
+            "top": 79,
+            "left": 185,
+            "right": 221,
+            "bottom": 117
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 344,
+            "y": 79,
+            "width": 36,
+            "height": 38,
+            "top": 79,
+            "left": 344,
+            "right": 380,
+            "bottom": 117
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 392,
+            "y": 82,
+            "width": 106,
+            "height": 32,
+            "top": 82,
+            "left": 392,
+            "right": 498,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 399,
+            "y": 134,
+            "width": 64,
+            "height": 43,
+            "top": 134,
+            "left": 399,
+            "right": 463,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 476,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 476,
+            "right": 511,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 513,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 513,
+            "right": 548,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 550,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 550,
+            "right": 585,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 598,
+            "y": 135,
+            "width": 64,
+            "height": 41,
+            "top": 135,
+            "left": 598,
+            "right": 662,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 471,
+            "y": 202,
+            "width": 98,
+            "height": 38,
+            "top": 202,
+            "left": 471,
+            "right": 569,
+            "bottom": 240
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 577,
+            "y": 202,
+            "width": 87,
+            "height": 38,
+            "top": 202,
+            "left": 577,
+            "right": 664,
+            "bottom": 240
+          }
+        }
+      ]
+    },
+    {
+      "file": "half-683x768-zoom90-collapsed.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 683,
+        "height": 768
+      },
+      "zoom": 0.9,
+      "cssViewport": {
+        "width": 759,
+        "height": 853
+      },
+      "viewport": {
+        "width": 759,
+        "height": 853
+      },
+      "document": {
+        "scrollWidth": 759,
+        "scrollHeight": 2011,
+        "clientWidth": 759,
+        "clientHeight": 853
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 173,
+        "timeTableHeight": 563,
+        "timeWrapClientHeight": 563,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 73,
+            "width": 40,
+            "height": 40,
+            "top": 73,
+            "left": 21,
+            "right": 61,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 73,
+            "width": 79,
+            "height": 41,
+            "top": 73,
+            "left": 69,
+            "right": 148,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 72,
+            "width": 113,
+            "height": 43,
+            "top": 72,
+            "left": 156,
+            "right": 269,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 223,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 223,
+            "right": 259,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 382,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 382,
+            "right": 418,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 430,
+            "y": 20,
+            "width": 106,
+            "height": 32,
+            "top": 20,
+            "left": 430,
+            "right": 536,
+            "bottom": 52
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 475,
+            "y": 72,
+            "width": 64,
+            "height": 43,
+            "top": 72,
+            "left": 475,
+            "right": 539,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 552,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 552,
+            "right": 587,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 589,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 589,
+            "right": 624,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 626,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 626,
+            "right": 661,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 674,
+            "y": 73,
+            "width": 64,
+            "height": 41,
+            "top": 73,
+            "left": 674,
+            "right": 738,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 547,
+            "y": 136,
+            "width": 98,
+            "height": 32,
+            "top": 136,
+            "left": 547,
+            "right": 645,
+            "bottom": 168
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 653,
+            "y": 136,
+            "width": 87,
+            "height": 32,
+            "top": 136,
+            "left": 653,
+            "right": 740,
+            "bottom": 168
+          }
+        }
+      ]
+    },
+    {
+      "file": "half-683x768-zoom90-expanded.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 683,
+        "height": 768
+      },
+      "zoom": 0.9,
+      "cssViewport": {
+        "width": 759,
+        "height": 853
+      },
+      "viewport": {
+        "width": 759,
+        "height": 853
+      },
+      "document": {
+        "scrollWidth": 759,
+        "scrollHeight": 2158,
+        "clientWidth": 759,
+        "clientHeight": 853
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 320,
+        "timeTableHeight": 563,
+        "timeWrapClientHeight": 563,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 135,
+            "width": 40,
+            "height": 40,
+            "top": 135,
+            "left": 21,
+            "right": 61,
+            "bottom": 175
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 135,
+            "width": 79,
+            "height": 41,
+            "top": 135,
+            "left": 69,
+            "right": 148,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 134,
+            "width": 113,
+            "height": 43,
+            "top": 134,
+            "left": 156,
+            "right": 269,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 223,
+            "y": 79,
+            "width": 36,
+            "height": 38,
+            "top": 79,
+            "left": 223,
+            "right": 259,
+            "bottom": 117
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 382,
+            "y": 79,
+            "width": 36,
+            "height": 38,
+            "top": 79,
+            "left": 382,
+            "right": 418,
+            "bottom": 117
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 430,
+            "y": 82,
+            "width": 106,
+            "height": 32,
+            "top": 82,
+            "left": 430,
+            "right": 536,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 475,
+            "y": 134,
+            "width": 64,
+            "height": 43,
+            "top": 134,
+            "left": 475,
+            "right": 539,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 552,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 552,
+            "right": 587,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 589,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 589,
+            "right": 624,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 626,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 626,
+            "right": 661,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 674,
+            "y": 135,
+            "width": 64,
+            "height": 41,
+            "top": 135,
+            "left": 674,
+            "right": 738,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 547,
+            "y": 202,
+            "width": 98,
+            "height": 38,
+            "top": 202,
+            "left": 547,
+            "right": 645,
+            "bottom": 240
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 653,
+            "y": 202,
+            "width": 87,
+            "height": 38,
+            "top": 202,
+            "left": 653,
+            "right": 740,
+            "bottom": 240
+          }
+        }
+      ]
+    },
+    {
+      "file": "half-960x1080-zoom100-collapsed.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 960,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 960,
+        "scrollHeight": 2161,
+        "clientWidth": 960,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 173,
+        "timeTableHeight": 713,
+        "timeWrapClientHeight": 713,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 73,
+            "width": 40,
+            "height": 40,
+            "top": 73,
+            "left": 21,
+            "right": 61,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 73,
+            "width": 79,
+            "height": 41,
+            "top": 73,
+            "left": 69,
+            "right": 148,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 72,
+            "width": 113,
+            "height": 43,
+            "top": 72,
+            "left": 156,
+            "right": 269,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 324,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 324,
+            "right": 360,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 482,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 482,
+            "right": 518,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 530,
+            "y": 20,
+            "width": 106,
+            "height": 32,
+            "top": 20,
+            "left": 530,
+            "right": 636,
+            "bottom": 52
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 676,
+            "y": 72,
+            "width": 64,
+            "height": 43,
+            "top": 72,
+            "left": 676,
+            "right": 740,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 753,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 753,
+            "right": 788,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 790,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 790,
+            "right": 825,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 827,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 827,
+            "right": 862,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 875,
+            "y": 73,
+            "width": 64,
+            "height": 41,
+            "top": 73,
+            "left": 875,
+            "right": 939,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 748,
+            "y": 136,
+            "width": 98,
+            "height": 32,
+            "top": 136,
+            "left": 748,
+            "right": 846,
+            "bottom": 168
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 854,
+            "y": 136,
+            "width": 87,
+            "height": 32,
+            "top": 136,
+            "left": 854,
+            "right": 941,
+            "bottom": 168
+          }
+        }
+      ]
+    },
+    {
+      "file": "half-960x1080-zoom100-expanded.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 960,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 960,
+        "scrollHeight": 2308,
+        "clientWidth": 960,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 320,
+        "timeTableHeight": 713,
+        "timeWrapClientHeight": 713,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 135,
+            "width": 40,
+            "height": 40,
+            "top": 135,
+            "left": 21,
+            "right": 61,
+            "bottom": 175
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 135,
+            "width": 79,
+            "height": 41,
+            "top": 135,
+            "left": 69,
+            "right": 148,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 134,
+            "width": 113,
+            "height": 43,
+            "top": 134,
+            "left": 156,
+            "right": 269,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 324,
+            "y": 79,
+            "width": 36,
+            "height": 38,
+            "top": 79,
+            "left": 324,
+            "right": 360,
+            "bottom": 117
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 482,
+            "y": 79,
+            "width": 36,
+            "height": 38,
+            "top": 79,
+            "left": 482,
+            "right": 518,
+            "bottom": 117
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 530,
+            "y": 82,
+            "width": 106,
+            "height": 32,
+            "top": 82,
+            "left": 530,
+            "right": 636,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 676,
+            "y": 134,
+            "width": 64,
+            "height": 43,
+            "top": 134,
+            "left": 676,
+            "right": 740,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 753,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 753,
+            "right": 788,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 790,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 790,
+            "right": 825,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 827,
+            "y": 136,
+            "width": 35,
+            "height": 38,
+            "top": 136,
+            "left": 827,
+            "right": 862,
+            "bottom": 174
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 875,
+            "y": 135,
+            "width": 64,
+            "height": 41,
+            "top": 135,
+            "left": 875,
+            "right": 939,
+            "bottom": 176
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 748,
+            "y": 202,
+            "width": 98,
+            "height": 38,
+            "top": 202,
+            "left": 748,
+            "right": 846,
+            "bottom": 240
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 854,
+            "y": 202,
+            "width": 87,
+            "height": 38,
+            "top": 202,
+            "left": 854,
+            "right": 941,
+            "bottom": 240
+          }
+        }
+      ]
+    },
+    {
+      "file": "half-960x1080-zoom90-collapsed.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 960,
+        "height": 1080
+      },
+      "zoom": 0.9,
+      "cssViewport": {
+        "width": 1067,
+        "height": 1200
+      },
+      "viewport": {
+        "width": 1067,
+        "height": 1200
+      },
+      "document": {
+        "scrollWidth": 1067,
+        "scrollHeight": 1200,
+        "clientWidth": 1067,
+        "clientHeight": 1200
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 185,
+        "timeTableHeight": 950,
+        "timeWrapClientHeight": 950,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 37,
+            "y": 85,
+            "width": 40,
+            "height": 40,
+            "top": 85,
+            "left": 37,
+            "right": 77,
+            "bottom": 125
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 85,
+            "y": 85,
+            "width": 79,
+            "height": 41,
+            "top": 85,
+            "left": 85,
+            "right": 164,
+            "bottom": 126
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 172,
+            "y": 84,
+            "width": 113,
+            "height": 43,
+            "top": 84,
+            "left": 172,
+            "right": 285,
+            "bottom": 126
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 220,
+            "y": 29,
+            "width": 36,
+            "height": 38,
+            "top": 29,
+            "left": 220,
+            "right": 256,
+            "bottom": 67
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 379,
+            "y": 29,
+            "width": 36,
+            "height": 38,
+            "top": 29,
+            "left": 379,
+            "right": 415,
+            "bottom": 67
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 427,
+            "y": 32,
+            "width": 106,
+            "height": 32,
+            "top": 32,
+            "left": 427,
+            "right": 533,
+            "bottom": 64
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 452,
+            "y": 84,
+            "width": 64,
+            "height": 43,
+            "top": 84,
+            "left": 452,
+            "right": 516,
+            "bottom": 126
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 529,
+            "y": 86,
+            "width": 35,
+            "height": 38,
+            "top": 86,
+            "left": 529,
+            "right": 564,
+            "bottom": 124
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 566,
+            "y": 86,
+            "width": 35,
+            "height": 38,
+            "top": 86,
+            "left": 566,
+            "right": 601,
+            "bottom": 124
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 603,
+            "y": 86,
+            "width": 35,
+            "height": 38,
+            "top": 86,
+            "left": 603,
+            "right": 638,
+            "bottom": 124
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 651,
+            "y": 85,
+            "width": 64,
+            "height": 41,
+            "top": 85,
+            "left": 651,
+            "right": 715,
+            "bottom": 126
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 525,
+            "y": 148,
+            "width": 98,
+            "height": 32,
+            "top": 148,
+            "left": 525,
+            "right": 623,
+            "bottom": 180
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 631,
+            "y": 148,
+            "width": 87,
+            "height": 32,
+            "top": 148,
+            "left": 631,
+            "right": 717,
+            "bottom": 180
+          }
+        }
+      ]
+    },
+    {
+      "file": "half-960x1080-zoom90-expanded.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 960,
+        "height": 1080
+      },
+      "zoom": 0.9,
+      "cssViewport": {
+        "width": 1067,
+        "height": 1200
+      },
+      "viewport": {
+        "width": 1067,
+        "height": 1200
+      },
+      "document": {
+        "scrollWidth": 1067,
+        "scrollHeight": 1200,
+        "clientWidth": 1067,
+        "clientHeight": 1200
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "flex",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 328,
+        "timeTableHeight": 807,
+        "timeWrapClientHeight": 807,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 37,
+            "y": 143,
+            "width": 40,
+            "height": 40,
+            "top": 143,
+            "left": 37,
+            "right": 77,
+            "bottom": 183
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 85,
+            "y": 143,
+            "width": 79,
+            "height": 41,
+            "top": 143,
+            "left": 85,
+            "right": 164,
+            "bottom": 184
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 172,
+            "y": 142,
+            "width": 113,
+            "height": 43,
+            "top": 142,
+            "left": 172,
+            "right": 285,
+            "bottom": 184
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 220,
+            "y": 87,
+            "width": 36,
+            "height": 38,
+            "top": 87,
+            "left": 220,
+            "right": 256,
+            "bottom": 125
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 379,
+            "y": 87,
+            "width": 36,
+            "height": 38,
+            "top": 87,
+            "left": 379,
+            "right": 415,
+            "bottom": 125
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 427,
+            "y": 90,
+            "width": 106,
+            "height": 32,
+            "top": 90,
+            "left": 427,
+            "right": 533,
+            "bottom": 122
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 452,
+            "y": 142,
+            "width": 64,
+            "height": 43,
+            "top": 142,
+            "left": 452,
+            "right": 516,
+            "bottom": 184
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 529,
+            "y": 144,
+            "width": 35,
+            "height": 38,
+            "top": 144,
+            "left": 529,
+            "right": 564,
+            "bottom": 182
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 566,
+            "y": 144,
+            "width": 35,
+            "height": 38,
+            "top": 144,
+            "left": 566,
+            "right": 601,
+            "bottom": 182
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 603,
+            "y": 144,
+            "width": 35,
+            "height": 38,
+            "top": 144,
+            "left": 603,
+            "right": 638,
+            "bottom": 182
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 651,
+            "y": 143,
+            "width": 64,
+            "height": 41,
+            "top": 143,
+            "left": 651,
+            "right": 715,
+            "bottom": 184
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 525,
+            "y": 210,
+            "width": 98,
+            "height": 38,
+            "top": 210,
+            "left": 525,
+            "right": 623,
+            "bottom": 248
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 631,
+            "y": 210,
+            "width": 87,
+            "height": 38,
+            "top": 210,
+            "left": 631,
+            "right": 717,
+            "bottom": 248
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-day-1440x1080.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 1440,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 1440,
+        "scrollHeight": 1080,
+        "clientWidth": 1440,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "flex",
+        "toolbarHeight": 77,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 274,
+        "timeTableHeight": 741,
+        "timeWrapClientHeight": 741,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 37,
+            "y": 89,
+            "width": 40,
+            "height": 40,
+            "top": 89,
+            "left": 37,
+            "right": 77,
+            "bottom": 129
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 85,
+            "y": 89,
+            "width": 79,
+            "height": 41,
+            "top": 89,
+            "left": 85,
+            "right": 164,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 172,
+            "y": 88,
+            "width": 113,
+            "height": 43,
+            "top": 88,
+            "left": 172,
+            "right": 285,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 352,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 352,
+            "right": 388,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 511,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 511,
+            "right": 547,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 559,
+            "y": 93,
+            "width": 106,
+            "height": 32,
+            "top": 93,
+            "left": 559,
+            "right": 665,
+            "bottom": 125
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 717,
+            "y": 88,
+            "width": 64,
+            "height": 43,
+            "top": 88,
+            "left": 717,
+            "right": 781,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 794,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 794,
+            "right": 829,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 831,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 831,
+            "right": 866,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 868,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 868,
+            "right": 903,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 916,
+            "y": 89,
+            "width": 64,
+            "height": 41,
+            "top": 89,
+            "left": 916,
+            "right": 980,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 789,
+            "y": 156,
+            "width": 98,
+            "height": 38,
+            "top": 156,
+            "left": 789,
+            "right": 887,
+            "bottom": 194
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 895,
+            "y": 156,
+            "width": 87,
+            "height": 38,
+            "top": 156,
+            "left": 895,
+            "right": 982,
+            "bottom": 194
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-day-legend-open-1440x1080.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 1440,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 1440,
+        "scrollHeight": 1080,
+        "clientWidth": 1440,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "flex",
+        "toolbarHeight": 77,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 274,
+        "timeTableHeight": 741,
+        "timeWrapClientHeight": 741,
+        "timeWrapScrollHeight": 2162,
+        "agendaTop": 0,
+        "agendaVisible": false,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 37,
+            "y": 89,
+            "width": 40,
+            "height": 40,
+            "top": 89,
+            "left": 37,
+            "right": 77,
+            "bottom": 129
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 85,
+            "y": 89,
+            "width": 79,
+            "height": 41,
+            "top": 89,
+            "left": 85,
+            "right": 164,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 172,
+            "y": 88,
+            "width": 113,
+            "height": 43,
+            "top": 88,
+            "left": 172,
+            "right": 285,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 352,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 352,
+            "right": 388,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 511,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 511,
+            "right": 547,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 559,
+            "y": 93,
+            "width": 106,
+            "height": 32,
+            "top": 93,
+            "left": 559,
+            "right": 665,
+            "bottom": 125
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 717,
+            "y": 88,
+            "width": 64,
+            "height": 43,
+            "top": 88,
+            "left": 717,
+            "right": 781,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 794,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 794,
+            "right": 829,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 831,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 831,
+            "right": 866,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 868,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 868,
+            "right": 903,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 916,
+            "y": 89,
+            "width": 64,
+            "height": 41,
+            "top": 89,
+            "left": 916,
+            "right": 980,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 789,
+            "y": 156,
+            "width": 98,
+            "height": 38,
+            "top": 156,
+            "left": 789,
+            "right": 887,
+            "bottom": 194
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 895,
+            "y": 156,
+            "width": 87,
+            "height": 38,
+            "top": 156,
+            "left": 895,
+            "right": 982,
+            "bottom": 194
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-month-1440x1080.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=month&date_value=2026-12-22",
+      "screen": {
+        "width": 1440,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 1440,
+        "scrollHeight": 1080,
+        "clientWidth": 1440,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "flex",
+        "toolbarHeight": 77,
+        "subtoolbarHeight": 55,
+        "crossVisible": null,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "34 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": 221,
+        "monthScrollTop": 600,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 37,
+            "y": 89,
+            "width": 40,
+            "height": 40,
+            "top": 89,
+            "left": 37,
+            "right": 77,
+            "bottom": 129
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 85,
+            "y": 89,
+            "width": 79,
+            "height": 41,
+            "top": 89,
+            "left": 85,
+            "right": 164,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 172,
+            "y": 88,
+            "width": 113,
+            "height": 43,
+            "top": 88,
+            "left": 172,
+            "right": 285,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 354,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 354,
+            "right": 390,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 508,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 508,
+            "right": 544,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 556,
+            "y": 93,
+            "width": 106,
+            "height": 32,
+            "top": 93,
+            "left": 556,
+            "right": 662,
+            "bottom": 125
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 717,
+            "y": 88,
+            "width": 64,
+            "height": 43,
+            "top": 88,
+            "left": 717,
+            "right": 781,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 794,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 794,
+            "right": 829,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 831,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 831,
+            "right": 866,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 868,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 868,
+            "right": 903,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 916,
+            "y": 89,
+            "width": 64,
+            "height": 41,
+            "top": 89,
+            "left": 916,
+            "right": 980,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 789,
+            "y": 156,
+            "width": 98,
+            "height": 38,
+            "top": 156,
+            "left": 789,
+            "right": 887,
+            "bottom": 194
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 895,
+            "y": 156,
+            "width": 87,
+            "height": 38,
+            "top": 156,
+            "left": 895,
+            "right": 982,
+            "bottom": 194
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-month-341x384.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=month&date_value=2026-12-22",
+      "screen": {
+        "width": 341,
+        "height": 384
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 341,
+        "height": 384
+      },
+      "viewport": {
+        "width": 341,
+        "height": 384
+      },
+      "document": {
+        "scrollWidth": 341,
+        "scrollHeight": 1676,
+        "clientWidth": 341,
+        "clientHeight": 384
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 171,
+        "subtoolbarHeight": 41,
+        "crossVisible": null,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "34 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": 227,
+        "monthScrollTop": 421,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 133,
+            "y": 63,
+            "width": 40,
+            "height": 40,
+            "top": 63,
+            "left": 133,
+            "right": 173,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 63,
+            "width": 56,
+            "height": 40,
+            "top": 63,
+            "left": 181,
+            "right": 237,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 245,
+            "y": 63,
+            "width": 83,
+            "height": 40,
+            "top": 63,
+            "left": 245,
+            "right": 328,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 36,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 36,
+            "right": 72,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 183,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 183,
+            "right": 219,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 227,
+            "y": 16,
+            "width": 78,
+            "height": 32,
+            "top": 16,
+            "left": 227,
+            "right": 305,
+            "bottom": 48
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 13,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 13,
+            "right": 57,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 66,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 66,
+            "right": 100,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 102,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 102,
+            "right": 136,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 138,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 138,
+            "right": 172,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 181,
+            "right": 225,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 135,
+            "y": 176,
+            "width": 98,
+            "height": 32,
+            "top": 176,
+            "left": 135,
+            "right": 233,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 176,
+            "width": 87,
+            "height": 32,
+            "top": 176,
+            "left": 241,
+            "right": 328,
+            "bottom": 208
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-month-480x540.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=month&date_value=2026-12-22",
+      "screen": {
+        "width": 480,
+        "height": 540
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 480,
+        "height": 540
+      },
+      "viewport": {
+        "width": 480,
+        "height": 540
+      },
+      "document": {
+        "scrollWidth": 480,
+        "scrollHeight": 1830,
+        "clientWidth": 480,
+        "clientHeight": 540
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 119,
+        "subtoolbarHeight": 55,
+        "crossVisible": null,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "34 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": 251,
+        "monthScrollTop": 280,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 39,
+            "y": 127,
+            "width": 40,
+            "height": 40,
+            "top": 127,
+            "left": 39,
+            "right": 79,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 87,
+            "y": 127,
+            "width": 56,
+            "height": 40,
+            "top": 127,
+            "left": 87,
+            "right": 143,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 151,
+            "y": 127,
+            "width": 83,
+            "height": 40,
+            "top": 127,
+            "left": 151,
+            "right": 234,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 89,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 89,
+            "right": 125,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 239,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 239,
+            "right": 275,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 285,
+            "y": 78,
+            "width": 106,
+            "height": 32,
+            "top": 78,
+            "left": 285,
+            "right": 391,
+            "bottom": 110
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 255,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 255,
+            "right": 299,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 308,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 308,
+            "right": 342,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 344,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 344,
+            "right": 378,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 380,
+            "right": 414,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 423,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 423,
+            "right": 467,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 274,
+            "y": 190,
+            "width": 98,
+            "height": 38,
+            "top": 190,
+            "left": 274,
+            "right": 372,
+            "bottom": 228
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 190,
+            "width": 87,
+            "height": 38,
+            "top": 190,
+            "left": 380,
+            "right": 467,
+            "bottom": 228
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-month-960x1080-collapsed.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=month&date_value=2026-12-22",
+      "screen": {
+        "width": 960,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 960,
+        "scrollHeight": 2316,
+        "clientWidth": 960,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 41,
+        "crossVisible": null,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "34 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": 191,
+        "monthScrollTop": 572,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 73,
+            "width": 40,
+            "height": 40,
+            "top": 73,
+            "left": 21,
+            "right": 61,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 73,
+            "width": 79,
+            "height": 41,
+            "top": 73,
+            "left": 69,
+            "right": 148,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 72,
+            "width": 113,
+            "height": 43,
+            "top": 72,
+            "left": 156,
+            "right": 269,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 326,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 326,
+            "right": 362,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 480,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 480,
+            "right": 516,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 528,
+            "y": 20,
+            "width": 106,
+            "height": 32,
+            "top": 20,
+            "left": 528,
+            "right": 634,
+            "bottom": 52
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 676,
+            "y": 72,
+            "width": 64,
+            "height": 43,
+            "top": 72,
+            "left": 676,
+            "right": 740,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 753,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 753,
+            "right": 788,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 790,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 790,
+            "right": 825,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 827,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 827,
+            "right": 862,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 875,
+            "y": 73,
+            "width": 64,
+            "height": 41,
+            "top": 73,
+            "left": 875,
+            "right": 939,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 748,
+            "y": 136,
+            "width": 98,
+            "height": 32,
+            "top": 136,
+            "left": 748,
+            "right": 846,
+            "bottom": 168
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 854,
+            "y": 136,
+            "width": 87,
+            "height": 32,
+            "top": 136,
+            "left": 854,
+            "right": 941,
+            "bottom": 168
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-week-1440x1080.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=week&date_value=2026-12-21",
+      "screen": {
+        "width": 1440,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 1440,
+        "scrollHeight": 1080,
+        "clientWidth": 1440,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "flex",
+        "toolbarHeight": 77,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "12-21 — 12-27 · 26 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": 203,
+        "boardRows": 5,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 37,
+            "y": 89,
+            "width": 40,
+            "height": 40,
+            "top": 89,
+            "left": 37,
+            "right": 77,
+            "bottom": 129
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 85,
+            "y": 89,
+            "width": 79,
+            "height": 41,
+            "top": 89,
+            "left": 85,
+            "right": 164,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 172,
+            "y": 88,
+            "width": 113,
+            "height": 43,
+            "top": 88,
+            "left": 172,
+            "right": 285,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 337,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 337,
+            "right": 373,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 526,
+            "y": 90,
+            "width": 36,
+            "height": 38,
+            "top": 90,
+            "left": 526,
+            "right": 562,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 574,
+            "y": 93,
+            "width": 106,
+            "height": 32,
+            "top": 93,
+            "left": 574,
+            "right": 680,
+            "bottom": 125
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 717,
+            "y": 88,
+            "width": 64,
+            "height": 43,
+            "top": 88,
+            "left": 717,
+            "right": 781,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 794,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 794,
+            "right": 829,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 831,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 831,
+            "right": 866,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 868,
+            "y": 90,
+            "width": 35,
+            "height": 38,
+            "top": 90,
+            "left": 868,
+            "right": 903,
+            "bottom": 128
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 916,
+            "y": 89,
+            "width": 64,
+            "height": 41,
+            "top": 89,
+            "left": 916,
+            "right": 980,
+            "bottom": 130
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 789,
+            "y": 156,
+            "width": 98,
+            "height": 38,
+            "top": 156,
+            "left": 789,
+            "right": 887,
+            "bottom": 194
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 895,
+            "y": 156,
+            "width": 87,
+            "height": 38,
+            "top": 156,
+            "left": 895,
+            "right": 982,
+            "bottom": 194
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-week-341x384.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=week&date_value=2026-12-21",
+      "screen": {
+        "width": 341,
+        "height": 384
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 341,
+        "height": 384
+      },
+      "viewport": {
+        "width": 341,
+        "height": 384
+      },
+      "document": {
+        "scrollWidth": 341,
+        "scrollHeight": 2253,
+        "clientWidth": 341,
+        "clientHeight": 384
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 171,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "12-21 — 12-27 · 26 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": 213,
+        "boardRows": 5,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 133,
+            "y": 63,
+            "width": 40,
+            "height": 40,
+            "top": 63,
+            "left": 133,
+            "right": 173,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 63,
+            "width": 56,
+            "height": 40,
+            "top": 63,
+            "left": 181,
+            "right": 237,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 245,
+            "y": 63,
+            "width": 83,
+            "height": 40,
+            "top": 63,
+            "left": 245,
+            "right": 328,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 19,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 19,
+            "right": 55,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 200,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 200,
+            "right": 236,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 244,
+            "y": 16,
+            "width": 78,
+            "height": 32,
+            "top": 16,
+            "left": 244,
+            "right": 322,
+            "bottom": 48
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 13,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 13,
+            "right": 57,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 66,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 66,
+            "right": 100,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 102,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 102,
+            "right": 136,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 138,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 138,
+            "right": 172,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 181,
+            "right": 225,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 135,
+            "y": 176,
+            "width": 98,
+            "height": 32,
+            "top": 176,
+            "left": 135,
+            "right": 233,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 176,
+            "width": 87,
+            "height": 32,
+            "top": 176,
+            "left": 241,
+            "right": 328,
+            "bottom": 208
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-week-480x540.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=week&date_value=2026-12-21",
+      "screen": {
+        "width": 480,
+        "height": 540
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 480,
+        "height": 540
+      },
+      "viewport": {
+        "width": 480,
+        "height": 540
+      },
+      "document": {
+        "scrollWidth": 480,
+        "scrollHeight": 2307,
+        "clientWidth": 480,
+        "clientHeight": 540
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 119,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "12-21 — 12-27 · 26 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": 237,
+        "boardRows": 5,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 39,
+            "y": 127,
+            "width": 40,
+            "height": 40,
+            "top": 127,
+            "left": 39,
+            "right": 79,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 87,
+            "y": 127,
+            "width": 56,
+            "height": 40,
+            "top": 127,
+            "left": 87,
+            "right": 143,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 151,
+            "y": 127,
+            "width": 83,
+            "height": 40,
+            "top": 127,
+            "left": 151,
+            "right": 234,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 71,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 71,
+            "right": 107,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 257,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 257,
+            "right": 293,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 303,
+            "y": 78,
+            "width": 106,
+            "height": 32,
+            "top": 78,
+            "left": 303,
+            "right": 409,
+            "bottom": 110
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 255,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 255,
+            "right": 299,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 308,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 308,
+            "right": 342,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 344,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 344,
+            "right": 378,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 380,
+            "right": 414,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 423,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 423,
+            "right": 467,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 274,
+            "y": 190,
+            "width": 98,
+            "height": 38,
+            "top": 190,
+            "left": 274,
+            "right": 372,
+            "bottom": 228
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 190,
+            "width": 87,
+            "height": 38,
+            "top": 190,
+            "left": 380,
+            "right": 467,
+            "bottom": 228
+          }
+        }
+      ]
+    },
+    {
+      "file": "home-week-960x1080-collapsed.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=week&date_value=2026-12-21",
+      "screen": {
+        "width": 960,
+        "height": 1080
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "viewport": {
+        "width": 960,
+        "height": 1080
+      },
+      "document": {
+        "scrollWidth": 960,
+        "scrollHeight": 2055,
+        "clientWidth": 960,
+        "clientHeight": 1080
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 131,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 年 12 月",
+        "meta": "12-21 — 12-27 · 26 项安排"
+      },
+      "layout": {
+        "timeTableTop": null,
+        "timeTableHeight": null,
+        "timeWrapClientHeight": null,
+        "timeWrapScrollHeight": null,
+        "agendaTop": null,
+        "agendaVisible": null,
+        "boardTop": 173,
+        "boardRows": 5,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 21,
+            "y": 73,
+            "width": 40,
+            "height": 40,
+            "top": 73,
+            "left": 21,
+            "right": 61,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 69,
+            "y": 73,
+            "width": 79,
+            "height": 41,
+            "top": 73,
+            "left": 69,
+            "right": 148,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 156,
+            "y": 72,
+            "width": 113,
+            "height": 43,
+            "top": 72,
+            "left": 156,
+            "right": 269,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 308,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 308,
+            "right": 344,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 498,
+            "y": 17,
+            "width": 36,
+            "height": 38,
+            "top": 17,
+            "left": 498,
+            "right": 534,
+            "bottom": 55
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 546,
+            "y": 20,
+            "width": 106,
+            "height": 32,
+            "top": 20,
+            "left": 546,
+            "right": 652,
+            "bottom": 52
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 676,
+            "y": 72,
+            "width": 64,
+            "height": 43,
+            "top": 72,
+            "left": 676,
+            "right": 740,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 753,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 753,
+            "right": 788,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 790,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 790,
+            "right": 825,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 827,
+            "y": 74,
+            "width": 35,
+            "height": 38,
+            "top": 74,
+            "left": 827,
+            "right": 862,
+            "bottom": 112
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 875,
+            "y": 73,
+            "width": 64,
+            "height": 41,
+            "top": 73,
+            "left": 875,
+            "right": 939,
+            "bottom": 114
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 748,
+            "y": 136,
+            "width": 98,
+            "height": 32,
+            "top": 136,
+            "left": 748,
+            "right": 846,
+            "bottom": 168
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 854,
+            "y": 136,
+            "width": 87,
+            "height": 32,
+            "top": 136,
+            "left": 854,
+            "right": 941,
+            "bottom": 168
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-341x384-legend-open.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 341,
+        "height": 384
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 341,
+        "height": 384
+      },
+      "viewport": {
+        "width": 341,
+        "height": 384
+      },
+      "document": {
+        "scrollWidth": 341,
+        "scrollHeight": 2325,
+        "clientWidth": 341,
+        "clientHeight": 384
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 171,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 227,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 133,
+            "y": 63,
+            "width": 40,
+            "height": 40,
+            "top": 63,
+            "left": 133,
+            "right": 173,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 63,
+            "width": 56,
+            "height": 40,
+            "top": 63,
+            "left": 181,
+            "right": 237,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 245,
+            "y": 63,
+            "width": 83,
+            "height": 40,
+            "top": 63,
+            "left": 245,
+            "right": 328,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 34,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 34,
+            "right": 70,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 185,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 185,
+            "right": 221,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 229,
+            "y": 16,
+            "width": 78,
+            "height": 32,
+            "top": 16,
+            "left": 229,
+            "right": 307,
+            "bottom": 48
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 13,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 13,
+            "right": 57,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 66,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 66,
+            "right": 100,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 102,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 102,
+            "right": 136,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 138,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 138,
+            "right": 172,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 181,
+            "right": 225,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 135,
+            "y": 176,
+            "width": 98,
+            "height": 32,
+            "top": 176,
+            "left": 135,
+            "right": 233,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 176,
+            "width": 87,
+            "height": 32,
+            "top": 176,
+            "left": 241,
+            "right": 328,
+            "bottom": 208
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-341x384-zoom100-expanded.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 341,
+        "height": 384
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 341,
+        "height": 384
+      },
+      "viewport": {
+        "width": 341,
+        "height": 384
+      },
+      "document": {
+        "scrollWidth": 341,
+        "scrollHeight": 2502,
+        "clientWidth": 341,
+        "clientHeight": 384
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 171,
+        "subtoolbarHeight": 85,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 404,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 133,
+            "y": 125,
+            "width": 40,
+            "height": 40,
+            "top": 125,
+            "left": 133,
+            "right": 173,
+            "bottom": 165
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 125,
+            "width": 56,
+            "height": 40,
+            "top": 125,
+            "left": 181,
+            "right": 237,
+            "bottom": 165
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 245,
+            "y": 125,
+            "width": 83,
+            "height": 40,
+            "top": 125,
+            "left": 245,
+            "right": 328,
+            "bottom": 165
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 34,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 34,
+            "right": 70,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 185,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 185,
+            "right": 221,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 229,
+            "y": 78,
+            "width": 78,
+            "height": 32,
+            "top": 78,
+            "left": 229,
+            "right": 307,
+            "bottom": 110
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 13,
+            "y": 179,
+            "width": 44,
+            "height": 40,
+            "top": 179,
+            "left": 13,
+            "right": 57,
+            "bottom": 219
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 66,
+            "y": 180,
+            "width": 34,
+            "height": 38,
+            "top": 180,
+            "left": 66,
+            "right": 100,
+            "bottom": 218
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 102,
+            "y": 180,
+            "width": 34,
+            "height": 38,
+            "top": 180,
+            "left": 102,
+            "right": 136,
+            "bottom": 218
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 138,
+            "y": 180,
+            "width": 34,
+            "height": 38,
+            "top": 180,
+            "left": 138,
+            "right": 172,
+            "bottom": 218
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 179,
+            "width": 44,
+            "height": 40,
+            "top": 179,
+            "left": 181,
+            "right": 225,
+            "bottom": 219
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 135,
+            "y": 272,
+            "width": 98,
+            "height": 38,
+            "top": 272,
+            "left": 135,
+            "right": 233,
+            "bottom": 310
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 272,
+            "width": 87,
+            "height": 38,
+            "top": 272,
+            "left": 241,
+            "right": 328,
+            "bottom": 310
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-341x384-zoom100-full.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 341,
+        "height": 384
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 341,
+        "height": 384
+      },
+      "viewport": {
+        "width": 341,
+        "height": 384
+      },
+      "document": {
+        "scrollWidth": 341,
+        "scrollHeight": 2325,
+        "clientWidth": 341,
+        "clientHeight": 384
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 171,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 227,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 133,
+            "y": 63,
+            "width": 40,
+            "height": 40,
+            "top": 63,
+            "left": 133,
+            "right": 173,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 63,
+            "width": 56,
+            "height": 40,
+            "top": 63,
+            "left": 181,
+            "right": 237,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 245,
+            "y": 63,
+            "width": 83,
+            "height": 40,
+            "top": 63,
+            "left": 245,
+            "right": 328,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 34,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 34,
+            "right": 70,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 185,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 185,
+            "right": 221,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 229,
+            "y": 16,
+            "width": 78,
+            "height": 32,
+            "top": 16,
+            "left": 229,
+            "right": 307,
+            "bottom": 48
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 13,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 13,
+            "right": 57,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 66,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 66,
+            "right": 100,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 102,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 102,
+            "right": 136,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 138,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 138,
+            "right": 172,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 181,
+            "right": 225,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 135,
+            "y": 176,
+            "width": 98,
+            "height": 32,
+            "top": 176,
+            "left": 135,
+            "right": 233,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 176,
+            "width": 87,
+            "height": 32,
+            "top": 176,
+            "left": 241,
+            "right": 328,
+            "bottom": 208
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-341x384-zoom100.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 341,
+        "height": 384
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 341,
+        "height": 384
+      },
+      "viewport": {
+        "width": 341,
+        "height": 384
+      },
+      "document": {
+        "scrollWidth": 341,
+        "scrollHeight": 2325,
+        "clientWidth": 341,
+        "clientHeight": 384
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 171,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 227,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 133,
+            "y": 63,
+            "width": 40,
+            "height": 40,
+            "top": 63,
+            "left": 133,
+            "right": 173,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 63,
+            "width": 56,
+            "height": 40,
+            "top": 63,
+            "left": 181,
+            "right": 237,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 245,
+            "y": 63,
+            "width": 83,
+            "height": 40,
+            "top": 63,
+            "left": 245,
+            "right": 328,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 34,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 34,
+            "right": 70,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 185,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 185,
+            "right": 221,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 229,
+            "y": 16,
+            "width": 78,
+            "height": 32,
+            "top": 16,
+            "left": 229,
+            "right": 307,
+            "bottom": 48
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 13,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 13,
+            "right": 57,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 66,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 66,
+            "right": 100,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 102,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 102,
+            "right": 136,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 138,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 138,
+            "right": 172,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 181,
+            "right": 225,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 135,
+            "y": 176,
+            "width": 98,
+            "height": 32,
+            "top": 176,
+            "left": 135,
+            "right": 233,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 176,
+            "width": 87,
+            "height": 32,
+            "top": 176,
+            "left": 241,
+            "right": 328,
+            "bottom": 208
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-341x384-zoom90.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 341,
+        "height": 384
+      },
+      "zoom": 0.9,
+      "cssViewport": {
+        "width": 379,
+        "height": 427
+      },
+      "viewport": {
+        "width": 379,
+        "height": 427
+      },
+      "document": {
+        "scrollWidth": 379,
+        "scrollHeight": 2325,
+        "clientWidth": 379,
+        "clientHeight": 427
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": true,
+        "toggleText": "展开顶部",
+        "toggleExpanded": "false",
+        "headerDisplay": "none",
+        "toolbarHeight": 171,
+        "subtoolbarHeight": 41,
+        "crossVisible": false,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 227,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 171,
+            "y": 63,
+            "width": 40,
+            "height": 40,
+            "top": 63,
+            "left": 171,
+            "right": 211,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 219,
+            "y": 63,
+            "width": 56,
+            "height": 40,
+            "top": 63,
+            "left": 219,
+            "right": 275,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 283,
+            "y": 63,
+            "width": 83,
+            "height": 40,
+            "top": 63,
+            "left": 283,
+            "right": 366,
+            "bottom": 103
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 53,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 53,
+            "right": 89,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 204,
+            "y": 13,
+            "width": 36,
+            "height": 38,
+            "top": 13,
+            "left": 204,
+            "right": 240,
+            "bottom": 51
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 248,
+            "y": 16,
+            "width": 78,
+            "height": 32,
+            "top": 16,
+            "left": 248,
+            "right": 326,
+            "bottom": 48
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 13,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 13,
+            "right": 57,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 66,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 66,
+            "right": 100,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 102,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 102,
+            "right": 136,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 138,
+            "y": 118,
+            "width": 34,
+            "height": 38,
+            "top": 118,
+            "left": 138,
+            "right": 172,
+            "bottom": 156
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 181,
+            "y": 117,
+            "width": 44,
+            "height": 40,
+            "top": 117,
+            "left": 181,
+            "right": 225,
+            "bottom": 157
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 173,
+            "y": 176,
+            "width": 98,
+            "height": 32,
+            "top": 176,
+            "left": 173,
+            "right": 271,
+            "bottom": 208
+          }
+        },
+        {
+          "text": "展开顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 279,
+            "y": 176,
+            "width": 87,
+            "height": 32,
+            "top": 176,
+            "left": 279,
+            "right": 366,
+            "bottom": 208
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-480x540-zoom100-full.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 480,
+        "height": 540
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 480,
+        "height": 540
+      },
+      "viewport": {
+        "width": 480,
+        "height": 540
+      },
+      "document": {
+        "scrollWidth": 480,
+        "scrollHeight": 2394,
+        "clientWidth": 480,
+        "clientHeight": 540
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 119,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 322,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 39,
+            "y": 127,
+            "width": 40,
+            "height": 40,
+            "top": 127,
+            "left": 39,
+            "right": 79,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 87,
+            "y": 127,
+            "width": 56,
+            "height": 40,
+            "top": 127,
+            "left": 87,
+            "right": 143,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 151,
+            "y": 127,
+            "width": 83,
+            "height": 40,
+            "top": 127,
+            "left": 151,
+            "right": 234,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 87,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 87,
+            "right": 123,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 241,
+            "right": 277,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 287,
+            "y": 78,
+            "width": 106,
+            "height": 32,
+            "top": 78,
+            "left": 287,
+            "right": 393,
+            "bottom": 110
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 255,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 255,
+            "right": 299,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 308,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 308,
+            "right": 342,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 344,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 344,
+            "right": 378,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 380,
+            "right": 414,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 423,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 423,
+            "right": 467,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 274,
+            "y": 190,
+            "width": 98,
+            "height": 38,
+            "top": 190,
+            "left": 274,
+            "right": 372,
+            "bottom": 228
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 190,
+            "width": 87,
+            "height": 38,
+            "top": 190,
+            "left": 380,
+            "right": 467,
+            "bottom": 228
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-480x540-zoom100.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 480,
+        "height": 540
+      },
+      "zoom": 1,
+      "cssViewport": {
+        "width": 480,
+        "height": 540
+      },
+      "viewport": {
+        "width": 480,
+        "height": 540
+      },
+      "document": {
+        "scrollWidth": 480,
+        "scrollHeight": 2394,
+        "clientWidth": 480,
+        "clientHeight": 540
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 119,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 322,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 39,
+            "y": 127,
+            "width": 40,
+            "height": 40,
+            "top": 127,
+            "left": 39,
+            "right": 79,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 87,
+            "y": 127,
+            "width": 56,
+            "height": 40,
+            "top": 127,
+            "left": 87,
+            "right": 143,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 151,
+            "y": 127,
+            "width": 83,
+            "height": 40,
+            "top": 127,
+            "left": 151,
+            "right": 234,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 87,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 87,
+            "right": 123,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 241,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 241,
+            "right": 277,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 287,
+            "y": 78,
+            "width": 106,
+            "height": 32,
+            "top": 78,
+            "left": 287,
+            "right": 393,
+            "bottom": 110
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 255,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 255,
+            "right": 299,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 308,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 308,
+            "right": 342,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 344,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 344,
+            "right": 378,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 380,
+            "right": 414,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 423,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 423,
+            "right": 467,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 274,
+            "y": 190,
+            "width": 98,
+            "height": 38,
+            "top": 190,
+            "left": 274,
+            "right": 372,
+            "bottom": 228
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 380,
+            "y": 190,
+            "width": 87,
+            "height": 38,
+            "top": 190,
+            "left": 380,
+            "right": 467,
+            "bottom": 228
+          }
+        }
+      ]
+    },
+    {
+      "file": "quarter-480x540-zoom90.png",
+      "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+      "screen": {
+        "width": 480,
+        "height": 540
+      },
+      "zoom": 0.9,
+      "cssViewport": {
+        "width": 533,
+        "height": 600
+      },
+      "viewport": {
+        "width": 533,
+        "height": 600
+      },
+      "document": {
+        "scrollWidth": 533,
+        "scrollHeight": 2394,
+        "clientWidth": 533,
+        "clientHeight": 600
+      },
+      "horizontalOverflow": false,
+      "overflowers": [],
+      "controlOverlaps": [],
+      "top": {
+        "collapsed": false,
+        "toggleText": "收起顶部",
+        "toggleExpanded": "true",
+        "headerDisplay": "grid",
+        "toolbarHeight": 119,
+        "subtoolbarHeight": 55,
+        "crossVisible": true,
+        "hintVisible": true
+      },
+      "period": {
+        "date": "2026 / 12 / 22",
+        "meta": "8 项安排"
+      },
+      "layout": {
+        "timeTableTop": 0,
+        "timeTableHeight": 0,
+        "timeWrapClientHeight": 0,
+        "timeWrapScrollHeight": 0,
+        "agendaTop": 322,
+        "agendaVisible": true,
+        "boardTop": null,
+        "boardRows": 0,
+        "monthTop": null,
+        "monthScrollTop": null,
+        "scrollY": 0
+      },
+      "legend": {
+        "open": null,
+        "visible": null,
+        "tones": []
+      },
+      "controls": [
+        {
+          "text": "展开快速跳转日历",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 65,
+            "y": 127,
+            "width": 40,
+            "height": 40,
+            "top": 127,
+            "left": 65,
+            "right": 105,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "新点子",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 113,
+            "y": 127,
+            "width": 56,
+            "height": 40,
+            "top": 127,
+            "left": 113,
+            "right": 169,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "＋ 添加日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 177,
+            "y": 127,
+            "width": 83,
+            "height": 40,
+            "top": 127,
+            "left": 177,
+            "right": 261,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "‹",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 113,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 113,
+            "right": 149,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "›",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 268,
+            "y": 75,
+            "width": 36,
+            "height": 38,
+            "top": 75,
+            "left": 268,
+            "right": 304,
+            "bottom": 113
+          }
+        },
+        {
+          "text": "期限",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 314,
+            "y": 78,
+            "width": 106,
+            "height": 32,
+            "top": 78,
+            "left": 314,
+            "right": 420,
+            "bottom": 110
+          }
+        },
+        {
+          "text": "今天",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 308,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 308,
+            "right": 352,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "日",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 361,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 361,
+            "right": 395,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "周",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 397,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 397,
+            "right": 431,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "月",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 433,
+            "y": 128,
+            "width": 34,
+            "height": 38,
+            "top": 128,
+            "left": 433,
+            "right": 467,
+            "bottom": 166
+          }
+        },
+        {
+          "text": "同步",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 476,
+            "y": 127,
+            "width": 44,
+            "height": 40,
+            "top": 127,
+            "left": 476,
+            "right": 520,
+            "bottom": 167
+          }
+        },
+        {
+          "text": "切换全部日程",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 327,
+            "y": 190,
+            "width": 98,
+            "height": 38,
+            "top": 190,
+            "left": 327,
+            "right": 425,
+            "bottom": 228
+          }
+        },
+        {
+          "text": "收起顶部",
+          "visible": true,
+          "inViewport": true,
+          "rect": {
+            "x": 433,
+            "y": 190,
+            "width": 87,
+            "height": 38,
+            "top": 190,
+            "left": 433,
+            "right": 520,
+            "bottom": 228
+          }
+        }
+      ]
+    }
+  ],
+  "interactions": {
+    "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+    "steps": [
+      {
+        "name": "half-screen starts with the compact top",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 960,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "the top toggle lives in the always-visible subtoolbar",
+        "pass": true,
+        "detail": true
+      },
+      {
+        "name": "key actions stay visible while folded",
+        "pass": true,
+        "detail": {
+          "addLink": true,
+          "syncButton": true,
+          "overflow": false
+        }
+      },
+      {
+        "name": "the pager date and compact count stay visible",
+        "pass": true,
+        "detail": {
+          "date": "2026 / 12 / 22",
+          "meta": "8 项安排"
+        }
+      },
+      {
+        "name": "expanding the top restores the header and cross-day strip",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 960,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": false,
+          "toggleText": "收起顶部",
+          "toggleExpanded": "true",
+          "toggleLabel": "收起顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": true,
+          "crossVisible": true,
+          "hintVisible": true,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "client navigation keeps the expanded top and updates the pager",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-23",
+          "scrollY": 0,
+          "viewport": {
+            "width": 960,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-23",
+          "selectedView": "day",
+          "collapsed": false,
+          "toggleText": "收起顶部",
+          "toggleExpanded": "true",
+          "toggleLabel": "收起顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": true,
+          "crossVisible": true,
+          "hintVisible": true,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "6 项安排",
+          "date": "2026 / 12 / 23",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "client navigation keeps the folded top",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 960,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "the compact legend opens a popover with all five tones",
+        "pass": true,
+        "detail": {
+          "open": true,
+          "tones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ]
+        }
+      },
+      {
+        "name": "Escape closes the legend popover",
+        "pass": true,
+        "detail": {
+          "open": false,
+          "visible": false
+        }
+      },
+      {
+        "name": "the quick calendar drawer still opens",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 960,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": false,
+          "quickToggleExpanded": "true",
+          "backdropHidden": false,
+          "drawerClass": true,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BUTTON",
+          "activeText": "×",
+          "overflow": false
+        }
+      },
+      {
+        "name": "Escape closes the quick calendar drawer",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 960,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BUTTON",
+          "activeText": null,
+          "overflow": false
+        }
+      },
+      {
+        "name": "the completed filter toggle still works",
+        "pass": true,
+        "detail": false
+      },
+      {
+        "name": "week view keeps the folded top and shows the compact range",
+        "pass": true,
+        "detail": {
+          "view": "week",
+          "meta": "12-21 — 12-27 · 26 项安排",
+          "date": "2026 年 12 月"
+        }
+      },
+      {
+        "name": "the week board still collapses to five rows",
+        "pass": true,
+        "detail": {
+          "hidden": false,
+          "expanded": "false",
+          "rows": 5
+        }
+      },
+      {
+        "name": "the week board expands to all rows",
+        "pass": true,
+        "detail": {
+          "expanded": "true",
+          "rows": 21
+        }
+      },
+      {
+        "name": "month view keeps the toolbar in place and updates the count",
+        "pass": true,
+        "detail": {
+          "view": "month",
+          "scrollY": 0,
+          "meta": "34 项安排"
+        }
+      },
+      {
+        "name": "month view has no repeated period heading",
+        "pass": true,
+        "detail": "calendar-day-heading count"
+      },
+      {
+        "name": "a manual choice survives resize to the wide desktop",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "the desktop can expand the top again",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 1440,
+            "height": 1080
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": false,
+          "toggleText": "收起顶部",
+          "toggleExpanded": "true",
+          "toggleLabel": "收起顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": true,
+          "crossVisible": true,
+          "hintVisible": true,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "a manual choice survives resize to a quarter screen",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 480,
+            "height": 540
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": false,
+          "toggleText": "收起顶部",
+          "toggleExpanded": "true",
+          "toggleLabel": "收起顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": true,
+          "crossVisible": true,
+          "hintVisible": true,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "the quarter screen can fold the top",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 0,
+          "viewport": {
+            "width": 480,
+            "height": 540
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "a fresh load returns to the viewport default (expanded on a quarter screen)",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 62,
+          "viewport": {
+            "width": 480,
+            "height": 540
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": false,
+          "toggleText": "收起顶部",
+          "toggleExpanded": "true",
+          "toggleLabel": "收起顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": true,
+          "crossVisible": true,
+          "hintVisible": true,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "a fresh half-screen viewport defaults to the compact top",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 62,
+          "viewport": {
+            "width": 683,
+            "height": 768
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      },
+      {
+        "name": "the very short quarter screen defaults to the compact top",
+        "pass": true,
+        "detail": {
+          "url": "http://127.0.0.1:8913/my-schedule?view=day&date_value=2026-12-22",
+          "scrollY": 62,
+          "viewport": {
+            "width": 341,
+            "height": 384
+          },
+          "selectedDate": "2026-12-22",
+          "selectedView": "day",
+          "collapsed": true,
+          "toggleText": "展开顶部",
+          "toggleExpanded": "false",
+          "toggleLabel": "展开顶部区域",
+          "toggleInSubtoolbar": true,
+          "headerVisible": false,
+          "crossVisible": false,
+          "hintVisible": false,
+          "legendOpen": false,
+          "legendVisible": false,
+          "legendTones": [
+            "soon",
+            "today",
+            "urgent",
+            "imminent"
+          ],
+          "legendToggleExpanded": null,
+          "quickHidden": true,
+          "quickToggleExpanded": "false",
+          "backdropHidden": true,
+          "drawerClass": false,
+          "boardToggleHidden": null,
+          "boardToggleText": null,
+          "boardToggleExpanded": null,
+          "visibleRows": 0,
+          "hideCompleted": true,
+          "meta": "8 项安排",
+          "date": "2026 / 12 / 22",
+          "syncButton": true,
+          "addLink": true,
+          "activeTag": "BODY",
+          "activeText": "Awesome Schedule\n  \n  下载客户端\n\n\n      \n\n\n ",
+          "overflow": false
+        }
+      }
+    ],
+    "passed": 24,
+    "failed": 0
+  }
+}

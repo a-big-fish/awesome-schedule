@@ -90,7 +90,13 @@
           </label>
           <datalist id="personal-timezones"><option value="Asia/Shanghai"><option value="Asia/Tokyo"><option value="Europe/London"><option value="America/New_York"></datalist>
 
-          {% include '_personal_priority.html' %}
+          <div class="personal-priority-field" data-priority-field>
+            {% if auto_priority %}
+            <p class="personal-priority-locked"><span class="personal-priority-locked-value">优先级 {{ effective_priority }}</span> 日程逼近结束日期，暂不允许调整优先级。</p>
+            {% else %}
+            {% include '_personal_priority.html' %}
+            {% endif %}
+          </div>
           {% include '_personal_repeat_options.html' %}
 
           <fieldset class="personal-reminder-options">
@@ -136,7 +142,7 @@
   {% if editing or local_template %}
   <form class="personal-delete-form" method="post" data-workspace-delete {% if editing %}action="/my-schedule/events/{{ event.id }}/delete"{% else %}hidden{% endif %}>
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
-    <button class="btn danger" type="submit" onclick="return confirm('确定删除这项日程吗？')">删除日程</button>
+    <button class="btn secondary small personal-delete-button" type="submit" data-delete-confirm>删除日程</button>
   </form>
   {% endif %}
 </section>

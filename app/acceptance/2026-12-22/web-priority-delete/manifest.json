@@ -1,0 +1,289 @@
+{
+  "url": "http://127.0.0.1:8912",
+  "date": "2026-12-22",
+  "viewport": {
+    "width": 1440,
+    "height": 1080
+  },
+  "steps": [
+    {
+      "name": "server detail hides the priority slider for a deadline event",
+      "pass": true,
+      "detail": {
+        "title": "临期 今晚截止",
+        "note": "优先级 27 日程逼近结束日期，暂不允许调整优先级。",
+        "hasSlider": false,
+        "hasSave": false,
+        "deleteButton": {
+          "text": "删除日程",
+          "background": "rgb(244, 246, 250)",
+          "color": "rgb(102, 112, 133)"
+        },
+        "buttonRightOfTitle": true
+      }
+    },
+    {
+      "name": "server detail explains the locked priority",
+      "pass": true,
+      "detail": "优先级 27 日程逼近结束日期，暂不允许调整优先级。"
+    },
+    {
+      "name": "server detail has the grey delete button right of the title",
+      "pass": true,
+      "detail": {
+        "title": "临期 今晚截止",
+        "note": "优先级 27 日程逼近结束日期，暂不允许调整优先级。",
+        "hasSlider": false,
+        "hasSave": false,
+        "deleteButton": {
+          "text": "删除日程",
+          "background": "rgb(244, 246, 250)",
+          "color": "rgb(102, 112, 133)"
+        },
+        "buttonRightOfTitle": true
+      }
+    },
+    {
+      "name": "server detail keeps the priority slider for a manual event",
+      "pass": true,
+      "detail": {
+        "hasSlider": true,
+        "hasSave": true,
+        "hasNote": false,
+        "deleteButton": true
+      }
+    },
+    {
+      "name": "day long press shows the exact non-blocking notice",
+      "pass": true,
+      "detail": {
+        "notice": {
+          "text": "日程逼近结束日期，暂不允许调整优先级。",
+          "role": "status",
+          "live": "polite",
+          "buttons": 0
+        },
+        "ghost": false,
+        "gesture": false,
+        "dialogOpen": false
+      }
+    },
+    {
+      "name": "day long press never starts a priority drag",
+      "pass": true,
+      "detail": {
+        "notice": {
+          "text": "日程逼近结束日期，暂不允许调整优先级。",
+          "role": "status",
+          "live": "polite",
+          "buttons": 0
+        },
+        "ghost": false,
+        "gesture": false,
+        "dialogOpen": false
+      }
+    },
+    {
+      "name": "long press suppresses the follow-up click and keeps the notice non-blocking",
+      "pass": true,
+      "detail": {
+        "dialogOpen": false,
+        "notice": true
+      }
+    },
+    {
+      "name": "week view long press shows the same notice",
+      "pass": true,
+      "detail": {
+        "text": "日程逼近结束日期，暂不允许调整优先级。",
+        "role": "status",
+        "ghost": false
+      }
+    },
+    {
+      "name": "month view long press shows the same notice",
+      "pass": true,
+      "detail": {
+        "text": "日程逼近结束日期，暂不允许调整优先级。",
+        "role": "status"
+      }
+    },
+    {
+      "name": "normal click still opens the detail dialog",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "the detail dialog renders the local detail",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "detail dialog hides the priority slider and save button for a deadline event",
+      "pass": true,
+      "detail": {
+        "dialogOpen": true,
+        "title": "临期 今晚截止",
+        "note": "优先级 27 日程逼近结束日期，暂不允许调整优先级。",
+        "hasSlider": false,
+        "hasSave": false,
+        "deleteButton": {
+          "text": "删除日程",
+          "background": "rgb(244, 246, 250)",
+          "color": "rgb(102, 112, 133)",
+          "border": "rgb(216, 222, 232)"
+        },
+        "buttonRightOfTitle": true
+      }
+    },
+    {
+      "name": "detail dialog shows the locked priority and explanation",
+      "pass": true,
+      "detail": "优先级 27 日程逼近结束日期，暂不允许调整优先级。"
+    },
+    {
+      "name": "detail dialog has the grey delete button right of the title",
+      "pass": true,
+      "detail": {
+        "dialogOpen": true,
+        "title": "临期 今晚截止",
+        "note": "优先级 27 日程逼近结束日期，暂不允许调整优先级。",
+        "hasSlider": false,
+        "hasSave": false,
+        "deleteButton": {
+          "text": "删除日程",
+          "background": "rgb(244, 246, 250)",
+          "color": "rgb(102, 112, 133)",
+          "border": "rgb(216, 222, 232)"
+        },
+        "buttonRightOfTitle": true
+      }
+    },
+    {
+      "name": "the edit form opens inside the dialog",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "edit form hides the priority slider for a deadline event",
+      "pass": true,
+      "detail": {
+        "title": "编辑日程",
+        "note": "优先级 27 日程逼近结束日期，暂不允许调整优先级。",
+        "hasSlider": false,
+        "hasSave": false,
+        "deleteButton": {
+          "text": "删除日程",
+          "background": "rgb(244, 246, 250)"
+        },
+        "deleteVisible": true
+      }
+    },
+    {
+      "name": "edit form explains the locked priority",
+      "pass": true,
+      "detail": "优先级 27 日程逼近结束日期，暂不允许调整优先级。"
+    },
+    {
+      "name": "edit form keeps a quiet grey delete action",
+      "pass": true,
+      "detail": {
+        "title": "编辑日程",
+        "note": "优先级 27 日程逼近结束日期，暂不允许调整优先级。",
+        "hasSlider": false,
+        "hasSave": false,
+        "deleteButton": {
+          "text": "删除日程",
+          "background": "rgb(244, 246, 250)"
+        },
+        "deleteVisible": true
+      }
+    },
+    {
+      "name": "cancel returns to the detail dialog",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "delete asks for confirmation before removing the event",
+      "pass": true,
+      "detail": {
+        "open": true,
+        "title": "删除日程",
+        "message": "确定删除这项日程吗？此操作不可撤销。",
+        "buttons": [
+          "取消",
+          "删除日程"
+        ],
+        "acceptBackground": "rgb(244, 246, 250)",
+        "eventDialogOpen": true
+      }
+    },
+    {
+      "name": "the confirmation offers cancel and a quiet grey delete",
+      "pass": true,
+      "detail": {
+        "open": true,
+        "title": "删除日程",
+        "message": "确定删除这项日程吗？此操作不可撤销。",
+        "buttons": [
+          "取消",
+          "删除日程"
+        ],
+        "acceptBackground": "rgb(244, 246, 250)",
+        "eventDialogOpen": true
+      }
+    },
+    {
+      "name": "cancelling the confirmation keeps the event",
+      "pass": true,
+      "detail": {
+        "confirmOpen": false,
+        "eventDialogOpen": true,
+        "eventStillThere": true
+      }
+    },
+    {
+      "name": "confirming delete closes the detail dialog",
+      "pass": true,
+      "detail": {}
+    },
+    {
+      "name": "the deleted event leaves the local calendar and the server",
+      "pass": true,
+      "detail": {
+        "localHasEvent": false,
+        "outbox": [],
+        "submits": [
+          {
+            "action": "http://127.0.0.1:8912/my-schedule/events/11111111-1111-4111-8111-111111111111/delete",
+            "at": 1797909984819
+          }
+        ],
+        "syncs": [
+          {
+            "url": "/my-schedule/calendar-sync/56a33fe7-7eab-49c0-8f9d-e98a509dc436",
+            "status": 200,
+            "body": "{\"schema_version\":1,\"user_id\":\"local\",\"operation_id\":\"56a33fe7-7eab-49c0-8f9d-e98a509dc436\",\"server_time\":\"2026-12-22T11:26:25.073709+08:00\",\"event\":null,\"deleted_id\":\"11111111-1111-4111-8111-111111111111\"}"
+          }
+        ],
+        "cardGone": true,
+        "serverGone": true,
+        "outboxCleared": true
+      }
+    }
+  ],
+  "passed": 24,
+  "failed": 0,
+  "screenshots": [
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\02-server-detail-locked-priority.png",
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\01-long-press-deadline-notice.png",
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\03-long-press-week-view.png",
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\04-long-press-month-view.png",
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\05-detail-dialog-locked-priority.png",
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\06-edit-form-locked-priority.png",
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\07-detail-delete-confirm.png",
+    "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-22\\web-priority-delete\\08-calendar-after-delete.png"
+  ],
+  "console": []
+}

@@ -2,6 +2,11 @@
 {% block title %}日程表 - Awesome Schedule{% endblock %}
 {% block body_class %}page-wide personal-app personal-scroll-page personal-dashboard-page{% endblock %}
 {% block content %}
+<script>(() => {
+  // Long, narrow windows default to the compact top so the timetable starts higher.
+  const compact = window.matchMedia('(min-width: 600px) and (max-width: 1350px), (max-height: 480px)');
+  document.body.classList.toggle('calendar-top-collapsed', compact.matches);
+})();</script>
 {% if calendar_bootstrap and not request.state.is_guest|default(false) %}<script type="application/json" data-calendar-initial>{{ calendar_bootstrap|tojson }}</script>{% endif %}
 {% if request.state.is_guest|default(false) %}<p class="guest-demo-notice">游客体验 · 以下均为示例日程，登录后查看和管理你的安排。</p>{% endif %}
 <h1 class="visually-hidden">我的日程</h1>
@@ -11,7 +16,6 @@
   {% include '_personal_quick_calendar.html' %}
   <section class="card personal-calendar hide-completed" data-next-deadline="{{ next_deadline.isoformat() if next_deadline else '' }}" data-calendar-completed="incomplete" data-selected-date="{{ selected_date.isoformat() }}" data-selected-view="{{ selected_view }}" data-board-collapsed="true">
     {% include '_personal_calendar_toolbar.html' %}
-    <div class="calendar-day-heading"><h2>{{ period_title }}</h2></div>
     {% if selected_view == 'day' %}
     {% include '_personal_cross_day_summary.html' %}
     <div class="time-table personal-time-table">

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('app/static/js/personal_calendar_data.js', 'utf8');
 
-function harness(prepareNote, overrides = {}) {
+function harness(prepareNote, overrides = {}, options = {}) {
   const values = new Map();
   class FormDataStub {
     constructor(form) {this.form = form;}
@@ -16,19 +16,19 @@ function harness(prepareNote, overrides = {}) {
     querySelector(selector) {
       if (selector === 'meta[name="calendar-user"]') return {content: 'user-1'};
       if (selector === 'meta[name="calendar-csrf"]') return {content: 'csrf'};
-      return null;
+      return options.querySelector?.(selector) ?? null;
     },
     querySelectorAll: () => [],
     addEventListener: (name, callback, capture) => {document.listeners[capture ? 'capture:'+name : name] = callback;},
     listeners: {},
-    createElement: () => ({dataset: {}, style: {}, setAttribute() {}, append() {}, replaceChildren() {}}),
+    createElement: options.createElement || (() => ({dataset: {}, style: {}, setAttribute() {}, append() {}, replaceChildren() {}})),
   };
   const context = {
     document, FormData: FormDataStub, Date, URL, AbortController, console,
     location: {pathname: '/my-schedule/events/abc', href: 'https://test.local/my-schedule/events/abc'},
     navigator: {onLine: true},
     fetch: async () => ({ok: false, status: 503, url: 'https://test.local/my-schedule/calendar-data'}),
-    window: {awesomeInterviewPrepareEventNote: prepareNote, awesomeInterviewCalendarModel: {
+    window: {awesomeInterviewPrepareEventNote: prepareNote, awesomeInterviewCalendarModel: options.model || {
         wallMs: (day, minutes) => Date.parse(
           `${day}T${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}:00+08:00`),
       },
@@ -227,4 +227,71 @@ test('preview uses the submit button action and never queues a new event', async
   assert.equal(api.handlesMutation(form), true);
   assert.equal(api.handlesMutation(form, submitter), false);
   await context.document.listeners.submit({target: form, submitter, preventDefault: () => assert.fail('preview intercepted')});
+});
+
+const calendarModel = require('../../app/static/js/personal_calendar_model.js');
+
+function priorityControl() {
+  const input = {value: '', setAttribute() {}};
+  const value = {textContent: ''};
+  const control = {
+    outerHTML: '<div class="personal-priority-control" data-priority-control></div>',
+    querySelector(selector) {
+      if (selector === '[name=priority]') return input;
+      if (selector === '[data-priority-value]') return value;
+      return null;
+    },
+    cloneNode() { return control; },
+  };
+  return control;
+}
+
+function detailHarness(event, {control} = {}) {
+  const template = control ? {content: {querySelector: selector => selector === '[data-priority-control]' ? control : null}} : null;
+  return harness(null, {}, {
+    model: calendarModel,
+    querySelector(selector) {
+      if (selector === '[data-calendar-initial]') {
+        return {textContent: JSON.stringify({user_id: 'user-1', events: [event]})};
+      }
+      if (selector === '#local-event-form-template') return template;
+      return null;
+    },
+  });
+}
+
+test('the local detail hides the priority slider for deadline events and adds a delete action', async () => {
+  const now = Date.now();
+  const event = {
+    id: 'abc', title: '临期任务', type: 'personal', priority: 5, priority_scale: 20,
+    start_at: new Date(now - 3600000).toISOString(),
+    end_at: new Date(now + 5 * 3600000).toISOString(),
+    timezone: 'Asia/Shanghai', reference_links: [], reminder_offsets_minutes: [],
+  };
+  const {api} = detailHarness(event);
+  const html = await api.eventPage('/my-schedule/events/abc');
+  assert.match(html, /日程逼近结束日期，暂不允许调整优先级。/);
+  assert.match(html, /优先级 27/);
+  assert.doesNotMatch(html, /保存优先级/);
+  assert.doesNotMatch(html, /name="priority"/);
+  assert.match(html, /class="personal-event-title-row"/);
+  assert.match(html, /data-delete-confirm/);
+  assert.match(html, /action="\/my-schedule\/events\/abc\/delete"/);
+  assert.match(html, /personal-delete-button/);
+});
+
+test('the local detail keeps the priority slider for events further out', async () => {
+  const now = Date.now();
+  const event = {
+    id: 'abc', title: '远期任务', type: 'personal', priority: 12, priority_scale: 20,
+    start_at: new Date(now - 3600000).toISOString(),
+    end_at: new Date(now + 4 * 86400000).toISOString(),
+    timezone: 'Asia/Shanghai', reference_links: [], reminder_offsets_minutes: [],
+  };
+  const {api} = detailHarness(event, {control: priorityControl()});
+  const html = await api.eventPage('/my-schedule/events/abc');
+  assert.match(html, /保存优先级/);
+  assert.match(html, /action="\/my-schedule\/events\/abc\/priority"/);
+  assert.doesNotMatch(html, /日程逼近结束日期，暂不允许调整优先级。/);
+  assert.match(html, /data-delete-confirm/);
 });

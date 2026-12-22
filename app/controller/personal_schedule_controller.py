@@ -363,6 +363,7 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
         week_count = sum(item["start_time"] < period_end and
                          item["end_time"] > period_begin for item in calendar_views)
         period_title = f"{period_dates[0]:%Y-%m-%d} — {period_dates[-1]:%m-%d} · {week_count} 项安排"
+        period_meta = f"{period_dates[0]:%m-%d} — {period_dates[-1]:%m-%d} · {week_count} 项安排"
         week_bridges = [
             index + 1 for index, day in enumerate(period_dates[:-1])
             if any(item["start_time"] < datetime.combine(day + timedelta(days=1),
@@ -380,11 +381,13 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
         month_count = sum(item["start_time"] < month_end and item["end_time"] > month_start
                           for item in calendar_views)
         period_title = f"{first.year} 年 {first.month} 月 · {month_count} 项安排"
+        period_meta = f"{month_count} 项安排"
     else:
         period_dates = []
         prev_date = selected_date - timedelta(days=1)
         next_date = selected_date + timedelta(days=1)
         period_title = f"{selected_date} {WEEKDAY_NAMES[selected_date.weekday()]} · {len(views)} 项安排"
+        period_meta = f"{len(views)} 项安排"
     if period_dates:
         events_by_day = _month_day_entries(calendar_views, period_dates) if selected_view == "month" else {}
         month_week_lanes: dict[date, int] = {}
@@ -458,6 +461,7 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
         "selected_view": selected_view,
         "show_completed": show_completed,
         "period_title": period_title,
+        "period_meta": period_meta,
         "calendar_days": calendar_days,
         "week_bridges": week_bridges,
         "selected_weekday": WEEKDAY_NAMES[selected_date.weekday()],
@@ -851,6 +855,21 @@ async def create_personal_event(
     return RedirectResponse(url=f"/my-schedule?view=day&date_value={event_day}", status_code=303)
 
 
+def _event_page_context(event: PersonalEvent, *, editing: bool, **extra: Any) -> dict[str, Any]:
+    """Detail and edit pages hide manual priority controls for deadline-driven events."""
+    view = _event_view(event, datetime.now(DISPLAY_ZONE))
+    return {
+        "event": event,
+        "event_labels": _form_event_labels(event.type) if editing else EVENT_LABELS,
+        "auto_priority": view["auto_priority"],
+        "effective_priority": view["effective_priority"],
+        "error": None,
+        "warnings": [],
+        "editing": editing,
+        **extra,
+    }
+
+
 @router.get("/events/{event_id}", response_class=HTMLResponse)
 def personal_event_detail(
     event_id: str, request: Request,
@@ -861,13 +880,8 @@ def personal_event_detail(
         if request.app.state.settings.app_mode == "public_personal":
             raise HTTPException(status_code=404, detail="日程不存在")
         return RedirectResponse(url="/my-schedule", status_code=303)
-    return templates.TemplateResponse(request, "personal_detail.html", {
-        "event": event,
-        "event_labels": EVENT_LABELS,
-        "error": None,
-        "warnings": [],
-        "editing": False,
-    })
+    return templates.TemplateResponse(request, "personal_detail.html",
+                                      _event_page_context(event, editing=False))
 
 
 @router.post("/events/{event_id}/close-repeat")
@@ -930,10 +944,8 @@ def personal_event_edit_page(
     event = service.get_event(event_id.split("~", 1)[0])
     if not event:
         raise HTTPException(status_code=404, detail="日程不存在")
-    return templates.TemplateResponse(request, "personal_detail.html", {
-        "event": event, "event_labels": _form_event_labels(event.type),
-        "error": None, "warnings": [], "editing": True,
-    })
+    return templates.TemplateResponse(request, "personal_detail.html",
+                                      _event_page_context(event, editing=True))
 
 
 @router.post("/events/{event_id}/edit", response_class=HTMLResponse)
@@ -972,20 +984,20 @@ async def edit_personal_event(
         )
     except PersonalEventConflictWarning as exc:
         current = service.get_event(event_id)
-        return templates.TemplateResponse(request, "personal_detail.html", {
-            "event": current, "event_labels": _form_event_labels(current.type),
-            "error": None, "warnings": exc.event_titles, "values": values, "editing": True,
-        }, status_code=409)
+        return templates.TemplateResponse(request, "personal_detail.html",
+                                          _event_page_context(current, editing=True,
+                                                              warnings=exc.event_titles, values=values),
+                                          status_code=409)
     except LookupError as exc:
         if request.app.state.settings.app_mode == "public_personal":
             raise HTTPException(status_code=404, detail="日程不存在") from exc
         return RedirectResponse(url="/my-schedule", status_code=303)
     except (KeyError, ValueError, ValidationError) as exc:
         current = service.get_event(event_id)
-        return templates.TemplateResponse(request, "personal_detail.html", {
-            "event": current, "event_labels": _form_event_labels(current.type),
-            "error": str(exc), "warnings": [], "values": values, "editing": True,
-        }, status_code=422)
+        return templates.TemplateResponse(request, "personal_detail.html",
+                                          _event_page_context(current, editing=True,
+                                                              error=str(exc), values=values),
+                                          status_code=422)
     request.app.state.reference_titles.enrich_event(service, event)
     if result := _calendar_mutation(request, service, event):
         return result

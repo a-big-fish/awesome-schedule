@@ -344,3 +344,24 @@ test('week markup collapses to five rows and keeps the toggle for client navigat
   assert.doesNotMatch(short, /is-row-hidden/);
   assert.match(short, /--board-rows:3/);
 });
+
+test('day, week and month markup no longer repeat the period title', () => {
+  const day = '2026-11-13';
+  const data = snapshot([event({id: 'a', start_at: day + 'T09:00:00+08:00', end_at: day + 'T10:00:00+08:00'})]);
+  for (const view of ['day', 'week', 'month']) {
+    const html = model[view + 'HTML'](model.project(data, day, view, now));
+    assert.doesNotMatch(html, /calendar-day-heading/);
+    assert.doesNotMatch(html, /项安排<\/h2>/);
+  }
+});
+
+test('period meta stays compact beside the pager date', () => {
+  const day = '2026-11-13';
+  const data = snapshot([
+    event({id: 'a', start_at: day + 'T09:00:00+08:00', end_at: day + 'T10:00:00+08:00'}),
+    event({id: 'b', start_at: '2026-11-12T09:00:00+08:00', end_at: '2026-11-14T10:00:00+08:00'}),
+  ]);
+  assert.equal(model.periodMeta(model.project(data, day, 'day', now)), '2 项安排');
+  assert.equal(model.periodMeta(model.project(data, day, 'week', now)), '11-09 — 11-15 · 2 项安排');
+  assert.equal(model.periodMeta(model.project(data, day, 'month', now)), '2 项安排');
+});

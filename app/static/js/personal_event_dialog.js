@@ -1,4 +1,39 @@
 (() => {
+  const DELETE_CONFIRM_MESSAGE = '确定删除这项日程吗？此操作不可撤销。';
+  let deleteConfirm = null;
+  function askDelete(form) {
+    if (!form || deleteConfirm) return;
+    const modal = document.createElement('dialog');
+    modal.className = 'personal-confirm-dialog';
+    modal.setAttribute('aria-labelledby', 'personal-delete-confirm-title');
+    modal.innerHTML = '<h2 id="personal-delete-confirm-title">删除日程</h2><p>' + DELETE_CONFIRM_MESSAGE
+      + '</p><div class="settings-actions"><button type="button" class="btn secondary" data-delete-cancel>取消</button>'
+      + '<button type="button" class="btn secondary personal-confirm-delete" data-delete-accept>删除日程</button></div>';
+    const finish = accept => {
+      if (deleteConfirm !== modal) return;
+      deleteConfirm = null;
+      modal.close();
+      modal.remove();
+      if (!accept) return;
+      if (typeof form.requestSubmit === 'function') form.requestSubmit();
+      else form.submit();
+    };
+    modal.querySelector('[data-delete-cancel]').addEventListener('click', () => finish(false));
+    modal.querySelector('[data-delete-accept]').addEventListener('click', () => finish(true));
+    modal.addEventListener('cancel', event => { event.preventDefault(); finish(false); });
+    document.body.append(modal);
+    deleteConfirm = modal;
+    modal.showModal();
+    modal.querySelector('[data-delete-cancel]').focus();
+  }
+  document.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-delete-confirm]');
+    if (!button) return;
+    const form = button.form || button.closest?.('form');
+    if (!form) return;
+    event.preventDefault();
+    askDelete(form);
+  });
   const dialog = document.querySelector('[data-event-dialog]');
   if (!dialog) return; // Guests retain the existing login gate.
   const content = dialog.querySelector('[data-event-dialog-content]');

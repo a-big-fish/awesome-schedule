@@ -198,6 +198,7 @@
     const navigate=d=>`/my-schedule?view=${view}&date_value=${d}`;
     const dates=calendar.querySelectorAll('.calendar-date-navigation a');dates[0].href=navigate(previous);dates[1].href=navigate(next);
     calendar.querySelector('.calendar-date-navigation strong').textContent=view==='day'?day.replaceAll('-',' / '):`${day.slice(0,4)} 年 ${day.slice(5,7)} 月`;
+    const periodMeta=calendar.querySelector('[data-calendar-period-meta]');if(periodMeta)periodMeta.textContent=model.periodMeta(ctx);
     calendar.querySelector('.personal-today-link').href=navigate(ctx.today);
     calendar.querySelectorAll('.personal-view-switch a').forEach(link=>{const v=new URL(link.getAttribute('href'),location.origin).searchParams.get('view');link.href=`/my-schedule?view=${v}&date_value=${day}`;if(v===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});
     doc.querySelector('.personal-upcoming').innerHTML=model.sideHTML(ctx,csrf(),more);
@@ -419,6 +420,19 @@
     input.setAttribute('value', value);
     control.querySelector('[data-priority-value]').textContent = value;
   }
+  function lockPriority(container, effective) {
+    if (!container) return;
+    const note = container.ownerDocument.createElement('p');
+    note.className = 'personal-priority-locked';
+    note.dataset.priorityLocked = '';
+    const value = container.ownerDocument.createElement('span');
+    value.className = 'personal-priority-locked-value';
+    value.textContent = `优先级 ${effective}`;
+    note.append(value, ' 日程逼近结束日期，暂不允许调整优先级。');
+    // Old cached templates predate the wrapper; replace the slider itself in that case.
+    if (container.matches?.('[data-priority-field]')) container.replaceChildren(note);
+    else container.replaceWith(note);
+  }
   document.addEventListener('input', event => {
     const control = event.target.closest('[data-priority-control]');
     if (control) control.querySelector('[data-priority-value]').textContent = event.target.value;
@@ -473,7 +487,9 @@
       });
       for(const name of ['title','timezone','note','position','location_text','location_url','source','raw_text','platform','meeting_url','source_idea_id'])set(name,e[name]);
       set('event_type',e.type);set('skip_weekends',e.skip_weekends);set('workday_only',e.workday_only);set('repeat_enabled',!!e.repeat_weekdays?.length);set('repeat_weekdays',e.repeat_weekdays||[]);set('reminder_offsets_minutes',e.reminder_offsets_minutes||[]);
-      showPriority(form.querySelector('[data-priority-control]'), model.priorityNumber(e.priority,e.priority_scale??100));
+      const auto = model.autoPriority(e, Date.now());
+      if (auto) lockPriority(form.querySelector('[data-priority-field]') || form.querySelector('[data-priority-control]'), auto);
+      else showPriority(form.querySelector('[data-priority-control]'), model.priorityNumber(e.priority,e.priority_scale??100));
       for(const name of ['start_at','end_at']){const p=model.parts(Date.parse(e[name]),e.timezone);set(name,p.day+'T'+String(Math.floor(p.minutes/60)).padStart(2,'0')+':'+String(p.minutes%60).padStart(2,'0'))}
       const rows=section.querySelector('[data-reference-rows]'),template=rows?.querySelector('[data-reference-row]')?.cloneNode(true);
       if(rows&&template){rows.replaceChildren();for(const link of e.reference_links?.length?e.reference_links:[{title:'',url:''}]){const row=template.cloneNode(true);row.querySelector('[name=reference_title]').setAttribute('value',link.title||'');row.querySelector('[name=reference_url]').setAttribute('value',link.url||'');rows.append(row)}}
@@ -492,13 +508,19 @@
       ? e.repeat_completions?.[day] && e.repeat_completion_notes?.[day]
       : e.completed_at && e.completion_note;
     const priority = model.priorityNumber(e.priority,e.priority_scale??100);
-    const control = document.querySelector('#local-event-form-template')?.content.querySelector('[data-priority-control]')?.cloneNode(true);
-    showPriority(control, priority);
-    const priorityField = control ? `<form class="personal-priority-form" action="/my-schedule/events/${encodeURIComponent(parent)}/priority" method="post"><input type="hidden" name="csrf_token" value="${esc(csrf())}">${control.outerHTML}<button class="btn secondary small" type="submit">保存优先级</button></form>` : priority;
+    const auto = model.autoPriority(e, Date.now());
+    let priorityField;
+    if (auto) priorityField = `<p class="personal-priority-locked"><span class="personal-priority-locked-value">优先级 ${auto}</span> 日程逼近结束日期，暂不允许调整优先级。</p>`;
+    else {
+      const control = document.querySelector('#local-event-form-template')?.content.querySelector('[data-priority-control]')?.cloneNode(true);
+      showPriority(control, priority);
+      priorityField = control ? `<form class="personal-priority-form" action="/my-schedule/events/${encodeURIComponent(parent)}/priority" method="post"><input type="hidden" name="csrf_token" value="${esc(csrf())}">${control.outerHTML}<button class="btn secondary small" type="submit">保存优先级</button></form>` : priority;
+    }
+    const deleteForm = `<form class="personal-detail-delete" action="/my-schedule/events/${encodeURIComponent(parent)}/delete" method="post"><input type="hidden" name="csrf_token" value="${esc(csrf())}"><button class="btn secondary small personal-delete-button" type="submit" data-delete-confirm>删除日程</button></form>`;
     let start=e.start_at,end=e.end_at;
     if(day&&e.repeat_weekdays?.length){const a=model.parts(Date.parse(start),e.timezone),b=model.parts(Date.parse(end),e.timezone);start=new Date(model.wallMs(day,a.minutes,e.timezone)).toISOString();end=new Date(model.wallMs(day,b.minutes,e.timezone)).toISOString()}
     const date=value=>{const p=model.parts(Date.parse(value));return p.day+' '+String(Math.floor(p.minutes/60)).padStart(2,'0')+':'+String(p.minutes%60).padStart(2,'0')};
-    return `<section class="card personal-form-page"><div class="personal-event-summary"><span class="personal-type-pill">${esc({personal:'个人事项',meeting:'普通会议',interview:'面试',exam:'笔试',course:'课程',recruiting:'招聘活动'}[e.type])}</span><h1>${esc(e.title)}</h1><dl><div><dt>时间</dt><dd>${date(start)} — ${date(end)}</dd></div>`+
+    return `<section class="card personal-form-page"><div class="personal-event-summary"><span class="personal-type-pill">${esc({personal:'个人事项',meeting:'普通会议',interview:'面试',exam:'笔试',course:'课程',recruiting:'招聘活动'}[e.type])}</span><div class="personal-event-title-row"><h1>${esc(e.title)}</h1>${deleteForm}</div><dl><div><dt>时间</dt><dd>${date(start)} — ${date(end)}</dd></div>`+
       `<div><dt>优先级</dt><dd>${priorityField}</dd></div>`+
       (e.room_number?`<div><dt>会议号</dt><dd>${esc(e.room_number)}</dd></div>`:'')+
       (safeLink(e.meeting_url)?`<div><dt>会议链接</dt><dd><a class="btn" href="${safeLink(e.meeting_url)}" target="_blank" rel="noopener noreferrer">点击入会</a></dd></div>`:'')+

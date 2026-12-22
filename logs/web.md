@@ -348,3 +348,21 @@
 - 验证：`node --test tests/js/*.test.cjs` 182 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 43 通过；`uv run pytest -q tests` 696 passed / 8 skipped；Edge headless CDP 本地隔离验收 13 张合成截图无横向溢出/按钮重叠，22 项交互检查通过。[Web 验收](../app/acceptance/2026-12-21/web-responsive/README.md)
 - 未验证：真实触屏/移动浏览器、Safari/Firefox、系统缩放/字体放大、屏幕阅读器朗读；未推送/发布。
 - 关联提交：`68de637`。
+
+## 2026-12-22 · 1/4、1/2 屏布局修复与首页图例/日期整理
+
+- 1/4 屏（480×540、341×384，90%/100% 缩放）：修复页面裁切/横向溢出；日程卡标题恢复可见；月视图 ≤1000px 改为内部滚动，聚焦今天不再把工具栏滚出页面；341×384 极短窗口默认折叠顶部。
+- 1/2 屏（960×1080、683×768，90%/100% 缩放）：新增“收起顶部/展开顶部”，折叠后隐藏页头、跨天条和提示文字，保留日期/计数/图例、添加日程、新点子、快速日历、今天/日/周/月、同步、切换全部日程和展开按钮；默认折叠条件 `(min-width:600px) and (max-width:1350px)` 或 `(max-height:480px)`，手动选择跨客户端导航/resize 保持。
+- 首页：移除重复的 `.calendar-day-heading` 日期标题，只保留翻页处日期；计数改为日期下方紧凑 `calendar-period-meta`；期限图例从整行改为日期旁紧凑色标 + Popover（保留五档颜色与“临期自动优先级 21–30，边线为手动优先级”说明）。
+- 验证：`node --test tests/js/*.test.cjs` 193 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 699 passed / 8 skipped；Edge headless CDP 本地隔离验收 26 张截图无横向溢出/控件重叠，24 项交互检查通过。[Web 验收](../app/acceptance/2026-12-22/web-layout-fix/README.md)
+- 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；周视图 ≤700px 仍为看板内部横向滚动；未推送/发布。
+- 关联提交：见本次提交。
+
+## 2026-12-22 · 临期日程优先级锁定与详情删除
+
+- 长按自动优先级 21–30 的日程卡片（日/周/月/跨天）弹出 `role="status"` 非阻塞提示“日程逼近结束日期，暂不允许调整优先级。”，3.6 秒自动消失；不触发拖拽，普通点击仍打开详情；移动/抬起/取消/离开/导航取消计时，阻止临期卡片右键菜单。
+- 详情弹窗、服务端详情页、编辑表单对临期日程隐藏优先级滑块与“保存优先级”，改为显示生效优先级与锁定说明；手动优先级 1–20 保持原样；编辑表单不提交 priority 字段，保存其他字段时保留原手动优先级。
+- 详情弹窗标题右侧新增灰色“删除日程”按钮（`btn secondary small`），点击弹出自定义二次确认框；取消/Esc 不删除，确认后走现有本地队列/同步删除，弹窗关闭、卡片移除；编辑表单底部删除按钮同步改为灰色并使用同一确认框。
+- 验证：`node --test tests/js/*.test.cjs` 193 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 699 passed / 8 skipped；Edge headless CDP 本地隔离验收 8 张截图、24 项交互检查通过。[Web 验收](../app/acceptance/2026-12-22/web-priority-delete/README.md)
+- 未验证：真实触屏长按、Safari/Firefox、屏幕阅读器；服务端未强制拒绝直接 POST priority（保持旧客户端兼容）；未推送/发布。
+- 关联提交：见本次提交。

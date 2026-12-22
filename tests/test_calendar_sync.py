@@ -20,8 +20,11 @@ def test_priority_sync_defaults_to_normal_and_legacy_edits_preserve_existing_pri
     users.create_user(user)
     operation = str(uuid4())
     event_id = str(uuid5(NAMESPACE_URL, f"calendar:{user.id}:{operation}"))
+    # Keep the event beyond the 72-hour deadline window so the edit form still shows the manual slider.
+    start = (datetime.now(ZoneInfo("Asia/Shanghai")) + timedelta(days=4)).replace(
+        hour=8, minute=0, second=0, microsecond=0)
     event = {"title": "日程", "type": "personal",
-             "start_at": "2026-11-13T08:00:00+08:00", "end_at": "2026-11-13T09:00:00+08:00"}
+             "start_at": start.isoformat(), "end_at": (start + timedelta(hours=1)).isoformat()}
     with TestClient(app, base_url="https://testserver") as client:
         headers = {"X-CSRF-Token": _login(client, user.email, "password")}
 

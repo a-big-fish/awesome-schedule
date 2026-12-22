@@ -58,7 +58,14 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert 'class="visually-hidden">我的日程' in page  # heading kept for screen readers
             assert not re.search(r'<div class="personal-toolbar"\s*>', page)
             assert "面试、笔试、课程与其他安排集中查看" not in page
-            legend = re.search(r'<div class="calendar-deadline-legend".*?</div>', page, re.S)
+            # The pager date is the only date title; no second heading row repeats it.
+            assert 'class="calendar-day-heading"' not in page
+            assert "项安排</h2>" not in page
+            # The deadline legend is a compact popover next to the pager date.
+            legend_toggle = re.search(r'<button[^>]*class="calendar-deadline-legend-toggle"[^>]*>', page)
+            assert legend_toggle is not None
+            assert 'popovertarget="calendar-deadline-legend-panel"' in legend_toggle.group()
+            legend = re.search(r'<div id="calendar-deadline-legend-panel"[^>]*>.*?</div>', page, re.S)
             assert legend is not None
             assert "期限紧迫度（临期自动优先级 21–30，边线为手动优先级）" in legend.group()
             assert "超过72小时 · 常态" in legend.group()
@@ -66,6 +73,9 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert re.findall(r'data-deadline-tone="([^"]+)"', legend.group()) == [
                 "soon", "today", "urgent", "imminent"
             ]
+            # The item count stays as compact text beside the date.
+            assert re.search(r'data-calendar-period-meta>\d+ 项安排<', page)
+            assert 'data-top-toggle' in page
     finally:
         app.dependency_overrides.clear()
 
@@ -165,8 +175,12 @@ def test_personal_manual_create_edit_and_delete_pages():
             detail = client.get(f"/my-schedule/events/{event.id}")
             assert detail.status_code == 200
             assert "编辑日程" in detail.text and "教学楼 A" in detail.text
-            assert f'action="/my-schedule/events/{event.id}/priority"' in detail.text
-            assert f'action="/my-schedule/events/{event.id}/delete"' not in detail.text
+            # The event already ended, so its display priority is 30 and manual controls stay hidden.
+            assert f'action="/my-schedule/events/{event.id}/priority"' not in detail.text
+            assert "保存优先级" not in detail.text
+            assert "日程逼近结束日期，暂不允许调整优先级。" in detail.text
+            assert f'action="/my-schedule/events/{event.id}/delete"' in detail.text
+            assert "data-delete-confirm" in detail.text
             edit_page = client.get(f"/my-schedule/events/{event.id}/edit")
             assert edit_page.status_code == 200
             assert 'name="title"' in edit_page.text
@@ -337,12 +351,14 @@ def test_personal_calendar_week_and_month_views_keep_period_navigation():
         assert week.status_code == month.status_code == 200
         assert 'calendar-week-board' in week.text
         assert '09:00—10:00' in week.text
-        assert '2026-10-05 — 10-11 · 1 项安排' in week.text
+        assert 'data-calendar-period-meta>10-05 — 10-11 · 1 项安排<' in week.text
+        assert '2026-10-05 — 10-11' not in week.text
         assert 'view=week&amp;date_value=2026-10-03' in week.text
         assert 'class="btn secondary personal-today-link" href="/my-schedule?view=week&amp;date_value=' in week.text
         assert '周内面试' in week.text
         assert 'personal-period-month' in month.text
-        assert '2026 年 10 月 · 1 项安排' in month.text
+        assert 'data-calendar-period-meta>1 项安排<' in month.text
+        assert '2026 年 10 月 · 1 项安排' not in month.text
         assert 'view=month&amp;date_value=2026-11-01' in month.text
         assert 'class="btn secondary personal-today-link" href="/my-schedule?view=month&amp;date_value=' in month.text
         assert '查看 2026-11-01 的日程' in month.text
@@ -454,10 +470,10 @@ def test_week_timeline_splits_overnight_events_at_day_and_week_boundaries():
             sunday = client.get("/my-schedule?view=week&date_value=2026-10-11")
             monday = client.get("/my-schedule?view=week&date_value=2026-10-12")
         assert sunday.status_code == monday.status_code == 200
-        assert '2026-10-05 — 10-11 · 1 项安排' in sunday.text
+        assert 'data-calendar-period-meta>10-05 — 10-11 · 1 项安排<' in sunday.text
         assert '延续到次日' in sunday.text
         assert '从前一天延续' in monday.text
-        assert '2026-10-12 — 10-18 · 2 项安排' in monday.text
+        assert 'data-calendar-period-meta>10-12 — 10-18 · 2 项安排<' in monday.text
         assert '延续到次日' in monday.text
         assert '从前一天延续' in monday.text
         assert monday.text.count('class="calendar-task-arrow to-right"') == 1
@@ -1051,6 +1067,70 @@ def test_quick_calendar_starts_collapsed_with_a_toolbar_toggle():
         app.dependency_overrides.clear()
 
 
+def test_period_meta_stays_compact_beside_the_pager_date():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    for day in (21, 22, 23):
+        service.create_manual(
+            title=f"紧凑任务{day}", event_type="personal", priority=10,
+            start_at=datetime(2026, 12, day, 9, tzinfo=zone),
+            end_at=datetime(2026, 12, day, 10, tzinfo=zone),
+        )
+    day_context = _dashboard_context(service, date(2026, 12, 22), "day")
+    week_context = _dashboard_context(service, date(2026, 12, 22), "week")
+    month_context = _dashboard_context(service, date(2026, 12, 22), "month")
+    assert day_context["period_meta"] == "1 项安排"
+    assert week_context["period_meta"] == "12-21 — 12-27 · 3 项安排"
+    assert month_context["period_meta"] == "3 项安排"
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            day = client.get("/my-schedule?view=day&date_value=2026-12-22").text
+            week = client.get("/my-schedule?view=week&date_value=2026-12-22").text
+            month = client.get("/my-schedule?view=month&date_value=2026-12-22").text
+        assert 'data-calendar-period-meta>1 项安排<' in day
+        assert '2026-12-22 星期二' not in day
+        assert 'data-calendar-period-meta>12-21 — 12-27 · 3 项安排<' in week
+        assert '2026-12-21 — 12-27' not in week
+        assert 'data-calendar-period-meta>3 项安排<' in month
+        assert '2026 年 12 月 · 3 项安排' not in month
+        # The date title lives only in the pager, and the count sits beside it.
+        assert day.count("2026 / 12 / 22") == 1
+        assert week.count("2026 年 12 月") == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_calendar_top_can_fold_without_hiding_key_actions():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule?view=day&date_value=2026-12-22").text
+        toggle = re.search(r'<button[^>]*data-top-toggle[^>]*>[^<]*</button>', page)
+        assert toggle is not None
+        assert 'aria-expanded="true"' in toggle.group()
+        assert 'aria-controls="calendar-top-region"' in toggle.group()
+        assert "收起顶部" in toggle.group()
+        assert 'class="calendar-workspace-subtoolbar" id="calendar-top-region"' in page
+        assert 'class="calendar-subtoolbar-hint"' in page
+        # Key actions stay in the always-visible toolbar.
+        toolbar = re.search(r'<div class="calendar-workspace-toolbar">.*?</div>\s*<div id="calendar-deadline-legend-panel"', page, re.S)
+        assert toolbar is not None
+        for action in ("＋ 添加日程", "新点子", "data-quick-calendar-toggle", "personal-today-link",
+                       "aria-label=\"日视图\"", "aria-label=\"周视图\"", "aria-label=\"月视图\""):
+            assert action in toolbar.group()
+        subtoolbar = re.search(r'<div class="calendar-workspace-subtoolbar"[^>]*>.*?</div></div>', page, re.S)
+        assert subtoolbar is not None
+        assert "data-calendar-toggle" in subtoolbar.group()
+        assert "data-top-toggle" in subtoolbar.group()
+        assert "data-calendar-toggle" not in toolbar.group()
+        # The default collapsed state is decided in the browser before first paint.
+        assert "calendar-top-collapsed" in page and "matchMedia" in page
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_same_effective_priority_breaks_ties_by_manual_priority():
     zone = ZoneInfo("Asia/Shanghai")
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
@@ -1098,5 +1178,57 @@ def test_form_default_reminder_preserves_explicit_disabled_on_edit():
             edit = client.get(f"/my-schedule/events/{event.id}/edit").text.split('<template id="local-event-form-template">')[0]
             assert re.search(r'name="reminder_offsets_minutes" value="0"[^>]*checked', new)
             assert not re.search(r'name="reminder_offsets_minutes" value="\d+"[^>]*checked', edit)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_detail_and_edit_hide_priority_controls_for_deadline_events():
+    zone = ZoneInfo("Asia/Shanghai")
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(zone)
+    ending = service.create_manual(
+        title="临期任务", event_type="personal", priority=5, confirm_overlap=True,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(hours=5),
+    )
+    far = service.create_manual(
+        title="远期任务", event_type="personal", priority=12, confirm_overlap=True,
+        start_at=now - timedelta(hours=1), end_at=now + timedelta(days=4),
+    )
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            ending_detail = client.get(f"/my-schedule/events/{ending.id}").text.split(
+                '<template id="local-event-form-template">')[0]
+            far_detail = client.get(f"/my-schedule/events/{far.id}").text.split(
+                '<template id="local-event-form-template">')[0]
+            ending_edit = client.get(f"/my-schedule/events/{ending.id}/edit").text.split(
+                '<template id="local-event-form-template">')[0]
+            far_edit = client.get(f"/my-schedule/events/{far.id}/edit").text.split(
+                '<template id="local-event-form-template">')[0]
+            for page in (ending_detail, ending_edit):
+                assert "日程逼近结束日期，暂不允许调整优先级。" in page
+                assert "保存优先级" not in page
+                assert "data-priority-control" not in page
+                assert 'name="priority"' not in page
+            assert "优先级 27" in ending_detail
+            assert "优先级 27" in ending_edit
+            # The delete action sits beside the title and asks for confirmation.
+            assert f'action="/my-schedule/events/{ending.id}/delete"' in ending_detail
+            assert "data-delete-confirm" in ending_detail
+            for page in (far_detail, far_edit):
+                assert 'name="priority"' in page
+                assert "日程逼近结束日期，暂不允许调整优先级。" not in page
+            assert "保存优先级" in far_detail
+            # Saving other fields without a priority field keeps the manual priority.
+            saved = client.post(f"/my-schedule/events/{ending.id}/edit", data={
+                "title": "临期任务改名", "event_type": "personal",
+                "start_at": (now - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+                "end_at": (now + timedelta(hours=5)).strftime("%Y-%m-%dT%H:%M"),
+                "timezone": "Asia/Shanghai", "confirm_overlap": "true",
+            }, follow_redirects=False)
+            assert saved.status_code == 303
+            updated = service.get_event(ending.id)
+            assert updated.title == "临期任务改名"
+            assert updated.priority == 5
     finally:
         app.dependency_overrides.clear()

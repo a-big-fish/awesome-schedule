@@ -273,8 +273,8 @@
   function dayHTML(ctx) {
     const items = assignDayColumns(ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean));
     const first=Math.min(6,...items.map(e=>Math.floor(e.startMin/60))),last=Math.max(23,...items.map(e=>Math.ceil(e.endMin/60)));
-    const count=items.length,p=parts(ctx.now),heading=`${ctx.selected} 星期${'一二三四五六日'[weekday(ctx.selected)]} · ${count} 项安排`;
-    return `<div class="calendar-day-heading"><h2>${heading}</h2></div>`+summaries(ctx,[ctx.selected])+`<div class="time-table personal-time-table"><div class="time-grid-wrap" style="--hour-height:88px;--start-hour:${first}"><div class="time-labels">`+
+    const count=items.length,p=parts(ctx.now);
+    return summaries(ctx,[ctx.selected])+`<div class="time-table personal-time-table"><div class="time-grid-wrap" style="--hour-height:88px;--start-hour:${first}"><div class="time-labels">`+
       Array.from({length:last-first+1},(_,i)=>`<span class="time-label" style="top:${i*88}px">${hm((first+i)*60)}</span>`).join('')+
       `</div><div class="time-grid" data-now-grid data-calendar-date="${ctx.selected}" data-time-zone="${ZONE}" data-start-minute="${first*60}" data-end-minute="${last*60}" style="height:${(last-first)*88}px"><div class="now-line" data-now-line ${ctx.selected!==ctx.today?'hidden':''} style="top:${(p.minutes/60-first)*88}px"><span class="now-line-label">当前时间 ${hm(p.minutes)}</span></div>`+
       items.map(e=>`<a class="event-card ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} aria-label="${title(e)}${priorityText(e)} · ${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}" href="${url(e)}" style="${priorityStyle(e)}--start-min:${e.startMin};--duration:${e.endMin-e.startMin};--column:${e.column};--columns:${e.columns}"><div class="personal-event-content"><div class="event-head"><span class="event-title">${title(e)}</span><span class="event-time">${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}</span></div><div class="event-meta">${labels[e.type]}${e.location_text?' · '+esc(e.location_text):''}${e.before?' · 从前一天延续':''}${e.after?' · 延续到次日':''}${e.completed_at?' · 已完成':''}</div><div class="event-priority-line">优先级 ${effectiveOf(e)}</div></div></a>`).join('')+
@@ -284,15 +284,30 @@
     const lists=ctx.dates.map(day=>ctx.expanded.map(e=>ctx.segment(e,day)).filter(Boolean)),keys=[];
     for(const e of lists.flat().sort((a,b)=>effectiveOf(b)-effectiveOf(a)||manualOf(b)-manualOf(a)||Number(parts(a.start).day===parts(a.end-1).day)-Number(parts(b.start).day===parts(b.end-1).day)||a.start-b.start))if(!keys.includes(e.id.split('~')[0]))keys.push(e.id.split('~')[0]);
     const collapsed=keys.length>5,visibleRows=Math.max(1,Math.min(keys.length,5));
-    return `<div class="calendar-day-heading"><h2>${ctx.dates[0]} — ${ctx.dates.at(-1).slice(5)} · ${lists.flat().filter((e,i,a)=>a.findIndex(x=>x.id===e.id)===i).length} 项安排</h2></div><div class="calendar-week-board" aria-label="周日程，按任务对齐"><div class="calendar-board-scroll"><div class="calendar-board-heading">`+ctx.dates.map((d,i)=>`<a href="${nav('day',d)}" class="${d===ctx.today?'is-today':''}"><span>周${'一二三四五六日'[i]}</span><strong>${Number(d.slice(8))}</strong><small>${lists[i].length} 项安排</small></a>`).join('')+'</div>'+summaries(ctx,ctx.dates)+
+    return `<div class="calendar-week-board" aria-label="周日程，按任务对齐"><div class="calendar-board-scroll"><div class="calendar-board-heading">`+ctx.dates.map((d,i)=>`<a href="${nav('day',d)}" class="${d===ctx.today?'is-today':''}"><span>周${'一二三四五六日'[i]}</span><strong>${Number(d.slice(8))}</strong><small>${lists[i].length} 项安排</small></a>`).join('')+'</div>'+summaries(ctx,ctx.dates)+
       `<div class="calendar-board-columns" id="calendar-board-columns" style="--board-rows:${visibleRows}">`+ctx.dates.map((d,i)=>`<div class="calendar-board-day ${d===ctx.today?'is-today':''}">`+lists[i].map(e=>{const key=e.id.split('~')[0],row=keys.indexOf(key)+1;return `<a class="calendar-board-event ${classes(e)}${collapsed&&row>5?' is-row-hidden':''}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} href="${url(e)}" data-board-key="${esc(key)}" data-board-row="${row}" style="${priorityStyle(e)}grid-row:${row}"><span class="calendar-board-label">${e.repeat_weekdays?.length?'重复任务':e.before||e.after?'跨天 · 当日安排':labels[e.type]}</span><strong>${title(e)}</strong><small>${hm(e.startMin)}—${hm(e.endMin)}</small><small class="event-priority-line">优先级 ${effectiveOf(e)}</small>${e.before&&ctx.segment(e,shift(d,-1))?'<span class="calendar-task-arrow from-left" aria-label="从前一天延续">←</span>':''}${e.after&&ctx.segment(e,shift(d,1))?'<span class="calendar-task-arrow to-right" aria-label="延续到次日">→</span>':''}</a>`}).join('')+'</div>').join('')+'</div></div>'+(collapsed?`<div class="calendar-board-footer"><button type="button" class="calendar-board-toggle" data-board-toggle aria-expanded="false" aria-controls="calendar-board-columns">展开全部 ${keys.length} 行</button></div>`:'')+'</div>';
   }
   function monthHTML(ctx) {
-    let html=`<div class="calendar-day-heading"><h2>${ctx.selected.slice(0,4)} 年 ${Number(ctx.selected.slice(5,7))} 月</h2></div><div class="personal-period-calendar personal-period-month"><div class="personal-period-weekdays">${[...'一二三四五六日'].map(d=>`<span>周${d}</span>`).join('')}</div><div class="personal-period-grid">`;
+    let html=`<div class="personal-period-calendar personal-period-month"><div class="personal-period-weekdays">${[...'一二三四五六日'].map(d=>`<span>周${d}</span>`).join('')}</div><div class="personal-period-grid">`;
     for(let offset=0;offset<42;offset+=7){const days=ctx.dates.slice(offset,offset+7),lists=days.map(d=>ctx.expanded.map(e=>ctx.segment(e,d)).filter(Boolean)),keys=[];
       for(const e of lists.flat())if(!keys.includes(e.id.split('~')[0]))keys.push(e.id.split('~')[0]);
       html+=days.map((d,i)=>`<div class="personal-period-day ${d.slice(0,7)!==ctx.selected.slice(0,7)?'outside-month':''} ${d===ctx.today?'is-today':''}${d===ctx.selected?' is-selected':''}"><a class="personal-period-date" href="${nav('day',d)}" aria-label="查看 ${d} 的日程">${d.slice(0,7)!==ctx.selected.slice(0,7)?d.slice(5).replace('-','/'):Number(d.slice(8))}</a><div class="personal-period-events">`+lists[i].map(e=>`<a class="personal-period-event ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} style="${priorityStyle(e)}grid-row:${keys.indexOf(e.id.split('~')[0])+1}" href="${url(e)}" title="${esc(e.title)}${priorityText(e)}" aria-label="${title(e)}${priorityText(e)}">${e.before?'← ':''}${e.completed_at?'✓ ':''}${title(e)}${e.after?' →':''}</a>`).join('')+'</div></div>').join('');
     }return html+'</div></div>';
+  }
+  // Compact period summary shown beside the pager date instead of a second title row.
+  function periodMeta(ctx) {
+    if (ctx.view === 'day') {
+      return `${ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean).length} 项安排`;
+    }
+    if (ctx.view === 'week') {
+      const unique = new Set();
+      for (const day of ctx.dates) for (const e of ctx.expanded) if (ctx.segment(e, day)) unique.add(e.id);
+      return `${ctx.dates[0].slice(5)} — ${ctx.dates.at(-1).slice(5)} · ${unique.size} 项安排`;
+    }
+    const first = ctx.selected.slice(0, 7) + '-01';
+    const next = shift(first, 32).slice(0, 7) + '-01';
+    const start = wallMs(first, 0), end = wallMs(next, 0);
+    return `${ctx.expanded.filter(e => e.start < end && e.end > start).length} 项安排`;
   }
   const csrfField=csrf=>csrf?`<input type="hidden" name="csrf_token" value="${esc(csrf)}">`:'';
   function sideHTML(ctx,csrf,more) {
@@ -325,7 +340,7 @@
     page.body.append(root);
     return page;
   }
-  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
+  const api={parts,wallMs,shift,weekday,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,periodMeta,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
   else {
     window.awesomeInterviewCalendarModel=api;

@@ -190,3 +190,111 @@ test('drag slots use manual priority levels and never offer auto priorities', ()
   assert.ok(slots.some(slot => slot.priority === 15));
   assert.ok(!slots.some(slot => slot.priority === 27));
 });
+
+function autoHoldHarness() {
+  const handlers = {};
+  const timers = [];
+  const appended = [];
+  const document = {
+    addEventListener(name, fn) { (handlers[name] ||= []).push(fn); },
+    createElement() {
+      return {
+        className: '', textContent: '', isConnected: false, attributes: {},
+        setAttribute(name, value) { this.attributes[name] = value; },
+        getAttribute(name) { return this.attributes[name] ?? null; },
+        remove() { this.isConnected = false; },
+      };
+    },
+    body: {append(node) { node.isConnected = true; appended.push(node); }},
+  };
+  vm.runInNewContext(fs.readFileSync('app/static/js/personal_calendar_priority_drag.js', 'utf8'), {
+    document, window: {},
+    setTimeout(fn, ms) { timers.push({fn, ms, cleared: false}); return timers.length; },
+    clearTimeout(id) { if (timers[id - 1]) timers[id - 1].cleared = true; },
+  });
+  return {handlers, timers, appended};
+}
+
+function autoCardStub(overrides = {}) {
+  const calendar = {};
+  const card = {
+    dataset: {autoPriority: '1', priority: '27'},
+    matches: () => false,
+    contains: node => node === card,
+    closest(selector) { return selector === '.personal-calendar' ? calendar : card; },
+    ...overrides,
+  };
+  return card;
+}
+
+test('long pressing a deadline card shows a non-blocking status notice', () => {
+  const {handlers, timers, appended} = autoHoldHarness();
+  const card = autoCardStub();
+  handlers.pointerdown[0]({isPrimary: true, button: 0, pointerId: 7, clientX: 100, clientY: 100, target: card});
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, 800);
+  timers[0].fn();
+  assert.equal(appended.length, 1);
+  const notice = appended[0];
+  assert.equal(notice.className, 'calendar-priority-notice');
+  assert.equal(notice.getAttribute('role'), 'status');
+  assert.equal(notice.getAttribute('aria-live'), 'polite');
+  assert.equal(notice.textContent, '日程逼近结束日期，暂不允许调整优先级。');
+  assert.equal(notice.isConnected, true);
+  assert.equal(timers.length, 2);
+  assert.equal(timers[1].ms, 3600);
+  timers[1].fn();
+  assert.equal(notice.isConnected, false);
+});
+
+test('a long press suppresses the follow-up click while a normal click still opens the card', () => {
+  const {handlers, timers} = autoHoldHarness();
+  const card = autoCardStub();
+  let prevented = false, stopped = false;
+  handlers.click[0]({detail: 1, target: card, preventDefault() {prevented = true;}, stopPropagation() {stopped = true;}});
+  assert.equal(prevented, false);
+  assert.equal(stopped, false);
+  handlers.pointerdown[0]({isPrimary: true, button: 0, pointerId: 7, clientX: 100, clientY: 100, target: card});
+  timers[0].fn();
+  handlers.click[0]({detail: 1, target: card, preventDefault() {prevented = true;}, stopPropagation() {stopped = true;}});
+  assert.equal(prevented, true);
+  assert.equal(stopped, true);
+});
+
+test('moving, releasing, cancelling or leaving a deadline card cancels the hold timer', () => {
+  const cancels = [
+    (handlers, card) => handlers.pointermove[0]({pointerId: 7, clientX: 120, clientY: 100, target: card}),
+    handlers => handlers.pointerup[0]({pointerId: 7}),
+    handlers => handlers.pointercancel[0]({pointerId: 7}),
+    (handlers, card) => handlers.pointerout[0]({target: card, relatedTarget: null}),
+  ];
+  for (const cancel of cancels) {
+    const {handlers, timers} = autoHoldHarness();
+    const card = autoCardStub();
+    handlers.pointerdown[0]({isPrimary: true, button: 0, pointerId: 7, clientX: 100, clientY: 100, target: card});
+    cancel(handlers, card);
+    assert.equal(timers[0].cleared, true);
+  }
+});
+
+test('manual and finished cards keep their existing behavior and context menus stay suppressed', () => {
+  const {handlers, timers} = autoHoldHarness();
+  const manual = autoCardStub({dataset: {priority: '12'}});
+  const finished = autoCardStub({matches: selector => selector === '.is-completed, .is-cancelled'});
+  handlers.pointerdown[0]({isPrimary: true, button: 0, pointerId: 7, clientX: 100, clientY: 100, target: manual});
+  handlers.pointerdown[0]({isPrimary: true, button: 0, pointerId: 7, clientX: 100, clientY: 100, target: finished});
+  assert.equal(timers.length, 0);
+  const auto = autoCardStub();
+  let prevented = false;
+  handlers.contextmenu[0]({target: auto, preventDefault() {prevented = true;}});
+  assert.equal(prevented, true);
+});
+
+test('the long press notice text and card detection are exported for the drag module', () => {
+  const drag = require('../../app/static/js/personal_calendar_priority_drag.js');
+  assert.equal(drag.AUTO_HOLD_MESSAGE, '日程逼近结束日期，暂不允许调整优先级。');
+  const calendar = {};
+  const card = {dataset: {autoPriority: '1'}, closest: selector => selector === '.personal-calendar' ? calendar : card, matches: () => false};
+  assert.equal(drag.autoCard(card), card);
+  assert.equal(drag.autoCard(autoCardStub({dataset: {priority: '12'}})), null);
+});
