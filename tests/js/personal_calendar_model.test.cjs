@@ -52,6 +52,17 @@ test('short events render a compact card that cannot spill into the next one', (
   assert.match(html, /class="event-card type-personal"[^>]*--start-min:900/);
 });
 
+test('local day markup keeps the agenda list used by narrow layouts', () => {
+  const html = model.dayHTML(model.project(snapshot([
+    event({id: 'cross', start_at: '2026-11-12T20:00:00+08:00', end_at: '2026-11-13T12:00:00+08:00', priority: 5}),
+  ]), '2026-11-13', 'day', now));
+  assert.match(html, /class="personal-event-list has-timeline-events"/);
+  assert.match(html, /class="personal-event-card type-personal"[^>]*href="\/my-schedule\/events\/cross"/);
+  assert.match(html, /<span class="personal-event-time">20:00–12:00<\/span>/);
+  const empty = model.dayHTML(model.project(snapshot([]), '2026-11-13', 'day', now));
+  assert.match(empty, /class="personal-event-list"><div class="empty-state"><div class="empty-title">这一天还没有安排<\/div>/);
+});
+
 test('month markup identifies the selected day separately from today', () => {
   const html = model.monthHTML(model.project(snapshot([]), '2026-11-26', 'month', now));
   assert.match(html, /is-selected"><a class="personal-period-date"[^>]*date_value=2026-11-26/);

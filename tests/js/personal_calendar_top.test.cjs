@@ -9,8 +9,8 @@ test('top region follows the viewport default until the user toggles', () => {
   assert.equal(top.collapsedFor({compact: false, manual: true}), true);
 });
 
-test('half-screen and very short viewports default to the compact top', () => {
-  assert.match(top.COMPACT_QUERY, /min-width: 600px/);
+test('narrow, half-screen and very short viewports default to the compact top', () => {
   assert.match(top.COMPACT_QUERY, /max-width: 1350px/);
   assert.match(top.COMPACT_QUERY, /max-height: 480px/);
+  assert.doesNotMatch(top.COMPACT_QUERY, /min-width/);
 });

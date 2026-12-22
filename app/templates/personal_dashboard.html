@@ -3,8 +3,8 @@
 {% block body_class %}page-wide personal-app personal-scroll-page personal-dashboard-page{% endblock %}
 {% block content %}
 <script>(() => {
-  // Long, narrow windows default to the compact top so the timetable starts higher.
-  const compact = window.matchMedia('(min-width: 600px) and (max-width: 1350px), (max-height: 480px)');
+  // Narrow windows (including quarter-screen) and very short viewports default to the compact top.
+  const compact = window.matchMedia('(max-width: 1350px), (max-height: 480px)');
   document.body.classList.toggle('calendar-top-collapsed', compact.matches);
 })();</script>
 {% if calendar_bootstrap and not request.state.is_guest|default(false) %}<script type="application/json" data-calendar-initial>{{ calendar_bootstrap|tojson }}</script>{% endif %}

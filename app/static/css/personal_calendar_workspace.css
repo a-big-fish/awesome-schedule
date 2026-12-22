@@ -1,8 +1,18 @@
 /* Calendar workspace: scoped to personal schedules, leaving the idea bubble intact. */
-.personal-dashboard-page .personal-calendar { padding: 0; overflow: hidden; }
-.calendar-workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
-.calendar-date-navigation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
-.calendar-date-block { display: grid; justify-items: center; gap: 1px; min-width: 0; text-align: center; }
+.personal-dashboard-page .personal-calendar { padding: 0; overflow: clip; }
+/* Sticky control rail: the top toggle and the all/incomplete filter stay reachable
+   when the top region is folded, without sitting inside the info subtoolbar. */
+.calendar-top-rail { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 16px; border-bottom: 1px solid var(--border); background: #fff; }
+.calendar-top-rail .personal-calendar-toggle,
+.calendar-top-rail .calendar-top-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--primary); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.calendar-top-rail .calendar-top-toggle { background: #f4f7ff; border-color: #dbe4ff; }
+.calendar-top-rail .personal-calendar-toggle:hover,
+.calendar-top-rail .calendar-top-toggle:hover { border-color: var(--primary); background: var(--primary-soft); }
+.calendar-top-rail .personal-calendar-toggle:focus-visible,
+.calendar-top-rail .calendar-top-toggle:focus-visible { outline: 3px solid #91a9ff; outline-offset: 2px; }
+.calendar-workspace-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
+.calendar-date-navigation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 24px; min-width: 0; }
+.calendar-date-block { display: grid; justify-items: center; gap: 2px; min-width: 196px; padding: 6px 18px; border-radius: 14px; background: #f5f8ff; text-align: center; }
 /* Three lines in the day view: weekday, date, count. Week keeps month, range, count;
    month keeps month, count. The weekday/month and the date share one bold size. */
 .calendar-date-block strong,
@@ -10,12 +20,11 @@
 .calendar-date-value { font-variant-numeric: tabular-nums; }
 .calendar-date-value:empty { display: none; }
 .calendar-period-meta { color: #33456e; font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.calendar-date-navigation .date-nav { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 38px; padding: 0; flex: none; }
+.calendar-date-navigation .date-nav { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 40px; padding: 0; flex: none; }
 .calendar-toolbar-end { display: flex; gap: 10px; align-items: center; }
 .calendar-toolbar-end .personal-view-switch { margin: 0; padding: 3px; gap: 2px; background: #f3f5fa; border-radius: 9px; }
 .calendar-toolbar-end .personal-view-switch a { padding: 6px 10px; border: 0; }
-.calendar-workspace-subtoolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 18px; color: var(--muted); border-bottom: 1px solid var(--border); font-size: 12px; }
-.calendar-subtoolbar-actions { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.calendar-workspace-subtoolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 18px; color: var(--muted); border-bottom: 1px solid var(--border); font-size: 12px; }
 .calendar-outbox-status { flex-shrink: 0; padding: 8px 18px; background: #f4f7ff; color: #33456e; font-size: 12px; max-height: 160px; overflow: auto; }
 .calendar-outbox-status[hidden] { display: none; }
 .calendar-outbox-status > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
@@ -55,25 +64,24 @@
   background: var(--deadline-fill); border: 1px solid #c7cfd9;
 }
 .deadline-normal { background: #EAF2FF; }
-.calendar-top-toggle {
-  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  min-height: 38px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 9px;
-  background: #fff; color: var(--primary); font: inherit; font-size: 13px; font-weight: 600;
-  cursor: pointer; white-space: nowrap;
-}
 .calendar-top-toggle::before { content: '▴'; font-size: 10px; line-height: 1; }
 .calendar-top-toggle[aria-expanded="false"]::before { content: '▾'; }
-.calendar-top-toggle:hover { border-color: var(--primary); background: var(--primary-soft); }
-.calendar-top-toggle:focus-visible { outline: 3px solid #91a9ff; outline-offset: 2px; }
-/* Folding the top keeps the pager, view switch, add and filters; the page header,
-   cross-day strip and the hint fold away so the timetable starts higher. */
+/* Folding the top hides the page header, cross-day strip and the info subtoolbar.
+   Narrow screens fold the whole pager/toolbar so the agenda gets the height; wider
+   screens keep a compact date/view/add row. The sticky rail keeps 展开顶部 reachable. */
 body.personal-app.personal-dashboard-page.calendar-top-collapsed .page .page-header { display: none; }
 body.personal-app.personal-dashboard-page.calendar-top-collapsed .page { padding-top: 0; }
 body.personal-dashboard-page.calendar-top-collapsed .calendar-cross-summary { display: none; }
-body.personal-dashboard-page.calendar-top-collapsed .calendar-subtoolbar-hint { display: none; }
-body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-subtoolbar { padding-block: 4px; }
-body.personal-dashboard-page.calendar-top-collapsed .personal-calendar-toggle { min-height: 32px; padding-block: 4px; }
-body.personal-dashboard-page.calendar-top-collapsed .calendar-top-toggle { min-height: 32px; padding-block: 4px; }
+body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-subtoolbar { display: none; }
+body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-toolbar { padding-block: 8px; }
+body.personal-dashboard-page.calendar-top-collapsed .calendar-idea-action,
+body.personal-dashboard-page.calendar-top-collapsed [data-calendar-sync] { display: none; }
+@media (max-width: 700px) {
+  body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-toolbar { display: none; }
+}
+@media (max-width: 1000px) {
+  body.personal-dashboard-page:not(.calendar-top-collapsed) .calendar-top-rail { top: 62px; }
+}
 .personal-dashboard-page .personal-upcoming-item[data-deadline-tone]:not([data-deadline-tone=""]) {
   background-color: var(--deadline-fill, transparent);
 }
@@ -322,13 +330,13 @@ body.personal-dashboard-page.calendar-top-collapsed .calendar-top-toggle { min-h
 .personal-note-viewer-canvas p:empty { display: none; }
 [data-note-field] [hidden] { display: none; }
 @media(max-width:1100px) { .calendar-workspace-toolbar { flex-wrap: wrap; justify-content: center; } .calendar-toolbar-end { justify-content: center; } }
-@media(max-width:640px) { .calendar-workspace-toolbar { padding: 12px; gap: 12px; } .calendar-date-navigation { gap: 8px 10px; } .calendar-workspace-subtoolbar { padding-inline: 12px; gap: 6px 8px; } .calendar-subtoolbar-hint { display: none; } .calendar-deadline-legend { gap: 2px 8px; font-size: 10px; } .calendar-legend-title { font-size: 10px; } .calendar-subtoolbar-actions { gap: 6px; } .personal-event-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; } .personal-event-dialog .personal-form-page { padding: 8px 16px 24px; } .personal-event-dialog .personal-event-summary h1 { font-size: 22px; } }
+@media(max-width:640px) { .calendar-workspace-toolbar { padding: 12px; gap: 12px; } .calendar-date-navigation { gap: 8px 16px; } .calendar-date-block { min-width: 160px; padding: 4px 12px; gap: 1px; border-radius: 12px; } .calendar-date-navigation .date-nav { width: 36px; height: 38px; } .calendar-top-rail { padding-inline: 12px; } .calendar-workspace-subtoolbar { padding-inline: 12px; gap: 6px 8px; } .calendar-subtoolbar-hint { display: none; } .calendar-deadline-legend { gap: 2px 8px; font-size: 10px; } .calendar-legend-title { font-size: 10px; } .personal-event-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; } .personal-event-dialog .personal-form-page { padding: 8px 16px 24px; } .personal-event-dialog .personal-event-summary h1 { font-size: 22px; } }
 
 .calendar-workspace-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px}
 .calendar-toolbar-end{justify-content:flex-end}.calendar-workspace-toolbar .personal-toolbar-actions{flex-wrap:wrap;gap:8px}
 @media(max-width:1100px){.calendar-workspace-toolbar{grid-template-columns:1fr 1fr}.calendar-date-navigation{grid-column:1/-1;grid-row:1}.calendar-toolbar-end{justify-content:flex-end}.calendar-workspace-toolbar .personal-toolbar-actions{justify-content:flex-start}}
 @media(max-width:640px){.calendar-workspace-toolbar .btn,.calendar-toolbar-end .personal-view-switch a{font-size:12px;padding:7px 9px}.calendar-workspace-toolbar{gap:12px}.calendar-toolbar-end{gap:6px}}
-@media(max-width:420px){.calendar-workspace-toolbar{grid-template-columns:minmax(0,1fr)}.calendar-date-navigation{grid-column:1;grid-row:1;gap:6px 8px}.calendar-date-block{gap:0}.calendar-date-block strong,.calendar-date-value{font-size:15px;line-height:1.25}.calendar-period-meta{font-size:11px;line-height:1.3}.calendar-workspace-toolbar .personal-toolbar-actions{grid-column:1;grid-row:2}.calendar-toolbar-end{grid-column:1;grid-row:3;justify-content:flex-start;flex-wrap:wrap}}
+@media(max-width:420px){.calendar-workspace-toolbar{grid-template-columns:minmax(0,1fr)}.calendar-date-navigation{grid-column:1;grid-row:1;gap:6px 10px}.calendar-date-block{gap:0;min-width:140px;padding:3px 8px;border-radius:10px}.calendar-date-navigation .date-nav{width:34px;height:36px}.calendar-date-block strong,.calendar-date-value{font-size:15px;line-height:1.25}.calendar-period-meta{font-size:11px;line-height:1.3}.calendar-workspace-toolbar .personal-toolbar-actions{grid-column:1;grid-row:2}.calendar-toolbar-end{grid-column:1;grid-row:3;justify-content:flex-start;flex-wrap:wrap}}
 @media(max-width:700px){.calendar-board-heading>a{padding:10px 4px;gap:6px}.calendar-board-heading strong{width:28px;height:28px;font-size:15px}.calendar-board-day{padding:10px 5px;gap:10px}.calendar-board-event{min-height:92px;padding:10px 8px;gap:8px}.calendar-board-event strong{font-size:11px;line-height:1.5}}
 @media(max-width:640px){.calendar-board-footer{padding:8px 10px}.calendar-board-toggle{min-height:34px;padding:6px 14px;font-size:12px}}
 @media(max-width:820px){.calendar-board-event{padding:8px}.calendar-board-event strong{font-size:11px}}
@@ -419,7 +427,22 @@ body.personal-dashboard-page.calendar-top-collapsed .calendar-top-toggle { min-h
 @keyframes quick-calendar-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 
 .calendar-toolbar-end .personal-view-switch a{min-width:34px}
-@media(min-width:1151px) and (max-width:1350px){.calendar-workspace-toolbar{grid-template-columns:1fr 1fr}.calendar-date-navigation{grid-column:1/-1;grid-row:1}}
+@media(max-width:640px){.calendar-toolbar-end .personal-view-switch a{min-width:32px;padding:6px 7px}.calendar-toolbar-end .btn{padding-inline:8px}}
+@media(min-width:1101px) and (max-width:1350px){.calendar-workspace-toolbar{grid-template-columns:1fr 1fr}.calendar-date-navigation{grid-column:1/-1;grid-row:1}}
+/* Half-screen widths have room for one compact row: the collapsed pager keeps
+   date/view/add on a single line, and from 920px the full toolbar does too. */
+@media (min-width: 780px) and (max-width: 1000px) {
+  body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-toolbar { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+  body.personal-dashboard-page.calendar-top-collapsed .calendar-date-navigation { grid-column: auto; grid-row: auto; }
+}
+@media (min-width: 920px) and (max-width: 1000px) {
+  .calendar-workspace-toolbar { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+  .calendar-date-navigation { grid-column: auto; grid-row: auto; }
+}
+@media (min-width: 1100px) and (max-width: 1350px) {
+  body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-toolbar { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+  body.personal-dashboard-page.calendar-top-collapsed .calendar-date-navigation { grid-column: auto; grid-row: auto; }
+}
 
 .personal-side-row form:has([data-complete-note]) { display: grid; gap: 4px; grid-template-rows: 1fr 1fr; }
 .personal-overdue-actions, .personal-overdue-actions form { flex-wrap: wrap; gap: 6px; }

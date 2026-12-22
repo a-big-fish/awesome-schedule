@@ -397,3 +397,13 @@
 - 验证：`node --test tests/js/*.test.cjs` 194 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 700 passed / 8 skipped；Edge headless CDP 本地隔离验收 17 张截图无横向溢出/控件重叠/图例重叠。[Web 验收](../app/acceptance/2026-12-22/web-date-legend/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
 - 关联提交：`731417b`。
+
+## 2026-12-22 · 翻页间距、日期块与顶部折叠重设计
+
+- 翻页箭头与日期块间距加大（1440 为 24px，480 为 16px，341 为 10px）；日期块改为浅蓝圆角块，min-width 196px（≤640 160px、≤420 140px），三行日期/计数居中，箭头不再紧贴。
+- 新增吸顶控制条 `.calendar-top-rail`（左侧“切换全部日程”，右侧“收起顶部/展开顶部”，`position: sticky`）；“展开顶部”不再放在副工具栏。
+- 折叠范围按宽度分档：≤700px 收起时隐藏页头、整个工具栏（日期块+快速日历/新点子/添加日程/今天/日周月/同步）、副工具栏（提示+图例）和跨天条，只留吸顶控制条；>700px 收起时隐藏页头、副工具栏和跨天条，保留紧凑工具栏（快速日历、添加日程、日期块/箭头、今天、日/周/月），`新点子`/`同步` 隐藏。1440 默认展开，手动收起保留紧凑条；960/480/341 默认收起。
+- 客户端导航补齐 `.personal-event-list`（≤700px 翻页后日程列表不再消失）。
+- 验证：`node --test tests/js/*.test.cjs` 196 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 702 passed / 8 skipped；Edge headless CDP 本地隔离验收 18 张截图无横向溢出/控件重叠，28 项交互检查通过。[Web 验收](../app/acceptance/2026-12-22/web-top-collapse/README.md)
+- 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
+- 关联提交：见本次提交。

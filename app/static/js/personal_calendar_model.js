@@ -208,6 +208,7 @@
     return {dates,today,expanded,segment,now,selected,view};
   }
   const classes=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}${(e.endMin-e.startMin)<30?' is-short':''}`;
+  const agendaClasses=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}`;
   const url=e=>`/my-schedule/events/${encodeURIComponent(e.id)}`;
   const nav=(view,day,more=false)=>`/my-schedule?view=${view}&amp;date_value=${day}${more?'&amp;show_all=1':''}`;
   const title=e=>esc(e.title)+(e.cancelled_at?' · 已废除':'')+(e.awaiting_sync?' · 待同步':'');
@@ -271,15 +272,35 @@
     }
     return items;
   }
+  // The server renders the agenda list next to the time grid; the local render must
+  // keep it so narrow (agenda-only) layouts survive client navigation.
+  function agendaHTML(items, ctx) {
+    const cards = items.map(e => {
+      const zone = e.timezone || ZONE;
+      const time = e.workday_only
+        ? `${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}`
+        : `${hm(parts(e.start, zone).minutes)}–${hm(parts(e.end, zone).minutes)}`;
+      const stats = e.repeat_weekdays?.length
+        ? `<small class="personal-repeat-stats"> · 连续完成 ${e.repeat_streak || 0} 天 · 累积未完成 ${e.repeat_missed || 0} 天</small>` : '';
+      return `<a${priorityAttribute(e)}${deadlineAttributes(e, ctx.now)} style="${priorityStyle(e)}" class="personal-event-card ${agendaClasses(e)}" href="${url(e)}">` +
+        `<span class="personal-type-pill">${labels[e.type]}</span>` +
+        `<span class="personal-event-time">${time}</span>` +
+        `<strong>${title(e)}${stats}${e.completed_at ? ' · 已完成' : ''}</strong>` +
+        (e.location_text ? `<span class="muted-text">${esc(e.location_text)}</span>` : '') +
+        `<span class="event-priority-line">优先级 ${effectiveOf(e)}</span></a>`;
+    }).join('');
+    return `<div class="personal-event-list${items.length ? ' has-timeline-events' : ''}">` +
+      (cards || '<div class="empty-state"><div class="empty-title">这一天还没有安排</div><p>可手动添加，或粘贴会议邀请解析。</p></div>') + '</div>';
+  }
   function dayHTML(ctx) {
     const items = assignDayColumns(ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean));
     const first=Math.min(6,...items.map(e=>Math.floor(e.startMin/60))),last=Math.max(23,...items.map(e=>Math.ceil(e.endMin/60)));
-    const count=items.length,p=parts(ctx.now);
+    const p=parts(ctx.now);
     return summaries(ctx,[ctx.selected])+`<div class="time-table personal-time-table"><div class="time-grid-wrap" style="--hour-height:88px;--start-hour:${first}"><div class="time-labels">`+
       Array.from({length:last-first+1},(_,i)=>`<span class="time-label" style="top:${i*88}px">${hm((first+i)*60)}</span>`).join('')+
       `</div><div class="time-grid" data-now-grid data-calendar-date="${ctx.selected}" data-time-zone="${ZONE}" data-start-minute="${first*60}" data-end-minute="${last*60}" style="height:${(last-first)*88}px"><div class="now-line" data-now-line ${ctx.selected!==ctx.today?'hidden':''} style="top:${(p.minutes/60-first)*88}px"><span class="now-line-label">当前时间 ${hm(p.minutes)}</span></div>`+
       items.map(e=>`<a class="event-card ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} aria-label="${title(e)}${priorityText(e)} · ${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}" href="${url(e)}" style="${priorityStyle(e)}--start-min:${e.startMin};--duration:${e.endMin-e.startMin};--column:${e.column};--columns:${e.columns}"><div class="personal-event-content"><div class="event-head"><span class="event-title">${title(e)}</span><span class="event-time">${hm(Math.floor(e.startMin))}–${hm(Math.floor(e.endMin))}</span></div><div class="event-meta">${labels[e.type]}${e.location_text?' · '+esc(e.location_text):''}${e.before?' · 从前一天延续':''}${e.after?' · 延续到次日':''}${e.completed_at?' · 已完成':''}</div><div class="event-priority-line">优先级 ${effectiveOf(e)}</div></div></a>`).join('')+
-      '</div></div></div>'+(!count?'<div class="empty-state"><div class="empty-title">这一天还没有安排</div></div>':'');
+      '</div></div></div>'+agendaHTML(items,ctx);
   }
   function weekHTML(ctx) {
     const lists=ctx.dates.map(day=>ctx.expanded.map(e=>ctx.segment(e,day)).filter(Boolean)),keys=[];

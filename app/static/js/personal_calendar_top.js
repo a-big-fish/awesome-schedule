@@ -1,8 +1,8 @@
 (() => {
-  // Long, narrow windows (half-screen) and very short viewports start with the
-  // top region folded so the timetable keeps the height. A manual choice wins
-  // over the viewport default and survives client navigation and resize.
-  const COMPACT_QUERY = '(min-width: 600px) and (max-width: 1350px), (max-height: 480px)';
+  // Anything narrower than a full desktop window, plus very short viewports,
+  // starts with the top region folded so the timetable keeps the height. A manual
+  // choice wins over the viewport default and survives client navigation and resize.
+  const COMPACT_QUERY = '(max-width: 1350px), (max-height: 480px)';
   const collapsedFor = ({compact, manual}) => manual ?? compact;
   if (typeof module !== 'undefined' && module.exports) { module.exports = {collapsedFor, COMPACT_QUERY}; return; }
   const compact = window.matchMedia(COMPACT_QUERY);
