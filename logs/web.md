@@ -406,4 +406,4 @@
 - 客户端导航补齐 `.personal-event-list`（≤700px 翻页后日程列表不再消失）。
 - 验证：`node --test tests/js/*.test.cjs` 196 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 702 passed / 8 skipped；Edge headless CDP 本地隔离验收 18 张截图无横向溢出/控件重叠，28 项交互检查通过。[Web 验收](../app/acceptance/2026-12-22/web-top-collapse/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
-- 关联提交：见本次提交。
+- 关联提交：`0ed6567`。
