@@ -363,7 +363,8 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
         week_count = sum(item["start_time"] < period_end and
                          item["end_time"] > period_begin for item in calendar_views)
         period_title = f"{period_dates[0]:%Y-%m-%d} — {period_dates[-1]:%m-%d} · {week_count} 项安排"
-        period_meta = f"{period_dates[0]:%m-%d} — {period_dates[-1]:%m-%d} · {week_count} 项安排"
+        period_date = f"{period_dates[0]:%m-%d} — {period_dates[-1]:%m-%d}"
+        period_meta = f"{week_count} 项安排"
         week_bridges = [
             index + 1 for index, day in enumerate(period_dates[:-1])
             if any(item["start_time"] < datetime.combine(day + timedelta(days=1),
@@ -381,13 +382,15 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
         month_count = sum(item["start_time"] < month_end and item["end_time"] > month_start
                           for item in calendar_views)
         period_title = f"{first.year} 年 {first.month} 月 · {month_count} 项安排"
+        period_date = ""
         period_meta = f"{month_count} 项安排"
     else:
         period_dates = []
         prev_date = selected_date - timedelta(days=1)
         next_date = selected_date + timedelta(days=1)
         period_title = f"{selected_date} {WEEKDAY_NAMES[selected_date.weekday()]} · {len(views)} 项安排"
-        period_meta = f"{selected_date:%Y-%m-%d} · {len(views)} 项安排"
+        period_date = f"{selected_date:%Y-%m-%d}"
+        period_meta = f"{len(views)} 项安排"
     if period_dates:
         events_by_day = _month_day_entries(calendar_views, period_dates) if selected_view == "month" else {}
         month_week_lanes: dict[date, int] = {}
@@ -461,6 +464,7 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
         "selected_view": selected_view,
         "show_completed": show_completed,
         "period_title": period_title,
+        "period_date": period_date,
         "period_meta": period_meta,
         "calendar_days": calendar_days,
         "week_bridges": week_bridges,

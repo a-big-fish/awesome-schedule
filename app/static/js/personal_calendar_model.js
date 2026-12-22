@@ -295,15 +295,21 @@
       html+=days.map((d,i)=>`<div class="personal-period-day ${d.slice(0,7)!==ctx.selected.slice(0,7)?'outside-month':''} ${d===ctx.today?'is-today':''}${d===ctx.selected?' is-selected':''}"><a class="personal-period-date" href="${nav('day',d)}" aria-label="查看 ${d} 的日程">${d.slice(0,7)!==ctx.selected.slice(0,7)?d.slice(5).replace('-','/'):Number(d.slice(8))}</a><div class="personal-period-events">`+lists[i].map(e=>`<a class="personal-period-event ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} style="${priorityStyle(e)}grid-row:${keys.indexOf(e.id.split('~')[0])+1}" href="${url(e)}" title="${esc(e.title)}${priorityText(e)}" aria-label="${title(e)}${priorityText(e)}">${e.before?'← ':''}${e.completed_at?'✓ ':''}${title(e)}${e.after?' →':''}</a>`).join('')+'</div></div>').join('');
     }return html+'</div></div>';
   }
-  // Second pager line: the day shows `YYYY-MM-DD · N 项安排`; week and month keep the range/count.
+  // Pager date block: the middle line is the date (day) or range (week), empty in month view.
+  function periodDate(ctx) {
+    if (ctx.view === 'day') return ctx.selected;
+    if (ctx.view === 'week') return `${ctx.dates[0].slice(5)} — ${ctx.dates.at(-1).slice(5)}`;
+    return '';
+  }
+  // The count always sits on its own last line, so it never shares a line with the date.
   function periodMeta(ctx) {
     if (ctx.view === 'day') {
-      return `${ctx.selected} · ${ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean).length} 项安排`;
+      return `${ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean).length} 项安排`;
     }
     if (ctx.view === 'week') {
       const unique = new Set();
       for (const day of ctx.dates) for (const e of ctx.expanded) if (ctx.segment(e, day)) unique.add(e.id);
-      return `${ctx.dates[0].slice(5)} — ${ctx.dates.at(-1).slice(5)} · ${unique.size} 项安排`;
+      return `${unique.size} 项安排`;
     }
     const first = ctx.selected.slice(0, 7) + '-01';
     const next = shift(first, 32).slice(0, 7) + '-01';
@@ -341,7 +347,7 @@
     page.body.append(root);
     return page;
   }
-  const api={parts,wallMs,shift,weekday,weekdayName,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,periodMeta,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
+  const api={parts,wallMs,shift,weekday,weekdayName,periodDate,periodMeta,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
   else {
     window.awesomeInterviewCalendarModel=api;

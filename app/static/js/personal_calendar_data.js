@@ -198,6 +198,7 @@
     const navigate=d=>`/my-schedule?view=${view}&date_value=${d}`;
     const dates=calendar.querySelectorAll('.calendar-date-navigation a');dates[0].href=navigate(previous);dates[1].href=navigate(next);
     calendar.querySelector('.calendar-date-navigation strong').textContent=view==='day'?model.weekdayName(day):`${day.slice(0,4)} 年 ${day.slice(5,7)} 月`;
+    const periodDate=calendar.querySelector('[data-calendar-period-date]');if(periodDate)periodDate.textContent=model.periodDate(ctx);
     const periodMeta=calendar.querySelector('[data-calendar-period-meta]');if(periodMeta)periodMeta.textContent=model.periodMeta(ctx);
     calendar.querySelector('.personal-today-link').href=navigate(ctx.today);
     calendar.querySelectorAll('.personal-view-switch a').forEach(link=>{const v=new URL(link.getAttribute('href'),location.origin).searchParams.get('view');link.href=`/my-schedule?view=${v}&date_value=${day}`;if(v===view)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')});

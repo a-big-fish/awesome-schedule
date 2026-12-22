@@ -295,3 +295,9 @@ test('the local detail keeps the priority slider for events further out', async 
   assert.doesNotMatch(html, /日程逼近结束日期，暂不允许调整优先级。/);
   assert.match(html, /data-delete-confirm/);
 });
+
+test('client navigation rewrites the pager date line and the count line separately', () => {
+  assert.match(source, /querySelector\('\[data-calendar-period-date\]'\)/);
+  assert.match(source, /periodDate\.textContent=model\.periodDate\(ctx\)/);
+  assert.match(source, /periodMeta\.textContent=model\.periodMeta\(ctx\)/);
+});

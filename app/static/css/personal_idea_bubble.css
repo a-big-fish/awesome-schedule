@@ -43,6 +43,13 @@
   .idea-bubble-icon { width: 32px; height: 32px; }
 }
 
+/* Very short windows: an expanded top region reaches the bottom-right corner, so the
+   floating shortcut would cover the subtoolbar buttons. The toolbar keeps its own
+   新点子 button, so hide the duplicate while the top is open. */
+@media (max-height: 480px) {
+  body.personal-dashboard-page:not(.calendar-top-collapsed) .idea-bubble { display: none; }
+}
+
 .idea-bubble-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 .idea-capture-dialog {
   width: min(560px, calc(100% - 24px));

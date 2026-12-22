@@ -61,11 +61,10 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             # The pager date is the only date title; no second heading row repeats it.
             assert 'class="calendar-day-heading"' not in page
             assert "项安排</h2>" not in page
-            # The deadline legend is a compact popover next to the pager date.
-            legend_toggle = re.search(r'<button[^>]*class="calendar-deadline-legend-toggle"[^>]*>', page)
-            assert legend_toggle is not None
-            assert 'popovertarget="calendar-deadline-legend-panel"' in legend_toggle.group()
-            legend = re.search(r'<div id="calendar-deadline-legend-panel"[^>]*>.*?</div>', page, re.S)
+            # The deadline legend is expanded directly in the subtoolbar, never a popover.
+            assert 'calendar-deadline-legend-toggle' not in page
+            assert 'calendar-deadline-legend-panel' not in page
+            legend = re.search(r'<div class="calendar-deadline-legend"[^>]*>.*?</div>', page, re.S)
             assert legend is not None
             assert "期限紧迫度（临期自动优先级 21–30，边线为手动优先级）" in legend.group()
             assert "超过72小时 · 常态" in legend.group()
@@ -73,9 +72,17 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert re.findall(r'data-deadline-tone="([^"]+)"', legend.group()) == [
                 "soon", "today", "urgent", "imminent"
             ]
-            # The pager date block shows the weekday above the date and item count.
-            assert re.search(r'<div class="calendar-date-block"><strong>星期[一二三四五六日]</strong>', page)
-            assert re.search(r'data-calendar-period-meta>\d{4}-\d{2}-\d{2} · \d+ 项安排<', page)
+            subtoolbar = re.search(r'<div class="calendar-workspace-subtoolbar"[^>]*>(.*?)</div></div>', page, re.S)
+            assert subtoolbar is not None
+            assert 'class="calendar-deadline-legend"' in subtoolbar.group(1)
+            assert 'class="calendar-subtoolbar-hint"' in subtoolbar.group(1)
+            assert 'data-calendar-toggle' in subtoolbar.group(1)
+            assert 'data-top-toggle' in subtoolbar.group(1)
+            # The pager date block shows weekday, date and count on three separate lines.
+            assert re.search(
+                r'<div class="calendar-date-block"><strong>星期[一二三四五六日]</strong>'
+                r'<span class="calendar-date-value" data-calendar-period-date>\d{4}-\d{2}-\d{2}</span>'
+                r'<span class="calendar-period-meta" data-calendar-period-meta>\d+ 项安排</span></div>', page)
             assert 'data-top-toggle' in page
     finally:
         app.dependency_overrides.clear()
@@ -352,7 +359,8 @@ def test_personal_calendar_week_and_month_views_keep_period_navigation():
         assert week.status_code == month.status_code == 200
         assert 'calendar-week-board' in week.text
         assert '09:00—10:00' in week.text
-        assert 'data-calendar-period-meta>10-05 — 10-11 · 1 项安排<' in week.text
+        assert 'data-calendar-period-date>10-05 — 10-11<' in week.text
+        assert 'data-calendar-period-meta>1 项安排<' in week.text
         assert '2026-10-05 — 10-11' not in week.text
         assert 'view=week&amp;date_value=2026-10-03' in week.text
         assert 'class="btn secondary personal-today-link" href="/my-schedule?view=week&amp;date_value=' in week.text
@@ -471,10 +479,12 @@ def test_week_timeline_splits_overnight_events_at_day_and_week_boundaries():
             sunday = client.get("/my-schedule?view=week&date_value=2026-10-11")
             monday = client.get("/my-schedule?view=week&date_value=2026-10-12")
         assert sunday.status_code == monday.status_code == 200
-        assert 'data-calendar-period-meta>10-05 — 10-11 · 1 项安排<' in sunday.text
+        assert 'data-calendar-period-date>10-05 — 10-11<' in sunday.text
+        assert 'data-calendar-period-meta>1 项安排<' in sunday.text
         assert '延续到次日' in sunday.text
         assert '从前一天延续' in monday.text
-        assert 'data-calendar-period-meta>10-12 — 10-18 · 2 项安排<' in monday.text
+        assert 'data-calendar-period-date>10-12 — 10-18<' in monday.text
+        assert 'data-calendar-period-meta>2 项安排<' in monday.text
         assert '延续到次日' in monday.text
         assert '从前一天延续' in monday.text
         assert monday.text.count('class="calendar-task-arrow to-right"') == 1
@@ -1068,7 +1078,7 @@ def test_quick_calendar_starts_collapsed_with_a_toolbar_toggle():
         app.dependency_overrides.clear()
 
 
-def test_pager_date_block_shows_weekday_above_the_date_and_count():
+def test_pager_date_block_shows_weekday_date_and_count_on_separate_lines():
     zone = ZoneInfo("Asia/Shanghai")
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
     for day in (21, 22, 23):
@@ -1080,9 +1090,12 @@ def test_pager_date_block_shows_weekday_above_the_date_and_count():
     day_context = _dashboard_context(service, date(2026, 12, 22), "day")
     week_context = _dashboard_context(service, date(2026, 12, 22), "week")
     month_context = _dashboard_context(service, date(2026, 12, 22), "month")
-    assert day_context["period_meta"] == "2026-12-22 · 1 项安排"
+    assert day_context["period_date"] == "2026-12-22"
+    assert day_context["period_meta"] == "1 项安排"
     assert day_context["selected_weekday"] == "星期二"
-    assert week_context["period_meta"] == "12-21 — 12-27 · 3 项安排"
+    assert week_context["period_date"] == "12-21 — 12-27"
+    assert week_context["period_meta"] == "3 项安排"
+    assert month_context["period_date"] == ""
     assert month_context["period_meta"] == "3 项安排"
     app.dependency_overrides[get_personal_schedule_service] = lambda: service
     try:
@@ -1090,14 +1103,18 @@ def test_pager_date_block_shows_weekday_above_the_date_and_count():
             day = client.get("/my-schedule?view=day&date_value=2026-12-22").text
             week = client.get("/my-schedule?view=week&date_value=2026-12-22").text
             month = client.get("/my-schedule?view=month&date_value=2026-12-22").text
-        # Day view: weekday on the first line, date and count on the second.
+        # Day view: weekday, date and count each on their own line.
         assert ('<div class="calendar-date-block"><strong>星期二</strong>'
+                '<span class="calendar-date-value" data-calendar-period-date>'
+                '2026-12-22</span>'
                 '<span class="calendar-period-meta" data-calendar-period-meta>'
-                '2026-12-22 · 1 项安排</span></div>') in day
+                '1 项安排</span></div>') in day
         assert '2026-12-22 星期二' not in day  # no single-line duplicate of the old detail title
         assert '2026 / 12 / 22' not in day
-        assert 'data-calendar-period-meta>12-21 — 12-27 · 3 项安排<' in week
+        assert 'data-calendar-period-date>12-21 — 12-27<' in week
+        assert 'data-calendar-period-meta>3 项安排<' in week
         assert '2026-12-21 — 12-27' not in week
+        assert 'data-calendar-period-date></span>' in month
         assert 'data-calendar-period-meta>3 项安排<' in month
         assert '2026 年 12 月 · 3 项安排' not in month
         # Week and month keep the month title on the first line.
@@ -1121,15 +1138,17 @@ def test_calendar_top_can_fold_without_hiding_key_actions():
         assert 'class="calendar-workspace-subtoolbar" id="calendar-top-region"' in page
         assert 'class="calendar-subtoolbar-hint"' in page
         # Key actions stay in the always-visible toolbar.
-        toolbar = re.search(r'<div class="calendar-workspace-toolbar">.*?</div>\s*<div id="calendar-deadline-legend-panel"', page, re.S)
+        toolbar = re.search(r'<div class="calendar-workspace-toolbar">.*?</div>\s*<div class="calendar-workspace-subtoolbar"', page, re.S)
         assert toolbar is not None
         for action in ("＋ 添加日程", "新点子", "data-quick-calendar-toggle", "personal-today-link",
                        "aria-label=\"日视图\"", "aria-label=\"周视图\"", "aria-label=\"月视图\""):
             assert action in toolbar.group()
+        assert 'calendar-deadline-legend' not in toolbar.group()
         subtoolbar = re.search(r'<div class="calendar-workspace-subtoolbar"[^>]*>.*?</div></div>', page, re.S)
         assert subtoolbar is not None
         assert "data-calendar-toggle" in subtoolbar.group()
         assert "data-top-toggle" in subtoolbar.group()
+        assert 'class="calendar-deadline-legend"' in subtoolbar.group()
         assert "data-calendar-toggle" not in toolbar.group()
         # The default collapsed state is decided in the browser before first paint.
         assert "calendar-top-collapsed" in page and "matchMedia" in page
