@@ -33,6 +33,22 @@ def test_reload_worker_bounds_graceful_shutdown_for_long_lived_streams():
     thread.return_value.start.assert_called_once_with()
 
 
+def test_reload_source_scan_ignores_directories_removed_during_scan(tmp_path, monkeypatch):
+    from app import windows_reload
+
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "main.py").write_text("", encoding="utf-8")
+
+    def walk(root, onerror=None):
+        yield str(tmp_path / "app"), [], ["main.py"]
+        if onerror:
+            onerror(FileNotFoundError(2, "No such file or directory", str(tmp_path / "app" / "gone")))
+
+    monkeypatch.setattr(windows_reload.os, "walk", walk)
+    sources = windows_reload._sources(tmp_path)
+    assert tmp_path / "app" / "main.py" in sources
+
+
 def test_windows_reload_uses_private_control_channel():
     with patch("app.main.sys.platform", "win32"), patch("app.windows_reload.supervise") as supervise:
         main(["--reload"])

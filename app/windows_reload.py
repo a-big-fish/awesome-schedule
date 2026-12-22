@@ -11,11 +11,17 @@ GRACEFUL_SHUTDOWN_SECONDS = 15
 
 def _sources(root: Path) -> dict[Path, int]:
     files = {}
-    for path in root.rglob("*.py"):
-        try:
-            files[path] = path.stat().st_mtime_ns
-        except FileNotFoundError:  # A save may replace the file during this scan.
-            continue
+    # A directory can disappear between scandir and stat while editors or build
+    # tools replace files. Ignore that race instead of crashing the reloader.
+    for directory, _, names in os.walk(root, onerror=lambda _: None):
+        for name in names:
+            if not name.endswith(".py"):
+                continue
+            path = Path(directory) / name
+            try:
+                files[path] = path.stat().st_mtime_ns
+            except FileNotFoundError:  # A save may replace the file during this scan.
+                continue
     return files
 
 
