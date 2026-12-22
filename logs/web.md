@@ -380,4 +380,4 @@
 - SSR 使用 `selected_weekday`/`period_meta`；客户端 `render()` 使用 `weekdayName`/`periodMeta`，翻页后星期与日期同步更新；`≤420px` 字号略缩，1/2、1/4 屏不溢出。
 - 验证：`node --test tests/js/*.test.cjs` 193 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 700 passed / 8 skipped；Edge headless CDP 本地隔离验收 15 张截图无横向溢出/控件重叠。[Web 验收](../app/acceptance/2026-12-22/web-date-weekday/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
-- 关联提交：见本次提交。
+- 关联提交：`b22e8f0`。
