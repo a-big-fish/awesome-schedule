@@ -396,4 +396,4 @@
 - 移除日期旁的紧凑“期限”按钮与 Popover，把五档紧迫度对照直接展开到副工具栏（“北京时间 · 跨天安排连续展示”与“切换全部日程 / 收起顶部”之间）；窄屏自动换行，图例始终可见；≤640px 隐藏左侧提示文字，≤420px 字号略缩。
 - 验证：`node --test tests/js/*.test.cjs` 194 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 700 passed / 8 skipped；Edge headless CDP 本地隔离验收 17 张截图无横向溢出/控件重叠/图例重叠。[Web 验收](../app/acceptance/2026-12-22/web-date-legend/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
-- 关联提交：见本次提交。
+- 关联提交：`731417b`。
