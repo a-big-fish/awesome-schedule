@@ -11,7 +11,7 @@
 - 解决的问题：`app/static/img/logo2.png` 为 1254×1254、958,977 字节，页面仅以 38×38/42×42 显示，却占 `/my-schedule` 首屏静态资源 1,566,131 字节的 61.2%，拖慢慢网下的 `load`/`lcp`。
 - 方法：将 `logo2.png` 替换为 128×128 优化 PNG（17,053 字节，保留 3x DPI 所需分辨率）；`base.html`、`personal_base.html`、`portal.html`、`client_download.html`、`_auth_login_panel.html` 的品牌 logo 增加 `decoding="async"`，避免图片解码阻塞主线程。未采用“空白占位 + 异步加载”方案：图片已降至 17KB，直接加载更简单且避免首屏 logo 闪烁；如后续仍需非阻塞加载，可再评估。
 - 验证：`tests/test_guest_browsing.py`、`tests/test_page_and_api.py` 21 项通过；首屏静态资源估算从 1,566,131 字节降至约 624,207 字节（减少约 0.94MB）。浏览器 `load`/`lcp` 与生产复测待观察。
-- 关联提交：见本次提交。
+- 关联提交：`4983ca1`。
 
 ## 2026-12-18 · 性能监控锚点补齐与 2026-12-18 性能巡检
 
@@ -356,7 +356,7 @@
 - 首页：移除重复的 `.calendar-day-heading` 日期标题，只保留翻页处日期；计数改为日期下方紧凑 `calendar-period-meta`；期限图例从整行改为日期旁紧凑色标 + Popover（保留五档颜色与“临期自动优先级 21–30，边线为手动优先级”说明）。
 - 验证：`node --test tests/js/*.test.cjs` 193 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 699 passed / 8 skipped；Edge headless CDP 本地隔离验收 26 张截图无横向溢出/控件重叠，24 项交互检查通过。[Web 验收](../app/acceptance/2026-12-22/web-layout-fix/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；周视图 ≤700px 仍为看板内部横向滚动；未推送/发布。
-- 关联提交：见本次提交。
+- 关联提交：`4983ca1`。
 
 ## 2026-12-22 · 临期日程优先级锁定与详情删除
 
@@ -365,4 +365,4 @@
 - 详情弹窗标题右侧新增灰色“删除日程”按钮（`btn secondary small`），点击弹出自定义二次确认框；取消/Esc 不删除，确认后走现有本地队列/同步删除，弹窗关闭、卡片移除；编辑表单底部删除按钮同步改为灰色并使用同一确认框。
 - 验证：`node --test tests/js/*.test.cjs` 193 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 699 passed / 8 skipped；Edge headless CDP 本地隔离验收 8 张截图、24 项交互检查通过。[Web 验收](../app/acceptance/2026-12-22/web-priority-delete/README.md)
 - 未验证：真实触屏长按、Safari/Firefox、屏幕阅读器；服务端未强制拒绝直接 POST priority（保持旧客户端兼容）；未推送/发布。
-- 关联提交：见本次提交。
+- 关联提交：`4983ca1`。
