@@ -14,9 +14,14 @@ function browser({storageFails = false, hang = false} = {}) {
     if (failed) throw new TypeError('network unavailable');
     return {status: url === '/my-schedule/telemetry' ? reply : 200, ok: reply < 400};
   };
+  const observers = new Map();
+  class PerformanceObserver {
+    constructor(callback) { this.callback = callback; }
+    observe(options) { observers.set(options.type, this.callback); }
+  }
   const context = {
-    window: {fetch}, location, URL, FormData, AbortController, navigator: {onLine: true},
-    document: {hidden: false, readyState: 'loading',
+    window: {fetch, PerformanceObserver}, PerformanceObserver, location, URL, FormData, AbortController, navigator: {onLine: true},
+    document: {hidden: false, visibilityState: 'visible', readyState: 'loading',
       querySelector: () => ({content: 'synthetic-csrf'}),
       addEventListener: (name, callback) => events.set(name, callback)},
     performance: {now: () => 10, getEntriesByType: () => []},
@@ -30,6 +35,7 @@ function browser({storageFails = false, hang = false} = {}) {
   };
   vm.runInNewContext(source, context);
   return {context, calls, events, timers,
+    observe: (type, entries) => observers.get(type)?.({getEntries: () => entries}),
     add: value => context.window.awesomeInterviewPerformance.recordRender(value),
     queued: () => JSON.parse([...storage.values()][0] || '[]'),
     reply: value => { reply = value; },
@@ -159,4 +165,14 @@ test('bagu, download, mobile sync and resume assistant routes keep fixed nodes',
   await app.fire(500);
   assert.deepEqual(app.queued().map(sample => sample.node), expected.map(([, node]) => node));
   assert.equal(JSON.stringify(app.queued()).includes('private'), false);
+});
+
+test('background and implausibly long longtasks are ignored', async () => {
+  const app = browser();
+  app.observe('longtask', [{duration: 500}, {duration: 70000}]);
+  await app.fire(500);
+  assert.deepEqual(app.queued().map(sample => [sample.metric, sample.duration]), [['longtask', 500]]);
+  app.context.document.visibilityState = 'hidden';
+  app.observe('longtask', [{duration: 800}]);
+  assert.equal(app.queued().length, 1);
 });

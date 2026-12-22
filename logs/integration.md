@@ -167,3 +167,9 @@
 - 基线 `b0c66cf`。Web/Server、Android、Windows 三端实现期限自动优先级 21–30（仅显示排序，不写入 API/数据库）；手动优先级 1–20 继续持久化/同步；72/48/36/24/18/12/6/3/2/1h → 21–30，逾期 30；>72h/重复/完成/废除沿用手动。Web 常态底色改为 `#EAF2FF`，四档期限色不变；临期卡片横向拖动不改自动优先级。
 - 验证：Web `node` 180 通过、Python 690 passed / 8 skipped；Android `assembleDebug lintDebug` 成功、主机 `CalendarLayoutTest` 通过；Windows Release 构建成功、NativeChecks 556 通过；Web Edge headless 验收 4 张截图、Windows WPF 离屏验收 4 张截图。未推送/发布。
 - 关联提交：`ebf757b`。
+
+## 2026-12-22 · 近两日性能巡检与长尾修复
+
+- 只读复算最近两天 4,666 条；服务端 >10s=0、>5s 1 条（6.11s 重启后 DB 预热/抖动）；请求级 503 24 条（外部 DB 网络抖动）；客户端 >10s 4 条（Web 11.1/11.4s、load 10.0s、longtask 70.8s 伪影）。
+- 修复：`app/main.py` 启动窗口 `startup_ready` 门禁 + `performance_collector.js` longtask 采集忽略后台/>30s；测试通过。报告 [performance-review-2026-12-22.md](../governance/performance-review-2026-12-22.md)；GitHub issue #18 已提交，并在 #10 留下复测评论。
+- 关联提交：见本次提交。

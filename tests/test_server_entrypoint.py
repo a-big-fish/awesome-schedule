@@ -33,6 +33,23 @@ def test_reload_worker_bounds_graceful_shutdown_for_long_lived_streams():
     thread.return_value.start.assert_called_once_with()
 
 
+def test_startup_gate_fails_fast_while_metadata_warmup_runs(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.core.config import Settings
+    from app.main import create_app
+
+    settings = Settings(_env_file=None, app_mode="local", storage_backend="memory",
+                        performance_db_path=str(tmp_path / "performance.sqlite3"),
+                        log_dir=str(tmp_path / "logs"))
+    app = create_app(settings)
+    with TestClient(app) as client:
+        app.state.startup_ready = False
+        response = client.get("/my-schedule", follow_redirects=False)
+        assert response.status_code == 503
+        assert response.headers.get("Retry-After") == "1"
+        app.state.startup_ready = True
+
+
 def test_reload_source_scan_ignores_directories_removed_during_scan(tmp_path, monkeypatch):
     from app import windows_reload
 

@@ -74,11 +74,14 @@ def _warm_metadata_schema(auth_mapper=None) -> None:
         auth_mapper.prepare_schema()
 
 
-async def _warm_metadata_in_background(auth_mapper=None) -> None:
+async def _warm_metadata_in_background(auth_mapper=None, on_done=None) -> None:
     try:
         await run_in_threadpool(_warm_metadata_schema, auth_mapper)
     except Exception as exc:  # Optional warm-up; real requests can retry.
         logger.warning("Metadata schema warm-up failed: %s", type(exc).__name__)
+    finally:
+        if on_done is not None:
+            on_done()
 
 
 def create_app(settings: Settings | None = None, auth_service: AuthService | None = None) -> FastAPI:
@@ -108,6 +111,7 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
     @asynccontextmanager
     async def lifespan(_application):
         application_logs.start()
+        application.state.startup_ready = True
         database_health = None
         if deployment and settings.storage_backend in PERSISTENT_STORAGE:
             database_health = DatabaseHealthMonitor(settings.postgres_dsn, on_recover=close_pools)
@@ -117,8 +121,11 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
                 logger.warning("Database health probe not ready; requests will fail fast")
         auth_service = getattr(_application.state, "auth_service", None)
         auth_mapper = getattr(auth_service, "mapper", None)
-        warmup = (asyncio.create_task(_warm_metadata_in_background(auth_mapper))
-                  if deployment and settings.storage_backend in PERSISTENT_STORAGE else None)
+        warmup = None
+        if deployment and settings.storage_backend in PERSISTENT_STORAGE:
+            application.state.startup_ready = False
+            warmup = asyncio.create_task(_warm_metadata_in_background(
+                auth_mapper, lambda: setattr(application.state, "startup_ready", True)))
         calendar_listener = asyncio.create_task(calendar_changes.run()) if calendar_changes else None
         performance.start()
         try:
@@ -301,6 +308,10 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         node = node_for_path(path, request.method, search=search, voice=voice)
         if node is None:
             return await call_next(request)
+        if (node not in {"download", "android_download", "windows_download", "windows_update"}
+                and not getattr(application.state, "startup_ready", True)):
+            return JSONResponse({"detail": "服务正在启动，请稍后重试"}, status_code=503,
+                                headers={"Retry-After": "1"})
         started = perf_counter()
         trace_id = request_trace_id(request, channel)
         timings = RequestTimings()

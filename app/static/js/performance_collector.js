@@ -176,7 +176,10 @@
   if ('PerformanceObserver' in window) {
     try {
       new PerformanceObserver(list => {
-        for (const entry of list.getEntries()) if (entry.duration >= 200)
+        // Background tabs throttle timers and can report implausibly long tasks;
+        // keep the metric meaningful by ignoring hidden tabs and >30s outliers.
+        if (document.visibilityState !== 'visible') return;
+        for (const entry of list.getEntries()) if (entry.duration >= 200 && entry.duration <= 30000)
           add(nodeFor(location.href), 'longtask', entry.duration);
       }).observe({type: 'longtask', buffered: true});
     } catch { /* Unsupported in this browser. */ }

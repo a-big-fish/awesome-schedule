@@ -381,3 +381,11 @@
 - 验证：`node --test tests/js/*.test.cjs` 193 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 46 通过；`uv run pytest -q tests` 700 passed / 8 skipped；Edge headless CDP 本地隔离验收 15 张截图无横向溢出/控件重叠。[Web 验收](../app/acceptance/2026-12-22/web-date-weekday/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
 - 关联提交：`b22e8f0`。
+
+## 2026-12-22 · 近两日性能巡检与长尾修复
+
+- 只读复算 `data/performance.sqlite3`（快照 2026-12-22 12:10:54，最近两天 4,666 条）：服务端 >10s=0、>5s 1 条（12-22 10:42:50 `mobile_stream` 6.11s，重启后 DB 预热/抖动）；请求级 503 24 条（12-21 11:17 6、12-22 10:43 1、11:42–11:43 17），均为快速失败；客户端 >10s 4 条（Web 11.1/11.4s、load 10.0s、longtask 70.8s 伪影）。#10 验收：服务端 >10s=0、`mobile_stream` 单列、`db_release` 可见、无 13–23s 挂起、优雅停机约 16s 满足；503=0 未满足（外部 DB 网络抖动继续）。
+- 修复：`app/main.py` 增加启动窗口 `startup_ready` 门禁，元数据 schema 预热期间需要数据库的请求快速 503（`Retry-After: 1`），避免重启后 5–6 秒等待；`performance_collector.js` 忽略后台标签页和 >30s 的 longtask。新增 `test_startup_gate_fails_fast_while_metadata_warmup_runs`、`background and implausibly long longtasks are ignored`。
+- 验证：`uv run pytest -q tests/test_server_entrypoint.py` 8 passed；`node --test tests/js/performance_collector.test.cjs` 10 passed；全量测试见交付记录。
+- 报告：[performance-review-2026-12-22.md](../governance/performance-review-2026-12-22.md)；GitHub issue #18 已提交，并在 #10 留下复测评论。
+- 关联提交：见本次提交。
