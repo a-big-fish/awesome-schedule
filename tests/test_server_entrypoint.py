@@ -33,6 +33,21 @@ def test_reload_worker_bounds_graceful_shutdown_for_long_lived_streams():
     thread.return_value.start.assert_called_once_with()
 
 
+def test_large_pages_are_gzip_compressed(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.core.config import Settings
+    from app.main import create_app
+
+    settings = Settings(_env_file=None, app_mode="local", storage_backend="memory",
+                        performance_db_path=str(tmp_path / "performance.sqlite3"),
+                        log_dir=str(tmp_path / "logs"))
+    app = create_app(settings)
+    with TestClient(app) as client:
+        response = client.get("/my-schedule", headers={"Accept-Encoding": "gzip"})
+        assert response.status_code == 200
+        assert response.headers.get("content-encoding") == "gzip"
+
+
 def test_startup_gate_fails_fast_while_metadata_warmup_runs(tmp_path):
     from fastapi.testclient import TestClient
     from app.core.config import Settings

@@ -38,6 +38,7 @@ from app.controller import (
 )
 from app.core.auth_guard import AuthRequired, InvalidCsrf, browser_session_key, require_current_user
 from app.core.config import Settings, get_settings
+from app.core.compression import NegotiatingGZipMiddleware
 from app.core.database_health import DatabaseHealthMonitor
 from app.core.dependencies import (
     get_bagu_review_mapper,
@@ -352,6 +353,8 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             if elapsed_ms >= 500:
                 logger.warning("Slow request node=%s method=%s status=%s duration_ms=%.1f",
                                node, request.method, status, elapsed_ms)
+    # Compress HTML/CSS/JS/JSON for browsers; Starlette skips text/event-stream (SSE).
+    application.add_middleware(NegotiatingGZipMiddleware, minimum_size=1024)
     return application
 
 
