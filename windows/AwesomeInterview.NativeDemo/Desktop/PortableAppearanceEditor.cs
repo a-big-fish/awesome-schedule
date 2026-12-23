@@ -155,6 +155,47 @@ internal sealed partial class DesktopIntegration
             catch (JsonException error) { Report($"无法导入样式。{error.Message}"); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Report("无法读取或保存样式文件。"); }
         });
+        AddButton("导出 JSON", () =>
+        {
+            var applied = available.FirstOrDefault(preset => preset.FileName == preferences.PortableStyleFile);
+            var picker = new Microsoft.Win32.SaveFileDialog
+            {
+                Filter = "随身日程样式 (*.json)|*.json",
+                DefaultExt = ".json",
+                AddExtension = true,
+                OverwritePrompt = true,
+                FileName = applied?.FileName ?? "portable-style.json"
+            };
+            bool opened = portableDetailOpen;
+            portableDetailOpen = true;
+            portableFocusReset?.Stop();
+            try
+            {
+                var owner = Window.GetWindow(body);
+                if ((owner == null ? picker.ShowDialog() : picker.ShowDialog(owner)) != true) return;
+            }
+            finally
+            {
+                portableDetailOpen = opened;
+                RestartPortableIdleTimer();
+            }
+            try
+            {
+                PortableAppearancePreset.Export(picker.FileName, applied?.Name ?? "自定义随身日程", preferences with
+                {
+                    PortableStyle = ActivePortableStyle,
+                    PortableOpacity = PortableBackgroundOpacity,
+                    PortableOverallOpacity = PortableOverallOpacity,
+                    PortableBorderOpacity = PortableBorderOpacity,
+                    PortableTextOpacity = PortableTextOpacity
+                });
+                Report("已导出当前外观。");
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Report("无法保存样式文件，请检查目录权限或磁盘空间。");
+            }
+        });
         AddButton("打开目录", () =>
         {
             try { Process.Start(new ProcessStartInfo(EnsurePortableStyleFolder()) { UseShellExecute = true }); }

@@ -20,5 +20,5 @@ internal sealed record DesktopPreferences(
     string PortableScene = "timeline")
 {
     internal bool UsesClearOutline => string.Equals(PortableStyleFile, PortableAppearancePreset.OutlineFile, StringComparison.OrdinalIgnoreCase)
-        && PortableStyle is null or { GlassStrength: 0 };
+        && PortableStyle is null or { GlassStrength: 0, IsLiquidGlass: false };
 }

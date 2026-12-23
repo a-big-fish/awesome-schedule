@@ -17,7 +17,8 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
     internal const string SoftFile = "soft-silhouette.json";
     internal const string GlassFile = "frosted-glass.json";
     internal const string MinimalDarkFile = "minimal-dark.json";
-    static readonly string[] Packaged = [DefaultFile, OutlineFile, SoftFile, GlassFile, MinimalDarkFile];
+    internal const string LiquidGlassFile = "liquid-glass.json";
+    static readonly string[] Packaged = [DefaultFile, OutlineFile, SoftFile, GlassFile, MinimalDarkFile, LiquidGlassFile];
     static readonly PortableStyle PreviousBundledStyle = new(GlassStrength: 42);
     static readonly PortableStyle[] PreviousFrostedStyles =
     [
@@ -46,7 +47,7 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
             var destination = Path.Combine(folder, file);
             bool exists = File.Exists(destination);
             bool previous = exists && (file == "README.md"
-                ? !File.ReadAllText(destination).Contains("`Style.FillWindow`", StringComparison.Ordinal)
+                ? MatchesPreviousReadme(File.ReadAllText(destination))
                 : MatchesPreviousBundledPreset(TryRead(destination)));
             if (!exists || previous)
             {
@@ -55,6 +56,16 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
             }
         }
         return folder;
+    }
+
+    static bool MatchesPreviousReadme(string content)
+    {
+        if (!content.Contains("`Style.FillWindow`", StringComparison.Ordinal)) return true;
+        if (content.Contains("`Style.Material`", StringComparison.Ordinal)) return false;
+        // Update the previous packaged instructions without discarding edited notes.
+        var bytes = System.Text.Encoding.UTF8.GetBytes(content.Replace("\r\n", "\n", StringComparison.Ordinal));
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) ==
+            "147C9E4B3AAEBDD06D9EC7EEF7F52130C469172E9C729DA53F36A0F06339FE8C";
     }
 
     static bool MatchesPreviousBundledPreset(PortableAppearancePreset? preset) => preset is { BackgroundTransparency: 100 }
@@ -78,7 +89,7 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
     {
         var presets = new List<PortableAppearancePreset>();
         foreach (var path in Directory.EnumerateFiles(folder, "*.json")
-            .OrderBy(path => Path.GetFileName(path) switch { DefaultFile => 0, OutlineFile => 1, SoftFile => 2, GlassFile => 3, _ => 4 })
+            .OrderBy(path => Path.GetFileName(path) switch { DefaultFile => 0, OutlineFile => 1, SoftFile => 2, GlassFile => 3, MinimalDarkFile => 4, LiquidGlassFile => 5, _ => 6 })
             .ThenBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase))
         {
             if (TryRead(path) is { } preset) presets.Add(preset);
@@ -96,19 +107,43 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
         for (int index = 2; File.Exists(destination); index++)
             destination = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)}-{index}.json");
 
-        string temporary = Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp");
+        WritePreset(destination, preset, overwrite: false);
+        return preset with { FileName = Path.GetFileName(destination) };
+    }
+
+    internal static void Export(string path, string name, DesktopPreferences current)
+    {
+        static int Transparency(double opacity, int maximum)
+        {
+            if (!double.IsFinite(opacity)) throw new JsonException("透明度必须是有限数值。");
+            return (int)Math.Round(Math.Clamp((1 - opacity) * 100, 0, maximum));
+        }
+
+        var preset = new PortableAppearancePreset(name,
+            Transparency(current.PortableOverallOpacity, 90),
+            Transparency(current.PortableOpacity, 100),
+            Transparency(current.PortableBorderOpacity, 100),
+            Transparency(current.PortableTextOpacity, 90),
+            current.PortableStyle ?? PortableStyle.Default);
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 40 || preset.Style?.IsValid == false)
+            throw new JsonException("样式名称或材质参数超出范围。");
+        WritePreset(Path.GetFullPath(path), preset, overwrite: true);
+    }
+
+    static void WritePreset(string path, PortableAppearancePreset preset, bool overwrite)
+    {
+        string temporary = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
                 JsonSerializer.Serialize(stream, preset, new JsonSerializerOptions { WriteIndented = true,
                     Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-            File.Move(temporary, destination);
+            File.Move(temporary, path, overwrite);
         }
         finally
         {
             File.Delete(temporary);
         }
-        return preset with { FileName = Path.GetFileName(destination) };
     }
 
     internal static PortableAppearancePreset? TryRead(string path)
@@ -135,7 +170,7 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
         if (preset is not { Version: 1, Name.Length: > 0 and <= 40, OverallTransparency: >= 0 and <= 90,
             BackgroundTransparency: >= 0 and <= 100, BorderTransparency: >= 0 and <= 100, TextTransparency: >= 0 and <= 90 } ||
             string.IsNullOrWhiteSpace(preset.Name) || preset.Style?.IsValid == false)
-            throw new JsonException("样式版本、透明度、色值或磨砂参数超出范围。");
+            throw new JsonException("样式版本、透明度、色值或材质参数超出范围。");
         return preset with { FileName = Path.GetFileName(path) };
     }
 

@@ -1,0 +1,24 @@
+{
+  "Version": 1,
+  "Name": "液态玻璃",
+  "OverallTransparency": 0,
+  "BackgroundTransparency": 88,
+  "BorderTransparency": 85,
+  "TextTransparency": 0,
+  "Style": {
+    "Material": "liquid-glass",
+    "GlassStrength": 0,
+    "FillWindow": false,
+    "LiquidGlass": {
+      "BlurRadius": 14,
+      "TintMix": 0.14,
+      "Chroma": 1.0,
+      "SurfaceOpacity": 0.52,
+      "CornerRadius": 24,
+      "EdgeRange": 8,
+      "Refraction": 3,
+      "HighlightWidth": 1.1,
+      "HighlightOpacity": 0.32
+    }
+  }
+}

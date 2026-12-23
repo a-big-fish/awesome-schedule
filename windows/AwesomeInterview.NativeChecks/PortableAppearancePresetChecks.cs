@@ -11,14 +11,43 @@ internal static class PortableAppearancePresetChecks
     {
         var presets = PortableAppearancePreset.BuiltIn;
         var defaults = new DesktopPreferences();
-        check(presets.Count == 5, "all five portable appearance JSON files load");
-        if (presets.Count != 5) return;
+        check(presets.Count == 6, "all six portable appearance JSON files load");
+        if (presets.Count != 6) return;
 
         var solid = presets.Single(preset => preset.FileName == PortableAppearancePreset.DefaultFile);
         var clear = presets.Single(preset => preset.Name == "清透描边");
         var soft = presets.Single(preset => preset.Name == "清透淡影");
         var frosted = presets.Single(preset => preset.Name == "磨砂玻璃");
         var minimal = presets.Single(preset => preset.Name == "极简深色");
+        var liquid = presets.Single(preset => preset.FileName == PortableAppearancePreset.LiquidGlassFile);
+        check(liquid is { Name: "液态玻璃", OverallTransparency: 0, BackgroundTransparency: 88,
+            BorderTransparency: 85, TextTransparency: 0, Style: { Material: "liquid-glass", IsLiquidGlass: true,
+                GlassStrength: 0, FillWindow: false } } && liquid.Style.LiquidSettings == LiquidGlassSettings.Default &&
+            presets.Where(preset => preset != liquid).All(preset => preset.Style?.IsLiquidGlass == false),
+            "liquid glass is a separate sixth preset with independent optical defaults");
+        var savedLiquid = liquid.Apply(defaults) with
+        {
+            PortableStyle = liquid.Style! with { LiquidGlass = LiquidGlassSettings.Default with { BlurRadius = 19, Chroma = 1.08 } }
+        };
+        check(PortableAppearancePreset.UpgradeSavedStyle(JsonSerializer.Deserialize<DesktopPreferences>(
+            JsonSerializer.Serialize(savedLiquid))!) == savedLiquid,
+            "liquid material and customized optical settings survive settings reload");
+        check(JsonSerializer.Deserialize<PortableStyle>("""{"GlassStrength":46}""") is { Material: null, IsLiquidGlass: false,
+            GlassStrength: 46, IsValid: true } &&
+            new PortableStyle(Material: "local-frosted-glass", GlassStrength: 46).IsValid &&
+            new PortableStyle(Material: "none").IsValid &&
+            new PortableStyle(Material: "liquid-glass").LiquidSettings == LiquidGlassSettings.Default &&
+            JsonSerializer.Deserialize<PortableStyle>("""{"Material":"liquid-glass","LiquidGlass":{"BlurRadius":20}}""")!
+                .LiquidSettings == LiquidGlassSettings.Default with { BlurRadius = 20 },
+            "omitted discriminator and individual optical fields retain legacy or liquid defaults");
+        check(!new PortableStyle(Material: "unknown").IsValid &&
+            !new PortableStyle(Material: "none", GlassStrength: 60).IsValid &&
+            !new PortableStyle(Material: "liquid-glass", GlassStrength: 60).IsValid &&
+            !new PortableStyle(Material: "liquid-glass", FillWindow: true).IsValid &&
+            !new PortableStyle(Material: "liquid-glass", LiquidGlass: new(SurfaceOpacity: .61)).IsValid &&
+            !new PortableStyle(Material: "liquid-glass", LiquidGlass: new(Refraction: double.NaN)).IsValid &&
+            !(savedLiquid with { PortableStyleFile = PortableAppearancePreset.OutlineFile }).UsesClearOutline,
+            "invalid or conflicting material types/optical values are rejected and filename cannot override liquid glass");
         check(minimal is { BackgroundTransparency: 0, BorderTransparency: 70,
             Style: { SectionColor: "#15181E", EventColor: "#232932", OutlineColor: "#3A4250",
                 TextColor: "#F4F6FA", AccentColor: "#F08A5D", FillWindow: true, GlassStrength: 0 } },
@@ -82,6 +111,23 @@ internal static class PortableAppearancePresetChecks
         {
             var local = PortableAppearancePreset.EnsureFolder(Path.Combine(root.FullName, "PortableStyles"));
             string file = Path.Combine(root.FullName, "custom.json");
+            string packagedLiquid = Path.Combine(local, PortableAppearancePreset.LiquidGlassFile);
+            File.Delete(packagedLiquid);
+            PortableAppearancePreset.EnsureFolder(local);
+            check(PortableAppearancePreset.TryRead(packagedLiquid) == liquid &&
+                PortableAppearancePreset.ReadFolder(local).Count == 6,
+                "upgrading an existing styles directory seeds the missing liquid preset");
+            string exportedLiquid = Path.Combine(root.FullName, "liquid-export.json");
+            PortableAppearancePreset.Export(exportedLiquid, "自定义液态玻璃", savedLiquid with { PortableTextOpacity = .89 });
+            var importedLiquid = PortableAppearancePreset.Import(exportedLiquid, local);
+            check(importedLiquid is { Name: "自定义液态玻璃", TextTransparency: 11, Style.IsLiquidGlass: true } &&
+                importedLiquid.Style == savedLiquid.PortableStyle &&
+                importedLiquid.Apply(defaults).PortableTextOpacity == .89,
+                "export and reimport preserve the material, optical customization and current transparency");
+            string badLiquid = Path.Combine(root.FullName, "invalid-liquid.json");
+            File.WriteAllText(badLiquid, File.ReadAllText(exportedLiquid).Replace("0.52", "0.99"));
+            check(PortableAppearancePreset.TryRead(badLiquid) == null,
+                "a liquid style with excessive opacity is not selectable");
             File.WriteAllText(file, """
                 {
                   // Copy this file into the styles directory or import it.
@@ -120,7 +166,7 @@ internal static class PortableAppearancePresetChecks
 
             File.WriteAllText(file, source.Replace("\"Version\": 1", "\"Version\": 2"));
             try { PortableAppearancePreset.Import(file, local); check(false, "unsupported styles are rejected"); }
-            catch (JsonException) { check(PortableAppearancePreset.ReadFolder(local).Count == 7, "unsupported styles leave the saved directory unchanged"); }
+            catch (JsonException) { check(PortableAppearancePreset.ReadFolder(local).Count == 9, "unsupported styles leave the saved directory unchanged"); }
         }
         finally { root.Delete(recursive: true); }
 

@@ -1,8 +1,8 @@
 # 随身日程样式
 
-在主窗口的「设置与版本 → 随身日程外观」点击「打开目录」。用记事本编辑或复制一个 JSON 文件，保存后在设置里选择该样式并点「重新读取」。也可用「导入 JSON」复制并立即应用外部文件。应用后，设置会保存到当前 Windows 用户。
+在主窗口的「设置与版本 → 随身日程外观」点击「打开目录」。用记事本编辑或复制一个 JSON 文件，保存后在设置里选择该样式并点「重新读取」。也可用「导入 JSON」复制并立即应用外部文件，或用「导出 JSON」保存当前外观及透明度调整。应用后，设置会保存到当前 Windows 用户。
 
-示例文件为 `solid.json`（默认实色）、`soft-silhouette.json`、`clear-outline.json`、`frosted-glass.json` 和 `minimal-dark.json`（极简深色）。复制时请换一个文件名，并把 `Name` 改为想在应用中看到的名称。格式支持 UTF-8、行注释和末尾逗号。
+示例文件为 `solid.json`（默认实色）、`soft-silhouette.json`、`clear-outline.json`、`frosted-glass.json`、`minimal-dark.json`（极简深色）和 `liquid-glass.json`（液态玻璃，Liquid Glass）。复制时请换一个文件名，并把 `Name` 改为想在应用中看到的名称。格式支持 UTF-8、行注释和末尾逗号。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -14,10 +14,31 @@
 | `Style.AccentColor` | 时间数字、时间线和选中按钮强调色 |
 | `Style.SectionColor`、`Style.EventColor`、`Style.OutlineColor` | 区块底色、未完成日程卡片底色和描边色。底色透明度为 100 时底色不可见 |
 | `Style.FillWindow` | `true` 时将底色铺到整个组件，省略时只给各区块上底色 |
+| `Style.Material` | 可选显式材质类型。`none` 为无玻璃材质，`local-frosted-glass` 为局部磨砂，`liquid-glass` 为整窗液态玻璃。省略时保留原有按磨砂强度选择材质的兼容行为。 |
 | `Style.GlassStrength` | 局部磨砂强度，0–85 的整数。设为 0 可关闭 |
 | `Style.GlassRadius` | 磨砂平滑半径，2–22 DIP |
 | `Style.GlassFeather` | 磨砂在文字周围的扩展和渐隐距离，3–24 DIP |
 | `Style.GlassTone` | `dark` 为深玻璃白字，`light` 为浅玻璃黑字，`auto` 按整块玻璃的背景明度选择。内置磨砂预设选 `auto`，自定义文件省略此项时为 `dark` |
 | `Style.GlassRefraction` | 边缘最大取样偏移，0–12 DIP。设为 0 可关闭折射，省略时为 6 |
 
-颜色用 `#RRGGBB`。整个 `Style` 可省略，省略的颜色沿用内置色，磨砂参数默认依次为 0、8、10。把 `GlassStrength` 设为大于 0 可给自定义样式启用磨砂。四个透明度字段要保留。
+颜色用 `#RRGGBB`。整个 `Style` 可省略，省略的颜色沿用内置色，磨砂参数默认依次为 0、8、10。旧样式可继续把 `GlassStrength` 设为大于 0 启用局部磨砂。显式 `local-frosted-glass` 需要大于 0 的磨砂强度，显式 `none` 需要磨砂强度为 0。四个透明度字段要保留。
+
+## 液态玻璃
+
+液态玻璃的光学设置独立放在 `Style.LiquidGlass` 对象，只在 `Style.Material` 等于 `liquid-glass` 时启用。该材质要求 `GlassStrength` 为 0 且 `FillWindow` 为 false，以免重复铺设整窗实色或局部磨砂。旧的磨砂半径、羽化、色调和折射字段均保留原有含义。
+
+液态玻璃的窗体纹理 Alpha 由 `SurfaceOpacity` 控制。底色透明度则继续控制日程卡片等区块着色，两者独立。内置风格保留 12% 的区块底色不透明度和完整的字体不透明度。
+
+| `Style.LiquidGlass` 字段 | 默认值 | 范围与含义 |
+| --- | ---: | --- |
+| `BlurRadius` | 14 | 2–32 DIP，背景柔化半径 |
+| `TintMix` | 0.14 | 0–0.30，纹理中性色调混合比例 |
+| `Chroma` | 1.0 | 0.85–1.15，背景色度保留系数 |
+| `SurfaceOpacity` | 0.52 | 0.08–0.60，整窗玻璃 Alpha 上限 |
+| `CornerRadius` | 24 | 10–32 DIP，窗体圆角 |
+| `EdgeRange` | 8 | 2–16 DIP，边缘光学效果范围 |
+| `Refraction` | 3 | 0–5 DIP，边缘折射最大偏移 |
+| `HighlightWidth` | 1.1 | 0.5–3 DIP，主高光宽度 |
+| `HighlightOpacity` | 0.32 | 0–0.42，方向性高光 Alpha |
+
+可复制 JSON 修改上述参数。省略液态玻璃对象或其中任一字段时使用默认值。无须运行独立的样式工具。
