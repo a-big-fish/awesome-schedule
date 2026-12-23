@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RepoRoot Condition="'$(RepoRoot)' == ''">$(MSBuildThisFileDirectory)../../../..</RepoRoot><OutputType>Exe</OutputType><TargetFramework>net10.0-windows10.0.19041.0</TargetFramework><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><ApplicationManifest>$(RepoRoot)/windows/AwesomeInterview.NativeDemo/app.manifest</ApplicationManifest><EnableDefaultCompileItems>true</EnableDefaultCompileItems><Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)/windows/AwesomeInterview.NativeDemo/AwesomeInterview.NativeDemo.csproj" />
+    <Compile Include="$(RepoRoot)/windows/AwesomeInterview.NativeDemo/Desktop/PortableTextContrast.cs" Link="PortableTextContrast.cs" />
+    <Compile Include="$(RepoRoot)/windows/AwesomeInterview.NativeDemo/Desktop/PortableOklch.cs" Link="PortableOklch.cs" />
+    <Compile Include="$(RepoRoot)/windows/AwesomeInterview.NativeDemo/Desktop/PortableColorAnalysis.cs" Link="PortableColorAnalysis.cs" Condition="Exists('$(RepoRoot)/windows/AwesomeInterview.NativeDemo/Desktop/PortableColorAnalysis.cs')" />
+  </ItemGroup>
+</Project>

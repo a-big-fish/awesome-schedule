@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-23",
+  "baseline": "be276d4",
+  "synthetic": true,
+  "method": "WPF RenderTargetBitmap using actual glyph controls and synthetic samples",
+  "screenshots": [
+    {
+      "file": "before.png",
+      "outlines": 7,
+      "glyphs": 116,
+      "sha256": "8eee0c3647cc944ebbbb5e80748aace57d9dfdd5cfa6de59aa60c40841593f51"
+    },
+    {
+      "file": "after.png",
+      "outlines": 7,
+      "glyphs": 116,
+      "sha256": "e90cff81f14a3ebe7623483c020cf9fe74dc08d19128f3bc3582165c062f1f24"
+    }
+  ],
+  "dpi": [
+    {
+      "sample_points": 47,
+      "resolution": "1920x1080",
+      "window_dpi": 96,
+      "clusters": 6,
+      "glyph_dpi": 96
+    },
+    {
+      "sample_points": 47,
+      "resolution": "3840x2160",
+      "window_dpi": 144,
+      "clusters": 6,
+      "glyph_dpi": 144
+    }
+  ],
+  "native_checks": 587,
+  "release_build": "passed",
+  "published": false
+}

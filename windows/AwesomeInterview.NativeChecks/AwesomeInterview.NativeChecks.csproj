@@ -25,6 +25,7 @@
   </ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableContrastStability.cs" Link="UI/PortableContrastStability.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableTimelineLayout.cs" Link="UI/PortableTimelineLayout.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableTimelineInkClip.cs" Link="UI/PortableTimelineInkClip.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Desktop/DesktopWindowBounds.cs" Link="UI/DesktopWindowBounds.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="../AwesomeInterview.NativeDemo/Desktop/PortableGlyphLayout.cs" Link="UI/PortableGlyphLayout.cs" />

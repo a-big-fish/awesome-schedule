@@ -528,6 +528,7 @@ PortableTimelineLayoutChecks.Run(Check);
 PortableSceneChecks.Run(Check);
 CalendarGestureChecks.Run(Check);
 PortableGlyphChecks.Run(Check);
+PortableTimelineInkClipChecks.Run(Check);
 DesktopWindowBoundsChecks.Run(Check);
 PortableAppearancePresetChecks.Run(Check);
 
