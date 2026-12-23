@@ -17,6 +17,7 @@
   - `gradlew.bat --offline assembleDebug -PusbFixture=true` 成功。
   - 主机测试（JDK 21 + android-json 0.0.20131108.vaadin1）：`CalendarLayoutTest`、`NativeOutboxTest`、新增 `RepeatDeleteTest`、`WorkdayWindowTest`、`LocalEventParserTest` 全部通过。
 - 未验证/边界：未在真机或模拟器安装运行 APK 复验重复任务时间选择器交互、软删除后的日历/今日已完成/桌面组件显示；未做真实服务端联调；旧服务端硬删除回执的端到端行为未验证（客户端按 `deleted_id` 软删除重复系列，下一次 snapshot 以服务端为准）。未提交、未推送。
+- 关联提交：`0ffc744`。
 
 ## 2026-12-23 · 发布 1.4.9
 

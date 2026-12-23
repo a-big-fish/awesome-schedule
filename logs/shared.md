@@ -9,6 +9,7 @@
 - 消费者约定：活动日历（日/周/月/议程）与“接下来的安排/未完成日程”忽略 `deleted_at` 非空的事件；重复事件的已完成 occurrence（`repeat_completions` 对应日期）仍保留在“今日已完成”/已完成历史。冲突检测忽略 `deleted_at` 事件。旧客户端若忽略 `deleted_at` 会把已删除重复任务继续显示在活动日历，需按本契约适配。
 - 验证：`uv run pytest -q tests/test_personal_schedule_service.py tests/test_calendar_sync.py tests/test_calendar_data.py tests/test_calendar_projection_contract.py` 21 passed；`uv run pytest -q tests` 710 passed / 8 skipped；`node --test tests/js/*.test.cjs` 220 passed。
 - 影响端：Web、Windows、Android（快照/同步读取）。未提交/未推送。
+- 关联提交：`e27796d`。
 
 ## 2026-12-22 · 近两日性能巡检与长尾修复
 

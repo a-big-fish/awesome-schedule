@@ -22,6 +22,7 @@
 - 验证：使用仓库内便携 SDK 10.0.403 构建 NativeDemo Release 0 错误（3 个既有警告）；`dotnet run --project windows/AwesomeInterview.NativeChecks/AwesomeInterview.NativeChecks.csproj -c Release` **609 项通过**（基线 592，新增 17 项 `ScheduleSoftDeleteChecks`）。真实 WPF 控件离屏合成验收 29 项通过：重复任务无日历/无只选日期、固定系列日期、右侧 3 项日程与 1 项冲突、空闲状态与冲突筛选、非重复日期+时间与只选日期、切换日期预览联动、1140/700px 弹窗底部操作栏、全屏编辑器首屏无右上角按钮与滚动到底部操作栏、已删除重复系列只在「今日已完成」保留并标注、设置页账号/桌面行为分类切换、滑块圆形 thumb。截图与复现命令见 [验收记录](../windows/acceptance/2026-12-23/win-picker-editor/README.md)。
 - 服务端契约依赖：`deleted_at` 与重复删除软删除由同批 Web/Server 改动提供（`PersonalEvent.deleted_at`、`delete_event` 对重复系列写 `deleted_at`、snapshot 仍返回该行）。Windows 端同时兼容旧 `deleted_id` 回执与新 `event.deleted_at` 回执；若服务端仍是旧版本（重复删除直接删行），本地先软删除保留历史，但下一次快照会因服务端不再返回该行而丢失历史，需服务端契约一起上线。
 - 未验证：真实桌面会话抓屏、真实鼠标拖动滑块/点击时间线/键盘焦点顺序、DPI/多显示器、托盘/锁屏恢复、真实账号与服务端删除/快照/账号切换/会话过期；本次为离屏真实控件渲染，不是真实屏幕截图。未发布、未改版本号。
+- 关联提交：`1212b53`。
 
 ## 2026-12-23 · 快捷详情备注图片加载
 

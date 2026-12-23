@@ -440,3 +440,4 @@
 - 删除重复任务改为软删除：服务端保留事件行与 `repeat_completions`/`repeat_completion_notes`，写入 `deleted_at`；Web 活动日历（日/周/月/议程）、面试工作台与“接下来的安排/未完成日程”隐藏 `deleted_at` 事件，“今日已完成”保留已完成 occurrence；本地 outbox 的 delete 乐观状态与回执对重复事件改为写入 `deleted_at`，非重复事件仍移除；删除确认弹窗对重复任务提示已完成记录会保留。
 - 验证：`node --test tests/js/*.test.cjs` 220 passed；`uv run pytest -q tests/test_personal_schedule_pages.py` 49 passed；`uv run pytest -q tests` 710 passed / 8 skipped。
 - 未验证：真实浏览器交互（重复开关切换、时间选择器、删除后“今日已完成”）；未启动本地服务做端到端验收；未提交/未推送。
+- 关联提交：`e27796d`。
