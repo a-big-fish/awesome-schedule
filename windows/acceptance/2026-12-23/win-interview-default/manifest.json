@@ -1,0 +1,57 @@
+{
+  "date": "2026-12-23",
+  "baseline": "c7c5c59",
+  "synthetic": true,
+  "method": "WPF RenderTargetBitmap of real controls driven through InterviewWorkspace, SchedulePages, ExperienceWorkspace, DocumentPageViewer, ComboBox, TextBox and Expander with a mock transport",
+  "screenshots": [
+    {
+      "file": "01-default-interview-home.png",
+      "state": "default 我的面试 workspace: resume PDF, schedule timeline with all-day strip, interview plan groups",
+      "sha256": "9d692fe9abb8f5ba21147f6af0b59671bb9bca0ece7ce8882eb70be34297747a"
+    },
+    {
+      "file": "02-interview-list-upcoming.png",
+      "state": "interview list opened from the default workspace, summary counts and upcoming group",
+      "sha256": "6909832d7c71b31b92c6617e5af1140b29eac4c5baa67794e7706532453e3912"
+    },
+    {
+      "file": "03-interview-list-finished.png",
+      "state": "finished group with past, completed and cancelled interviews",
+      "sha256": "fd344b6e31c6a6528c096e1151db9f1a8d2b49051e4f5028f5754a6d8459101e"
+    },
+    {
+      "file": "04-interview-list-allday.png",
+      "state": "expanded all-day/other section showing 开题ppt as 2026-12-11 · 全天",
+      "sha256": "7c442907d047ff0ad9f828a37af4599fccad1007dbdbb95f79d9ad449280f449"
+    },
+    {
+      "file": "05-card-actions.png",
+      "state": "2x crop of the interview card actions: same height, padding and font size",
+      "sha256": "b9b214b1fb35d625ce13598718a5f01aaa8026f819846ff4ace994e54f77ceae"
+    },
+    {
+      "file": "06-resume-previous-version.png",
+      "state": "previous resume version after clicking 查看上一版本",
+      "sha256": "1f5946906dc6169960b99410a7f9dcb05f605d32861e6e1425ec3a307308108a"
+    },
+    {
+      "file": "07-default-plan-allday.png",
+      "state": "interview plan with the all-day/other expander open",
+      "sha256": "84f1f3992a3b0a1725c27d54df10e435dc04a59a961c779d5c5033906bbdb028"
+    },
+    {
+      "file": "08-list-filter-finished.png",
+      "state": "已结束 status filter showing only finished interviews and the matching all-day row",
+      "sha256": "7c93d269a50f6398dcc7345813727c63a743b8d993f39d0eb9ad7d5faf16dd62"
+    },
+    {
+      "file": "09-list-search.png",
+      "state": "search 前端 narrowing the list to the matching interview",
+      "sha256": "dd6143914a384e05a7ee3a67e22ce00fe05edb4911e2d917e722df4571391f65"
+    }
+  ],
+  "native_checks": 626,
+  "synthetic_acceptance_checks": 48,
+  "release_build": "passed",
+  "published": false
+}

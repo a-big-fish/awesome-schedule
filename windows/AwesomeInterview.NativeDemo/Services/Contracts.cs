@@ -42,6 +42,9 @@ public record EventData
     public required DateTimeOffset StartAt { get; init; }
     public required DateTimeOffset EndAt { get; init; }
     public string Timezone { get; init; } = "Asia/Shanghai";
+    // Mirrors the server's all_day flag. Older clients and snapshots may omit it;
+    // the interview list also recognizes midnight-to-midnight bounds.
+    public bool AllDay { get; init; }
     public bool SkipWeekends { get; init; }
     public bool WorkdayOnly { get; init; }
     public List<int> RepeatWeekdays { get; init; } = new();

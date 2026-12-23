@@ -137,7 +137,7 @@ public sealed partial class MainWindow : Window
         AddNav(links, "今日待办", "\uE8FD", () => schedule.ShowTasks(false));
         AddNav(links, "日历与日程", "\uE787", schedule.ShowCalendar);
         AddNav(links, "添加日程", "\uE710", schedule.ShowAdd);
-        AddNav(links, "我的面试", "\uE8D4", interviews.ShowInterviews);
+        AddNav(links, "我的面试", "\uE8D4", interviews.ShowInterviewHome);
         AddNav(links, "面经广场", "\uE774", experiences.ShowPlaza);
         AddNav(links, "八股广场", "\uE8F1", bagu.ShowBagu);
         AddNav(links, "我的面经", "\uE8A5", experiences.ShowExperience);
