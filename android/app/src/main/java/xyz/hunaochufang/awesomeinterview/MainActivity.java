@@ -1721,8 +1721,10 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmDeleteEvent(String id) {
-        new AlertDialog.Builder(this).setTitle("删除日程？")
-                .setMessage("删除后无法恢复")
+        JSONObject saved = findEvent(currentSnapshot, id);
+        boolean repeating = saved != null && CalendarProjection.isRepeating(saved);
+        new AlertDialog.Builder(this).setTitle(repeating ? "删除重复系列？" : "删除日程？")
+                .setMessage(repeating ? "删除后无法恢复；已完成的重复记录会保留" : "删除后无法恢复")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("删除", (dialog, which) -> writeEventRequest("DELETE", id, null))
                 .show();

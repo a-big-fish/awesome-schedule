@@ -20,6 +20,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -68,6 +69,10 @@ final class NativeEventScreen extends LinearLayout {
     private String interpretationSource;
     private View reminderControl;
     private android.widget.Switch workdayControl;
+    private android.widget.Switch repeatControl;
+    private android.widget.Switch dateModeControl;
+    private TextView repeatHint;
+    private boolean repeatMode;
     private boolean editing;
 
     NativeEventScreen(Context context, NativeNoteImages noteImages, Actions actions) {
@@ -410,6 +415,11 @@ final class NativeEventScreen extends LinearLayout {
 
     private void pickDateTime(boolean starting) {
         ZonedDateTime current = starting ? start : end;
+        if (repeatMode) {
+            NativeDateTimePicker.showTimeOnly(getContext(), starting ? "开始时间" : "结束时间", current,
+                    picked -> acceptDateTime(starting, picked));
+            return;
+        }
         ZonedDateTime pickerDate = allDay && !starting ? current.minusDays(1) : current;
         NativeDateTimePicker.show(getContext(), starting ? "开始时间" : "结束时间", pickerDate, !allDay && !dateOnly, picked -> {
             var date = picked.toLocalDate();
@@ -422,7 +432,21 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     private void acceptDateTime(boolean starting, ZonedDateTime picked) {
-        if (starting) {
+        if (repeatMode) {
+            LocalDate day = start.toLocalDate();
+            if (starting) {
+                start = day.atTime(picked.toLocalTime()).atZone(start.getZone());
+                if (!end.isAfter(start) || !end.toLocalDate().equals(day)) end = repeatEndAfter(start);
+            } else {
+                ZonedDateTime candidate = day.atTime(picked.toLocalTime()).atZone(end.getZone());
+                if (!candidate.isAfter(start)) {
+                    android.widget.Toast.makeText(getContext(), "结束时间必须晚于开始时间",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                end = candidate;
+            }
+        } else if (starting) {
             start = picked;
             if (allDay && !end.isAfter(start)) end = start.plusDays(1);
             else if (!allDay && eventId == null) end = dateOnly
@@ -431,6 +455,53 @@ final class NativeEventScreen extends LinearLayout {
         } else end = picked;
         updateTimeLabels();
         clearWorkdayIfOutside();
+    }
+
+    /** A repeat task must end on its start day; keep the end after the start when possible. */
+    private ZonedDateTime repeatEndAfter(ZonedDateTime from) {
+        LocalDate day = from.toLocalDate();
+        ZonedDateTime candidate = from.plusHours(1);
+        if (candidate.toLocalDate().equals(day)) return candidate;
+        ZonedDateTime endOfDay = day.atTime(23, 59, 59).atZone(from.getZone());
+        return endOfDay.isAfter(from) ? endOfDay : from.plusSeconds(59);
+    }
+
+    /** Repeat tasks only choose a clock time; the date stays on the series start day. */
+    private void updateRepeatMode() {
+        repeatMode = repeatControl != null && repeatControl.isChecked();
+        if (repeatMode && dateOnly && dateModeControl != null) dateModeControl.setChecked(false);
+        if (repeatMode) {
+            LocalDate day = start.toLocalDate();
+            if (!end.toLocalDate().equals(day)) end = day.atTime(end.toLocalTime()).atZone(end.getZone());
+            if (!end.isAfter(start)) end = repeatEndAfter(start);
+        }
+        if (dateModeControl != null) dateModeControl.setEnabled(!allDay && !repeatMode);
+        updateTimeLabels();
+        updateRepeatHint();
+        updateTimeFieldState();
+    }
+
+    private void updateRepeatHint() {
+        if (repeatHint == null) return;
+        if (!repeatMode) {
+            repeatHint.setVisibility(GONE);
+            return;
+        }
+        String day = start.format(DateTimeFormatter.ofPattern("M月d日", java.util.Locale.SIMPLIFIED_CHINESE));
+        repeatHint.setText(dateOnly
+                ? "重复任务日期固定为 " + day + "，时间使用工作时段"
+                : "重复任务日期固定为 " + day + "，仅可选择时间");
+        repeatHint.setVisibility(VISIBLE);
+    }
+
+    private void updateTimeFieldState() {
+        boolean locked = repeatMode && dateOnly;
+        for (TextView field : new TextView[]{startLabel, endLabel}) {
+            if (field == null) continue;
+            field.setEnabled(!locked);
+            field.setClickable(!locked);
+            field.setAlpha(locked ? 0.55f : 1f);
+        }
     }
 
     /**
@@ -445,6 +516,7 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     private String boundaryLabel(ZonedDateTime value, boolean ending, boolean wholeDay) {
+        if (repeatMode) return value.format(DateTimeFormatter.ofPattern("HH:mm"));
         if (!wholeDay) return displayDate(value);
         return (ending ? value.minusDays(1) : value).format(DateTimeFormatter.ofPattern("yyyy年M月d日"));
     }
@@ -520,6 +592,7 @@ final class NativeEventScreen extends LinearLayout {
         }
         boolean editingSeries = eventId != null && initial != null && initial.optJSONArray("repeat_weekdays") != null
                 && initial.optJSONArray("repeat_weekdays").length() > 0;
+        repeatMode = editingSeries;
         addHeading(eventId == null ? "添加日程" : editingSeries ? "编辑重复系列" : "编辑日程");
         if (editingSeries) body.addView(text("保存后将修改整个系列。", 13, false));
         timedStart = allDay || dateOnly ? actions.workTime(true) : start.toLocalTime();
@@ -587,6 +660,7 @@ final class NativeEventScreen extends LinearLayout {
         workdayControl = workday;
         if (clearWorkdayOnOpen && eventId == null) clearWorkdayIfOutside();
         android.widget.Switch dateMode = toggleRow(body, "起止时间使用工作时段", dateOnly, !allDay);
+        dateModeControl = dateMode;
         dateMode.setOnCheckedChangeListener((button, checked) -> {
             if (checked && !allDay) rememberClockTimes();
             dateOnly = checked;
@@ -595,6 +669,8 @@ final class NativeEventScreen extends LinearLayout {
                 end = end.toLocalDate().atTime(actions.workTime(false)).atZone(end.getZone());
             } else if (!allDay) restoreClockTimes(end.toLocalDate());
             updateTimeLabels();
+            updateRepeatHint();
+            updateTimeFieldState();
             clearWorkdayIfOutside();
         });
         android.widget.Switch allDayMode = toggleRow(body, "全天日程", allDay, true);
@@ -603,6 +679,11 @@ final class NativeEventScreen extends LinearLayout {
         endLabel = timeField(timeRow, "结束时间", false);
         updateTimeLabels();
         body.addView(timeRow);
+        repeatHint = text("", 12, false);
+        repeatHint.setTextColor(Color.rgb(97, 115, 131));
+        repeatHint.setPadding(0, dp(4), 0, 0);
+        repeatHint.setVisibility(GONE);
+        body.addView(repeatHint);
         JSONArray saved = initial == null ? null : initial.optJSONArray("reminder_offsets_minutes");
         if (saved == null && eventId == null) saved = new JSONArray().put(0);
         boolean[] reminders = addReminderChoices(saved);
@@ -641,6 +722,7 @@ final class NativeEventScreen extends LinearLayout {
         JSONArray oldDays = initial == null ? null : initial.optJSONArray("repeat_weekdays");
         android.widget.Switch repeatTask = toggleRow(details, "添加为重复任务",
                 oldDays != null && oldDays.length() > 0, !allDay);
+        repeatControl = repeatTask;
         LinearLayout repeatDays = new LinearLayout(getContext());
         repeatDays.setOrientation(LinearLayout.VERTICAL);
         CheckBox[] weekdays = new CheckBox[7];
@@ -652,11 +734,14 @@ final class NativeEventScreen extends LinearLayout {
             repeatDays.addView(weekdays[i]);
         }
         repeatDays.setVisibility(repeatTask.isChecked() ? VISIBLE : GONE);
-        repeatTask.setOnCheckedChangeListener((button, enabled) -> repeatDays.setVisibility(enabled ? VISIBLE : GONE));
+        repeatTask.setOnCheckedChangeListener((button, enabled) -> {
+            repeatDays.setVisibility(enabled ? VISIBLE : GONE);
+            updateRepeatMode();
+        });
         allDayMode.setOnCheckedChangeListener((button, checked) -> {
             if (checked && !dateOnly) rememberClockTimes();
             allDay = checked;
-            dateMode.setEnabled(!checked);
+            dateMode.setEnabled(!checked && !repeatMode);
             workday.setEnabled(!checked);
             skipWeekend.setEnabled(!checked);
             repeatTask.setEnabled(!checked);
@@ -669,9 +754,12 @@ final class NativeEventScreen extends LinearLayout {
                 end = end.minusNanos(1).toLocalDate().plusDays(1).atStartOfDay(start.getZone());
             } else restoreClockTimes(end.minusDays(1).toLocalDate());
             updateTimeLabels();
+            updateRepeatHint();
+            updateTimeFieldState();
             clearWorkdayIfOutside();
         });
         details.addView(repeatDays);
+        updateRepeatMode();
         EditText references = field(details, "参考资料（每行一条，可用 名称 | 链接）", referenceText(initial));
         multiline(references);
         references.setHint("例如：面试资料 | https://example.com");
@@ -1065,6 +1153,7 @@ final class NativeEventScreen extends LinearLayout {
     private void renderDetail() {
         boolean done = !event.isNull("completed_at") && !event.optString("completed_at").isEmpty();
         boolean cancelled = !event.isNull("cancelled_at");
+        boolean deleted = CalendarProjection.isDeleted(event);
         boolean occurrence = eventId.contains("~");
         JSONArray repeat = event.optJSONArray("repeat_weekdays");
         boolean series = repeat != null && repeat.length() > 0 && !occurrence;
@@ -1072,11 +1161,11 @@ final class NativeEventScreen extends LinearLayout {
                 && parseDate(event.optString("end_at"), ZonedDateTime.now(ZONE)).isBefore(ZonedDateTime.now(ZONE));
         boolean canEndSeries = series && event.isNull("repeat_closed_on");
 
-        buildDetailHeader(occurrence, series, canEndSeries, overdue);
+        buildDetailHeader(occurrence, series, canEndSeries, overdue, deleted);
         body.removeAllViews();
         body.setPadding(dp(20), dp(12), dp(20), dp(24));
 
-        String state = cancelled ? "已废除" : done ? "已完成" : overdue ? "已到期" : "待完成";
+        String state = cancelled ? "已废除" : done ? "已完成" : deleted ? "已删除" : overdue ? "已到期" : "待完成";
         LinearLayout card = detailSheet(state);
         for (String key : new String[]{"position", "note", "completion_note"}) {
             if (key.equals("completion_note") && !done) continue;
@@ -1106,7 +1195,7 @@ final class NativeEventScreen extends LinearLayout {
         summary.setGravity(Gravity.END);
         reminders.addView(summary, new LayoutParams(0, -2, 1));
         card.addView(reminders, new LayoutParams(-1, -2));
-        if (!cancelled) {
+        if (!cancelled && !deleted) {
             LinearLayout alarmRow = new LinearLayout(getContext());
             alarmRow.setPadding(0, dp(12), 0, 0);
             Button alarm = NativeButtons.make(getContext(), "设为系统闹钟", NativeButtons.Role.OUTLINED);
@@ -1114,7 +1203,7 @@ final class NativeEventScreen extends LinearLayout {
             alarmRow.addView(alarm, new LinearLayout.LayoutParams(-1, -2));
             card.addView(alarmRow, new LinearLayout.LayoutParams(-1, -2));
         }
-        if (!cancelled) {
+        if (!cancelled && !deleted) {
             LinearLayout status = new LinearLayout(getContext());
             status.setPadding(0, dp(16), 0, 0);
             card.addView(status, new LayoutParams(-1, -2));
@@ -1131,9 +1220,10 @@ final class NativeEventScreen extends LinearLayout {
             }
             status.addView(complete, new LinearLayout.LayoutParams(0, -2, 1));
         }
-        if (event.optBoolean("workday_only") || event.optBoolean("skip_weekends")) {
+        if (deleted || event.optBoolean("workday_only") || event.optBoolean("skip_weekends")) {
             LinearLayout chips = new LinearLayout(getContext());
             chips.setOrientation(LinearLayout.HORIZONTAL);
+            if (deleted) chips.addView(chip("已删除"));
             if (event.optBoolean("workday_only")) chips.addView(chip("仅上班时段显示"));
             if (event.optBoolean("skip_weekends")) chips.addView(chip("跳过周末"));
             LinearLayout.LayoutParams chipRow = new LinearLayout.LayoutParams(-1, -2);
@@ -1154,7 +1244,8 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     /** Keep navigation and actions reachable while long notes scroll. */
-    private void buildDetailHeader(boolean occurrence, boolean series, boolean canEndSeries, boolean overdue) {
+    private void buildDetailHeader(boolean occurrence, boolean series, boolean canEndSeries, boolean overdue,
+                                   boolean deleted) {
         detailHeader.removeAllViews();
         LinearLayout controls = new LinearLayout(getContext());
         controls.setGravity(Gravity.CENTER_VERTICAL);
@@ -1162,16 +1253,18 @@ final class NativeEventScreen extends LinearLayout {
         back.setOnClickListener(v -> actions.back());
         controls.addView(back, new LinearLayout.LayoutParams(-2, dp(48)));
         controls.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
-        Button edit = NativeButtons.make(getContext(), occurrence || series ? "编辑系列" : "编辑", NativeButtons.Role.TONAL);
-        edit.setOnClickListener(v -> {
-            if (occurrence) actions.openSeries(eventId.split("~", 2)[0], true);
-            else showForm(event, false);
-        });
-        controls.addView(edit, new LinearLayout.LayoutParams(-2, dp(48)));
+        if (!deleted) {
+            Button edit = NativeButtons.make(getContext(), occurrence || series ? "编辑系列" : "编辑", NativeButtons.Role.TONAL);
+            edit.setOnClickListener(v -> {
+                if (occurrence) actions.openSeries(eventId.split("~", 2)[0], true);
+                else showForm(event, false);
+            });
+            controls.addView(edit, new LinearLayout.LayoutParams(-2, dp(48)));
+        }
         {
             Button more = NativeButtons.make(getContext(), "⋯", NativeButtons.Role.TEXT);
             more.setContentDescription("更多日程操作");
-            more.setOnClickListener(v -> showMoreMenu(more, occurrence, series, canEndSeries, overdue));
+            more.setOnClickListener(v -> showMoreMenu(more, occurrence, series, canEndSeries, overdue, deleted));
             LinearLayout.LayoutParams moreSlot = new LinearLayout.LayoutParams(dp(44), dp(44));
             moreSlot.leftMargin = dp(2);
             controls.addView(more, moreSlot);
@@ -1181,27 +1274,28 @@ final class NativeEventScreen extends LinearLayout {
         detailHeader.setVisibility(VISIBLE);
     }
 
-    private void showMoreMenu(View anchor, boolean occurrence, boolean series, boolean canEndSeries, boolean overdue) {
+    private void showMoreMenu(View anchor, boolean occurrence, boolean series, boolean canEndSeries, boolean overdue,
+                              boolean deleted) {
         android.widget.PopupMenu menu = new android.widget.PopupMenu(getContext(), anchor);
-        menu.getMenu().add("设为系统闹钟").setOnMenuItemClickListener(item -> { setSystemAlarm(); return true; });
+        if (!deleted) menu.getMenu().add("设为系统闹钟").setOnMenuItemClickListener(item -> { setSystemAlarm(); return true; });
         if (occurrence) menu.getMenu().add("查看重复系列").setOnMenuItemClickListener(item -> {
             actions.openSeries(eventId.split("~", 2)[0], false);
             return true;
         });
         if ("interview".equals(event.optString("type")))
             menu.getMenu().add("查看当前简历").setOnMenuItemClickListener(item -> { actions.openResume(); return true; });
-        if (overdue) {
+        if (overdue && !deleted) {
             menu.getMenu().add("延期").setOnMenuItemClickListener(item -> { chooseDeadline(); return true; });
             menu.getMenu().add("废除日程").setOnMenuItemClickListener(item -> {
                 confirm("废除已到期日程？", () -> actions.resolve(eventId, "cancel", null));
                 return true;
             });
         }
-        if (canEndSeries) menu.getMenu().add("结束重复系列").setOnMenuItemClickListener(item -> {
+        if (canEndSeries && !deleted) menu.getMenu().add("结束重复系列").setOnMenuItemClickListener(item -> {
             confirm("结束重复系列？", () -> actions.resolve(eventId, "close_repeat", null));
             return true;
         });
-        if (!occurrence) menu.getMenu().add("删除日程").setOnMenuItemClickListener(item -> {
+        if (!occurrence && !deleted) menu.getMenu().add(series ? "删除重复系列" : "删除日程").setOnMenuItemClickListener(item -> {
             actions.delete(eventId);
             return true;
         });

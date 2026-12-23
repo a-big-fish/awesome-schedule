@@ -417,15 +417,27 @@ final class NativeDashboard extends LinearLayout {
         java.util.Set<String> todayIds = new java.util.HashSet<>();
         for (CalendarProjection.Segment segment : segments(selected)) todayIds.add(segment.event.optString("id"));
         for (JSONObject event : events()) {
-            if (todayIds.contains(event.optString("id")) || !event.isNull("cancelled_at")) continue;
+            if (!event.isNull("cancelled_at")) continue;
+            boolean deleted = CalendarProjection.isDeleted(event);
             JSONArray recurring = event.optJSONArray("repeat_weekdays");
-            if (recurring != null && recurring.length() > 0) continue;
+            if (recurring != null && recurring.length() > 0) {
+                try {
+                    JSONObject occurrence = CalendarProjection.occurrence(event, selected);
+                    if (occurrence == null || !CalendarProjection.isCompleted(occurrence)
+                            || todayIds.contains(occurrence.optString("id"))) continue;
+                    java.time.OffsetDateTime completion =
+                            java.time.OffsetDateTime.parse(occurrence.getString("completed_at"));
+                    if (completion.atZoneSameInstant(ZONE).toLocalDate().equals(selected)) finished.add(occurrence);
+                } catch (java.time.DateTimeException | org.json.JSONException ignored) {}
+                continue;
+            }
+            if (todayIds.contains(event.optString("id"))) continue;
             try {
                 java.time.OffsetDateTime completion = event.isNull("completed_at")
                         ? null : java.time.OffsetDateTime.parse(event.optString("completed_at"));
                 if (completion != null && completion.atZoneSameInstant(ZONE).toLocalDate().equals(selected)) {
                     finished.add(event);
-                } else if (completion == null) {
+                } else if (completion == null && !deleted) {
                     var start = java.time.OffsetDateTime.parse(event.optString("start_at")).toInstant();
                     var end = java.time.OffsetDateTime.parse(event.optString("end_at")).toInstant();
                     if (!end.isAfter(now)) overdue.add(event);
@@ -1669,10 +1681,10 @@ final class NativeDashboard extends LinearLayout {
             return CalendarProjection.forDay(events(), date, workTime(profile, "workday_start", "08:00"),
                     workTime(profile, "workday_end", "18:00"));
         });
-        if (!calendar || showCompleted) return result;
-        List<CalendarProjection.Segment> active = new ArrayList<>(result);
-        active.removeIf(segment -> completed(segment.event));
-        return active;
+        List<CalendarProjection.Segment> visible = new ArrayList<>();
+        for (CalendarProjection.Segment segment : result)
+            if (CalendarProjection.visibleInCalendar(segment.event, calendar, showCompleted)) visible.add(segment);
+        return visible;
     }
 
     static java.time.LocalTime workTime(JSONObject profile, String field, String fallback) {

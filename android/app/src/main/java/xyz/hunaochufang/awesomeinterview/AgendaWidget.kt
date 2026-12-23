@@ -190,7 +190,7 @@ object AgendaWidget : GlanceAppWidget() {
         }
         val events = snapshot.optJSONArray("events")
         val scheduled = (0 until (events?.length() ?: 0)).mapNotNull { events?.optJSONObject(it) }
-            .filter { it.isNull("completed_at") && it.isNull("cancelled_at") }
+            .filter { it.isNull("completed_at") && it.isNull("cancelled_at") && it.isNull("deleted_at") }
         val profile = snapshot.optJSONObject("profile")
         fun workTime(field: String, default: String): LocalTime = try {
             LocalTime.parse(profile?.optString(field, default) ?: default)

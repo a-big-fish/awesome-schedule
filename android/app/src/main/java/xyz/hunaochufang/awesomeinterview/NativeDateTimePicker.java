@@ -29,19 +29,21 @@ final class NativeDateTimePicker {
     private final Context context;
     private final ZonedDateTime initial;
     private final boolean timed;
+    private final boolean timeOnly;
     private final NumberPicker days;
     private final NumberPicker hours;
     private final NumberPicker minutes;
     private final TextView selected;
     private LocalDate first;
 
-    private NativeDateTimePicker(Context context, ZonedDateTime initial, boolean timed) {
+    private NativeDateTimePicker(Context context, ZonedDateTime initial, boolean timed, boolean timeOnly) {
         this.context = context;
         this.initial = initial;
         this.timed = timed;
-        days = wheel("日期", 2 * DAY_RADIUS, 19);
-        hours = timed ? clockWheel("小时", 23, initial.getHour()) : null;
-        minutes = timed ? clockWheel("分钟", 59, initial.getMinute()) : null;
+        this.timeOnly = timeOnly;
+        days = timeOnly ? null : wheel("日期", 2 * DAY_RADIUS, 19);
+        hours = timed || timeOnly ? clockWheel("小时", 23, initial.getHour()) : null;
+        minutes = timed || timeOnly ? clockWheel("分钟", 59, initial.getMinute()) : null;
         selected = new TextView(context);
         selected.setTextSize(20);
         selected.setTextColor(TEAL);
@@ -49,12 +51,19 @@ final class NativeDateTimePicker {
         selected.setGravity(Gravity.CENTER);
         selected.setMinHeight(dp(56));
         selected.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
-        setDay(initial.toLocalDate());
+        if (timeOnly) updatePreview();
+        else setDay(initial.toLocalDate());
     }
 
     static void show(Context context, String title, ZonedDateTime initial, boolean timed,
                      Consumer<ZonedDateTime> confirm) {
-        new NativeDateTimePicker(context, initial, timed).show(title, confirm);
+        new NativeDateTimePicker(context, initial, timed, false).show(title, confirm);
+    }
+
+    /** Time wheels only; the date stays fixed to the supplied value. */
+    static void showTimeOnly(Context context, String title, ZonedDateTime initial,
+                             Consumer<ZonedDateTime> confirm) {
+        new NativeDateTimePicker(context, initial, true, true).show(title, confirm);
     }
 
     private void show(String title, Consumer<ZonedDateTime> confirm) {
@@ -64,32 +73,34 @@ final class NativeDateTimePicker {
         panel.addView(selected, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout columns = new LinearLayout(context);
-        addColumn(columns, "日期", days, timed ? 2.1f : 1);
-        if (timed) {
+        if (!timeOnly) addColumn(columns, "日期", days, timed ? 2.1f : 1);
+        if (timed || timeOnly) {
             addColumn(columns, "小时", hours, 1);
             addColumn(columns, "分钟", minutes, 1);
         }
         panel.addView(columns);
-        TextView jump = NativeButtons.make(context, "跳至日期", NativeButtons.Role.TEXT);
-        jump.setOnClickListener(view -> {
-            LocalDate day = first.plusDays(days.getValue());
-            new DatePickerDialog(context, (picker, year, month, number) ->
-                    setDay(LocalDate.of(year, month + 1, number)),
-                    day.getYear(), day.getMonthValue() - 1, day.getDayOfMonth()).show();
-        });
-        panel.addView(jump, new LinearLayout.LayoutParams(-1, -2));
+        if (!timeOnly) {
+            TextView jump = NativeButtons.make(context, "跳至日期", NativeButtons.Role.TEXT);
+            jump.setOnClickListener(view -> {
+                LocalDate day = first.plusDays(days.getValue());
+                new DatePickerDialog(context, (picker, year, month, number) ->
+                        setDay(LocalDate.of(year, month + 1, number)),
+                        day.getYear(), day.getMonthValue() - 1, day.getDayOfMonth()).show();
+            });
+            panel.addView(jump, new LinearLayout.LayoutParams(-1, -2));
+        }
 
         AlertDialog dialog = new AlertDialog.Builder(context).setTitle(title).setView(panel)
-                .setNeutralButton(timed ? "现在" : "今天", null)
+                .setNeutralButton(timed || timeOnly ? "现在" : "今天", null)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("确定", (ignored, which) -> confirm.accept(value())).show();
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> {
             ZonedDateTime now = ZonedDateTime.now(initial.getZone()).withSecond(0).withNano(0);
-            if (timed) {
+            if (timed || timeOnly) {
                 hours.setValue(now.getHour());
                 minutes.setValue(now.getMinute());
             }
-            setDay(now.toLocalDate());
+            if (!timeOnly) setDay(now.toLocalDate());
         });
     }
 
@@ -147,6 +158,9 @@ final class NativeDateTimePicker {
     }
 
     private ZonedDateTime value() {
+        if (timeOnly) {
+            return initial.toLocalDate().atTime(hours.getValue(), minutes.getValue()).atZone(initial.getZone());
+        }
         LocalDate date = first.plusDays(days.getValue());
         return timed ? date.atTime(hours.getValue(), minutes.getValue()).atZone(initial.getZone())
                 : date.atStartOfDay(initial.getZone());
@@ -154,6 +168,10 @@ final class NativeDateTimePicker {
 
     private void updatePreview() {
         ZonedDateTime value = value();
+        if (timeOnly) {
+            selected.setText(value.format(DateTimeFormatter.ofPattern("HH:mm")));
+            return;
+        }
         selected.setText(value.format(FULL) + (timed ? "  " + value.format(DateTimeFormatter.ofPattern("HH:mm")) : ""));
     }
 

@@ -42,6 +42,30 @@ final class CalendarProjection {
 
     private CalendarProjection() { }
 
+    static boolean isDeleted(JSONObject event) {
+        return !event.isNull("deleted_at") && !event.optString("deleted_at").isEmpty();
+    }
+
+    static boolean isCompleted(JSONObject event) {
+        return !event.isNull("completed_at") && !event.optString("completed_at").isEmpty();
+    }
+
+    static boolean isRepeating(JSONObject event) {
+        JSONArray weekdays = event.optJSONArray("repeat_weekdays");
+        return weekdays != null && weekdays.length() > 0;
+    }
+
+    /**
+     * Active calendars hide soft-deleted events. Completed history keeps a deleted event's
+     * completed occurrence, while the home timeline keeps its existing completed behavior.
+     */
+    static boolean visibleInCalendar(JSONObject event, boolean calendar, boolean showCompleted) {
+        boolean deleted = isDeleted(event);
+        boolean done = isCompleted(event);
+        if (deleted) return showCompleted && done;
+        return !calendar || showCompleted || !done;
+    }
+
     static List<Segment> forDay(List<JSONObject> events, LocalDate day, LocalTime workStart, LocalTime workEnd) {
         List<Segment> result = new ArrayList<>();
         Instant dayStart = day.atStartOfDay(DISPLAY_ZONE).toInstant();

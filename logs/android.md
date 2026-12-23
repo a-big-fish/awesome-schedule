@@ -4,6 +4,20 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-23 · 重复任务时间选择与软删除适配
+
+- 解决的问题：设为重复任务后开始/结束时间选择器仍能选日期，与“重复任务起止同日”冲突；删除重复任务会连带丢失之前已完成的重复记录。
+- 方法：
+  - `NativeDateTimePicker` 新增 `showTimeOnly`：只显示小时/分钟轮，不显示日期轮和「跳至日期」，预览只显示 `HH:mm`，日期固定为传入值；非重复任务继续使用原有日期+时间/仅日期模式。
+  - `NativeEventScreen` 增加重复模式：重复开关切换时动态更新选择器模式；重复时开始/结束日期固定为系列开始日（结束同日），时间字段只显示 `HH:mm` 并提示日期固定，点击只打开时间选择器；开始时间变化时自动保证结束晚于开始且同日，结束时间不晚于开始时提示并保留原值；重复时禁用并取消「起止时间使用工作时段」，避免与仅选时间冲突；全天与重复的互斥逻辑保持。非重复任务保留日期+时间选择。
+  - 软删除：`CalendarProjection` 增加 `isDeleted`/`isCompleted`/`isRepeating`/`visibleInCalendar`；`NativeOutbox` 删除重复系列时本地投影写入 `deleted_at` 并保留 `repeat_completions`/`repeat_completion_notes`，同步回执为 `deleted_id` 时对重复系列同样软删除，回执带 `event` 时直接替换；非重复事件仍按原逻辑移除。`NativeDashboard` 日/周/月/议程过滤 `deleted_at`，开启「显示已完成」时保留已完成 occurrence；「今日已完成」保留已完成 occurrence（含重复系列）；`AgendaWidget`、`ReminderScheduler`、`CalendarPriority` 忽略已删除事件；详情页显示「已删除」并隐藏编辑/删除等操作；删除确认文案区分重复系列。
+  - 服务端契约依赖：`PersonalEvent.deleted_at`、重复事件删除写 `deleted_at` 而非删行、snapshot 仍返回带 `deleted_at` 的事件由另一条线实现；Android 按该契约适配，本任务未做真实服务端联调。
+- 验证：
+  - `gradlew.bat --offline assembleDebug lintDebug`（JDK 21，`ANDROID_HOME=C:\Users\people\AppData\Local\Android\Sdk`）成功；lint 0 errors / 54 warnings / 1 hint（与基线 54 warnings / 1 hint 一致，无新增告警类型）。
+  - `gradlew.bat --offline assembleDebug -PusbFixture=true` 成功。
+  - 主机测试（JDK 21 + android-json 0.0.20131108.vaadin1）：`CalendarLayoutTest`、`NativeOutboxTest`、新增 `RepeatDeleteTest`、`WorkdayWindowTest`、`LocalEventParserTest` 全部通过。
+- 未验证/边界：未在真机或模拟器安装运行 APK 复验重复任务时间选择器交互、软删除后的日历/今日已完成/桌面组件显示；未做真实服务端联调；旧服务端硬删除回执的端到端行为未验证（客户端按 `deleted_id` 软删除重复系列，下一次 snapshot 以服务端为准）。未提交、未推送。
+
 ## 2026-12-23 · 发布 1.4.9
 
 - 源码提交 `ef7ce48`，Tag `android-v1.4.9-20261223-01`，版本 `1.4.9`、`versionCode 1339`。包含重复系列编辑直达/工作时段显示/圆角拖拽手柄、期限颜色与默认开始提醒、期限紧迫度图例、统一期限配色/重复任务右置、自动优先级 21–30 与桌面组件同步。

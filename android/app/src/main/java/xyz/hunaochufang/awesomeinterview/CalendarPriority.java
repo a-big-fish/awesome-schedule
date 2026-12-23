@@ -59,7 +59,8 @@ final class CalendarPriority {
 
     private static State at(JSONObject event, long end, long now) {
         boolean repeated = isRepeating(event);
-        boolean inactive = !event.isNull("completed_at") || !event.isNull("cancelled_at");
+        boolean inactive = !event.isNull("completed_at") || !event.isNull("cancelled_at")
+                || CalendarProjection.isDeleted(event);
         return at(base(event), repeated, inactive, end, now);
     }
 

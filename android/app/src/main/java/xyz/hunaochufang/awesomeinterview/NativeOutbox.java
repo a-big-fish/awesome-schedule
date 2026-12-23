@@ -74,7 +74,16 @@ final class NativeOutbox {
                 String id = command.getString(resourceKey(resource));
                 String action = command.getString("action");
                 if ("delete".equals(action)) {
-                    items.remove(id);
+                    JSONObject existing = items.get(id);
+                    if (existing != null && CalendarProjection.isRepeating(existing)) {
+                        // Repeat series are soft-deleted so completed occurrences stay readable.
+                        existing.put("deleted_at", op.getString("created_at"));
+                        existing.put("awaiting_sync", true);
+                        existing.put("updated_at", op.getString("created_at"));
+                        items.put(id, existing);
+                    } else {
+                        items.remove(id);
+                    }
                     continue;
                 }
                 JSONObject item = items.get(id);
@@ -145,7 +154,18 @@ final class NativeOutbox {
         Map<String, JSONObject> base = index(state.getJSONArray(key));
         JSONObject record = receipt.optJSONObject(resourceKey(resource).replace("_id", ""));
         if (record != null) base.put(record.getString("id"), record);
-        else if (!receipt.isNull("deleted_id")) base.remove(receipt.getString("deleted_id"));
+        else if (!receipt.isNull("deleted_id")) {
+            String deletedId = receipt.getString("deleted_id");
+            JSONObject existing = base.get(deletedId);
+            if (existing != null && CalendarProjection.isRepeating(existing)) {
+                String when = receipt.isNull("server_time")
+                        ? Instant.now().toString() : receipt.optString("server_time");
+                existing.put("deleted_at", when).put("updated_at", when);
+                base.put(deletedId, existing);
+            } else {
+                base.remove(deletedId);
+            }
+        }
         else throw new JSONException("同步回执缺少实体");
         state.put(key, new JSONArray(base.values()));
         remove(state, op.getString("id"));

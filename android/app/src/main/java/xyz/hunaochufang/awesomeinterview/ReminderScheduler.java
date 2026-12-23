@@ -73,7 +73,7 @@ final class ReminderScheduler {
         List<Entry> plan = new ArrayList<>();
         for (int i = 0; i < events.length(); i++) {
             JSONObject event = events.getJSONObject(i);
-            if (!event.isNull("cancelled_at")) continue;
+            if (!event.isNull("cancelled_at") || CalendarProjection.isDeleted(event)) continue;
             JSONArray repeat = event.optJSONArray("repeat_weekdays");
             if (repeat == null || repeat.length() == 0) {
                 add(plan, owner, event, now, until);
