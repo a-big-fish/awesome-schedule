@@ -4,6 +4,13 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-23 · SSE 401/403 停止重连
+
+- `NativeCalendarEvents` 在 `/api/mobile/v1/sync/events` 返回 401/403 时标记 `authFailed`，不再按 1–60s 退避重连，并清空 `active`；等待重新登录后 `start(cookie)` 重新建立订阅。网络错误/5xx 仍按原退避重连。
+- 验证：`gradlew.bat --offline assembleDebug lintDebug` 成功（0 errors，54 warnings 与基线一致）；未新增主机测试（`NativeCalendarEvents` 依赖 Android Handler/HttpURLConnection）。
+- 未验证：真机/模拟器 401 会话过期流程、真实服务端联调。
+- 关联提交：见本次提交。
+
 ## 2026-12-23 · 重复任务时间选择与软删除适配
 
 - 解决的问题：设为重复任务后开始/结束时间选择器仍能选日期，与“重复任务起止同日”冲突；删除重复任务会连带丢失之前已完成的重复记录。

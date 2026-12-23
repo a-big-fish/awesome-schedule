@@ -75,6 +75,7 @@ final class NativeCalendarEvents {
         final Runnable reconnect;
         volatile boolean stopped;
         volatile boolean live;
+        volatile boolean authFailed;
         volatile HttpURLConnection connection;
         long retryMs = INITIAL_RETRY_MS;
 
@@ -104,7 +105,14 @@ final class NativeCalendarEvents {
             request.setRequestProperty("Cookie", subscription.cookie);
             request.setRequestProperty("Accept", "text/event-stream");
             request.setRequestProperty("X-Awesome-Client", "android");
-            if (request.getResponseCode() != HttpURLConnection.HTTP_OK) return;
+            int status = request.getResponseCode();
+            if (status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN) {
+                // The session is expired or revoked. Retrying every minute only creates a 401 storm;
+                // wait for a new login to call start() with a fresh cookie.
+                subscription.authFailed = true;
+                return;
+            }
+            if (status != HttpURLConnection.HTTP_OK) return;
             String contentType = request.getContentType();
             if (contentType == null || !"text/event-stream".equalsIgnoreCase(contentType.split(";", 2)[0].trim()))
                 return;
@@ -143,6 +151,10 @@ final class NativeCalendarEvents {
             boolean sustained = connectedAt != 0 && SystemClock.elapsedRealtime() - connectedAt >= 10_000;
             handler.post(() -> {
                 if (active != subscription) return;
+                if (subscription.authFailed) {
+                    active = null;
+                    return;
+                }
                 if (sustained) subscription.retryMs = INITIAL_RETRY_MS;
                 handler.postDelayed(subscription.reconnect, subscription.retryMs);
                 subscription.retryMs = Math.min(MAX_RETRY_MS, subscription.retryMs * 2);
