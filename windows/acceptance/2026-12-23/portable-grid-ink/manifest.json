@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-23",
+  "base_commit": "be276d4",
+  "synthetic": true,
+  "method": "isolated actual WPF HwndSource and RenderTargetBitmap",
+  "width": 600,
+  "height": 180,
+  "ink_margin_dip": 1.25,
+  "assertions": 12,
+  "screenshots": [
+    {
+      "file": "grid-before.png",
+      "sha256": "f432b0aa6f217a74f22f90fdfed0d3a04531f59f2c9e0645f99fd72b196caa9b"
+    },
+    {
+      "file": "grid-after.png",
+      "sha256": "42a3bb904b84c213ad131f987d8f0db44ea5a821eb5ab2813b686dd976b4f703"
+    }
+  ]
+}

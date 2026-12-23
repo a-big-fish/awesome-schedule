@@ -29,6 +29,7 @@ internal sealed partial class DesktopIntegration
     IReadOnlyList<PortableTask> portableRenderedTasks = [];
     FrameworkElement[] portableHourLabels = [];
     Border[] portableHourRules = [];
+    PortableTimelineInkClip? portableTimelineInkClip;
     PortableTimelineLayout.TaskRange[] portableTimelineTasks = [];
     readonly List<FrameworkElement> portableTimelineHoverControls = new();
     TimeSpan portableTimelineGuideTime;
@@ -114,6 +115,7 @@ internal sealed partial class DesktopIntegration
         }
         portableNowLine.Width = width;
         portableNowLine.OpacityMask = mask;
+        portableTimelineInkClip?.RequestRefresh();
     }
 
     internal void RefreshPortable(bool centerCurrentTime = false)
@@ -242,6 +244,7 @@ internal sealed partial class DesktopIntegration
     {
         portableHourLabels = [];
         portableHourRules = [];
+        portableTimelineInkClip = null;
         portableTimelineTasks = [];
         portableTimelineHoverControls.Clear();
         portableTimelineHoverWidth = 0;
@@ -361,10 +364,12 @@ internal sealed partial class DesktopIntegration
         portableTimelineTasks = tasks.Select(task => new PortableTimelineLayout.TaskRange(task.StartTime, task.EndTime)).ToArray();
         var hourRules = portableHourRules = new Border[24];
         portableHourLabels = new FrameworkElement[24];
+        var timelineInkLabels = new List<PortableGlyphText>();
         for (int hour = 0; hour < 24; hour++)
         {
             var label = PortableText($"{hour:00}:00", 10, "#52647D");
             label.TextAlignment = TextAlignment.Center;
+            timelineInkLabels.Add(label);
             var tick = new PortableGlassStrip(new Border
             {
                 Padding = new(4, 3, 4, 3), Child = label
@@ -428,12 +433,14 @@ internal sealed partial class DesktopIntegration
             };
             var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             label.Children.Add(title);
-            TextBlock? hours = null;
+            timelineInkLabels.Add(title);
+            PortableGlyphText? hours = null;
             if (height >= 37)
             {
                 hours = PortableText(task.Hours, 10, "#52647D");
                 hours.TextAlignment = TextAlignment.Center;
                 label.Children.Add(hours);
+                timelineInkLabels.Add(hours);
             }
 
             var pad = new Border
@@ -471,15 +478,19 @@ internal sealed partial class DesktopIntegration
         Canvas.SetLeft(nowLine, PortableTimeGutter);
         timeline.Children.Add(nowLine);
         portableNowLine = nowLine;
-        var clock = new TextBlock
+        var clock = new PortableGlyphText
         {
             Foreground = nowInk, FontSize = 15, FontWeight = FontWeights.SemiBold,
+            PreserveSemanticHue = true, AllowGlassBacking = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
         var clockSlot = new Border { Child = clock, Width = 54, Height = 22, IsHitTestVisible = false };
         Canvas.SetLeft(clockSlot, 4);
         timeline.Children.Add(clockSlot);
         portableClock = clock;
+        timelineInkLabels.Add(clock);
+        portableTimelineInkClip = new(timeline, hourRules.Append(nowLine).ToArray(), timelineInkLabels.ToArray(),
+            () => !NeedsPortableLabelBacking);
         UpdatePortableClock();
 
         double previousAvailable = -1;

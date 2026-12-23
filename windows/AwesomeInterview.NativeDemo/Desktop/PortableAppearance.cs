@@ -47,7 +47,7 @@ internal sealed partial class DesktopIntegration
     bool NeedsPortableLabelBacking => !preferences.UsesClearOutline &&
         (ActivePortableStyle.GlassStrength > 0 || PortableBackgroundOpacity * PortableOverallOpacity < .90);
     Border? portableNowLine;
-    TextBlock? portableClock;
+    PortableGlyphText? portableClock;
     Window? portableUnlock;
     Button? portableLockTool, portablePinTool;
     Border? portableAppearancePanel;
@@ -114,11 +114,13 @@ internal sealed partial class DesktopIntegration
         _ => color
     };
 
-    TextBlock PortableText(string label, double size, string color, Thickness? margin = null)
+    PortableGlyphText PortableText(string label, double size, string color, Thickness? margin = null)
     {
         return new PortableGlyphText
         {
             Text = label, FontSize = size, Foreground = PortableInk(color),
+            PreserveSemanticHue = color is PortableNowAccent or "#2357CE" or "#8492A6",
+            IsSecondaryText = size <= 11 || color is "#52647D" or "#8492A6",
             TextWrapping = TextWrapping.Wrap, Margin = margin ?? new Thickness(0)
         };
     }
@@ -457,6 +459,7 @@ internal sealed partial class DesktopIntegration
         portableSectionTint.Opacity = background;
         portableAppearanceChanged?.Invoke();
         if (!NeedsPortableLabelBacking) ClearPortableGlass(restoreInk: true);
+        portableTimelineInkClip?.RequestRefresh();
 
         if (portable == null || portableSurface == null) return;
         ApplyPortableFrame();
