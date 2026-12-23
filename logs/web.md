@@ -432,4 +432,4 @@
 - 自动滚动到当前时间：`app.js` 新增 `NOW_RESCROLL_IDLE_MS = 20000`，`calendarActivity()` 从 60s 改为 20s；手动 pointerdown/wheel/keydown/touchmove 重置计时。
 - 验证：`node --test tests/js/*.test.cjs` 212 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 705 passed / 8 skipped；Edge headless CDP 本地隔离验收 19 张截图无横向溢出/控件重叠，41 项交互检查通过。[Web 验收](../app/acceptance/2026-12-23/web-top-collapse-2/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
-- 关联提交：见本次提交。
+- 关联提交：`dc8cf43`。
