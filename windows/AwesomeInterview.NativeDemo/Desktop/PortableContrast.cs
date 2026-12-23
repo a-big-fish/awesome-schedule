@@ -53,10 +53,10 @@ internal sealed partial class DesktopIntegration
                 portableForegroundWatcher = new PortableForegroundWatcher(() => SchedulePortableContrast());
             }
         };
-        window.IsVisibleChanged += (_, _) => SchedulePortableContrast();
-        window.LocationChanged += (_, _) => SchedulePortableContrast();
-        window.SizeChanged += (_, _) => SchedulePortableContrast();
-        window.DpiChanged += (_, _) => SchedulePortableContrast();
+        window.IsVisibleChanged += (_, _) => InvalidatePortableLiquidGeometry();
+        window.LocationChanged += (_, _) => InvalidatePortableLiquidGeometry();
+        window.SizeChanged += (_, _) => InvalidatePortableLiquidGeometry();
+        window.DpiChanged += (_, _) => InvalidatePortableLiquidGeometry();
         window.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, args) =>
         {
             if (args.HorizontalChange != 0 || args.VerticalChange != 0) SchedulePortableContrast();
@@ -70,11 +70,13 @@ internal sealed partial class DesktopIntegration
         if (message == SessionChanged && (wParam == SessionLock || wParam == SessionUnlock))
         {
             portableSessionLocked = wParam == SessionLock;
+            if (ActivePortableStyle.IsLiquidGlass) ResetPortableLiquidFrame();
             SchedulePortableContrast();
         }
         if (message == EnterSizeMove)
         {
             portableMoving = true;
+            if (ActivePortableStyle.IsLiquidGlass) ResetPortableLiquidFrame();
             SchedulePortableContrast();
             foreach (var label in displayedPortableText)
                 if (label.GlyphLayout is { } layout)
@@ -144,6 +146,7 @@ internal sealed partial class DesktopIntegration
     void StopPortableContrast()
     {
         portableContrastRevision++;
+        ResetPortableLiquidFrame();
         portableContrastTimer?.Stop();
         portableContrastTimer = null;
         portableForegroundWatcher?.Dispose();
@@ -182,12 +185,19 @@ internal sealed partial class DesktopIntegration
 
         if (SystemParameters.HighContrast)
         {
+            ResetPortableLiquidFrame();
             ClearPortableGlass();
             foreach (var label in labels)
                 foreach (var glyph in label.Layout.Glyphs)
                     PaintPortableGlyph(glyph, new(SystemColors.WindowTextColor, null), false);
             portableContrastUrgent = false;
             timer.Interval = portableContrastCadence.AfterSample(false);
+            return;
+        }
+
+        if (ActivePortableStyle.IsLiquidGlass)
+        {
+            await SamplePortableLiquidContrast(timer, revision, contrastBegin, urgent, labels);
             return;
         }
 

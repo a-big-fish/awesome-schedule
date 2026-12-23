@@ -44,7 +44,7 @@ internal sealed partial class DesktopIntegration
         return int.TryParse(color.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out int value) &&
             ((value >> 16 & 0xFF) * .299 + (value >> 8 & 0xFF) * .587 + (value & 0xFF) * .114) < 128;
     }
-    bool NeedsPortableLabelBacking => !preferences.UsesClearOutline &&
+    bool NeedsPortableLabelBacking => !ActivePortableStyle.IsLiquidGlass && !preferences.UsesClearOutline &&
         (ActivePortableStyle.GlassStrength > 0 || PortableBackgroundOpacity * PortableOverallOpacity < .90);
     Border? portableNowLine;
     PortableGlyphText? portableClock;
@@ -72,6 +72,7 @@ internal sealed partial class DesktopIntegration
         string fill = pinned ? "#EBF2FF" : "#F6F9FF";
         string ink = pinned ? "#2357CE" : "#192C46";
         button.Background = active && (!preferences.UsesClearOutline || SystemParameters.HighContrast)
+            && !ActivePortableStyle.IsLiquidGlass
             ? Brush(PortableFillColor(fill)) : PortableFill(fill);
         button.Foreground = PortableInk(ink);
         UpdatePortableToolInk(button);
@@ -87,7 +88,9 @@ internal sealed partial class DesktopIntegration
         return brush;
     }
 
-    SolidColorBrush PortableFill(string color) => OpacityBrush(portableFillBrushes, color, PortableBackgroundOpacity, PortableFillColor(color));
+    SolidColorBrush PortableFill(string color) => OpacityBrush(portableFillBrushes, color,
+        ActivePortableStyle.IsLiquidGlass && !SystemParameters.HighContrast ? Math.Min(PortableBackgroundOpacity, .22) : PortableBackgroundOpacity,
+        PortableFillColor(color));
     SolidColorBrush PortableInk(string color) => OpacityBrush(portableInkBrushes, color, PortableTextOpacity, PortableInkColor(color));
     SolidColorBrush PortableOutline(string color) => OpacityBrush(portableOutlineBrushes, color, PortableBorderOpacity, ActivePortableStyle.OutlineColor);
     SolidColorBrush PortableEventOutline(string color) =>
@@ -434,6 +437,11 @@ internal sealed partial class DesktopIntegration
     void ApplyPortableAppearance()
     {
         double overall = PortableOverallOpacity, background = PortableBackgroundOpacity, ink = PortableTextOpacity;
+        if (ActivePortableStyle.IsLiquidGlass && !SystemParameters.HighContrast)
+            background = Math.Min(background, .22);
+        if (!ActivePortableStyle.IsLiquidGlass || SystemParameters.HighContrast ||
+            portableLiquidSettings != ActivePortableStyle.LiquidSettings)
+            ResetPortableLiquidFrame();
         foreach (var (color, brush) in portableFillBrushes)
         {
             brush.Color = Brush(PortableFillColor(color)).Color;
@@ -463,6 +471,7 @@ internal sealed partial class DesktopIntegration
 
         if (portable == null || portableSurface == null) return;
         ApplyPortableFrame();
+        UpdateLiquidButtonTemplates(portableSurface);
         if (portableHeader != null)
         {
             portableHeader.Background = portableSectionTint;
@@ -497,6 +506,25 @@ internal sealed partial class DesktopIntegration
         if (portableSurface == null) return;
         // Keep a low-alpha backing for hit testing while preserving the selected window fill.
         double transparentHitSurface = (portableHoverActive ? 4 : 1) / 255d;
+        if (ActivePortableStyle.IsLiquidGlass && SystemParameters.HighContrast)
+        {
+            portableSurface.CornerRadius = new(14);
+            portableSurface.Clip = null;
+            portableSurface.Background = SystemColors.WindowBrush;
+            portableSurface.BorderBrush = SystemColors.WindowTextBrush;
+            return;
+        }
+        if (ActivePortableStyle.IsLiquidGlass)
+        {
+            portableSurface.CornerRadius = new(ActivePortableStyle.LiquidSettings.CornerRadius);
+            if (portableLiquidBrush != null) portableLiquidBrush.Opacity = PortableOverallOpacity;
+            portableSurface.Background = portableLiquidBrush ?? LiquidFallbackBrush;
+            portableSurface.BorderBrush = Brushes.Transparent;
+            UpdatePortableLiquidClip();
+            return;
+        }
+        portableSurface.CornerRadius = new(14);
+        portableSurface.Clip = null;
         if (ActivePortableStyle.FillWindow)
         {
             portableWindowFill.Color = portableSectionTint.Color;
@@ -519,8 +547,11 @@ internal sealed partial class DesktopIntegration
     void PaintPortableUnlock(Button unlock)
     {
         bool active = unlock.IsMouseOver || unlock.IsKeyboardFocused || SystemParameters.HighContrast;
-        bool filled = SystemParameters.HighContrast || active && !preferences.UsesClearOutline && ActivePortableStyle.GlassStrength == 0;
-        unlock.Background = filled ? Brush(PortableFillColor("#F6F9FF")) : Brushes.Transparent;
+        bool liquid = ActivePortableStyle.IsLiquidGlass && !SystemParameters.HighContrast;
+        bool filled = SystemParameters.HighContrast || active && !preferences.UsesClearOutline && ActivePortableStyle.GlassStrength == 0 && !liquid;
+        unlock.Background = filled ? Brush(PortableFillColor("#F6F9FF"))
+            : liquid ? MakeFrozenBrush(Color.FromArgb(48, 245, 249, 255)) : Brushes.Transparent;
+        ApplyLiquidButtonTemplate(unlock, isEvent: false);
         unlock.BorderBrush = active ? Brush(ActivePortableStyle.OutlineColor ?? "#ABBAD0") : PortableOutline("#26657A98");
         unlock.Foreground = PortableInk("#192C46");
         unlock.ContentTemplateSelector = filled ? null : PortableGlyphTemplateSelector.Instance;

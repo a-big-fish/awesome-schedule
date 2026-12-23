@@ -65,6 +65,7 @@ internal sealed partial class DesktopIntegration
         button.Background = PortableFill("#FFFFFF");
         button.BorderBrush = PortableOutline("#ABBAD0");
         button.Foreground = PortableInk("#263650");
+        ApplyLiquidButtonTemplate(button, isEvent: false);
         return button;
     }
 
@@ -89,6 +90,7 @@ internal sealed partial class DesktopIntegration
 
     void UpdatePortableGuides(TimeSpan now)
     {
+        if (ActivePortableStyle.IsLiquidGlass) InvalidatePortableLiquidSnapshot();
         portableTimelineGuideTime = now;
         bool faded = PortablePassThrough && !PortableTimelineInMotion;
         int hide = PortableTimelineLayout.NearestHourToHide(now);
@@ -452,6 +454,7 @@ internal sealed partial class DesktopIntegration
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             var card = PortableButton("", () => ShowTaskDetail(task));
+            ApplyLiquidButtonTemplate(card, isEvent: true);
             card.Content = labelGlass;
             card.ToolTip = $"{task.Title}\n{task.Hours}";
             card.MinHeight = 0;
