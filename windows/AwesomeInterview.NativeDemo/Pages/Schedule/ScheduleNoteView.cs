@@ -37,7 +37,7 @@ internal sealed partial class SchedulePages
             var status = Text("正在加载图片…", 13, "#52647D");
             var slot = new Border { Child = status, Margin = new Thickness(0, 5, 0, 8) };
             body.Children.Add(slot);
-            dialog.Loaded += async (_, _) =>
+            NoteImageLoadTrigger.WhenLoaded(dialog, async () =>
             {
                 if (api == null || owner == null || (api.Session != null && api.Session.UserId != owner))
                 {
@@ -92,7 +92,7 @@ internal sealed partial class SchedulePages
                         _ => "备注图片加载失败。"
                     };
                 }
-            };
+            });
         }
     }
 }

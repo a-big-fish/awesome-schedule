@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-23",
+  "baseline": "0e31076",
+  "synthetic": true,
+  "method": "WPF RenderTargetBitmap of real controls driven through SchedulePages.AddNoteContent with a mock transport",
+  "screenshots": [
+    {
+      "file": "quick-detail-loading.png",
+      "state": "quick detail, image request pending",
+      "sha256": "e2c99e8366316727d691379c07716dc4ae3697e2a354c6bd38ad160127c3b559"
+    },
+    {
+      "file": "quick-detail-loaded.png",
+      "state": "quick detail, image rendered",
+      "sha256": "310d27069df0ff4a65eb57deaa435c30ea1b766af9db3dbdfc41e5507957cfca"
+    },
+    {
+      "file": "full-note-loaded.png",
+      "state": "full note window, image rendered",
+      "sha256": "08a4b369fe2461d64814f546d770fc346bcaa74b5deddd823c6add244d4fca46"
+    }
+  ],
+  "native_checks": 592,
+  "release_build": "passed",
+  "published": false
+}

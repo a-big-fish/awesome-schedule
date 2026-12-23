@@ -2,6 +2,14 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-23 · 快捷详情备注图片加载
+
+- 基线 `0e31076`（Windows 1.6.12），未提交、未推送。
+- 问题：主窗口右侧快捷详情面板的备注图片一直停在「正在加载图片…」，「完整备注」窗口正常。根因：`ScheduleNoteView.AddNoteContent` 只订阅 `dialog.Loaded`；完整备注窗口在内容构建后才显示，`Loaded` 会触发；快捷详情传入的是已加载的主窗口，`Loaded` 不会再触发，图片请求从未开始。
+- 方法：新增 `Controls/NoteImageLoadTrigger.cs`，`WhenLoaded(Window, Func<Task>)` 在 `dialog.IsLoaded` 为 true 时立即启动，否则订阅一次 `Loaded` 并退订，保证每个图片只启动一次；`ScheduleNoteView.AddNoteContent` 改用该辅助方法，保留账号/Repository 校验、取消、错误文案、点击放大、`note_image/image_render` 测量与 `Complete()/Fail()`。完整备注窗口行为不变。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **592 项通过**（基线 587，新增 5 项 `NoteImageLoadTriggerChecks`：未加载窗口等待 `Loaded`、只启动一次、已加载窗口立即启动）。真实 WPF 控件合成验收 8 项通过：快捷详情宿主窗口先 `Show()` 再调用生产 `AddNoteContent`，请求挂起时显示「正在加载图片…」，放行后显示 320×180 合成图片；完整备注窗口 `Show()` 前不发起请求，`Show()` 后正常显示。同一验收在基线行为上复现快捷详情 5 秒未发起请求并超时失败。截图与复现命令见 [验收记录](../windows/acceptance/2026-12-23/quick-detail-note-image/README.md)。
+- 未验证：真实桌面会话/真实账号抓屏、真实鼠标点击放大、DPI/多显示器、托盘/锁屏恢复、真实服务端图片下载与账号切换；未发布、未改版本号。
+
 ## 2026-12-23 · 发布 1.6.12
 
 - 源码提交 `949e090`，Tag `windows-v1.6.12-20261223-02`，版本 `1.6.12`。包含随身日程自适应前景色（背景色谱/字形采样、主题/互补/中性/黑白/历史色候选、低对比度立即切换、安全亮度包络动画）、无底片风格时间网格与当前时间线避让文字墨迹、当前时间等文本接入自适应前景色。

@@ -12,6 +12,7 @@
   <ItemGroup><Compile Include="../AwesomeInterview.NativeDemo/Controls/FloatingIdeaLayer.cs" Link="UI/FloatingIdeaLayer.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="../AwesomeInterview.NativeDemo/Controls/NoteImageViewport.cs" Link="UI/NoteImageViewport.cs" />
+    <Compile Include="../AwesomeInterview.NativeDemo/Controls/NoteImageLoadTrigger.cs" Link="UI/NoteImageLoadTrigger.cs" />
     <Compile Include="../AwesomeInterview.NativeDemo/Controls/ScheduleDialogLayout.cs" Link="UI/ScheduleDialogLayout.cs" />
     <Compile Include="../AwesomeInterview.NativeDemo/Controls/ScheduleEditorColumns.cs" Link="UI/ScheduleEditorColumns.cs" />
     <Compile Include="../AwesomeInterview.NativeDemo/Controls/WorkspaceControls.cs" Link="UI/WorkspaceControls.cs" />
