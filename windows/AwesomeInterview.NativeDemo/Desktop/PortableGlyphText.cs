@@ -15,6 +15,21 @@ internal sealed class PortableGlyphText : TextBlock
     bool layoutDirty;
     internal PortableGlyphLayout? GlyphLayout { get; private set; }
     internal SolidColorBrush? NativeInk { get; private set; }
+    internal static readonly DependencyProperty PreserveSemanticHueProperty = DependencyProperty.Register(
+        nameof(PreserveSemanticHue), typeof(bool), typeof(PortableGlyphText), new PropertyMetadata(false));
+    internal static readonly DependencyProperty IsSecondaryTextProperty = DependencyProperty.Register(
+        nameof(IsSecondaryText), typeof(bool), typeof(PortableGlyphText), new PropertyMetadata(false));
+    internal bool PreserveSemanticHue
+    {
+        get => (bool)GetValue(PreserveSemanticHueProperty);
+        set => SetValue(PreserveSemanticHueProperty, value);
+    }
+    internal bool IsSecondaryText
+    {
+        get => (bool)GetValue(IsSecondaryTextProperty);
+        set => SetValue(IsSecondaryTextProperty, value);
+    }
+    internal bool AllowGlassBacking { get; set; } = true;
 
     static PortableGlyphText() => TextProperty.OverrideMetadata(typeof(PortableGlyphText),
         new FrameworkPropertyMetadata("", (element, _) => ((PortableGlyphText)element).RestoreNativeInk()));
@@ -104,6 +119,9 @@ internal sealed class PortableGlyphTemplateSelector : DataTemplateSelector
     {
         var label = new FrameworkElementFactory(typeof(PortableGlyphText));
         label.SetBinding(TextBlock.TextProperty, new Binding());
+        // Button foreground carries selected/focused state as well as theme color.
+        label.SetValue(PortableGlyphText.PreserveSemanticHueProperty, true);
+        label.SetValue(PortableGlyphText.IsSecondaryTextProperty, true);
         plainText = new DataTemplate { VisualTree = label };
     }
 

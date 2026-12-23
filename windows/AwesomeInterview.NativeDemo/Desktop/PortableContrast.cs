@@ -192,19 +192,22 @@ internal sealed partial class DesktopIntegration
         }
 
         var clockInk = new List<Rect>(2);
+        Rect? clockSlotInk = null;
         foreach (var element in new[] { portableNowLine, portableClock?.Parent as Border })
         {
             if (element is not { IsVisible: true, ActualWidth: > 0, ActualHeight: > 0 }) continue;
             var area = ScreenBounds(element);
             area.Inflate(1, 1);
             clockInk.Add(area);
+            if (ReferenceEquals(element, portableClock?.Parent)) clockSlotInk = area;
         }
         var style = ActivePortableStyle;
         bool hasGlass = style.GlassStrength != 0;
         var grouped = new HashSet<PortableGlassStrip>();
         bool needsBacking = NeedsPortableLabelBacking;
         var glass = needsBacking
-            ? labels.Select(label => label.Strip is not { } strip ? PlanPortableGlass(label, style, labels, clockInk)
+            ? labels.Select(label => !label.Label.AllowGlassBacking ? null
+                : label.Strip is not { } strip ? PlanPortableGlass(label, style, labels, clockInk)
                 : grouped.Add(strip) ? PlanPortableStrip(strip, style) : null).ToArray()
             : new PortableGlass?[labels.Count];
         var glassBounds = glass.OfType<PortableGlass>().Select(patch => patch.ScreenBounds).ToArray();
@@ -212,8 +215,13 @@ internal sealed partial class DesktopIntegration
         if (portableHoverCue is { IsVisible: true, ActualWidth: > 0, ActualHeight: > 0 } cue)
             decorations.Add(ScreenBounds(cue));
         var blocked = hasGlass ? decorations.Concat(glassBounds).ToArray() : decorations.ToArray();
+        // The current-time slot remains an exclusion for other labels and glass
+        // patches, but its own glyphs can now sample the transparent slot.
+        var clockDecorations = decorations.ToList();
+        if (clockSlotInk is { } slot) clockDecorations.Remove(slot);
+        var clockBlocked = hasGlass ? clockDecorations.Concat(glassBounds).ToArray() : clockDecorations.ToArray();
         var samples = labels.Select((label, index) => !hasGlass || glass[index] == null && label.Strip == null
-            ? PortableSamplePoints(label, labels, blocked) : []).ToArray();
+            ? PortableSamplePoints(label, labels, ReferenceEquals(label.Label, portableClock) ? clockBlocked : blocked) : []).ToArray();
         var glassPoints = labels.Select((label, index) => glass[index]?.SamplePoints.Where(pixel =>
         {
             var point = new Point(pixel.X, pixel.Y);
@@ -261,16 +269,33 @@ internal sealed partial class DesktopIntegration
                         PaintPortableGlyph(glyph, new(frame.Ink, null), false);
                     continue;
                 }
-                foreach (var (glyph, points) in samples[index])
+                var glyphSamples = samples[index];
+                // Snapshot every neighbor before accepting any colors in this frame.
+                // Both neighbors use previous accepted values, independent of traversal.
+                foreach (var sample in glyphSamples) sample.Glyph.Contrast.BeginFrame();
+                for (int glyphIndex = 0; glyphIndex < glyphSamples.Length; glyphIndex++)
                 {
+                    var (glyph, points) = glyphSamples[glyphIndex];
                     int count = 0;
                     foreach (var point in points)
                         if (colors.TryGetValue(point, out var color)) backdrop[count++] = color;
 
-                    var (choice, changed) = glyph.Contrast.Observe(backdrop.AsSpan(0, count), source.Color,
-                        source.Opacity * label.Opacity, urgent);
+                    PortableGlyphContrastHistory.NeighborState? Neighbor(int otherIndex)
+                    {
+                        if (otherIndex < 0 || otherIndex >= glyphSamples.Length) return null;
+                        var other = glyphSamples[otherIndex].Glyph;
+                        return AdjacentGlyphs(glyph, other) ? other.Contrast.PreviousFrame : null;
+                    }
+
+                    var pixels = backdrop.AsSpan(0, count);
+                    double opacity = source.Opacity * label.Opacity;
+                    var (choice, changed) = glyph.Contrast.Observe(pixels, source.Color, opacity, urgent,
+                        label.Label.PreserveSemanticHue, label.Label.IsSecondaryText,
+                        Neighbor(glyphIndex - 1), Neighbor(glyphIndex + 1));
                     backgroundChanged |= changed;
-                    PaintPortableGlyph(glyph, choice, animate);
+                    bool safeAnimation = animate && choice.Outline == null && glyph.Outline.Opacity == 0 &&
+                        PortableGlyphContrastHistory.CanAnimate(pixels, glyph.Fill.Color, choice.Ink, opacity);
+                    PaintPortableGlyph(glyph, choice, safeAnimation);
                 }
             }
             portableContrastUrgent = false;
@@ -321,7 +346,12 @@ internal sealed partial class DesktopIntegration
     {
         if (root is not { IsVisible: true, ActualWidth: > 0, ActualHeight: > 0 } ||
             PresentationSource.FromVisual(root) == null) return;
-        CollectPortableLabels(root, ScreenBounds(root), 1, labels, null);
+        // The root itself is included by the recursive walk. Start with opacity
+        // inherited from any containing panel or Window (including unlock).
+        double parentOpacity = 1;
+        for (var ancestor = VisualTreeHelper.GetParent(root); ancestor != null; ancestor = VisualTreeHelper.GetParent(ancestor))
+            if (ancestor is UIElement parent) parentOpacity *= parent.Opacity;
+        CollectPortableLabels(root, ScreenBounds(root), parentOpacity, labels, null);
     }
 
     static void CollectPortableLabels(Visual visual, Rect viewport, double opacity, List<PortableLabelSample> labels,
@@ -401,6 +431,16 @@ internal sealed partial class DesktopIntegration
             if (button.IsAncestorOf(label)) label.UpdateNativeInk(ink);
     }
 
+    static bool AdjacentGlyphs(PortableGlyphLayout.Glyph first, PortableGlyphLayout.Glyph second)
+    {
+        var a = first.Ink.Bounds;
+        var b = second.Ink.Bounds;
+        double verticalOverlap = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top);
+        double horizontalGap = Math.Max(0, Math.Max(a.Left, b.Left) - Math.Min(a.Right, b.Right));
+        return verticalOverlap >= Math.Min(a.Height, b.Height) * .25 &&
+            horizontalGap <= Math.Max(first.Run.FontRenderingEmSize, second.Run.FontRenderingEmSize);
+    }
+
     static void PaintPortableGlyph(PortableGlyphLayout.Glyph glyph, PortableTextContrast.Choice choice, bool animate)
     {
         if (choice.Outline is Color outline)
@@ -411,7 +451,13 @@ internal sealed partial class DesktopIntegration
 
     static void ChangeColor(Animatable owner, DependencyProperty property, Color next, bool animate)
     {
-        if ((Color)owner.GetAnimationBaseValue(property) == next) return;
+        if ((Color)owner.GetAnimationBaseValue(property) == next)
+        {
+            // Changed backgrounds can invalidate an animation already on its way
+            // to the same target. Cancel its remaining unsafe intermediate colors.
+            if (!animate && owner.HasAnimatedProperties) owner.BeginAnimation(property, null);
+            return;
+        }
         var previous = (Color)owner.GetValue(property);
         owner.SetValue(property, next);
         if (animate && previous != next)
@@ -424,7 +470,11 @@ internal sealed partial class DesktopIntegration
 
     static void ChangeOpacity(SolidColorBrush edge, double next, bool animate)
     {
-        if ((double)edge.GetAnimationBaseValue(Brush.OpacityProperty) == next) return;
+        if ((double)edge.GetAnimationBaseValue(Brush.OpacityProperty) == next)
+        {
+            if (!animate && edge.HasAnimatedProperties) edge.BeginAnimation(Brush.OpacityProperty, null);
+            return;
+        }
         double previous = edge.Opacity;
         edge.Opacity = next;
         if (animate && previous != next)
