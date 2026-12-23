@@ -1,17 +1,59 @@
+import asyncio
 import hashlib
+import logging
 from io import BytesIO
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from app.core.config import Settings
 from app.core.dependencies import get_resume_file_storage
+from app.main import create_app
 from app.mapper.s3_compatible_resume_file_storage import RustFSResumeFileStorage
 from app.model.auth import AuthUser
 from app.service.auth_service import hash_password
 from app.service.personal_note_image_service import restore_invisible_png, save_note_image
 from tests.test_public_multiuser import _login, _public_fixture
 from tests.test_s3_compatible_resume_file_storage import FakeS3Client
+
+
+def _local_app(tmp_path):
+    settings = Settings(_env_file=None, app_mode="local", storage_backend="memory",
+                        performance_db_path=str(tmp_path / "performance.sqlite3"),
+                        log_dir=str(tmp_path / "logs"))
+    return create_app(settings)
+
+
+def _asgi_disconnect(app, path="/my-schedule/note-images",
+                     content_type="application/octet-stream"):
+    """Send a partial request body and then an http.disconnect message."""
+    scope = {
+        "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1", "method": "POST", "scheme": "http",
+        "path": path, "raw_path": path.encode("ascii"), "query_string": b"",
+        "root_path": "", "headers": [(b"content-type", content_type.encode("ascii")),
+                                     (b"host", b"testserver")],
+        "client": ("127.0.0.1", 12345), "server": ("testserver", 80),
+    }
+    messages = [
+        {"type": "http.request", "body": b"partial-image", "more_body": True},
+        {"type": "http.disconnect"},
+    ]
+    sent = []
+
+    async def receive():
+        return messages.pop(0) if messages else {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+
+    asyncio.run(app(scope, receive, send))
+    return sent
+
+
+def _response_status(sent):
+    return next(message["status"] for message in sent if message["type"] == "http.response.start")
 
 
 def test_calendar_note_image_is_private_and_sync_keeps_its_position(tmp_path):
@@ -110,3 +152,45 @@ def test_note_upload_recovers_color_when_clipboard_lost_all_alpha():
         encode([(0, 0, 0, 0), (0, 0, 0, 0)]),
     ]:
         assert restore_invisible_png(original) == original
+
+
+def test_note_upload_keeps_opaque_png_bytes():
+    data = BytesIO()
+    Image.new("RGB", (4, 4), "red").save(data, format="PNG")
+    png = data.getvalue()
+    bucket = FakeS3Client()
+    storage = RustFSResumeFileStorage(client=bucket, ensure_bucket=False)
+    name = save_note_image(storage, "fixture-owner", png)
+    (stored, metadata), = bucket.objects.values()
+    assert stored == png
+    assert metadata["ContentType"] == "image/png"
+    assert name == hashlib.sha256(png).hexdigest() + ".png"
+
+
+def test_note_upload_client_disconnect_returns_499_without_saving(tmp_path, caplog):
+    app = _local_app(tmp_path)
+    bucket = FakeS3Client()
+    storage = RustFSResumeFileStorage(client=bucket, ensure_bucket=False)
+    app.dependency_overrides[get_resume_file_storage] = lambda: storage
+
+    with caplog.at_level(logging.INFO, logger="app.main"):
+        sent = _asgi_disconnect(app)
+
+    assert _response_status(sent) == 499
+    assert bucket.objects == {}
+    records = [record for record in caplog.records if record.name == "app.main"]
+    assert not [record for record in records if record.levelno >= logging.ERROR]
+    assert any("status=499" in record.getMessage() for record in records)
+
+
+def test_client_disconnect_during_form_read_returns_499(tmp_path, caplog):
+    app = _local_app(tmp_path)
+
+    with caplog.at_level(logging.INFO, logger="app.main"):
+        sent = _asgi_disconnect(app, path="/my-schedule/events",
+                                content_type="application/x-www-form-urlencoded")
+
+    assert _response_status(sent) == 499
+    records = [record for record in caplog.records if record.name == "app.main"]
+    assert not [record for record in records if record.levelno >= logging.ERROR]
+    assert any("Client disconnected" in record.getMessage() for record in records)

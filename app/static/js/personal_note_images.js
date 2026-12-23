@@ -3,6 +3,14 @@
   const imagePath = /^\/my-schedule\/note-images\/[0-9a-f]{64}\.(?:png|jpeg|gif|webp)$/;
   const imageMarker = /!\[备注图片\]\((\/my-schedule\/note-images\/[0-9a-f]{64}\.(?:png|jpeg|gif|webp))\)/g;
   const maxImageBytes = 8 * 1024 * 1024;
+  const settings = {
+    timeoutMs: 120_000,
+    retries: 2,
+    retryDelayMs: 1_000,
+    compressMinBytes: 512 * 1024,
+    maxEdge: 2560,
+    quality: 0.85,
+  };
   const active = new Map();
   const forms = new WeakMap();
   let editorLibrary;
@@ -109,6 +117,71 @@
     return note;
   }
 
+  function mayHaveAlpha(file) {
+    return file.type !== 'image/jpeg' && file.type !== 'image/bmp';
+  }
+
+  function alphaState(context, width, height) {
+    const {data} = context.getImageData(0, 0, width, height);
+    let transparent = false;
+    let allZero = true;
+    for (let index = 3; index < data.length; index += 4) {
+      const alpha = data[index];
+      if (alpha < 255) transparent = true;
+      if (alpha !== 0) allZero = false;
+    }
+    if (allZero) return 'invisible';
+    return transparent ? 'transparent' : 'opaque';
+  }
+
+  async function decodeImage(file) {
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(file);
+      return {source: bitmap, release: () => bitmap.close?.()};
+    }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.src = url;
+    await (image.decode ? image.decode() : new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+    }));
+    return {source: image, release: () => URL.revokeObjectURL(url)};
+  }
+
+  async function prepareImage(file) {
+    if (!file || typeof file.type !== 'string' || !file.type.startsWith('image/') ||
+        file.type === 'image/gif' || file.size <= settings.compressMinBytes) return file;
+    let decoded;
+    try {
+      decoded = await decodeImage(file);
+      const {source} = decoded;
+      const width = source.naturalWidth || source.width || 0;
+      const height = source.naturalHeight || source.height || 0;
+      if (!width || !height) return file;
+      const scale = Math.min(1, settings.maxEdge / Math.max(width, height));
+      const targetWidth = Math.max(1, Math.round(width * scale));
+      const targetHeight = Math.max(1, Math.round(height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const context = canvas.getContext('2d');
+      if (!context || typeof canvas.toBlob !== 'function') return file;
+      context.drawImage(source, 0, 0, targetWidth, targetHeight);
+      const alpha = mayHaveAlpha(file) ? alphaState(context, targetWidth, targetHeight) : 'opaque';
+      // A fully transparent clipboard PNG may still hide recoverable RGB data; keep its bytes.
+      if (alpha === 'invisible') return file;
+      const type = alpha === 'transparent' ? 'image/png' : 'image/jpeg';
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, type, settings.quality));
+      if (!blob || !blob.size || blob.size >= file.size || blob.size > maxImageBytes) return file;
+      return blob;
+    } catch {
+      return file;
+    } finally {
+      decoded?.release();
+    }
+  }
+
   async function uploadPicture(file, signal) {
     const response = await fetch(endpoint, {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -118,7 +191,10 @@
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || !imagePath.test(data?.url || '')) {
-      throw Error(typeof data?.detail === 'string' ? data.detail : '图片上传失败，请重试。');
+      const error = Error(typeof data?.detail === 'string' ? data.detail : '图片上传失败，请重试。');
+      error.status = response.status;
+      error.retryable = response.status >= 500 || response.status === 408 || response.status === 429;
+      throw error;
     }
     return data.url;
   }
@@ -129,6 +205,7 @@
       this.file = config.files.get(data.uploadId);
       config.files.delete(data.uploadId);
       this.block = block;
+      this.removed = false;
     }
 
     render() {
@@ -157,10 +234,10 @@
       this.status.removeAttribute('data-error');
       this.status.textContent = '正在上传图片…';
       this.retry.disabled = true;
-      this.request = new AbortController();
-      const timer = setTimeout(() => this.request.abort('timeout'), 45_000);
+      this.removed = false;
       try {
-        this.url = await uploadPicture(this.file, this.request.signal);
+        this.prepared ??= await prepareImage(this.file);
+        this.url = await this.uploadWithRetry(this.prepared);
         // Display the persisted bytes so repaired clipboard PNGs are visible while editing.
         this.figure.querySelector('img').src = this.url;
         this.file = null;
@@ -170,16 +247,46 @@
         this.retry.hidden = true;
         this.block.dispatchChange();
       } catch (error) {
-        if (this.request.signal.reason === 'removed') return;
+        if (this.removed) return;
         this.figure.dataset.noteState = 'failed';
         this.status.setAttribute('data-error', '');
-        this.status.textContent = this.request.signal.reason === 'timeout' ? '图片上传超时，请重试。' :
-          error instanceof TypeError ? '无法连接服务器，请联网后重试。' : error.message;
+        this.status.textContent = error?.timeout ? '图片上传超时，请重试。' :
+          error instanceof TypeError ? '无法连接服务器，请联网后重试。' : error?.message || '图片上传失败，请重试。';
         this.retry.hidden = false;
         this.retry.disabled = false;
-      } finally {
-        clearTimeout(timer);
       }
+    }
+
+    async uploadWithRetry(file) {
+      let lastError;
+      for (let attempt = 0; attempt <= settings.retries; attempt++) {
+        if (this.removed) throw Error('removed');
+        const controller = new AbortController();
+        this.request = controller;
+        const timer = setTimeout(() => controller.abort('timeout'), settings.timeoutMs);
+        try {
+          return await uploadPicture(file, controller.signal);
+        } catch (error) {
+          clearTimeout(timer);
+          lastError = error;
+          if (this.removed || controller.signal.reason === 'removed') throw error;
+          const timedOut = controller.signal.reason === 'timeout';
+          const retryable = timedOut || error instanceof TypeError || error?.retryable === true;
+          if (!retryable || attempt === settings.retries) {
+            if (timedOut) {
+              const timeoutError = Error('图片上传超时，请重试。');
+              timeoutError.timeout = true;
+              throw timeoutError;
+            }
+            throw error;
+          }
+          this.status.textContent = '上传较慢，正在重试…';
+          await new Promise(resolve => setTimeout(resolve, settings.retryDelayMs * (attempt + 1)));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      throw lastError;
     }
 
     save() { return {url: this.url}; }
@@ -189,6 +296,7 @@
     removed() { this.destroy(); }
 
     destroy() {
+      this.removed = true;
       this.request?.abort('removed');
       if (this.preview) URL.revokeObjectURL(this.preview);
     }
@@ -312,6 +420,15 @@
     caret.setToBlock(blocks.getBlockIndex(block.id), 'end');
   }
 
+  function assertNoteReady(holder) {
+    if (holder.querySelector('[data-note-state="uploading"]')) {
+      throw Error('图片正在上传，请稍候再保存。');
+    }
+    if (holder.querySelector('[data-note-state="failed"]')) {
+      throw Error('请重试上传或删除上传失败的图片，再保存日程。');
+    }
+  }
+
   async function initField(field, state) {
     const textarea = field.querySelector('textarea');
     const holder = field.querySelector('[data-note-holder]');
@@ -361,12 +478,7 @@
       });
       if (hadFocus) editor.caret.setToLastBlock('end');
       forms.set(textarea.form, async () => {
-        if (holder.querySelector('[data-note-state="uploading"]')) {
-          throw Error('图片正在上传，请稍候再保存。');
-        }
-        if (holder.querySelector('[data-note-state="failed"]')) {
-          throw Error('请重试上传或删除上传失败的图片，再保存日程。');
-        }
+        assertNoteReady(holder);
         try {
           const {blocks} = await editor.save();
           textarea.value = toNote(blocks);
@@ -404,13 +516,17 @@
     });
   }
 
-  // The normal save paths await serialization before creating FormData.
-  window.awesomeInterviewPrepareEventNote = form => forms.get(form)?.();
-  document.addEventListener('personal:completion-dialog', initialize);
-  document.addEventListener('personal:navigated', initialize);
-  document.addEventListener('personal:event-dialog-rendered', initialize);
-  document.addEventListener('close', event => {
-    if (event.target.matches?.('[data-event-dialog]')) initialize();
-  }, true);
-  initialize();
+  const api = {prepareImage, uploadPicture, NoteImage, assertNoteReady, settings, imagePath, maxImageBytes};
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    // The normal save paths await serialization before creating FormData.
+    window.awesomeInterviewPrepareEventNote = form => forms.get(form)?.();
+    document.addEventListener('personal:completion-dialog', initialize);
+    document.addEventListener('personal:navigated', initialize);
+    document.addEventListener('personal:event-dialog-rendered', initialize);
+    document.addEventListener('close', event => {
+      if (event.target.matches?.('[data-event-dialog]')) initialize();
+    }, true);
+    initialize();
+  }
 })();

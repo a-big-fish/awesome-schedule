@@ -14,8 +14,9 @@ from psycopg_pool import PoolTimeout
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.requests import ClientDisconnect
 
 from app.controller import (
     admin_dashboard_controller,
@@ -183,6 +184,13 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             )
         return JSONResponse({"detail": f"{detail}，请稍后重试"}, status_code=503, headers=headers)
 
+    @application.exception_handler(ClientDisconnect)
+    async def handle_client_disconnect(request: Request, exc: ClientDisconnect):
+        """A browser that aborted its upload is not a server error."""
+        logger.info("Client disconnected request_id=%s method=%s path=%s",
+                    getattr(request.state, "request_id", "unknown"), request.method, request.url.path)
+        return Response(status_code=499)
+
     application.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
     @application.middleware("http")
@@ -220,6 +228,9 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
             status = response.status_code
             response.headers["X-Request-ID"] = request_id
             return response
+        except ClientDisconnect:
+            status = 499
+            return Response(status_code=499, headers={"X-Request-ID": request_id})
         except Exception as exc:
             failure = exc
             raise
@@ -326,6 +337,9 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
                 [f"app;dur={elapsed_ms:.1f}", f"{legacy_metric};dur={elapsed_ms:.1f}"] +
                 [f"{name};dur={duration:.1f}" for name, duration in timings.values.items()])
             return response
+        except ClientDisconnect:
+            status = 499
+            return Response(status_code=499)
         finally:
             elapsed_ms = (perf_counter() - started) * 1000
             # The SSE node stays separate from the general mobile API group, but its

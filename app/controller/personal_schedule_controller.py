@@ -12,6 +12,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from app.controller.page_controller import WEEKDAY_NAMES, _assign_entry_columns, templates
 from app.controller.personal_resume_assistant_controller import router as resume_assistant_router
@@ -70,17 +71,21 @@ def _note_image_owner(request: Request) -> str:
     return "local"
 
 
-@router.post("/note-images", status_code=201)
+@router.post("/note-images", status_code=201, response_model=None)
 async def upload_note_image(
     request: Request, storage: ResumeFileStorage = Depends(get_resume_file_storage),
-) -> dict[str, str]:
+) -> dict[str, str] | Response:
     """Accept the clipboard image bytes without changing the event form."""
     release_shared_connection()
     content = bytearray()
-    async for chunk in request.stream():
-        if len(content) + len(chunk) > MAX_NOTE_IMAGE_BYTES:
-            raise HTTPException(413, "单张备注图片不能超过 8 MB。")
-        content.extend(chunk)
+    try:
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > MAX_NOTE_IMAGE_BYTES:
+                raise HTTPException(413, "单张备注图片不能超过 8 MB。")
+            content.extend(chunk)
+    except ClientDisconnect:
+        logger.info("Personal note image upload aborted by client after %d bytes", len(content))
+        return Response(status_code=499)
     try:
         name = await run_in_threadpool(save_note_image, storage, _note_image_owner(request), bytes(content))
     except ValueError as exc:
