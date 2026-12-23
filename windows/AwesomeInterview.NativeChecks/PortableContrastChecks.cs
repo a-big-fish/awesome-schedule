@@ -34,6 +34,72 @@ internal static class PortableContrastChecks
         check(mixed.Outline is Color edge && edge != mixed.Ink, "portable contrast outlines mixed backgrounds");
         check(faded.Outline != null, "portable contrast accounts for the chosen font transparency");
         check(unavailable.Ink == ink && unavailable.Outline == null, "portable contrast uses the original ink when no sample is available");
+
+        foreach (var (background, name) in new[]
+        {
+            (Colors.White, "white"), (Colors.Black, "black"), (Colors.Gray, "gray"),
+            (Color.FromRgb(105, 8, 12), "dark red"), (Color.FromRgb(255, 181, 29), "orange yellow"),
+            (Colors.Blue, "saturated blue"), (Colors.Lime, "saturated green"),
+            (Color.FromRgb(172, 178, 181), "low chroma")
+        })
+        {
+            Color[] pixels = [background, background, background, background];
+            var choice = PortableTextContrast.Choose(pixels, ink, 1, ink);
+            check(choice.Outline == null && PortableTextContrast.MeasureContrast(pixels, choice.Ink, 1).Minimum >= 4.5,
+                $"adaptive ink meets minimum contrast on {name}");
+        }
+
+        Color[] blackWhite = [Colors.Black, Colors.White];
+        var balanced = PortableTextContrast.Choose(blackWhite, ink, 1, ink);
+        check(balanced.Outline == null &&
+            PortableTextContrast.MeasureContrast(blackWhite, balanced.Ink, 1).Minimum >= PortableTextContrast.MinimumContrast,
+            "exact neutral boundary avoids unnecessary outline across pure black and white");
+        var profile = PortableColorAnalysis.Analyze(blackWhite);
+        check(profile.SampleCount == 2 && profile.MinLuminance == 0 && profile.MaxLuminance == 1 &&
+            Math.Abs(profile.MeanLuminance - .5) < 1e-6 && Math.Abs(profile.LuminanceSpread - .5) < 1e-6 &&
+            profile.Complexity > .3 && profile.HueConfidence < .01,
+            "background analysis reports linear luminance and low hue confidence for black/white");
+
+        var justBeforeZero = new PortableOklch(.65, .10, 359 * Math.PI / 180).AtLightness(.65);
+        var justAfterZero = new PortableOklch(.65, .10, Math.PI / 180).AtLightness(.65);
+        var wrapped = PortableColorAnalysis.Analyze([justBeforeZero, justAfterZero, justBeforeZero, justAfterZero]);
+        check(Math.Abs(Math.IEEERemainder(wrapped.Hue, 2 * Math.PI)) < .06 &&
+            wrapped.HueConfidence > .8 && wrapped.ColorSpread < .02,
+            "chroma-weighted hue wraps through zero and measures low perceptual spread");
+        var single = PortableColorAnalysis.Analyze([justBeforeZero]);
+        var uncertain = PortableColorAnalysis.Analyze([Colors.Red, Colors.Blue, Colors.Lime]);
+        check(single.HueConfidence < wrapped.HueConfidence && uncertain.HueConfidence < wrapped.HueConfidence &&
+            uncertain.ColorSpread > wrapped.ColorSpread && uncertain.Complexity > wrapped.Complexity,
+            "sparse samples and conflicting hues reduce confidence");
+
+        var translucent = Color.FromArgb(128, 25, 44, 70);
+        var alphaChoice = PortableTextContrast.Choose([Colors.White], translucent, .25, translucent);
+        check(alphaChoice.Ink.A == translucent.A && alphaChoice.Outline?.A == translucent.A &&
+            PortableTextContrast.MeasureContrast([Colors.White], alphaChoice.Ink, .25).Minimum < 4.5,
+            "glyph alpha and parent opacity are composited together, with honest outline fallback");
+        double alphaRatio = PortableTextContrast.MeasureContrast([Colors.Black], Color.FromArgb(128, 255, 255, 255), .5).Minimum;
+        double expectedAlphaRatio = (PortableOklch.Linearize(128 / 255d * .5) + .05) / .05;
+        check(Math.Abs(alphaRatio - expectedAlphaRatio) < 1e-9,
+            "contrast calculation uses actual encoded sRGB alpha composition");
+        check(PortableColorAnalysis.Analyze([]).SampleCount == 0 &&
+            PortableTextContrast.MeasureContrast([], ink, 1).Minimum == 0,
+            "empty background profile and contrast metrics are safe");
+
+        var semantic = PortableTextContrast.Choose([Colors.White, Color.FromRgb(242, 232, 225)],
+            Colors.OrangeRed, 1, ink, preserveHue: true);
+        double semanticHueDistance = Math.Abs(Math.IEEERemainder(
+            PortableOklch.FromSrgb(semantic.Ink).Hue - PortableOklch.FromSrgb(Colors.OrangeRed).Hue, 2 * Math.PI));
+        check(semanticHueDistance < .10 && PortableTextContrast.MeasureContrast(
+            [Colors.White, Color.FromRgb(242, 232, 225)], semantic.Ink, 1).Minimum >= 4.5,
+            "semantic text retains its hue when a readable theme tint exists");
+
+        Color[] nearby = [Color.FromRgb(135, 145, 157), Color.FromRgb(138, 147, 156)];
+        Color[] neighborPixels = [Color.FromRgb(132, 142, 153), Color.FromRgb(137, 146, 154)];
+        var firstGlyph = PortableTextContrast.Choose(nearby, ink, 1, ink);
+        var secondGlyph = PortableTextContrast.Choose(neighborPixels, ink, 1, firstGlyph.Ink, neighbor: firstGlyph.Ink);
+        check(PortableTextContrast.MeasureContrast(nearby, firstGlyph.Ink, 1).Minimum >= 4.5 &&
+            PortableTextContrast.MeasureContrast(neighborPixels, secondGlyph.Ink, 1).Minimum >= 4.5,
+            "neighbor continuity does not sacrifice independent glyph contrast");
     }
 
     static double Ratio(Color first, Color second)

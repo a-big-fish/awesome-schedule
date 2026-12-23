@@ -8,9 +8,12 @@ internal readonly record struct PortableOklch(double Lightness, double Chroma, d
     // Linear sRGB and Oklab matrices by Björn Ottosson (https://bottosson.github.io/posts/oklab/).
     internal static PortableOklch FromSrgb(Color color)
     {
-        var red = Linearize(color.R / 255d);
-        var green = Linearize(color.G / 255d);
-        var blue = Linearize(color.B / 255d);
+        return FromLinearSrgb(Linearize(color.R / 255d), Linearize(color.G / 255d),
+            Linearize(color.B / 255d));
+    }
+
+    internal static PortableOklch FromLinearSrgb(double red, double green, double blue)
+    {
         var l = Math.Cbrt(.4122214708 * red + .5363325363 * green + .0514459929 * blue);
         var m = Math.Cbrt(.2119034982 * red + .6806995451 * green + .1073969566 * blue);
         var s = Math.Cbrt(.0883024619 * red + .2817188376 * green + .6299787005 * blue);
