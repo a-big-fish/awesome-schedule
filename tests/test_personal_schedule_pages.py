@@ -72,17 +72,31 @@ def test_dashboard_drops_the_redundant_grey_header_band():
             assert re.findall(r'data-deadline-tone="([^"]+)"', legend.group()) == [
                 "soon", "today", "urgent", "imminent"
             ]
-            rail = re.search(r'<div class="calendar-top-rail"[^>]*>(.*?)</div>', page, re.S)
-            assert rail is not None
-            assert 'data-calendar-toggle' in rail.group(1)
-            assert 'data-top-toggle' in rail.group(1)
+            # The collapsed top is only a thin grey 展开顶部 strip; the filter lives
+            # on the calendar content, right-aligned above the agenda.
+            expand = re.search(
+                r'<button[^>]*class="calendar-top-expand"[^>]*data-top-toggle[^>]*>展开顶部</button>', page)
+            assert expand is not None
+            assert 'aria-expanded="false"' in expand.group()
+            assert 'aria-controls="calendar-top-region"' in expand.group()
+            assert 'data-calendar-toggle' not in expand.group()
+            assert page.index('calendar-top-expand') < page.index('calendar-top-region')
+            top_region = re.search(
+                r'<div class="calendar-top-region" id="calendar-top-region">(.*?)<div class="calendar-filter-bar">',
+                page, re.S)
+            assert top_region is not None
+            assert 'data-calendar-toggle' not in top_region.group(1)
+            filter_bar = re.search(r'<div class="calendar-filter-bar">(.*?)</div>', page, re.S)
+            assert filter_bar is not None
+            assert 'data-calendar-toggle' in filter_bar.group(1)
+            assert '切换全部日程' in filter_bar.group(1)
             assert '<div class="calendar-top-region" id="calendar-top-region">' in page
-            subtoolbar = re.search(r'<div class="calendar-workspace-subtoolbar"[^>]*>(.*?)</div></div>', page, re.S)
+            subtoolbar = re.search(r'<div class="calendar-workspace-subtoolbar"[^>]*>(.*?)</div>\s*</div>', page, re.S)
             assert subtoolbar is not None
             assert 'class="calendar-deadline-legend"' in subtoolbar.group(1)
             assert 'class="calendar-subtoolbar-hint"' in subtoolbar.group(1)
             assert 'data-calendar-toggle' not in subtoolbar.group(1)
-            assert 'data-top-toggle' not in subtoolbar.group(1)
+            assert 'data-top-toggle' in subtoolbar.group(1)  # 收起顶部 while the top is open
             # The pager date block shows date, weekday and count on three separate lines.
             block = re.search(
                 r'<div class="calendar-date-block"><strong>(\d{4}-\d{2}-\d{2})</strong>'
@@ -854,13 +868,22 @@ def test_calendar_normal_background_uses_light_blue():
     assert ".deadline-normal { background: #EAF2FF; }" in css
 
 
-def test_calendar_top_rail_is_sticky_and_narrow_collapse_hides_the_toolbar():
+def test_calendar_top_fold_uses_a_thin_grey_handle_and_hides_the_toolbar_when_short():
     css = Path("app/static/css/personal_calendar_workspace.css").read_text(encoding="utf-8")
-    # The toggle/filter rail stays visible above the calendar even when the top folds.
-    assert ".calendar-top-rail { position: sticky; top: 0;" in css
+    # The folded top leaves only a thin grey 展开顶部 strip; the open top hides it
+    # and keeps 收起顶部 in the subtoolbar.
+    assert ".calendar-top-expand { position: sticky; top: 0;" in css
+    assert "body.personal-dashboard-page.calendar-top-collapsed .calendar-top-expand { display: flex; }" in css
+    assert "body.personal-dashboard-page.calendar-top-collapsed .calendar-top-collapse { display: none; }" in css
     assert "body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-subtoolbar { display: none; }" in css
     assert "body.personal-dashboard-page.calendar-top-collapsed .calendar-workspace-toolbar { display: none; }" in css
-    assert "@media (max-width: 700px)" in css
+    # Quarter-screen windows on large displays are short, so the compact pager and
+    # the folded toolbar follow the height as well as the width.
+    assert "@media (max-width: 700px), (max-height: 480px)" in css
+    assert "@media(max-width:640px), (max-height:480px)" in css
+    # The all/incomplete filter sits on the calendar content, not in the top bar.
+    assert ".calendar-filter-bar { display: flex;" in css
+    assert ".calendar-filter-toggle { display: inline-flex;" in css
     # Wide screens keep a compact pager row; the date block owns real width and spacing.
     assert "body.personal-dashboard-page.calendar-top-collapsed .calendar-idea-action" in css
     assert "min-width: 196px; padding: 6px 18px" in css
@@ -1158,17 +1181,22 @@ def test_calendar_top_can_fold_without_hiding_key_actions():
     try:
         with TestClient(app) as client:
             page = client.get("/my-schedule?view=day&date_value=2026-12-22").text
-        rail = re.search(r'<div class="calendar-top-rail"[^>]*>(.*?)</div>', page, re.S)
-        assert rail is not None
-        toggle = re.search(r'<button[^>]*data-top-toggle[^>]*>[^<]*</button>', rail.group(1))
-        assert toggle is not None
-        assert 'aria-expanded="true"' in toggle.group()
-        assert 'aria-controls="calendar-top-region"' in toggle.group()
-        assert "收起顶部" in toggle.group()
-        assert "data-calendar-toggle" in rail.group(1)
+        # The folded state is a thin grey 展开顶部 strip; the open state hides it and
+        # puts 收起顶部 in the subtoolbar. Neither is the all/incomplete filter.
+        expand = re.search(
+            r'<button[^>]*class="calendar-top-expand"[^>]*data-top-toggle[^>]*>展开顶部</button>', page)
+        assert expand is not None
+        assert 'aria-expanded="false"' in expand.group()
+        assert 'aria-controls="calendar-top-region"' in expand.group()
+        assert "data-calendar-toggle" not in expand.group()
+        collapse = re.search(
+            r'<button[^>]*class="calendar-top-collapse"[^>]*data-top-toggle[^>]*>收起顶部</button>', page)
+        assert collapse is not None
+        assert 'aria-expanded="true"' in collapse.group()
+        assert 'aria-controls="calendar-top-region"' in collapse.group()
         assert '<div class="calendar-top-region" id="calendar-top-region">' in page
         assert 'class="calendar-subtoolbar-hint"' in page
-        # Key actions stay in the toolbar; the sticky rail owns the filter and the top toggle.
+        # Key actions stay in the toolbar; the filter sits on the calendar content below it.
         toolbar = re.search(r'<div class="calendar-workspace-toolbar">.*?</div>\s*<div class="calendar-workspace-subtoolbar"', page, re.S)
         assert toolbar is not None
         for action in ("＋ 添加日程", "新点子", "data-quick-calendar-toggle", "personal-today-link",
@@ -1177,11 +1205,15 @@ def test_calendar_top_can_fold_without_hiding_key_actions():
         assert 'calendar-deadline-legend' not in toolbar.group()
         assert "data-calendar-toggle" not in toolbar.group()
         assert "data-top-toggle" not in toolbar.group()
-        subtoolbar = re.search(r'<div class="calendar-workspace-subtoolbar"[^>]*>.*?</div></div>', page, re.S)
+        subtoolbar = re.search(r'<div class="calendar-workspace-subtoolbar"[^>]*>.*?</div>\s*</div>', page, re.S)
         assert subtoolbar is not None
         assert 'class="calendar-deadline-legend"' in subtoolbar.group()
         assert "data-calendar-toggle" not in subtoolbar.group()
-        assert "data-top-toggle" not in subtoolbar.group()
+        assert "data-top-toggle" in subtoolbar.group()  # the open-top 收起顶部 button
+        filter_bar = re.search(r'<div class="calendar-filter-bar">(.*?)</div>', page, re.S)
+        assert filter_bar is not None
+        assert "data-calendar-toggle" in filter_bar.group(1)
+        assert page.index('calendar-filter-bar') > page.index('calendar-top-region')
         # The default collapsed state is decided in the browser before first paint,
         # and now covers narrow (quarter-screen) windows as well.
         assert "calendar-top-collapsed" in page and "matchMedia" in page

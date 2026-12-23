@@ -223,6 +223,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let nowScrollGeneration = 0;
   let centeringUntil = 0;
   let idleTimer, idleAt;
+  // How long the calendar waits after the last interaction before it scrolls the
+  // current-time line back into view. Short enough to feel live, long enough that
+  // manual scrolling is never fought while the user is still reading.
+  const NOW_RESCROLL_IDLE_MS = 20000;
   function centerNowLine(fromTop = true) {
     const generation = ++nowScrollGeneration;
     const initial = document.querySelector('.time-grid-wrap');
@@ -264,7 +268,7 @@ document.addEventListener('DOMContentLoaded', () => {
   function calendarActivity() {
     ++nowScrollGeneration;
     centeringUntil = 0;
-    idleAt = document.querySelector('.personal-calendar .time-grid-wrap') ? Date.now() + 60000 : 0;
+    idleAt = document.querySelector('.personal-calendar .time-grid-wrap') ? Date.now() + NOW_RESCROLL_IDLE_MS : 0;
     resumeWhenIdle();
   }
   for (const name of ['pointerdown', 'wheel', 'keydown', 'touchmove']) {

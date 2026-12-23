@@ -12,11 +12,12 @@
   function apply() {
     const collapsed = isCollapsed();
     if (isDashboard()) document.body.classList.toggle('calendar-top-collapsed', collapsed);
-    const button = document.querySelector('[data-top-toggle]');
-    if (!button) return;
-    button.setAttribute('aria-expanded', String(!collapsed));
-    button.setAttribute('aria-label', collapsed ? '展开顶部区域' : '收起顶部区域');
-    button.textContent = collapsed ? '展开顶部' : '收起顶部';
+    // Two controls share the state: the thin grey strip that only exists while the
+    // top is folded, and the subtoolbar button that only exists while it is open.
+    document.querySelectorAll('[data-top-toggle]').forEach((button) => {
+      button.setAttribute('aria-expanded', String(!collapsed));
+      button.setAttribute('aria-label', collapsed ? '展开顶部区域' : '收起顶部区域');
+    });
   }
   document.addEventListener('click', (event) => {
     if (!event.target.closest?.('[data-top-toggle]')) return;

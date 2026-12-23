@@ -423,3 +423,13 @@
 - 验证：`node --test tests/js/*.test.cjs` 211 通过；`uv run pytest -q tests/test_personal_note_images.py` 5 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 705 passed / 8 skipped。
 - 未验证：真实浏览器 canvas 压缩/慢网上传主流程；未启动本地服务做端到端上传；未推送/发布。
 - 关联提交：`add186d`。
+
+## 2026-12-23 · 切换全部日程移入日历、1/4 薄灰展开条与自动滚动间隔
+
+- “切换全部日程”从顶部吸顶条移到日历内容上方的过滤行（右对齐胶囊，带状态圆点），服务端与本地缓存模板共用；过滤逻辑不变。
+- 移除顶部吸顶条；收起态顶部只显示 22px 浅灰“展开顶部”条（`position: sticky; top: 0`，仅收起后显示）；“收起顶部”移到副工具栏右端，仅展开态显示；`personal_calendar_top.js` 同步所有 `[data-top-toggle]`。
+- 1/4 断点：收起态隐藏整行工具栏 `@media (max-width: 700px), (max-height: 480px)`；紧凑日期块/工具栏/隐藏提示/图例字号 `@media(max-width:640px), (max-height:480px)`；684×383、600×400 默认收起、日程从 y=61 开始，展开态日期块 160×68、日程 y=299。
+- 自动滚动到当前时间：`app.js` 新增 `NOW_RESCROLL_IDLE_MS = 20000`，`calendarActivity()` 从 60s 改为 20s；手动 pointerdown/wheel/keydown/touchmove 重置计时。
+- 验证：`node --test tests/js/*.test.cjs` 212 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 705 passed / 8 skipped；Edge headless CDP 本地隔离验收 19 张截图无横向溢出/控件重叠，41 项交互检查通过。[Web 验收](../app/acceptance/2026-12-23/web-top-collapse-2/README.md)
+- 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
+- 关联提交：见本次提交。

@@ -60,6 +60,7 @@ test('month view centers the selected week and retains manual scroll on refresh'
 
 test('a replacement grid receives initial focus, manual scrolling waits for idle and dialogs', () => {
   let now = 0, blocked = false, timer;
+  const delays = [];
   const frames = [], listeners = {}, calls = [];
   const grid = () => ({
     clientHeight: 400, scrollTop: 0, getBoundingClientRect: () => ({top: 0}),
@@ -76,7 +77,7 @@ test('a replacement grid receives initial focus, manual scrolling waits for idle
     },
     window: {matchMedia: () => ({matches: true})},
     requestAnimationFrame: callback => frames.push(callback),
-    setTimeout: fn => {timer = fn;}, clearTimeout() {},
+    setTimeout: (fn, delay) => {timer = fn; delays.push(delay);}, clearTimeout() {},
     updateNowLines() {}, scheduleNowLineUpdate() {},
   });
   const paint = () => {while (frames.length) frames.shift()();};
@@ -85,11 +86,13 @@ test('a replacement grid receives initial focus, manual scrolling waits for idle
   paint();
   assert.deepEqual(calls.at(-1), [current, 701]);
   listeners.wheel();
-  now = 59000;
+  // The current-time scroll returns 20s after the last interaction, not a full minute.
+  assert.equal(delays.at(-1), 20000);
+  now = 19000;
   timer(); paint();
   assert.equal(calls.length, 2);
   blocked = true;
-  now = 61000;
+  now = 21000;
   timer(); paint();
   assert.equal(calls.length, 2);
   blocked = false;
