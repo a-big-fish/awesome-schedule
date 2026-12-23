@@ -2,6 +2,13 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-23 · 发布 1.6.11
+
+- 源码提交 `ef7ce48`，Tag `windows-v1.6.11-20261223-01`，版本 `1.6.11`。包含 12-18 离线模式/待办离线队列、随身日程清单/打卡场景与设置页改版，以及 12-21/22 期限颜色、默认开始提醒、期限紧迫度图例、统一期限配色/重复任务右置、自动优先级 21–30。
+- 验证：Velopack 1.6.11 构建成功；R2 上传 EXE/MSI/完整包/清单/签名并校验；GitHub Release 上传 EXE/ZIP；下载页显示 1.6.11，`/download/windows/installer` 302 指向 R2；更新清单 RSA 验签通过，安装程序未做 Authenticode 签名（`signing.status=pending`）。
+- 清理：R2/GitHub/本地移除 1.6.9 安装资产，保留 1.6.10/1.6.11。
+- 校验值：EXE `B87B07A7…EF35`、MSI `D23E98F2…FD77`、完整包 `152B2E3B…F532`。
+
 ## 2026-12-18 · 性能监控节点映射补齐
 
 - 解决的问题：Windows 客户端 `NativeApi.Node` 未覆盖 `sync/version`、`sync/events`、`bagu/*`、`todo-sync/*`、`speech/transcribe`、`workspace/experiences/*` 等路径，相关请求落入 `mobile`，与服务端节点分组不一致。

@@ -2,6 +2,14 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-23 · Windows 1.6.11 与 Android 1.4.9 发布
+
+- 源码提交 `ef7ce48`（main），Tag `windows-v1.6.11-20261223-01`、`android-v1.4.9-20261223-01`。Windows 1.6.11 包含 12-18 离线模式/设置页改版与 12-21/22 期限色、期限图例、自动优先级 21–30；Android 1.4.9 包含重复系列编辑、期限色/默认提醒、期限图例、自动优先级 21–30 与桌面组件同步。
+- Windows：Velopack 1.6.11 构建成功，R2 上传 EXE/MSI/完整包/清单/签名并逐项校验；GitHub Release `windows-v1.6.11-20261223-01` 上传 EXE/ZIP；下载页显示 1.6.11，`/download/windows/installer` 302 指向 R2；更新清单 RSA 验签通过，安装程序未做 Authenticode 签名（`signing.status=pending`）。
+- Android：`assembleRelease`（versionCode 1339 / versionName 1.4.9）+ zipalign + apksigner（渠道 debug 证书 `f31fe672…50e9`）；R2 上传 APK 与 `latest-arm64-v8a.json`，公网清单显示 1.4.9 / 1339，APK SHA-256 与签名指纹核对通过。
+- 清理：R2/GitHub/本地移除 Windows 1.6.9 与 Android 1337 安装资产，保留最近两个版本（Windows 1.6.10/1.6.11、Android 1338/1339）；Tag 与版本记录保留。
+- 校验值：Windows EXE `B87B07A7…EF35`、MSI `D23E98F2…FD77`、完整包 `152B2E3B…F532`；Android APK `997AA7B9…F08F`。
+
 ## 2026-12-18 · 性能监控锚点补齐与巡检报告（本地提交）
 
 - 本地提交 `2bb5044`：补齐服务端/Web/Android/Windows 性能节点映射与测试；`a25588a`：提交 `governance/performance-review-2026-12-18.md` 与日志。未推送 `main`。
