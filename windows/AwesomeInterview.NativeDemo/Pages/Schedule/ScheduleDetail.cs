@@ -43,7 +43,13 @@ internal sealed partial class SchedulePages
         var dialog = docked ? Owner : ScheduleDialog("日程详情", fallbackOwner, 440, 720, 380, 420);
         var layout = new DockPanel { Background = Brushes.White };
         var summary = new StackPanel { Margin = new Thickness(22, 0, 22, 18) };
-        var status = item.CancelledAt != null ? "已废除" : item.CompletedAt != null ? "已完成" : "待完成";
+        var repeat = item.RepeatWeekdays.Count > 0;
+        var isOccurrence = item.Id.Contains('~');
+        var series = repeat ? Repository.Current?.Events.FirstOrDefault(e => e.Id == item.Id.Split('~')[0]) : null;
+        // A soft-deleted repeat series is only reachable from completed history.
+        var deleted = item.DeletedAt != null || series?.DeletedAt != null;
+        var status = deleted ? (item.CompletedAt != null ? "已删除 · 已完成" : "已删除")
+            : item.CancelledAt != null ? "已废除" : item.CompletedAt != null ? "已完成" : "待完成";
         var title = Text(item.Title, 22, margin: new Thickness(0, 18, 0, 16));
         title.FontWeight = FontWeights.SemiBold;
         summary.Children.Add(title);
@@ -82,6 +88,8 @@ internal sealed partial class SchedulePages
         if (!string.IsNullOrWhiteSpace(item.Position)) Row("\uE821", "应聘岗位", item.Position);
         if (item.RepeatWeekdays.Count > 0)
             summary.Children.Add(Text($"重复任务 · 连续完成 {item.RepeatStreak} 天 · 累积未完成 {item.RepeatMissed} 天", 12, "#52647D", new Thickness(0, 0, 0, 8)));
+        if (deleted)
+            summary.Children.Add(Text("该重复系列已删除，已完成的打卡记录仍保留在此。", 12, "#A85B23", new Thickness(0, 0, 0, 8)));
 
         var links = new WrapPanel();
         if (item.MeetingUrl != null) links.Children.Add(DetailButton("点击入会", () => OpenLink(item.MeetingUrl)));
@@ -181,9 +189,6 @@ internal sealed partial class SchedulePages
         };
         edits.Children.Add(save);
 
-        var repeat = item.RepeatWeekdays.Count > 0;
-        var isOccurrence = item.Id.Contains('~');
-        var series = repeat ? Repository.Current?.Events.FirstOrDefault(e => e.Id == item.Id.Split('~')[0]) : null;
         var editLabel = isOccurrence ? "编辑整个重复系列" : "编辑日程";
         var edit = DetailButton(editLabel, () =>
         {
@@ -191,11 +196,11 @@ internal sealed partial class SchedulePages
             else if (series != null && Confirm("编辑重复系列", "修改将应用到整个系列，单日完成记录保留。", "继续编辑", "取消", dialog))
                 Edit(series);
         });
-        edit.IsEnabled = !isOccurrence || series != null;
+        edit.IsEnabled = !deleted && (!isOccurrence || series != null);
         edit.Background = Brush("#285DDD");
         edit.Foreground = Brush("#FFFFFF");
         edit.BorderBrush = Brush("#285DDD");
-        if (item.CancelledAt == null && (!repeat || isOccurrence))
+        if (!deleted && item.CancelledAt == null && (!repeat || isOccurrence))
         {
             var complete = DetailButton(item.CompletedAt == null ? "标记完成" : "恢复未完成", () =>
                 Apply(async () => { await Repository.CompleteEventQueuedAsync(item); Finish(); }));
@@ -210,7 +215,7 @@ internal sealed partial class SchedulePages
         }
 
         var menu = new ContextMenu();
-        if (repeat && item.RepeatClosedOn == null)
+        if (!deleted && repeat && item.RepeatClosedOn == null)
         {
             var endSeries = new MenuItem { Header = "结束重复系列" };
             endSeries.Click += (_, _) => {
@@ -219,13 +224,16 @@ internal sealed partial class SchedulePages
             };
             menu.Items.Add(endSeries);
         }
-        var remove = new MenuItem { Header = repeat ? "删除整个重复系列" : "删除日程", Foreground = Brush("#B42332") };
-        remove.Click += (_, _) => {
-            var confirmation = repeat ? "删除后整个系列都无法恢复，是否继续？" : "删除后无法恢复，是否删除这条日程？";
-            if (Confirm("删除日程", confirmation, "删除日程", "取消", dialog))
-                Apply(async () => { await Repository.DeleteEventQueuedAsync(series ?? item); Finish(); });
-        };
-        menu.Items.Add(remove);
+        if (!deleted)
+        {
+            var remove = new MenuItem { Header = repeat ? "删除整个重复系列" : "删除日程", Foreground = Brush("#B42332") };
+            remove.Click += (_, _) => {
+                var confirmation = repeat ? "删除后系列会从日历隐藏，已完成的打卡记录保留。" : "删除后无法恢复，是否删除这条日程？";
+                if (Confirm("删除日程", confirmation, "删除日程", "取消", dialog))
+                    Apply(async () => { await Repository.DeleteEventQueuedAsync(series ?? item); Finish(); });
+            };
+            menu.Items.Add(remove);
+        }
         menu.Opened += (_, _) => {
             foreach (MenuItem option in menu.Items) option.IsEnabled = !Repository.Busy;
         };
@@ -234,6 +242,7 @@ internal sealed partial class SchedulePages
         more.ToolTip = "更多操作";
         more.Padding = new(8, 6, 8, 6);
         AutomationProperties.SetName(more, "更多操作");
+        more.Visibility = menu.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         menu.PlacementTarget = more;
         menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
         edits.Children.Add(message);
@@ -249,7 +258,7 @@ internal sealed partial class SchedulePages
         DockPanel.SetDock(more, Dock.Right);
         bar.Children.Add(more);
         edit.Content = isOccurrence ? "编辑系列" : "编辑";
-        edit.ToolTip = editLabel;
+        edit.ToolTip = deleted ? "已删除的重复系列不能编辑，完成记录仍保留。" : editLabel;
         DockPanel.SetDock(edit, Dock.Right);
         bar.Children.Add(edit);
         var category = Text(TypeLabel(item.Type) + "  ·  " + status, 13, "#345A98");

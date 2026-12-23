@@ -9,7 +9,14 @@ public sealed partial class WorkspaceRepository
     {
         if(item.Endpoint==SyncQueueRules.EventEndpoint){
             var command=ReadEventCommand(item);if(command==null)return false;
-            if(command.Action=="delete")return reply.TryGetProperty("deleted_id",out var deleted)&&deleted.ValueKind==JsonValueKind.String&&deleted.GetString()==item.EntityId;
+            if(command.Action=="delete"){
+                // Plain events answer with deleted_id; a soft-deleted repeat series may answer
+                // with the event row carrying deleted_at instead.
+                if(reply.TryGetProperty("deleted_id",out var deleted)&&deleted.ValueKind==JsonValueKind.String&&deleted.GetString()==item.EntityId)return true;
+                if(payload.ValueKind!=JsonValueKind.Object)return false;
+                var deletedEvent=ReadEventPayload(payload,Current!.UserId);
+                return deletedEvent!=null&&deletedEvent.Id==item.EntityId&&deletedEvent.DeletedAt!=null;
+            }
             if(payload.ValueKind!=JsonValueKind.Object)return false;
             var value=ReadEventPayload(payload,Current!.UserId);
             if(value==null||value.Id!=item.EntityId||string.IsNullOrWhiteSpace(value.Title)||value.EndAt<=value.StartAt)return false;

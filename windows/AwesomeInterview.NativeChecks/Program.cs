@@ -572,6 +572,7 @@ await WindowsTelemetryChecks.RunAsync(Check);
 await CalendarLiveSyncChecks.RunAsync(Check);
 await CalendarWorkspaceChecks.RunAsync(Check);
 await BaguDeckChecks.RunAsync(Check);
+await ScheduleSoftDeleteChecks.Run(Check);
 NoteImageViewportChecks.Run(Check);
 NoteImageLoadTriggerChecks.Run(Check);
 ScheduleDialogLayoutChecks.Run(Check);

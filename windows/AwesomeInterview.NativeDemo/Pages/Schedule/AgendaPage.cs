@@ -18,7 +18,10 @@ internal sealed partial class SchedulePages
     {
         if (!calendar) selected = CalendarProjection.Now.Date;
         Begin(calendar ? PageRoute.CalendarDay : PageRoute.Today, calendar ? "日历与日程" : "今日待办", calendar?selected.ToString("yyyy年M月d日 dddd"):"今日待办",calendar?"日程详情与完成状态":"把注意力留给今天要做的事");if(NeedAccount())return;
-        var entries=EventsFor(selected);var pending=entries.Where(e=>e.CompletedAt==null&&e.CancelledAt==null).ToList();
+        // Deleted repeat series stay out of the active list, but their completed
+        // occurrences remain in the completed history below.
+        var entries=EventsFor(selected, includeDeleted: true);
+        var pending=entries.Where(e=>e.CompletedAt==null&&e.CancelledAt==null&&e.DeletedAt==null).ToList();
         var toolbar=new DockPanel{Margin=new(0,0,0,18)};var add=Button("＋ 添加日程",()=>Navigate(ShowAdd));DockPanel.SetDock(add,Dock.Right);toolbar.Children.Add(add);
         toolbar.Children.Add(Text($"{selected:M月d日 dddd}    {pending.Count} 项未完成",18));Content.Children.Add(toolbar);
         foreach(var item in pending)Content.Children.Add(EventRow(item));
@@ -30,13 +33,15 @@ internal sealed partial class SchedulePages
     UIElement EventRow(EventData item)
     {
         var row=new DockPanel();var actions=new StackPanel{Orientation=Orientation.Horizontal};
-        if(item.CancelledAt==null){var complete=Button(item.CompletedAt==null?"完成":"恢复",()=>Run(()=>Repository.CompleteEventQueuedAsync(item)));complete.IsEnabled=!Repository.Busy;actions.Children.Add(complete);}
-        if(item.CompletedAt==null && item.CancelledAt==null)
+        if(item.CancelledAt==null&&item.DeletedAt==null){var complete=Button(item.CompletedAt==null?"完成":"恢复",()=>Run(()=>Repository.CompleteEventQueuedAsync(item)));complete.IsEnabled=!Repository.Busy;actions.Children.Add(complete);}
+        if(item.CompletedAt==null && item.CancelledAt==null && item.DeletedAt==null)
             actions.Children.Add(Button("备注完成",()=>ShowCompletionNote(item,Owner)));
         DockPanel.SetDock(actions,Dock.Right);row.Children.Add(actions);
         var detail=Button(item.Title,()=>ShowEventDetail(item));detail.HorizontalContentAlignment=HorizontalAlignment.Left;detail.BorderBrush=Brushes.Transparent;detail.Background=Brushes.Transparent;detail.Padding=new(0,0,12,0);
         var body=new StackPanel();var title=Text(item.Title,16,item.CompletedAt!=null?"#68778A":"#192C46");title.FontWeight=FontWeights.SemiBold;
-        if(item.CompletedAt!=null)title.TextDecorations=TextDecorations.Strikethrough;body.Children.Add(title);body.Children.Add(Text($"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}    {TypeLabel(item.Type)}",12,"#52647D",new(0,7,0,0)));detail.Content=body;row.Children.Add(detail);
+        if(item.CompletedAt!=null)title.TextDecorations=TextDecorations.Strikethrough;body.Children.Add(title);
+        body.Children.Add(Text($"{item.Local(item.StartAt):MM-dd HH:mm} — {item.Local(item.EndAt):MM-dd HH:mm}    {TypeLabel(item.Type)}{(item.DeletedAt!=null?"    · 系列已删除": "")}",12,"#52647D",new(0,7,0,0)));
+        detail.Content=body;row.Children.Add(detail);
         return EventSurface(item,row,new(18,14,14,14));
     }
     static string TypeLabel(string type)=>type switch{"personal"=>"个人事项","meeting"=>"普通会议","interview"=>"面试","exam"=>"笔试","course"=>"课程","recruiting"=>"招聘活动",_=>type};
@@ -69,7 +74,7 @@ internal sealed partial class SchedulePages
     void AddOverdue()
     {
         var now=DateTimeOffset.UtcNow;
-        var rows=Repository.Current!.Events.Where(e=>e.RepeatWeekdays.Count==0&&e.CompletedAt==null&&e.CancelledAt==null&&e.EndAt<=now)
+        var rows=Repository.Current!.Events.Where(e=>e.DeletedAt==null&&e.RepeatWeekdays.Count==0&&e.CompletedAt==null&&e.CancelledAt==null&&e.EndAt<=now)
             .Concat(EventsFor(CalendarProjection.Now.Date).Where(e=>e.RepeatWeekdays.Count>0&&e.CompletedAt==null&&e.CancelledAt==null&&e.EndAt<=now)).OrderBy(e=>e.EndAt).ToList();
         if(rows.Count==0)return;
         Content.Children.Add(Text($"逾期未完成  {rows.Count}",18,"#A85B23",new(0,20,0,12)));
@@ -93,8 +98,8 @@ internal sealed partial class SchedulePages
 
     internal TimeSpan WorkTime(bool end) => accountProfile.WorkTime(end);
 
-    internal List<EventData> EventsFor(DateTime day) => Repository.Current is { } snapshot
-        ? CalendarProjection.EventsForDay(snapshot.Events, day, WorkTime(false), WorkTime(true)).ToList()
+    internal List<EventData> EventsFor(DateTime day, bool includeDeleted = false) => Repository.Current is { } snapshot
+        ? CalendarProjection.EventsForDay(snapshot.Events, day, WorkTime(false), WorkTime(true), includeDeleted).ToList()
         : new();
 
     internal void Refresh(PageRoute route, bool preserveCalendarPosition = false)

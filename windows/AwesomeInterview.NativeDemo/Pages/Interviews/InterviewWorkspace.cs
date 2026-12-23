@@ -27,7 +27,7 @@ internal sealed partial class InterviewWorkspace(MainWindow shell, SchedulePages
         var apply=Button("搜索",()=>{interviewQuery=query.Text.Trim();interviewStatus=statusFilter.SelectedIndex==1?"upcoming":statusFilter.SelectedIndex==2?"finished":"all";interviewPage=1;ShowInterviews();});
         DockPanel.SetDock(apply,Dock.Right);filters.Children.Add(apply);DockPanel.SetDock(statusFilter,Dock.Right);filters.Children.Add(statusFilter);filters.Children.Add(query);Content.Children.Add(filters);
         var now=DateTimeOffset.UtcNow;
-        var rows=Repository.Current!.Events.Where(e=>e.Type=="interview").Where(e=>string.IsNullOrEmpty(interviewQuery)||$"{e.Title} {e.Position} {e.Note}".Contains(interviewQuery,StringComparison.OrdinalIgnoreCase))
+        var rows=Repository.Current!.Events.Where(e=>e.Type=="interview"&&e.DeletedAt==null).Where(e=>string.IsNullOrEmpty(interviewQuery)||$"{e.Title} {e.Position} {e.Note}".Contains(interviewQuery,StringComparison.OrdinalIgnoreCase))
             .Where(e=>interviewStatus=="all"||(interviewStatus=="upcoming"?e.EndAt>now&&e.CancelledAt==null&&e.CompletedAt==null:e.EndAt<=now||e.CompletedAt!=null)).OrderByDescending(e=>e.StartAt).ThenBy(e=>e.Id).ToList();
         int pages=Math.Max(1,(rows.Count+19)/20);interviewPage=Math.Clamp(interviewPage,1,pages);
         Paragraph($"{rows.Count} 场面试 · 第 {interviewPage}/{pages} 页"+(Repository.Online?"":" · 本机缓存"));

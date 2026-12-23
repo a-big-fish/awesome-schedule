@@ -202,23 +202,23 @@ internal sealed partial class DesktopIntegration
 
     static Slider AddTransparencySlider(Panel body, string name, double opacity, double maxTransparency, Action<double> change)
     {
-        var row = new Grid { Margin = new(0, 2, 0, 2) };
-        row.ColumnDefinitions.Add(new() { Width = new(74) });
+        var row = new Grid { Margin = new(0, 4, 0, 4) };
+        row.ColumnDefinitions.Add(new() { Width = new(78) });
         row.ColumnDefinitions.Add(new());
-        row.ColumnDefinitions.Add(new() { Width = new(40) });
-        var title = Text(name, 11);
+        row.ColumnDefinitions.Add(new() { Width = new(44) });
+        var title = Text(name, 12, "#52647D");
         title.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(title);
         var slider = new Slider
         {
             Minimum = 0, Maximum = maxTransparency, Value = Math.Clamp(1 - opacity, 0, maxTransparency),
             SmallChange = .01, LargeChange = .1, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new(2, 0, 3, 0)
+            Margin = new(4, 0, 6, 0)
         };
         AutomationProperties.SetName(slider, name);
         Grid.SetColumn(slider, 1);
         row.Children.Add(slider);
-        var value = Text(slider.Value.ToString("P0"), 11, "#52647D");
+        var value = Text(slider.Value.ToString("P0"), 12, "#52647D");
         value.HorizontalAlignment = HorizontalAlignment.Right;
         value.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(value, 2);

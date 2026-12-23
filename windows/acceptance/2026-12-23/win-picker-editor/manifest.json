@@ -1,0 +1,72 @@
+{
+  "date": "2026-12-23",
+  "baseline": "a6b4965",
+  "synthetic": true,
+  "method": "WPF RenderTargetBitmap of real controls driven through ScheduleTimePickerView, ScheduleEditor, SchedulePages and SettingsPage with a mock transport",
+  "screenshots": [
+    {
+      "file": "repeat-time-picker.png",
+      "state": "repeat task start time, no calendar or date-only tab, conflict preview",
+      "sha256": "06f1d4df48f2545f9620f32a0eadb6438b57fb7fd9b5d560e66a9f7eb6f2cdab"
+    },
+    {
+      "file": "repeat-time-picker-free.png",
+      "state": "repeat task start time, selected time is free",
+      "sha256": "24828e7221f6b07d084e4ae4b45b07dbc3127f05e4d8f5310e2f75fdd8642de4"
+    },
+    {
+      "file": "date-time-picker.png",
+      "state": "non-repeat picker, date plus time, conflict preview",
+      "sha256": "1e393894b3db8851a31bbb892bfca257a7b161d7423575b425480eb3f979e193"
+    },
+    {
+      "file": "date-time-picker-tomorrow.png",
+      "state": "non-repeat picker after selecting the next date",
+      "sha256": "99cb1cd623695267cde6e7ef5fe580f4541a554abcaa3479819b61965c838c59"
+    },
+    {
+      "file": "editor-wide.png",
+      "state": "1140px schedule editor dialog, bottom action bar",
+      "sha256": "8b96e381de41c3f937a9931ccc4ee1731af51c4d85de89f51c006a15c1d5edb6"
+    },
+    {
+      "file": "editor-narrow.png",
+      "state": "700px schedule editor dialog, bottom action bar",
+      "sha256": "d4a623a0de19dc08eb82f95ef08dd29031585fbe5ba797e19668254e071e1bcf"
+    },
+    {
+      "file": "editor-page-top.png",
+      "state": "full-screen editor first screen, no top-right actions",
+      "sha256": "260a2eb082211cfa5c51f049bcc8adb52d3262490598a67e5abbcdd5eb4233f6"
+    },
+    {
+      "file": "editor-page-bottom.png",
+      "state": "full-screen editor scrolled to the bottom action bar",
+      "sha256": "c1e3356d0796256d9af7a9c933093b34be9617e7ac7f5878d97c0f9c6659108e"
+    },
+    {
+      "file": "today-completed-history.png",
+      "state": "deleted repeat series kept in completed history only",
+      "sha256": "0f9ad3b1c79590088c99db084aa7445bfd4ca0ab2f7a3c8ae52794b282aac5bb"
+    },
+    {
+      "file": "settings-account.png",
+      "state": "settings account category, single-category right panel",
+      "sha256": "8e9a779e47d90bc7459e256e2fe31bacfb3dd8a47213a78289430d2d85b171e6"
+    },
+    {
+      "file": "settings-desktop.png",
+      "state": "settings desktop category after clicking the left navigation",
+      "sha256": "9958537a10f3888dda081ea3a78713f27b8050e908cca30f55a037b601464605"
+    },
+    {
+      "file": "slider-thumb.png",
+      "state": "transparency slider at 3x, circular thumb",
+      "sha256": "4a4d1bd28db5d17830cdc18c5d48a4eedb1fadeb4af90a0c473fdb2f360bf295"
+    }
+  ],
+  "native_checks": 609,
+  "synthetic_acceptance_checks": 29,
+  "release_build": "passed",
+  "published": false
+}

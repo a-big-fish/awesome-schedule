@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Threading;
 using AwesomeInterview.NativeDemo.Data;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
@@ -14,13 +12,7 @@ namespace AwesomeInterview.NativeDemo;
 internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile accountProfile, DesktopIntegration desktop, UpdateCoordinator updates, Action showToday) : WorkspacePage(shell)
 {
     static readonly string[] SectionOrder = ["账号", "日程偏好", "离线与同步", "桌面行为", "存储行为", "关于与版本"];
-    readonly Dictionary<string, StackPanel> sectionPanels = new();
-    readonly Dictionary<string, Button> sectionButtons = new();
-    ScrollViewer? settingsScroller;
-    StackPanel? settingsBody;
-    DispatcherTimer? settingsScrollTimer;
     string category = "账号";
-    bool animatingScroll;
 
     internal void ShowSettings(string category)
     {
@@ -30,19 +22,20 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
 
     internal void ShowSettings()
     {
-        var fill = new DockPanel();
-        Begin(PageRoute.Settings, "设置与版本", "偏好设置", "账号、日程与行为", fill);
+        Begin(PageRoute.Settings, "设置与版本", "偏好设置", "账号、日程与行为");
 
         var layout = new Grid();
         layout.ColumnDefinitions.Add(new() { Width = new(166) });
         layout.ColumnDefinitions.Add(new());
 
-        var nav = new StackPanel { Margin = new(0, 0, 24, 0) };
-        sectionButtons.Clear();
-        sectionPanels.Clear();
+        var categories = new StackPanel { Margin = new(0, 0, 24, 0) };
         foreach (string label in SectionOrder)
         {
-            var entry = Button(label, () => ScrollToSection(label));
+            var entry = Button(label, () =>
+            {
+                category = label;
+                ShowSettings();
+            });
             entry.HorizontalContentAlignment = HorizontalAlignment.Left;
             entry.Background = Brushes.Transparent;
             entry.BorderBrush = Brushes.Transparent;
@@ -51,142 +44,34 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
             entry.Margin = new Thickness(0, 2, 0, 2);
             entry.MinHeight = 38;
             entry.FontSize = 14;
-            sectionButtons[label] = entry;
-            nav.Children.Add(entry);
-        }
-        if (sectionButtons.TryGetValue("关于与版本", out var aboutEntry))
-            shell.AttachUpdateDot(aboutEntry);
-        layout.Children.Add(nav);
-
-        var body = new StackPanel { MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new(0, 0, 0, 20) };
-        settingsBody = body;
-        var scroller = new ScrollViewer
-        {
-            Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, CanContentScroll = false,
-            Padding = new Thickness(0, 0, 16, 0)
-        };
-        settingsScroller = scroller;
-        scroller.ScrollChanged += OnSettingsScrollChanged;
-        scroller.PreviewMouseWheel += (_, _) => StopSettingsScroll();
-        scroller.PreviewMouseDown += (_, _) => StopSettingsScroll();
-        Grid.SetColumn(scroller, 1);
-        layout.Children.Add(scroller);
-
-        AddSection(body, "账号", ShowProfileSettings);
-        AddSection(body, "日程偏好", ShowWorkdaySettings);
-        AddSection(body, "离线与同步", ShowOfflineSettings);
-        AddSection(body, "桌面行为", desktop.AddSettings);
-        AddSection(body, "存储行为", ShowStorageSettings);
-        AddSection(body, "关于与版本", ShowWindowsUpdates);
-
-        var surface = Surface(layout, new(26));
-        surface.Margin = new(0);
-        surface.HorizontalAlignment = HorizontalAlignment.Stretch;
-        surface.VerticalAlignment = VerticalAlignment.Stretch;
-        fill.Children.Add(surface);
-
-        string initial = category;
-        scroller.Loaded += (_, _) =>
-        {
-            if (!ReferenceEquals(settingsScroller, scroller)) return;
-            Dispatcher.BeginInvoke(new Action(() =>
+            if (label == category)
             {
-                if (!ReferenceEquals(settingsScroller, scroller)) return;
-                ScrollToSection(initial, smooth: false);
-            }), DispatcherPriority.Loaded);
-        };
-    }
-
-    void AddSection(StackPanel body, string label, Action<StackPanel> render)
-    {
-        var panel = new StackPanel { Margin = new(0, body.Children.Count == 0 ? 0 : 28, 0, 0), Tag = label };
-        render(panel);
-        body.Children.Add(panel);
-        sectionPanels[label] = panel;
-    }
-
-    void ScrollToSection(string label, bool smooth = true)
-    {
-        if (settingsScroller == null || settingsBody == null || !sectionPanels.TryGetValue(label, out var panel)) return;
-        category = label;
-        SetActiveSection(label);
-        double target = panel.TranslatePoint(new Point(0, 0), settingsBody).Y;
-        if (smooth && panel.IsLoaded)
-        {
-            AnimateSettingsScroll(target);
-            return;
-        }
-        StopSettingsScroll();
-        settingsScroller.ScrollToVerticalOffset(target);
-    }
-
-    void AnimateSettingsScroll(double target)
-    {
-        if (settingsScroller == null) return;
-        StopSettingsScroll();
-        var scroller = settingsScroller;
-        target = Math.Clamp(target, 0, scroller.ScrollableHeight);
-        double start = scroller.VerticalOffset;
-        if (Math.Abs(target - start) < 1) return;
-        animatingScroll = true;
-        var timer = Stopwatch.StartNew();
-        var duration = TimeSpan.FromMilliseconds(280);
-        settingsScrollTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
-        settingsScrollTimer.Tick += (_, _) =>
-        {
-            if (!ReferenceEquals(settingsScroller, scroller))
-            {
-                StopSettingsScroll();
-                return;
+                entry.Background = Brush("#E9F0FF");
+                entry.Foreground = Brush("#2357CE");
+                entry.FontWeight = FontWeights.SemiBold;
             }
-            double progress = Math.Min(1, timer.Elapsed.TotalMilliseconds / duration.TotalMilliseconds);
-            double eased = 1 - Math.Pow(1 - progress, 3);
-            scroller.ScrollToVerticalOffset(start + (target - start) * eased);
-            if (progress >= 1) StopSettingsScroll();
-        };
-        settingsScrollTimer.Start();
-    }
-
-    void StopSettingsScroll()
-    {
-        settingsScrollTimer?.Stop();
-        settingsScrollTimer = null;
-        animatingScroll = false;
-    }
-
-    void OnSettingsScrollChanged(object? sender, ScrollChangedEventArgs args)
-    {
-        if (settingsScroller == null || args.OriginalSource != settingsScroller || animatingScroll) return;
-        UpdateActiveFromScroll();
-    }
-
-    void UpdateActiveFromScroll()
-    {
-        if (settingsScroller == null || settingsBody == null) return;
-        double offset = settingsScroller.VerticalOffset;
-        string active = SectionOrder[0];
-        foreach (string label in SectionOrder)
-        {
-            if (!sectionPanels.TryGetValue(label, out var panel)) continue;
-            double top = panel.TranslatePoint(new Point(0, 0), settingsBody).Y;
-            if (offset + 72 >= top) active = label;
+            AutomationProperties.SetItemStatus(entry, label == category ? "当前分类" : "");
+            categories.Children.Add(entry);
         }
-        if (settingsScroller.ScrollableHeight > 0 && offset >= settingsScroller.ScrollableHeight - 2)
-            active = SectionOrder[^1];
-        category = active;
-        SetActiveSection(active);
-    }
+        if (categories.Children.Count > 0 && categories.Children[categories.Children.Count - 1] is Button aboutEntry)
+            shell.AttachUpdateDot(aboutEntry);
+        layout.Children.Add(categories);
 
-    void SetActiveSection(string label)
-    {
-        foreach (var (name, button) in sectionButtons)
+        // Only the selected category is rendered on the right, matching the earlier
+        // one-page-per-category settings layout.
+        var body = new StackPanel { MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch };
+        Grid.SetColumn(body, 1);
+        layout.Children.Add(body);
+        switch (category)
         {
-            bool active = name == label;
-            button.Background = active ? Brush("#E9F0FF") : Brushes.Transparent;
-            button.Foreground = active ? Brush("#2357CE") : Brush("#52627A");
-            button.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            case "账号": ShowProfileSettings(body); break;
+            case "日程偏好": ShowWorkdaySettings(body); break;
+            case "离线与同步": ShowOfflineSettings(body); break;
+            case "桌面行为": desktop.AddSettings(body); break;
+            case "存储行为": ShowStorageSettings(body); break;
+            default: ShowWindowsUpdates(body); break;
         }
+        Content.Children.Add(Surface(layout, new(26)));
     }
 
     void ShowOfflineSettings(StackPanel body)

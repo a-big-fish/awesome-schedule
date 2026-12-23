@@ -67,7 +67,7 @@ internal static class PortableWeekProjection
         today = today.Date;
         var start = WeekStart(today);
         var days = Enumerable.Range(0, 7).Select(offset => start.AddDays(offset)).ToArray();
-        var series = events.Where(item => item.RepeatWeekdays.Count > 0 && item.CancelledAt == null).ToList();
+        var series = events.Where(item => item.RepeatWeekdays.Count > 0 && item.CancelledAt == null && item.DeletedAt == null).ToList();
         var occurrences = series.ToDictionary(item => item.Id, _ => new EventData?[7]);
         foreach (var day in days)
         {

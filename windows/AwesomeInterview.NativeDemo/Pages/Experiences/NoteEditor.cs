@@ -40,7 +40,7 @@ internal sealed partial class ExperienceWorkspace
         var company=new TextBox{Text=item?.Company??"",MaxLength=200};
         var position=new TextBox{Text=item?.Position??linked?.Position??"",MaxLength=200};
         var round=new TextBox{Text=item?.InterviewRound??"",MaxLength=50};
-        var interviews=Repository.Current!.Events.Where(e=>e.Type=="interview").ToList();
+        var interviews=Repository.Current!.Events.Where(e=>e.Type=="interview"&&e.DeletedAt==null).ToList();
         var association=new ComboBox{ItemsSource=new[]{"不关联面试"}.Concat(interviews.Select(e=>e.Title)),SelectedIndex=Math.Max(0,interviews.FindIndex(e=>e.Id==(item?.LinkedEventId??linked?.Id))+1)};
         foreach(var p in new[]{("标题",title),("公司",company),("岗位",position),("轮次（可选）",round)}){body.Children.Add(Text(p.Item1));body.Children.Add(p.Item2);}
         body.Children.Add(Text("关联面试"));body.Children.Add(association);

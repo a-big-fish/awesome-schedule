@@ -299,6 +299,16 @@ internal sealed partial class SchedulePages
         priority.ValueChanged+=(_,_)=>{priorityLabel.Text=$"优先级 {priority.Value:0} / 20";MarkDirty();};
         bool ValidTime(string text,out DateTime value)=>DateTime.TryParseExact(text,"yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out value);
         var weekdays=Enumerable.Range(0,7).Select(i=>new CheckBox{Content=new[]{"周一","周二","周三","周四","周五","周六","周日"}[i],IsChecked=existing?.RepeatWeekdays.Contains(i)??false,Margin=new(0,5,14,5)}).ToArray();
+        bool Repeating()=>weekdays.Any(d=>d.IsChecked==true);
+        DateTime SeriesStartDate()=>ValidTime(start.Text,out var value)?value.Date:editorDate.Date;
+        // Repeat tasks live on one day, so keep the end on the series start day and after the start.
+        void SyncRepeatDates()
+        {
+            if(!Repeating()||!ValidTime(start.Text,out var from)||!ValidTime(end.Text,out var to))return;
+            var target=from.Date+to.TimeOfDay;
+            if(target<=from){target=from.AddHours(1);if(target.Date!=from.Date)target=from.Date.AddHours(23).AddMinutes(59);}
+            if(target!=to)end.Text=target.ToString("yyyy-MM-dd HH:mm");
+        }
         void SyncWeekend(){if(ValidTime(start.Text,out var value)){bool weekend=value.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;skip.IsEnabled=!weekend&&!weekdays.Any(d=>d.IsChecked==true);if(!skip.IsEnabled)skip.IsChecked=false;}}
         void UncheckOutsideWorkday()
         {
@@ -308,28 +318,48 @@ internal sealed partial class SchedulePages
             MarkDirty();
         }
         string previousStart=start.Text;
+        Button? startChoose=null,endChoose=null;
         UIElement TimeInput(TextBox input,bool isEnd)
         {
             var row=new DockPanel();var choose=Button("选择",()=>{
+                bool repeating=Repeating();
                 if(!ValidTime(input.Text,out var initial))initial=editorDate.Add(WorkTime(isEnd));
-                var choice=timePicker.Pick(isEnd?"结束时间":"开始时间",initial,isEnd,existing?.Timezone??"Asia/Shanghai",existing!=null,dialog);
+                var choice=timePicker.Pick(isEnd?"结束时间":"开始时间",initial,isEnd,existing?.Timezone??"Asia/Shanghai",existing!=null,dialog,repeating,repeating?SeriesStartDate():null);
                 if(choice is not ScheduleTimeChoice picked)return;
                 var beforeStart=start.Text;var beforeEnd=end.Text;
+                if(repeating)picked=new ScheduleTimeChoice(SeriesStartDate()+picked.Value.TimeOfDay,false);
                 input.Text=picked.Value.ToString("yyyy-MM-dd HH:mm");
-                if(!isEnd){if(existing==null)end.Text=ScheduleTime.SuggestedEnd(picked,WorkTime(true)).ToString("yyyy-MM-dd HH:mm");previousStart=start.Text;SyncWeekend();}
+                if(!isEnd){if(existing==null){var suggested=ScheduleTime.SuggestedEnd(picked,WorkTime(true));if(repeating&&suggested.Date!=picked.Value.Date)suggested=picked.Value.Date.AddHours(23).AddMinutes(59);end.Text=suggested.ToString("yyyy-MM-dd HH:mm");}previousStart=start.Text;SyncWeekend();}
+                if(repeating)SyncRepeatDates();
                 if(start.Text!=beforeStart||end.Text!=beforeEnd)UncheckOutsideWorkday();
                 MarkDirty();
-            });choose.MinHeight=36;choose.Padding=new(8,5,8,5);choose.Margin=new(6,5,0,10);input.Margin=new(0,5,0,10);input.Padding=new(9,8,9,8);System.Windows.Automation.AutomationProperties.SetName(choose,isEnd?"选择结束日期和时间":"选择开始日期和时间");DockPanel.SetDock(choose,Dock.Right);row.Children.Add(choose);row.Children.Add(input);return row;
+            });choose.MinHeight=36;choose.Padding=new(8,5,8,5);choose.Margin=new(6,5,0,10);input.Margin=new(0,5,0,10);input.Padding=new(9,8,9,8);System.Windows.Automation.AutomationProperties.SetName(choose,isEnd?"选择结束日期和时间":"选择开始日期和时间");DockPanel.SetDock(choose,Dock.Right);row.Children.Add(choose);row.Children.Add(input);
+            if(isEnd)endChoose=choose;else startChoose=choose;
+            return row;
         }
         scheduleFields.Children.Add(new ScheduleEditorColumns(Labeled("开始时间", TimeInput(start, false)),
             Labeled("结束时间", TimeInput(end, true)), 416, gap: 12));
-        scheduleFields.Children.Add(Text($"只选日期使用 {WorkTime(false):hh\\:mm}–{WorkTime(true):hh\\:mm}，可在设置中修改。",12,"#64748B"));
-        start.LostFocus+=(_,_)=>{if(ValidTime(start.Text,out var from)){bool autoSuggested=existing==null&&start.Text!=previousStart;if(autoSuggested)end.Text=from.AddHours(1).ToString("yyyy-MM-dd HH:mm");SyncWeekend();previousStart=start.Text;if(autoSuggested)UncheckOutsideWorkday();}};
+        var dateOnlyHint=Text($"只选日期使用 {WorkTime(false):hh\\:mm}–{WorkTime(true):hh\\:mm}，可在设置中修改。",12,"#64748B");
+        scheduleFields.Children.Add(dateOnlyHint);
+        var repeatHint=Text("重复任务只选择时间，开始与结束日期固定为系列开始日。",12,"#64748B",new(0,4,0,0));
+        repeatHint.Visibility=Visibility.Collapsed;
+        scheduleFields.Children.Add(repeatHint);
+        void UpdateRepeatMode()
+        {
+            bool repeating=Repeating();
+            dateOnlyHint.Visibility=repeating?Visibility.Collapsed:Visibility.Visible;
+            repeatHint.Visibility=repeating?Visibility.Visible:Visibility.Collapsed;
+            if(startChoose!=null){startChoose.Content=repeating?"选择时间":"选择";AutomationProperties.SetName(startChoose,repeating?"选择开始时间":"选择开始日期和时间");}
+            if(endChoose!=null){endChoose.Content=repeating?"选择时间":"选择";AutomationProperties.SetName(endChoose,repeating?"选择结束时间":"选择结束日期和时间");}
+            if(repeating)SyncRepeatDates();
+        }
+        UpdateRepeatMode();
+        start.LostFocus+=(_,_)=>{if(ValidTime(start.Text,out var from)){bool autoSuggested=existing==null&&start.Text!=previousStart;if(autoSuggested)end.Text=from.AddHours(1).ToString("yyyy-MM-dd HH:mm");SyncWeekend();if(Repeating())SyncRepeatDates();previousStart=start.Text;if(autoSuggested)UncheckOutsideWorkday();}};
         var options = new WrapPanel { Margin = new(0, 4, 0, 8) };
         skip.Margin = new(0, 0, 12, 0); workOnly.Margin = new(0);
         options.Children.Add(skip); options.Children.Add(workOnly);
         scheduleFields.Children.Add(options);
-        foreach (var day in weekdays) day.Click += (_, _) => { SyncWeekend(); MarkDirty(); };
+        foreach (var day in weekdays) day.Click += (_, _) => { SyncWeekend(); UpdateRepeatMode(); MarkDirty(); };
         scheduleFields.Children.Add(ChoiceSection("重复任务", "\uE8EE", weekdays,
             existing?.RepeatWeekdays.Count > 0 ? "修改将应用到整个重复系列。" : null));
         var offsets = ReminderPlanner.Offsets;
@@ -423,7 +453,7 @@ internal sealed partial class SchedulePages
                 else { FormDirty=false;selected=from.Date;calendarView="day";ShowCalendar(); }
             }catch(Exception failure)when(WorkspaceRepository.Expected(failure)){ShowError(WorkspaceRepository.Explain(failure));}finally{saving=false;save.IsEnabled=true;save.Content=saveCaption;}
         }));
-        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(Button("取消", () =>
         {
             if (dialog == null) Navigate(source == null ? ShowCalendar : () => ShowIdeas());
@@ -431,11 +461,18 @@ internal sealed partial class SchedulePages
         }));
         save.Margin = new(0, 4, 0, 4);
         actions.Children.Add(save);
+        // Save and cancel sit at the bottom of the form instead of a fixed top-right corner,
+        // so wide screens keep the actions next to the content they apply to.
+        var actionBar = new Border
+        {
+            BorderBrush = Brush("#E4EAF4"), BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(0, 12, 0, 0), Margin = new Thickness(0, 14, 0, 0), Child = actions
+        };
         var editor = Surface(fields,new(16));
         editor.MaxWidth = 1400;
         if (dialog == null)
         {
-            SetPageActions(actions);
+            fields.Children.Add(actionBar);
             Content.Children.Add(editor);
             FormDirty = false;
             return;
@@ -443,12 +480,11 @@ internal sealed partial class SchedulePages
 
         var root = new DockPanel { Margin = new Thickness(18, 8, 18, 14) };
         editor.Margin = new Thickness(0);
-        actions.HorizontalAlignment = HorizontalAlignment.Right;
-        actions.Margin = new Thickness(0, 0, 0, 8);
-        DockPanel.SetDock(actions, Dock.Top);
-        root.Children.Add(actions);
+        actionBar.Margin = new Thickness(0, 10, 0, 0);
+        DockPanel.SetDock(actionBar, Dock.Bottom);
+        root.Children.Add(actionBar);
         root.Children.Add(new ScheduleDialogLayout(editor, 820));
-        dialog.Content = root;
+        dialog.Content = new Border { Background = Brush("#F6F8FC"), Child = root };
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Escape || saving) return;

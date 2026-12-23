@@ -47,7 +47,7 @@ internal sealed partial class SchedulePages
             if(!abandoned)
             {
                 var actions=new WrapPanel{Margin=new(0,12,0,0)};
-                if(item.ArrangedEventId!=null){var scheduled=Repository.Current.Events.FirstOrDefault(e=>e.Id==item.ArrangedEventId);actions.Children.Add(Button("已创建日程 · 查看",()=>{if(scheduled!=null)ShowEventDetail(scheduled);}));}
+                if(item.ArrangedEventId!=null){var scheduled=Repository.Current.Events.FirstOrDefault(e=>e.Id==item.ArrangedEventId&&e.DeletedAt==null);actions.Children.Add(Button("已创建日程 · 查看",()=>{if(scheduled!=null)ShowEventDetail(scheduled);}));}
                 else {var arrange=Button("安排时间",()=>Navigate(()=>{selected=CalendarProjection.Now.Date;ShowEditor(null,item);}));actions.Children.Add(arrange);}
                 actions.Children.Add(Button("修改点子",()=>EditIdea(item)));
                 actions.Children.Add(Button("放弃",()=>{if(Confirm("放弃点子","移入已放弃列表，不会删除已创建的日程。","放弃","取消"))Run(async()=>{await Repository.AbandonIdeaQueuedAsync(item);ShowIdeas();});}));

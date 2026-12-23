@@ -69,6 +69,8 @@ public record EventData
     public List<int> ReminderOffsetsMinutes { get; init; } = new();
     public DateTimeOffset? CompletedAt { get; init; }
     public DateTimeOffset? CancelledAt { get; init; }
+    // Repeat series are soft-deleted so completed occurrences stay readable as history.
+    public DateTimeOffset? DeletedAt { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset UpdatedAt { get; init; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; init; }
@@ -181,9 +183,10 @@ public static class CalendarProjection
 
     /// <summary>Expand in the event's zone, then filter on the Shanghai calendar day.</summary>
     public static IEnumerable<EventData> EventsForDay(IEnumerable<EventData> events, DateTime day,
-                                                      TimeSpan workStart, TimeSpan workEnd)
+                                                      TimeSpan workStart, TimeSpan workEnd, bool includeDeleted = false)
     {
         return events.SelectMany(item => CandidatesForDay(item, day.Date))
+            .Where(item => includeDeleted || item.DeletedAt == null)
             .Where(item => Segment(item, day, workStart, workEnd) != null)
             .OrderBy(item => item.StartAt).ThenBy(item => item.Id, StringComparer.Ordinal);
     }

@@ -485,7 +485,7 @@ public sealed partial class WorkspaceRepository : IDisposable
             }
             confirmedIdeas = Current.Ideas.ToList(); confirmedEvents = Current.Events.ToList();
             confirmedTodos = Current.Todos.ToList(); RebuildProjection();
-            Online=true; RequiresSignIn=false; Message=$"已同步 · {CalendarProjection.Now:HH:mm} · {Current.Events.Count} 条日程 / {Current.Experiences.Count} 份面经"+
+            Online=true; RequiresSignIn=false; Message=$"已同步 · {CalendarProjection.Now:HH:mm} · {Current.Events.Count(item=>item.DeletedAt==null)} 条日程 / {Current.Experiences.Count} 份面经"+
                 (outbox.Items.Count > 0 ? $" · {outbox.Items.Count} 项待同步" : ""); QueuePersist();
             sync.Complete();
             return true;
@@ -950,7 +950,18 @@ public sealed partial class WorkspaceRepository : IDisposable
     {
         if(Current == null) return;
         if(reply.ValueKind == JsonValueKind.Object && reply.TryGetProperty("deleted_id",out var deleted) && deleted.ValueKind == JsonValueKind.String) {
-            if(deleted.GetString() is string removed) confirmedEvents.RemoveAll(entry => entry.Id == removed.Split('~')[0]);
+            if(deleted.GetString() is string removed) {
+                var parent = removed.Split('~')[0];
+                var series = confirmedEvents.FirstOrDefault(entry => entry.Id == parent);
+                // Older replies only carry deleted_id. A repeat series is still soft-deleted
+                // locally so its completion history survives until the next snapshot.
+                if(series != null && series.RepeatWeekdays.Count > 0)
+                {
+                    int index = confirmedEvents.FindIndex(entry => entry.Id == parent);
+                    confirmedEvents[index] = series with { DeletedAt = SyncQueueRules.ParseStamp(item.CreatedAt) };
+                }
+                else confirmedEvents.RemoveAll(entry => entry.Id == parent);
+            }
         } else if(payload.ValueKind == JsonValueKind.Object) {
             var parsed = ReadEventPayload(payload,Current.UserId);
         if(parsed == null) Message = "服务端回执格式异常，已保留本机状态，后台会重新检查。";
@@ -1051,8 +1062,15 @@ public sealed partial class WorkspaceRepository : IDisposable
     {
         var command = ReadEventCommand(entry); if(command == null) return;
         var id = command.EventId;
-        if(command.Action == "delete") { items.Remove(id); return; }
         items.TryGetValue(id,out var existing);
+        if(command.Action == "delete") {
+            // Repeat series keep their row so completed occurrences stay in local history;
+            // plain events still disappear immediately, matching the server hard delete.
+            if(existing != null && existing.RepeatWeekdays.Count > 0)
+                items[id] = existing with { DeletedAt = stamp, UpdatedAt = stamp };
+            else items.Remove(id);
+            return;
+        }
         if(command.Action == "create") {
             var payload = command.Event; if(payload == null) return;
             items[id] = new EventData() {

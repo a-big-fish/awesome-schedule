@@ -862,7 +862,7 @@ internal sealed partial class DesktopIntegration
         var today = CalendarProjection.Now.Date;
         if (day.Date > today) return;
         var series = shell.Repository.Current?.Events.FirstOrDefault(item => item.Id == parentId);
-        if (series == null || series.RepeatWeekdays.Count == 0 || series.CancelledAt != null)
+        if (series == null || series.RepeatWeekdays.Count == 0 || series.CancelledAt != null || series.DeletedAt != null)
         {
             RefreshPortable();
             return;
