@@ -523,6 +523,7 @@ ScrollPresentationChecks.Run(Check);
 await RememberedLoginChecks.Run(Check);
 PortableHoverChecks.Run(Check);
 PortableContrastChecks.Run(Check);
+PortableLiquidGlassChecks.Run(Check);
 PortableContrastStabilityChecks.Run(Check);
 PortableTimelineLayoutChecks.Run(Check);
 PortableSceneChecks.Run(Check);
