@@ -447,4 +447,4 @@
 - 服务端 `app/main.py` 增加 `NegotiatingGZipMiddleware(minimum_size=1024)`（`app/core/compression.py`），对 HTML/CSS/JS/JSON 等响应按 `Accept-Encoding: gzip` 压缩；尊重 q 值（`gzip;q=0` 不压缩），Starlette 默认跳过 `text/event-stream`，不影响 SSE。
 - 验证：`uv run pytest -q tests/test_server_entrypoint.py` 9 passed（新增 `test_large_pages_are_gzip_compressed`）；`uv run pytest -q tests/test_native_calendar_adaptation.py` 通过（`gzip;q=0` 不压缩、`gzip` 压缩）；`uv run pytest -q tests` 见交付记录。
 - 未验证：真实浏览器/边缘的传输字节与 `load`/`lcp` 收益；未部署/发布。
-- 关联提交：见本次提交。
+- 关联提交：`71cfc9a`。

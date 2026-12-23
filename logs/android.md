@@ -9,7 +9,7 @@
 - `NativeCalendarEvents` 在 `/api/mobile/v1/sync/events` 返回 401/403 时标记 `authFailed`，不再按 1–60s 退避重连，并清空 `active`；等待重新登录后 `start(cookie)` 重新建立订阅。网络错误/5xx 仍按原退避重连。
 - 验证：`gradlew.bat --offline assembleDebug lintDebug` 成功（0 errors，54 warnings 与基线一致）；未新增主机测试（`NativeCalendarEvents` 依赖 Android Handler/HttpURLConnection）。
 - 未验证：真机/模拟器 401 会话过期流程、真实服务端联调。
-- 关联提交：见本次提交。
+- 关联提交：`16793e6`。
 
 ## 2026-12-23 · 重复任务时间选择与软删除适配
 
