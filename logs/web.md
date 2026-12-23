@@ -422,4 +422,4 @@
 - 方法：客户端上传超时 45s→120s，超时/网络错误/408/429/5xx 自动重试最多 2 次（1s/2s 退避）；>512KB 非 GIF 图片上传前按最长边 2560px 压缩（透明 PNG/不透明 JPEG，全透明 PNG 保留原字节，GIF/小图不处理）；服务端捕获 `ClientDisconnect` 返回 499 并记 INFO，`log_http_requests`/`measure_personal_requests` 兜底 499，不再记 500/打印 traceback；`restore_invisible_png` 复用首次读取的 mode，非 RGBA PNG 不再二次打开。
 - 验证：`node --test tests/js/*.test.cjs` 211 通过；`uv run pytest -q tests/test_personal_note_images.py` 5 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 705 passed / 8 skipped。
 - 未验证：真实浏览器 canvas 压缩/慢网上传主流程；未启动本地服务做端到端上传；未推送/发布。
-- 关联提交：见本次提交。
+- 关联提交：`add186d`。
