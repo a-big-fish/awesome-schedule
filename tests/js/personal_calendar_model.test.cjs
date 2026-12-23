@@ -386,3 +386,34 @@ test('pager date and count are separate lines; month shows only the count', () =
   assert.equal(model.weekdayName('2026-11-16'), '星期一');
   assert.equal(model.weekdayName('2026-12-22'), '星期二');
 });
+
+test('deleted repeat events hide from calendar views but keep completed occurrences in the sidebar', () => {
+  const day = '2026-11-13';
+  const deleted = event({
+    id: 'deleted', title: '已删除重复任务', start_at: day + 'T08:00:00+08:00', end_at: day + 'T09:00:00+08:00',
+    repeat_weekdays: [4], deleted_at: '2026-11-13T10:00:00+08:00',
+    repeat_completions: {[day]: '2026-11-13T09:30:00+08:00'},
+  });
+  const data = snapshot([deleted]);
+  for (const view of ['day', 'week', 'month']) {
+    const ctx = model.project(data, day, view, now);
+    const html = model[view + 'HTML'](ctx);
+    assert.doesNotMatch(html, /deleted/);
+    assert.doesNotMatch(html, /已删除重复任务/);
+    assert.equal(model.periodMeta(ctx), '0 项安排');
+  }
+  const ctx = model.project(data, day, 'day', now);
+  const side = model.sideHTML(ctx, '', false);
+  assert.match(side, /今日已完成 1/);
+  assert.match(side, /deleted~2026-11-13/);
+  const [beforeCompleted] = side.split('personal-completed-section');
+  assert.doesNotMatch(beforeCompleted, /deleted~2026-11-13/);
+});
+
+test('deleted events do not conflict with new events or take deadline priority', () => {
+  const deleted = event({id: 'deleted', repeat_weekdays: [0], deleted_at: '2026-11-13T10:00:00+08:00'});
+  assert.deepEqual(model.conflictingEvents([deleted], {
+    start_at: '2026-11-16T08:00:00+08:00', end_at: '2026-11-16T09:00:00+08:00',
+  }), []);
+  assert.equal(model.autoPriority({id: 'deleted', end: now + 3600000, deleted_at: '2026-11-13T10:00:00+08:00'}, now), null);
+});

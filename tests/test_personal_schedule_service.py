@@ -89,3 +89,45 @@ def test_update_and_delete_are_owner_scoped():
     assert updated.title == "企业宣讲会"
     assert service.delete_event(event.id)
     assert service.get_event(event.id) is None
+
+
+def test_deleting_repeat_event_soft_deletes_and_keeps_completed_occurrences():
+    service = _service()
+    zone = ZoneInfo("Asia/Shanghai")
+    today = datetime.now(zone).date()
+    start = datetime.combine(today - timedelta(days=2), datetime.min.time(), zone) + timedelta(hours=8)
+    event = service.create_manual(
+        title="每日复习", event_type="personal", repeat_weekdays=list(range(7)),
+        start_at=start, end_at=start + timedelta(hours=1),
+    )
+    day = (today - timedelta(days=1)).isoformat()
+    service.set_event_completed(f"{event.id}~{day}", True, "完成备注")
+    assert service.delete_event(event.id)
+    stored = service.get_event(event.id)
+    assert stored is not None and stored.deleted_at
+    assert day in stored.repeat_completions
+    assert stored.repeat_completion_notes[day] == "完成备注"
+    assert [item.id for item in service.list_events()] == [event.id]
+    # A repeated delete stays successful and keeps the original deletion time.
+    assert service.delete_event(event.id)
+    assert service.get_event(event.id).deleted_at == stored.deleted_at
+    occurrence = service.get_event(f"{event.id}~{day}")
+    assert occurrence is not None and occurrence.deleted_at == stored.deleted_at
+    assert occurrence.completed_at is not None
+
+
+def test_deleted_repeat_event_no_longer_conflicts_with_new_events():
+    service = _service()
+    zone = ZoneInfo("Asia/Shanghai")
+    start = datetime(2026, 11, 9, 8, tzinfo=zone)
+    event = service.create_manual(
+        title="每日复习", event_type="personal", repeat_weekdays=[0],
+        start_at=start, end_at=start + timedelta(hours=1),
+    )
+    service.delete_event(event.id)
+    created = service.create_manual(
+        title="新任务", event_type="personal",
+        start_at=datetime(2026, 11, 16, 8, tzinfo=zone),
+        end_at=datetime(2026, 11, 16, 9, tzinfo=zone),
+    )
+    assert created.title == "新任务"

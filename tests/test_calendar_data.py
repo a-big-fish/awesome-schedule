@@ -62,4 +62,9 @@ def test_calendar_writes_return_authoritative_parent_and_delete_patch(tmp_path):
         assert closed.json()['event']['repeat_closed_on']
         deleted = client.post(f'/my-schedule/events/{event_id}/delete', headers=headers, data={'csrf_token': csrf})
         assert deleted.json()['deleted_id'] == event_id and deleted.json()['event'] is None
-        assert events.list_all(user.id) == []
+        stored = events.find_by_id(event_id, user.id)
+        assert stored is not None and stored.deleted_at
+        assert '2026-11-13' in stored.repeat_completions
+        assert stored.repeat_closed_on
+        snapshot = client.get('/my-schedule/calendar-data?format=json').json()
+        assert snapshot['events'][0]['deleted_at'] == stored.deleted_at

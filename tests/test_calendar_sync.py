@@ -273,6 +273,38 @@ def test_sync_repeat_completion_close_and_overdue_operations(tmp_path):
         assert post({'action':'completion', 'event_id':cancelled, 'completed':True}).status_code == 422
 
 
+def test_sync_delete_soft_deletes_repeat_series_and_keeps_completions(tmp_path):
+    app, users, _, events, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email='repeat-delete@example.com', password_hash=hash_password('password'), email_verified=True)
+    users.create_user(user)
+    now = datetime.now(ZoneInfo('Asia/Shanghai'))
+    with TestClient(app, base_url='https://testserver') as client:
+        csrf = _login(client, user.email, 'password')
+        headers = {'X-CSRF-Token': csrf}
+        def post(body, op=None):
+            return client.post(f'/my-schedule/calendar-sync/{op or uuid4()}', json=body, headers=headers)
+        operation = str(uuid4())
+        event_id = str(uuid5(NAMESPACE_URL, f'calendar:{user.id}:{operation}'))
+        start = (now - timedelta(days=2)).replace(hour=8, minute=0, second=0, microsecond=0)
+        created = post({'action': 'create', 'event_id': event_id, 'confirm_overlap': True,
+            'event': {'title': '每日任务', 'type': 'personal', 'start_at': start.isoformat(),
+                      'end_at': (start + timedelta(hours=1)).isoformat(),
+                      'repeat_weekdays': list(range(7))}}, operation)
+        assert created.status_code == 200, created.text
+        day = (now.date() - timedelta(days=1)).isoformat()
+        done = post({'action': 'completion', 'event_id': event_id, 'occurrence_day': day, 'completed': True})
+        assert done.status_code == 200 and day in done.json()['event']['repeat_completions']
+        deleted = post({'action': 'delete', 'event_id': event_id})
+        assert deleted.status_code == 200 and deleted.json()['deleted_id'] == event_id
+        assert deleted.json()['event'] is None
+        stored = events.find_by_id(event_id, user.id)
+        assert stored is not None and stored.deleted_at
+        assert day in stored.repeat_completions
+        snapshot = client.get('/api/mobile/v1/snapshot').json()
+        assert snapshot['events'][0]['deleted_at'] == stored.deleted_at
+        assert day in snapshot['events'][0]['repeat_completions']
+
+
 def test_postgres_receipt_and_event_share_one_commit_and_rollback_together():
     """Transaction-aware connection double: an inner commit would make this test fail."""
     class Database:

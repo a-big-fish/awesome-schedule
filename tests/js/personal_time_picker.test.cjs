@@ -38,11 +38,12 @@ function dialogHarness() {
 function fieldHarness({name, value}) {
   const input = {name, value, dataset: {}, min: '', max: '',
     addEventListener(name, callback) {input.listeners = {...input.listeners, [name]: callback};},
-    dispatchEvent(event) {input.lastEvent = event;}};
+    dispatchEvent(event) {input.lastEvent = event; input.listeners?.[event.type]?.(event);}};
   const trigger = stubElement();
   const span = stubElement(`${name === 'start_at' ? '开始' : '结束'}`);
   const field = {dataset: {}, querySelector: selector => selector === '[data-time-value]' ? input
-    : selector === '[data-time-trigger]' ? trigger : span};
+    : selector === '[data-time-trigger]' ? trigger : span, closest: () => null};
+  input.closest = () => field;
   trigger.closest = () => field;
   return {field, input, trigger, span};
 }
@@ -60,7 +61,7 @@ function boot({fields, dialog, documentOverrides = {}}) {
   vm.runInNewContext(source, {document, Event: class {constructor(type) {this.type = type;}},
     CustomEvent: class {
     constructor(type, init) {this.type = type; this.detail = init?.detail;}
-  }});
+  }, requestAnimationFrame: callback => callback()});
   return listeners;
 }
 
@@ -218,4 +219,81 @@ test('weekend start disables and clears skip checkbox, weekday return defaults c
   startField.value = '2026-11-09T08:00'; listeners.change();
   assert.equal(checkbox.disabled, false);
   assert.equal(checkbox.checked, true);
+});
+
+function repeatForm({repeat = true, start, end}) {
+  const checkbox = {checked: repeat};
+  const fields = [];
+  const form = {
+    querySelector(selector) {
+      if (selector === '[data-repeat-enabled]') return checkbox;
+      if (selector.includes('start_at')) return start.input;
+      if (selector.includes('end_at')) return end.input;
+      return null;
+    },
+    querySelectorAll(selector) {return selector === '.personal-time-field' ? fields : [];},
+  };
+  return {form, checkbox, fields};
+}
+
+test('repeat tasks open the picker at the time step and keep the series date', () => {
+  const {dialog, parts} = dialogHarness();
+  const start = fieldHarness({name: 'start_at', value: '2026-11-18T09:00'});
+  const end = fieldHarness({name: 'end_at', value: '2026-11-20T10:00'});
+  const {form, fields} = repeatForm({start, end});
+  fields.push(start.field, end.field);
+  start.field.closest = selector => selector === 'form' ? form : null;
+  end.field.closest = selector => selector === 'form' ? form : null;
+  const listeners = boot({fields: [start.field, end.field], dialog});
+  listeners['personal:navigated']();
+  dialog.dispatchEvent(new CustomEvent('time:open', {detail: start.field}));
+  const options = parts['[data-time-options]'];
+  assert.ok(options.children.some(node => node.className === 'personal-clock-columns'));
+  assert.ok(!options.children.some(node => node.className === 'personal-calendar-picker'));
+  assert.match(parts['[data-time-heading]'].textContent, /选择时间/);
+  assert.doesNotMatch(parts['[data-time-heading]'].textContent, /选择日期/);
+  assert.equal(parts['[data-time-back]'].hidden, true);
+  const columns = options.children.find(node => node.className === 'personal-clock-columns');
+  const hourGrid = columns.children[0].children.find(node => node.className === 'personal-time-grid');
+  const minuteGrid = columns.children[1].children.find(node => node.className === 'personal-time-grid');
+  hourGrid.children.find(node => node.textContent === '10').click();
+  minuteGrid.children.find(node => node.textContent === '30').click();
+  options.children.find(node => node.textContent === '确认时间').click();
+  assert.equal(start.input.value, '2026-11-18T10:30');
+  assert.equal(end.input.value, '2026-11-18T11:30');
+  assert.equal(dialog.closed, true);
+});
+
+test('toggling repeat fixes the end date to the start day and switches the picker mode', () => {
+  const {dialog} = dialogHarness();
+  const start = fieldHarness({name: 'start_at', value: '2026-11-18T09:00'});
+  const end = fieldHarness({name: 'end_at', value: '2026-11-20T10:00'});
+  const {form, checkbox, fields} = repeatForm({repeat: false, start, end});
+  fields.push(start.field, end.field);
+  start.field.closest = selector => selector === 'form' ? form : null;
+  end.field.closest = selector => selector === 'form' ? form : null;
+  const listeners = boot({fields: [start.field, end.field], dialog});
+  listeners['personal:navigated']();
+  checkbox.checked = true;
+  listeners.change({target: {matches: selector => selector === '[data-repeat-enabled]', closest: () => form}});
+  assert.equal(end.input.value, '2026-11-18T10:00');
+  assert.equal(end.trigger.textContent, '2026/11/18 10:00');
+  assert.equal(start.field.__timeMode, 'time');
+  assert.equal(end.field.__timeMode, 'time');
+});
+
+test('current time in repeat mode only changes the time', () => {
+  const {dialog, parts} = dialogHarness();
+  const start = fieldHarness({name: 'start_at', value: '2026-11-18T09:00'});
+  const end = fieldHarness({name: 'end_at', value: '2026-11-18T10:00'});
+  const {form, fields} = repeatForm({start, end});
+  fields.push(start.field, end.field);
+  start.field.closest = selector => selector === 'form' ? form : null;
+  end.field.closest = selector => selector === 'form' ? form : null;
+  const listeners = boot({fields: [start.field, end.field], dialog});
+  listeners['personal:navigated']();
+  dialog.dispatchEvent(new CustomEvent('time:open', {detail: start.field}));
+  parts['[data-time-now]'].click();
+  assert.ok(start.input.value.startsWith('2026-11-18T'));
+  assert.equal(dialog.closed, true);
 });

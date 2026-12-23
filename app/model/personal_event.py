@@ -94,6 +94,7 @@ class PersonalEvent(BaseModel):
     reminder_offsets_minutes: list[int] = Field(default_factory=list)
     completed_at: datetime | None = None
     cancelled_at: datetime | None = None
+    deleted_at: str | None = None
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
 
@@ -130,6 +131,11 @@ class PersonalEvent(BaseModel):
             self.completed_at = ensure_timezone(self.completed_at)
         if self.cancelled_at is not None:
             self.cancelled_at = ensure_timezone(self.cancelled_at)
+        if self.deleted_at is not None:
+            try:
+                datetime.fromisoformat(self.deleted_at.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValueError("删除时间无效") from exc
         if self.start_at.astimezone(ZoneInfo(self.timezone)).weekday() >= 5:
             self.skip_weekends = False
         if self.end_at <= self.start_at:

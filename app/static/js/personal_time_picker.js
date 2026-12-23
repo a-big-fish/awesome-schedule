@@ -7,7 +7,60 @@ document.addEventListener('click', event => {
   const field = trigger.closest('.personal-time-field');
   if (field) dialog.dispatchEvent(new CustomEvent('time:open', {detail: field}));
 });
+function repeatEnabled(form) {
+  return Boolean(form?.querySelector?.('[data-repeat-enabled]')?.checked);
+}
+function seriesDay(form) {
+  const start = form?.querySelector?.('[name="start_at"]');
+  return /^\d{4}-\d{2}-\d{2}/.test(start?.value || '') ? start.value.slice(0, 10) : '';
+}
+// Repeat tasks only choose a time: both dates stay on the series start day.
+function syncRepeatMode(form, notify = true) {
+  if (!form?.querySelector) return;
+  const repeat = repeatEnabled(form);
+  const start = form.querySelector('[name="start_at"]');
+  const end = form.querySelector('[name="end_at"]');
+  const startValue = start?.value || '';
+  const endValue = end?.value || '';
+  if (repeat && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(startValue)) {
+    const day = startValue.slice(0, 10);
+    let nextEnd = endValue;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(endValue) || endValue.slice(0, 10) !== day) {
+      nextEnd = day + 'T' + (endValue.slice(11, 16) || '09:00');
+    }
+    if (nextEnd <= startValue) {
+      const [hour, minute] = startValue.slice(11, 16).split(':').map(Number);
+      const total = Math.min(hour * 60 + minute + 60, 23 * 60 + 59);
+      nextEnd = day + 'T' + String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+    }
+    if (end && nextEnd !== endValue) {
+      end.value = nextEnd;
+      if (notify) {
+        end.dispatchEvent(new Event('input', {bubbles: true}));
+        end.dispatchEvent(new Event('change', {bubbles: true}));
+      }
+    }
+  }
+  form.querySelectorAll?.('.personal-time-field')?.forEach(field => {
+    if (repeat) {
+      if (field.__timeMode !== 'time') field.__repeatPreviousMode = field.__timeMode;
+      field.__timeMode = 'time';
+    } else if (field.__repeatPreviousMode) {
+      field.__timeMode = field.__repeatPreviousMode;
+      delete field.__repeatPreviousMode;
+    }
+  });
+}
+document.addEventListener('change', event => {
+  if (!event.target.matches?.('[data-repeat-enabled]')) return;
+  syncRepeatMode(event.target.closest('form'));
+});
 function initTimePicker() {
+  document.querySelectorAll('[data-repeat-enabled]').forEach(toggle => {
+    if (toggle.__repeatModeSynced) return;
+    toggle.__repeatModeSynced = true;
+    syncRepeatMode(toggle.closest('form'), false);
+  });
   upgrade(document);
   document.querySelectorAll('[data-event-type]').forEach(eventType => {
     const form = eventType.form;
@@ -103,6 +156,7 @@ function initTimePicker() {
   let selectedHour = '';
   let selectedMinute = '';
   let onlyDate = false;
+  let repeatMode = false;
   let viewYear = 0;
   let viewMonth = 0;
   let calendarMode = 'days';
@@ -113,7 +167,7 @@ function initTimePicker() {
   const formatValue = value => validValue(value)
     ? `${value.slice(0, 4)}/${value.slice(5, 7)}/${value.slice(8, 10)} ${value.slice(11)}`
     : value || '请选择日期和时间';
-  function updateEndFromStart(startValue) {
+  function updateEndFromStart(startValue, sameDay = false) {
     const endField = activeField.closest('form')?.querySelector('[name="end_at"], [name="reviewed_end"]')?.closest('.personal-time-field');
     if (!validValue(startValue) || !endField) return;
     const year = Number(startValue.slice(0, 4));
@@ -121,7 +175,10 @@ function initTimePicker() {
     const day = Number(startValue.slice(8, 10));
     const hour = Number(startValue.slice(11, 13));
     const minute = Number(startValue.slice(14, 16));
-    const end = new Date(Date.UTC(year, month, day, hour + 1, minute));
+    let end = new Date(Date.UTC(year, month, day, hour + 1, minute));
+    if (sameDay && (end.getUTCFullYear() !== year || end.getUTCMonth() !== month || end.getUTCDate() !== day)) {
+      end = new Date(Date.UTC(year, month, day, 23, 59));
+    }
     const endValue = `${end.getUTCFullYear()}-${pad(end.getUTCMonth() + 1)}-${pad(end.getUTCDate())}T${pad(end.getUTCHours())}:${pad(end.getUTCMinutes())}`;
     endField.querySelector('[data-time-value]').value = endValue;
     endField.querySelector('[data-time-trigger]').textContent = formatValue(endValue);
@@ -130,13 +187,18 @@ function initTimePicker() {
   dialog.addEventListener('time:open', event => {
       activeField = event.detail;
       const value = activeField.querySelector('[data-time-value]');
-      step = 0;
-      onlyDate = activeField.__timeMode === 'date';
-      selectedDate = validValue(value.value) ? value.value.slice(0, 10) : '';
+      const form = activeField.closest('form');
+      repeatMode = repeatEnabled(form);
+      step = repeatMode ? 1 : 0;
+      onlyDate = !repeatMode && activeField.__timeMode === 'date';
+      const today = new Date();
+      const todayDay = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+      selectedDate = repeatMode
+        ? (seriesDay(form) || todayDay)
+        : (validValue(value.value) ? value.value.slice(0, 10) : '');
       selectedHour = validValue(value.value) ? value.value.slice(11, 13) : '';
       selectedMinute = validValue(value.value) ? value.value.slice(14, 16) : '';
-      const today = new Date();
-      const shownDate = selectedDate || `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+      const shownDate = selectedDate || todayDay;
       viewYear = Number(shownDate.slice(0, 4));
       viewMonth = Number(shownDate.slice(5, 7));
       calendarMode = 'days';
@@ -187,7 +249,7 @@ function initTimePicker() {
         if (!validValue(endValue.value) || endValue.value <= next) updateEndFromStart(next);
         else endField.__timeMode = 'date';
       } else {
-        updateEndFromStart(next);
+        updateEndFromStart(next, repeatMode);
       }
     }
     value.dispatchEvent(new Event('input', {bubbles: true}));
@@ -197,6 +259,7 @@ function initTimePicker() {
   }
 
   function renderCalendar() {
+    if (repeatMode) return;
     progress.textContent = onlyDate ? '选择日期 · 使用默认工作时间' : '选择日期 → 选择时间';
     options.replaceChildren();
     const calendar = document.createElement('div');
@@ -342,10 +405,11 @@ function initTimePicker() {
   }
 
   function render() {
+    if (repeatMode) step = 1;
     const labels = ['选择日期', '选择时间'];
     heading.textContent = `${activeField.querySelector('span').textContent} · ${labels[step]}`;
-    progress.textContent = labels.map((label, index) => index === step ? `● ${label}` : label).join('  →  ');
-    back.hidden = step === 0;
+    progress.textContent = repeatMode ? labels[1] : labels.map((label, index) => index === step ? `● ${label}` : label).join('  →  ');
+    back.hidden = repeatMode || step === 0;
     dialog.classList.toggle('is-calendar', step === 0);
     dialog.classList.toggle('is-clock', step === 1);
     options.replaceChildren();
@@ -405,12 +469,13 @@ function initTimePicker() {
     try { formatter = new Intl.DateTimeFormat('en-GB', {...settings, timeZone: requestedZone}); }
     catch { formatter = new Intl.DateTimeFormat('en-GB', {...settings, timeZone: 'Asia/Shanghai'}); }
     const parts = Object.fromEntries(formatter.formatToParts(new Date()).map(part => [part.type, part.value]));
-    selectedDate = `${parts.year}-${parts.month}-${parts.day}`;
+    if (!repeatMode) selectedDate = `${parts.year}-${parts.month}-${parts.day}`;
     selectedHour = parts.hour;
     selectedMinute = parts.minute;
     commitSelection(false);
   });
   back.addEventListener('click', () => {
+    if (repeatMode) return;
     if (step > 0) {
       step -= 1;
       render();

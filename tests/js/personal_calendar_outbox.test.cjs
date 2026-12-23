@@ -124,3 +124,24 @@ test('completion remarks preserve the original note, restore clears only the sel
   state.outbox.push(operation('completion',{completed:false,occurrence_day:day}));
   assert.deepEqual(rebase(state).events[0].repeat_completion_notes,{[other]:'昨日'});
 });
+
+test('deleting a repeat series keeps its completed occurrences while a single event is removed',()=>{
+  const state=base();
+  state.confirmed_events[0].repeat_weekdays=[4];
+  state.confirmed_events[0].repeat_completions={'2026-11-13':'done'};
+  state.outbox=[operation('delete')];
+  rebase(state);
+  assert.equal(state.events.length,1);
+  assert.ok(state.events[0].deleted_at);
+  assert.equal(state.events[0].repeat_completions['2026-11-13'],'done');
+  acknowledge(state,state.outbox[0],{deleted_id:'one',server_time:'2026-11-13T05:00:00Z'});
+  assert.equal(state.events.length,1);
+  assert.equal(state.events[0].deleted_at,'2026-11-13T05:00:00Z');
+  assert.equal(state.events[0].repeat_completions['2026-11-13'],'done');
+  const single=base();
+  single.outbox=[operation('delete')];
+  rebase(single);
+  assert.deepEqual(single.events,[]);
+  acknowledge(single,single.outbox[0],{deleted_id:'one',server_time:'2026-11-13T05:00:00Z'});
+  assert.deepEqual(single.confirmed_events,[]);
+});

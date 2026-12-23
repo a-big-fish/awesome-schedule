@@ -2,6 +2,14 @@
 
 记录被多端消费的接口、解析、时间工具、语音和同步契约变更。每条记录写日期及任务、接口或行为变化、受影响消费者、兼容性、实际测试及结果、关联提交和剩余事项。维护规则见 [根治理](../AGENTS.md#任务恢复日志与验收)。
 
+## 2026-12-23 · 重复任务软删除与 deleted_at 契约
+
+- `PersonalEvent` 新增可选 `deleted_at`（nullable ISO 8601 字符串，JSON 字段名 `deleted_at`）。普通事件删除仍为硬删除；重复事件（`repeat_weekdays` 非空）删除改为软删除：保留事件行、`repeat_completions` 与 `repeat_completion_notes`，写入 `deleted_at` 与 `updated_at`。重复删除幂等。
+- 服务端 `list`/`get`/snapshot（`/my-schedule/calendar-data`、`/api/mobile/v1/snapshot`、`/api/mobile/v1/calendar`）继续返回带 `deleted_at` 的事件；`delete` 端点与 `calendar-sync` 的 `delete` 命令仍返回成功，响应保持 `deleted_id` 且 `event: null`。`calendar-sync` 的 `delete` 走 `PersonalScheduleService.delete_event`。
+- 消费者约定：活动日历（日/周/月/议程）与“接下来的安排/未完成日程”忽略 `deleted_at` 非空的事件；重复事件的已完成 occurrence（`repeat_completions` 对应日期）仍保留在“今日已完成”/已完成历史。冲突检测忽略 `deleted_at` 事件。旧客户端若忽略 `deleted_at` 会把已删除重复任务继续显示在活动日历，需按本契约适配。
+- 验证：`uv run pytest -q tests/test_personal_schedule_service.py tests/test_calendar_sync.py tests/test_calendar_data.py tests/test_calendar_projection_contract.py` 21 passed；`uv run pytest -q tests` 710 passed / 8 skipped；`node --test tests/js/*.test.cjs` 220 passed。
+- 影响端：Web、Windows、Android（快照/同步读取）。未提交/未推送。
+
 ## 2026-12-22 · 近两日性能巡检与长尾修复
 
 - 只读复算最近两天 4,666 条：服务端 >10s=0、>5s 1 条（6.11s 重启后 DB 预热/抖动）；请求级 503 24 条（外部 DB 网络抖动，快速失败）；客户端 >10s 4 条（Web 11.1/11.4s、load 10.0s、longtask 70.8s 伪影）。

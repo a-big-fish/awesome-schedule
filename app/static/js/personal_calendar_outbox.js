@@ -13,7 +13,16 @@
     for (const op of state.outbox || []) {
       if (!active(op)) continue;
       const c = op.command, id = c.event_id;
-      if (c.action === 'delete') { events.delete(id); continue; }
+      if (c.action === 'delete') {
+        const existing = events.get(id);
+        if (existing?.repeat_weekdays?.length) {
+          // Repeat series are soft-deleted so completed occurrences stay visible.
+          events.set(id, {...existing, deleted_at: op.created_at, updated_at: op.created_at});
+        } else {
+          events.delete(id);
+        }
+        continue;
+      }
       let e = events.get(id);
       if (c.action === 'create') e = {...priorityFields(copy(c.event), c.priority_scale), id, created_at:op.created_at, repeat_completions:{}, completed_at:null, cancelled_at:null};
       if (!e) continue;
@@ -64,7 +73,14 @@
   function acknowledge(state, op, reply) {
     if(!state.outbox.some(item=>item.id===op.id))return state;
     const base = new Map(state.confirmed_events.map(e => [e.id, e]));
-    if (reply.deleted_id) base.delete(reply.deleted_id);
+    if (reply.deleted_id) {
+      const existing = base.get(reply.deleted_id);
+      if (existing?.repeat_weekdays?.length) {
+        base.set(reply.deleted_id, {...existing, deleted_at: reply.server_time, updated_at: reply.server_time});
+      } else {
+        base.delete(reply.deleted_id);
+      }
+    }
     else if (reply.event) base.set(reply.event.id, reply.event);
     state.confirmed_events = [...base.values()];
     state.outbox = state.outbox.filter(item => item.id !== op.id);

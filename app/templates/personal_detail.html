@@ -3,7 +3,7 @@
 {% block body_class %}{{ super() }}{% if not editing %} personal-event-detail-page{% endif %}{% endblock %}
 {% block content %}
 {% if not editing %}
-<section class="card personal-form-page">
+<section class="card personal-form-page"{% if event.repeat_weekdays %} data-repeat-event{% endif %}>
   <div class="personal-event-summary">
     <span class="personal-type-pill">{{ event_labels[event.type] }}</span>
     <div class="personal-event-title-row">

@@ -1,6 +1,11 @@
 (() => {
   const DELETE_CONFIRM_MESSAGE = '确定删除这项日程吗？此操作不可撤销。';
+  const DELETE_REPEAT_CONFIRM_MESSAGE = '确定删除这项重复任务吗？已完成的记录会保留，之后的重复安排将不再显示。';
   let deleteConfirm = null;
+  function isRepeatDelete(form) {
+    if (form.closest('[data-repeat-event]')) return true;
+    return Boolean(form.closest('.personal-form-page')?.querySelector('[data-repeat-enabled]')?.checked);
+  }
   function askDelete(form) {
     if (!form || deleteConfirm) return;
     const modal = document.createElement('dialog');
@@ -9,6 +14,9 @@
     modal.innerHTML = '<h2 id="personal-delete-confirm-title">删除日程</h2><p>' + DELETE_CONFIRM_MESSAGE
       + '</p><div class="settings-actions"><button type="button" class="btn secondary" data-delete-cancel>取消</button>'
       + '<button type="button" class="btn secondary personal-confirm-delete" data-delete-accept>删除日程</button></div>';
+    if (isRepeatDelete(form)) {
+      modal.querySelector('p').textContent = DELETE_REPEAT_CONFIRM_MESSAGE;
+    }
     const finish = accept => {
       if (deleteConfirm !== modal) return;
       deleteConfirm = null;

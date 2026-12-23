@@ -433,3 +433,10 @@
 - 验证：`node --test tests/js/*.test.cjs` 212 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 47 通过；`uv run pytest -q tests` 705 passed / 8 skipped；Edge headless CDP 本地隔离验收 19 张截图无横向溢出/控件重叠，41 项交互检查通过。[Web 验收](../app/acceptance/2026-12-23/web-top-collapse-2/README.md)
 - 未验证：真实浏览器缩放菜单/DPR/字体差异、Firefox/Safari、触屏、屏幕阅读器；未推送/发布。
 - 关联提交：`dc8cf43`。
+
+## 2026-12-23 · 重复任务只选时间与删除保留已完成记录
+
+- 重复任务（`repeat_enabled` 勾选 / `repeat_weekdays` 非空）的时间选择器改为只选时间：开始/结束日期固定为系列开始日（结束同日），打开选择器直接进入时间步骤，隐藏日期日历与“只选日期/指定时间”切换，隐藏“上一步”；“当前时间”只改时间不改日期；切换重复开关时动态修正结束日期并切换模式；重复任务隐藏快速日期范围按钮。模板提示同步说明。
+- 删除重复任务改为软删除：服务端保留事件行与 `repeat_completions`/`repeat_completion_notes`，写入 `deleted_at`；Web 活动日历（日/周/月/议程）、面试工作台与“接下来的安排/未完成日程”隐藏 `deleted_at` 事件，“今日已完成”保留已完成 occurrence；本地 outbox 的 delete 乐观状态与回执对重复事件改为写入 `deleted_at`，非重复事件仍移除；删除确认弹窗对重复任务提示已完成记录会保留。
+- 验证：`node --test tests/js/*.test.cjs` 220 passed；`uv run pytest -q tests/test_personal_schedule_pages.py` 49 passed；`uv run pytest -q tests` 710 passed / 8 skipped。
+- 未验证：真实浏览器交互（重复开关切换、时间选择器、删除后“今日已完成”）；未启动本地服务做端到端验收；未提交/未推送。

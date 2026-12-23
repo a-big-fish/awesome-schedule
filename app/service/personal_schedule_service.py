@@ -111,6 +111,7 @@ class PersonalScheduleService:
             event for event in self.list_events()
             if event.id != proposed.id
             and event.cancelled_at is None
+            and event.deleted_at is None
             and self._overlaps_active_occurrence(proposed, event)
         ]
 
@@ -323,7 +324,20 @@ class PersonalScheduleService:
         return self.save_event(updated, confirm_overlap)
 
     def delete_event(self, event_id: str) -> bool:
-        return self.mapper.delete(event_id.split("~", 1)[0], self.owner_id)
+        parent_id = event_id.split("~", 1)[0]
+        event = self.mapper.find_by_id(parent_id, self.owner_id)
+        if event is None:
+            return False
+        if event.repeat_weekdays:
+            # Keep the series row so completed occurrences and their notes survive deletion.
+            if event.deleted_at is not None:
+                return True
+            now = datetime.now(ZoneInfo(event.timezone))
+            event.deleted_at = now.isoformat()
+            event.updated_at = now
+            self.mapper.save(event)
+            return True
+        return self.mapper.delete(parent_id, self.owner_id)
 
     def set_event_priority(self, event_id: str, priority: int, priority_order: str | None = None) -> PersonalEvent:
         """Change only the priority of the event or its owning repeat series."""

@@ -24,7 +24,7 @@
   }
   // Display-only priority 21-30; repeats, completed and cancelled tasks keep the manual value.
   function autoPriority(event, now) {
-    if (event.completed_at || event.cancelled_at || event.repeat_weekdays?.length || String(event.id).includes('~')) return null;
+    if (event.completed_at || event.cancelled_at || event.deleted_at || event.repeat_weekdays?.length || String(event.id).includes('~')) return null;
     const end = Number.isFinite(event.end) ? event.end : Date.parse(event.end_at);
     if (!Number.isFinite(end)) return null;
     return autoPriorityFromRemaining(end - now);
@@ -33,7 +33,7 @@
     return autoPriority(event, now) ?? priorityNumber(event.priority, event.priority_scale ?? 20);
   }
   function deadlineAttributes(event, now) {
-    if (event.completed_at || event.cancelled_at || event.repeat_weekdays?.length || String(event.id).includes("~") || !Number.isFinite(event.end))
+    if (event.completed_at || event.cancelled_at || event.deleted_at || event.repeat_weekdays?.length || String(event.id).includes("~") || !Number.isFinite(event.end))
       return '';
     return ` data-deadline-at="${event.end}" data-deadline-tone="${deadlineTone(event.end - now)}"`;
   }
@@ -108,7 +108,7 @@
     const interval = e => ({start: Date.parse(e.start_at), end: Date.parse(e.end_at), skipWeekends: e.skip_weekends});
     const window = interval(proposed);
     return events.filter(event => {
-      if (event.id === eventId || event.cancelled_at) return false;
+      if (event.id === eventId || event.cancelled_at || event.deleted_at) return false;
       // Always expand the series in the single event's window.
       if (proposed.repeat_weekdays?.length && !event.repeat_weekdays?.length)
         return !event.completed_at && activeOverlap(interval(event), proposed);
@@ -213,7 +213,7 @@
   const nav=(view,day,more=false)=>`/my-schedule?view=${view}&amp;date_value=${day}${more?'&amp;show_all=1':''}`;
   const title=e=>esc(e.title)+(e.cancelled_at?' · 已废除':'')+(e.awaiting_sync?' · 待同步':'');
   function summaries(ctx,days) {
-    const items=ctx.expanded.filter(e=>parts(e.start).day!==parts(e.end-1).day).map(e=>({e,indexes:days.map((d,i)=>ctx.segment(e,d)?i:-1).filter(i=>i>=0)})).filter(x=>x.indexes.length);
+    const items=ctx.expanded.filter(e=>!e.deleted_at&&parts(e.start).day!==parts(e.end-1).day).map(e=>({e,indexes:days.map((d,i)=>ctx.segment(e,d)?i:-1).filter(i=>i>=0)})).filter(x=>x.indexes.length);
     if(!items.length)return '';
     return `<div class="calendar-cross-summary" style="--summary-cols:${days.length}"><span class="calendar-cross-label">跨天</span>`+items.map(({e,indexes},i)=>`<a class="calendar-cross-item ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} style="${priorityStyle(e)}grid-column:${Math.min(...indexes)+1}/${Math.max(...indexes)+2};grid-row:${i+1}" href="${url(e)}">${title(e)}${priorityText(e)} · ${parts(e.start).day.slice(5)}—${parts(e.end).day.slice(5)}</a>`).join('')+'</div>';
   }
@@ -293,7 +293,7 @@
       (cards || '<div class="empty-state"><div class="empty-title">这一天还没有安排</div><p>可手动添加，或粘贴会议邀请解析。</p></div>') + '</div>';
   }
   function dayHTML(ctx) {
-    const items = assignDayColumns(ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean));
+    const items = assignDayColumns(ctx.expanded.filter(e => !e.deleted_at).map(e => ctx.segment(e, ctx.selected)).filter(Boolean));
     const first=Math.min(6,...items.map(e=>Math.floor(e.startMin/60))),last=Math.max(23,...items.map(e=>Math.ceil(e.endMin/60)));
     const p=parts(ctx.now);
     return summaries(ctx,[ctx.selected])+`<div class="time-table personal-time-table"><div class="time-grid-wrap" style="--hour-height:88px;--start-hour:${first}"><div class="time-labels">`+
@@ -303,7 +303,7 @@
       '</div></div></div>'+agendaHTML(items,ctx);
   }
   function weekHTML(ctx) {
-    const lists=ctx.dates.map(day=>ctx.expanded.map(e=>ctx.segment(e,day)).filter(Boolean)),keys=[];
+    const lists=ctx.dates.map(day=>ctx.expanded.filter(e=>!e.deleted_at).map(e=>ctx.segment(e,day)).filter(Boolean)),keys=[];
     for(const e of lists.flat().sort((a,b)=>effectiveOf(b)-effectiveOf(a)||manualOf(b)-manualOf(a)||Number(parts(a.start).day===parts(a.end-1).day)-Number(parts(b.start).day===parts(b.end-1).day)||a.start-b.start))if(!keys.includes(e.id.split('~')[0]))keys.push(e.id.split('~')[0]);
     const collapsed=keys.length>5,visibleRows=Math.max(1,Math.min(keys.length,5));
     return `<div class="calendar-week-board" aria-label="周日程，按任务对齐"><div class="calendar-board-scroll"><div class="calendar-board-heading">`+ctx.dates.map((d,i)=>`<a href="${nav('day',d)}" class="${d===ctx.today?'is-today':''}"><span>周${'一二三四五六日'[i]}</span><strong>${Number(d.slice(8))}</strong><small>${lists[i].length} 项安排</small></a>`).join('')+'</div>'+summaries(ctx,ctx.dates)+
@@ -311,7 +311,7 @@
   }
   function monthHTML(ctx) {
     let html=`<div class="personal-period-calendar personal-period-month"><div class="personal-period-weekdays">${[...'一二三四五六日'].map(d=>`<span>周${d}</span>`).join('')}</div><div class="personal-period-grid">`;
-    for(let offset=0;offset<42;offset+=7){const days=ctx.dates.slice(offset,offset+7),lists=days.map(d=>ctx.expanded.map(e=>ctx.segment(e,d)).filter(Boolean)),keys=[];
+    for(let offset=0;offset<42;offset+=7){const days=ctx.dates.slice(offset,offset+7),lists=days.map(d=>ctx.expanded.filter(e=>!e.deleted_at).map(e=>ctx.segment(e,d)).filter(Boolean)),keys=[];
       for(const e of lists.flat())if(!keys.includes(e.id.split('~')[0]))keys.push(e.id.split('~')[0]);
       html+=days.map((d,i)=>`<div class="personal-period-day ${d.slice(0,7)!==ctx.selected.slice(0,7)?'outside-month':''} ${d===ctx.today?'is-today':''}${d===ctx.selected?' is-selected':''}"><a class="personal-period-date" href="${nav('day',d)}" aria-label="查看 ${d} 的日程">${d.slice(0,7)!==ctx.selected.slice(0,7)?d.slice(5).replace('-','/'):Number(d.slice(8))}</a><div class="personal-period-events">`+lists[i].map(e=>`<a class="personal-period-event ${classes(e)}"${priorityAttribute(e)}${deadlineAttributes(e,ctx.now)} style="${priorityStyle(e)}grid-row:${keys.indexOf(e.id.split('~')[0])+1}" href="${url(e)}" title="${esc(e.title)}${priorityText(e)}" aria-label="${title(e)}${priorityText(e)}">${e.before?'← ':''}${e.completed_at?'✓ ':''}${title(e)}${e.after?' →':''}</a>`).join('')+'</div></div>').join('');
     }return html+'</div></div>';
@@ -325,25 +325,25 @@
   // The count always sits on its own last line, so it never shares a line with the date.
   function periodMeta(ctx) {
     if (ctx.view === 'day') {
-      return `${ctx.expanded.map(e => ctx.segment(e, ctx.selected)).filter(Boolean).length} 项安排`;
+      return `${ctx.expanded.filter(e => !e.deleted_at).map(e => ctx.segment(e, ctx.selected)).filter(Boolean).length} 项安排`;
     }
     if (ctx.view === 'week') {
       const unique = new Set();
-      for (const day of ctx.dates) for (const e of ctx.expanded) if (ctx.segment(e, day)) unique.add(e.id);
+      for (const day of ctx.dates) for (const e of ctx.expanded) if (!e.deleted_at && ctx.segment(e, day)) unique.add(e.id);
       return `${unique.size} 项安排`;
     }
     const first = ctx.selected.slice(0, 7) + '-01';
     const next = shift(first, 32).slice(0, 7) + '-01';
     const start = wallMs(first, 0), end = wallMs(next, 0);
-    return `${ctx.expanded.filter(e => e.start < end && e.end > start).length} 项安排`;
+    return `${ctx.expanded.filter(e => !e.deleted_at && e.start < end && e.end > start).length} 项安排`;
   }
   const csrfField=csrf=>csrf?`<input type="hidden" name="csrf_token" value="${esc(csrf)}">`:'';
   function sideHTML(ctx,csrf,more) {
     const todayStart=wallMs(ctx.today,0),tomorrow=todayStart+DAY;
-    const remaining=ctx.expanded.filter(e=>!e.completed_at&&!e.cancelled_at&&(e.end>ctx.now||e.repeat_weekdays?.length&&parts(e.start).day===ctx.today));
+    const remaining=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&(e.end>ctx.now||e.repeat_weekdays?.length&&parts(e.start).day===ctx.today));
     const upcoming=more?remaining:remaining.filter(e=>e.start<tomorrow&&!(e.skip_weekends&&weekday(ctx.today)>=5));
     const completed=ctx.expanded.filter(e=>e.completed_at&&parts(Date.parse(e.completed_at)).day===ctx.today).sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at));
-    const overdue=ctx.expanded.filter(e=>!e.completed_at&&!e.cancelled_at&&!e.repeat_weekdays?.length&&e.end<=ctx.now).sort((a,b)=>a.end-b.end||a.id.localeCompare(b.id));
+    const overdue=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.repeat_weekdays?.length&&e.end<=ctx.now).sort((a,b)=>a.end-b.end||a.id.localeCompare(b.id));
     const stats=e=>e.repeat_weekdays?.length?`<small class="personal-repeat-stats"> · 连续完成 ${e.repeat_streak||0} 天 · 累积未完成 ${e.repeat_missed||0} 天</small>`:'';
     const card=e=>`<a href="${url(e)}" class="personal-upcoming-item"${deadlineAttributes(e,ctx.now)}><span>${parts(e.start).day.slice(5)} ${hm(parts(e.start).minutes)} · ${labels[e.type]}</span><strong>${title(e)}${stats(e)}</strong></a>`;
     const completion=(e,done)=>`<form action="${url(e)}/completion" method="post">${csrfField(csrf)}<input type="hidden" name="completed" value="${done}"><button class="personal-side-action" type="submit">${done?'完成':'恢复'}</button>${done?'<button type="button" class="personal-side-action" data-complete-note>备注完成</button>':''}</form>`;

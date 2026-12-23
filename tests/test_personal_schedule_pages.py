@@ -365,6 +365,55 @@ def test_completion_cannot_change_another_users_event():
     assert owner.get_event(event.id).completed_at is None
 
 
+def test_deleted_repeat_event_hides_calendar_but_keeps_completed_sidebar():
+    zone = ZoneInfo("Asia/Shanghai")
+    today = datetime.now(zone).date()
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    start = datetime.combine(today, datetime.min.time(), zone) + timedelta(hours=9)
+    event = service.create_manual(
+        title="每日复盘", event_type="personal", repeat_weekdays=list(range(7)),
+        start_at=start, end_at=start + timedelta(hours=1),
+    )
+    service.set_event_completed(f"{event.id}~{today.isoformat()}", True, "今日完成")
+    service.delete_event(event.id)
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get(f"/my-schedule?view=day&date_value={today.isoformat()}").text
+            assert 'class="personal-completed-section" open' in page
+            assert "每日复盘" in page
+            assert 'event-card type-personal is-repeating' not in page
+            assert 'data-calendar-period-meta>0 项安排<' in page
+            week = client.get(f"/my-schedule?view=week&date_value={today.isoformat()}").text
+            assert 'calendar-board-event type-personal is-repeating' not in week
+            month = client.get(f"/my-schedule?view=month&date_value={today.isoformat()}").text
+            assert 'personal-period-event type-personal is-repeating' not in month
+            snapshot = client.get("/my-schedule/calendar-data?format=json").json()
+            assert snapshot["events"][0]["deleted_at"]
+            assert today.isoformat() in snapshot["events"][0]["repeat_completions"]
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_deleted_repeat_interview_hides_from_interview_workspace():
+    zone = ZoneInfo("Asia/Shanghai")
+    today = datetime.now(zone).date()
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    start = datetime.combine(today, datetime.min.time(), zone) + timedelta(hours=9)
+    event = service.create_manual(
+        title="每日面试练习", event_type="interview", repeat_weekdays=list(range(7)),
+        start_at=start, end_at=start + timedelta(hours=1),
+    )
+    service.delete_event(event.id)
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get(f"/my-schedule/interviews?date_value={today.isoformat()}").text
+            assert "每日面试练习" not in page
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
 def test_personal_calendar_week_and_month_views_keep_period_navigation():
     profile = MemoryMyResumeMapper()
     service = PersonalScheduleService(MemoryPersonalEventMapper(), profile)

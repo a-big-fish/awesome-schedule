@@ -22,9 +22,11 @@ function harness(prepareNote, overrides = {}, options = {}) {
     addEventListener: (name, callback, capture) => {document.listeners[capture ? 'capture:'+name : name] = callback;},
     listeners: {},
     createElement: options.createElement || (() => ({dataset: {}, style: {}, setAttribute() {}, append() {}, replaceChildren() {}})),
+    dispatchEvent() {},
   };
   const context = {
-    document, FormData: FormDataStub, Date, URL, AbortController, console,
+    document, FormData: FormDataStub, Date, URL, AbortController, console, structuredClone,
+    CustomEvent: class {constructor(type, init) {this.type = type; this.detail = init?.detail;}},
     location: {pathname: '/my-schedule/events/abc', href: 'https://test.local/my-schedule/events/abc'},
     navigator: {onLine: true},
     fetch: async () => ({ok: false, status: 503, url: 'https://test.local/my-schedule/calendar-data'}),
@@ -302,4 +304,54 @@ test('client navigation rewrites the pager date line and the count line separate
   assert.match(source, /querySelector\('\.calendar-date-navigation strong'\)\.textContent=view==='day'\?day:/);
   assert.match(source, /periodDate\.textContent=view==='day'\?model\.weekdayName\(day\):model\.periodDate\(ctx\)/);
   assert.match(source, /periodMeta\.textContent=model\.periodMeta\(ctx\)/);
+});
+
+function memoryIndexedDB() {
+  const records = new Map();
+  return {open() {
+    const request = {};
+    queueMicrotask(() => {
+      request.result = {close() {}, transaction() {
+        const tx = {objectStore: () => ({
+          get(key) {
+            const read = {};
+            queueMicrotask(() => {read.result = records.get(key); read.onsuccess?.(); tx.oncomplete?.();});
+            return read;
+          },
+          put(value) {records.set(value.user_id, value);},
+          delete(key) {records.delete(key);},
+        })};
+        return tx;
+      }};
+      request.onsuccess?.();
+    });
+    return request;
+  }};
+}
+
+test('a repeat delete patch keeps the series and its completed occurrences', async () => {
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  const event = {
+    id: 'abc', title: '每日任务', type: 'personal', priority: 10, priority_scale: 20,
+    start_at: new Date(now - 3600000).toISOString(), end_at: new Date(now).toISOString(),
+    timezone: 'Asia/Shanghai', repeat_weekdays: [0, 1, 2, 3, 4, 5, 6],
+    repeat_completions: {[day]: new Date(now).toISOString()},
+    reference_links: [], reminder_offsets_minutes: [],
+  };
+  const {api} = harness(null, {indexedDB: memoryIndexedDB(), setTimeout, clearTimeout}, {
+    model: calendarModel,
+    querySelector(selector) {
+      if (selector === '[data-calendar-initial]') {
+        return {textContent: JSON.stringify({user_id: 'user-1', events: [event]})};
+      }
+      return null;
+    },
+  });
+  const result = {schema_version: 1, user_id: 'user-1', server_time: '2026-11-13T05:00:00+08:00',
+    event: null, deleted_id: 'abc'};
+  assert.equal(await api.applyMutation(result, false), true);
+  const stored = api.snapshot().events.find(item => item.id === 'abc');
+  assert.ok(stored.deleted_at);
+  assert.ok(stored.repeat_completions[day]);
 });
