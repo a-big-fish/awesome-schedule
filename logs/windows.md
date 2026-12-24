@@ -8,7 +8,7 @@
 - 方法：`liquid-glass.json` 改为 `AdaptiveText: true`；`PortableStyle.UsesAdaptiveText` 默认改为 true；`PortableAppearancePreset` 增加 1.7.0 内置液态玻璃样式（`AdaptiveText: false`）到新默认的迁移，用户自定义光学参数/显式关闭仍保留；更新 `PortableAppearancePresetChecks` 与验收记录。
 - 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**（含 1.7.0 预设迁移检查）。
 - 未验证：真实桌面复杂文字背景截图/鼠标交互；未发布、未改版本号。
-- 关联提交：见本次提交。
+- 关联提交：`fd02e8e`。
 
 ## 2026-12-24 · 高优先级日程在重叠时保持左侧
 
