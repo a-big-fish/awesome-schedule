@@ -8,7 +8,7 @@
 - 方法：`CalendarTimelineLayout.Pack` 保留按开始时间的贪心列复用，随后按每列最高 effective priority 降序、最早开始时间升序重排列；高优先级列排到左侧，非重叠日程仍复用列。新增 NativeChecks 用例 `a later high-priority event stays left of an overlapping lower-priority event`。
 - 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**（基线 682，新增 1 项）。
 - 未验证：真实桌面截图/鼠标交互；未发布、未改版本号。
-- 关联提交：见本次提交。
+- 关联提交：`09251ec`。
 
 ## 2026-12-24 · 发布 1.7.0
 
