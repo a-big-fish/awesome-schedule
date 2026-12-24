@@ -8,7 +8,7 @@
 - 回退：`liquid-glass.json` 恢复 `AdaptiveText: false`；`PortableStyle.UsesAdaptiveText` 恢复 `AdaptiveText ?? !IsLiquidGlass`（液态玻璃默认关闭，其他风格默认开启）；移除 1.7.0 液态玻璃预设到开启的迁移；恢复 `PortableAppearancePresetChecks` 与验收记录。
 - 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**。
 - 未验证：真实桌面复杂文字背景截图/鼠标交互；未发布、未改版本号。
-- 关联提交：见本次提交。
+- 关联提交：`d1da09c`。
 
 ## 2026-12-24 · 液态玻璃「玻璃色调」改为横排三个按钮
 
