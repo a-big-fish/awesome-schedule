@@ -31,10 +31,10 @@
 
 | `Style.LiquidGlass` 字段 | 默认值 | 范围与含义 |
 | --- | ---: | --- |
-| `BlurRadius` | 14 | 2–32 DIP，背景柔化半径 |
+| `BlurRadius` | 16 | 2–32 DIP，背景柔化半径 |
 | `TintMix` | 0.14 | 0–0.30，纹理中性色调混合比例 |
 | `Chroma` | 1.0 | 0.85–1.15，背景色度保留系数 |
-| `SurfaceOpacity` | 0.52 | 0.08–0.60，整窗玻璃 Alpha 上限 |
+| `SurfaceOpacity` | 0.78 | 0.08–0.84，整窗玻璃 Alpha 上限 |
 | `CornerRadius` | 24 | 10–32 DIP，窗体圆角 |
 | `EdgeRange` | 8 | 2–16 DIP，边缘光学效果范围 |
 | `Refraction` | 3 | 0–5 DIP，边缘折射最大偏移 |

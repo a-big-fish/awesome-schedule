@@ -25,7 +25,7 @@ internal static class PortableLiquidGlassChecks
         check(warm.Width * warm.Height <= 180_000 && warm.Pixels.Length == warm.Width * warm.Height * 4 &&
               warm.Width > plan.Width && warm.Height > plan.Height, "liquid glass uses independent dense optical texture");
         check(warm.MaterialAt(0, 0).A == 0 && warm.MaterialAt(1, 1).A == 0 &&
-              warm.MaterialAt(.5, .5).A is > 0 and <= 153, "liquid glass rounds corners and caps inversion-friendly alpha");
+              warm.MaterialAt(.5, .5).A is > 0 and <= 214, "liquid glass rounds corners and caps inversion-friendly alpha");
         check(warm.CompositeAt(.20, .50).R > warm.CompositeAt(.20, .50).B + 90 &&
               warm.CompositeAt(.80, .50).B > warm.CompositeAt(.80, .50).G + 30,
             "liquid glass preserves sunset color fields instead of averaging the whole window");
@@ -62,7 +62,7 @@ internal static class PortableLiquidGlassChecks
         int sourceDifference = Math.Abs(textPage.RawAt(x1, .5).R - textPage.RawAt(x2, .5).R);
         int blurredDifference = Math.Abs(textPage.MaterialAt(x1, .5).R - textPage.MaterialAt(x2, .5).R);
         int composedDifference = Math.Abs(textPage.CompositeAt(x1, .5).R - textPage.CompositeAt(x2, .5).R);
-        check(sourceDifference > 245 && blurredDifference < 25 && composedDifference < 145,
+        check(sourceDifference > 245 && blurredDifference < 25 && composedDifference < 80,
             "liquid glass softens black-white dense page detail in material and final composite");
 
         var mixed = Sample(plan, (x, y) => x < .5 ? Color.FromRgb(12, 22, 30) : Color.FromRgb(238, 228, 210));

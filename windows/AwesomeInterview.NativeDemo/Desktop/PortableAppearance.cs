@@ -464,7 +464,7 @@ internal sealed partial class DesktopIntegration
             "warm" => Color.FromRgb(250, 246, 237),
             _ => Color.FromRgb(248, 250, 252)
         };
-        portableSectionTint.Opacity = background;
+        portableSectionTint.Opacity = ActivePortableStyle.IsLiquidGlass && !SystemParameters.HighContrast ? Math.Min(background, .035) : background;
         portableAppearanceChanged?.Invoke();
         if (!NeedsPortableLabelBacking) ClearPortableGlass(restoreInk: true);
         portableTimelineInkClip?.RequestRefresh();

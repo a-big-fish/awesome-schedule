@@ -33,8 +33,8 @@ internal sealed record PortableStyle(string? TextColor = null, string? MutedText
         color == null || (color.Length == 7 && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit));
 }
 
-internal sealed record LiquidGlassSettings(double BlurRadius = 14, double TintMix = .14, double Chroma = 1,
-    double SurfaceOpacity = .52, double CornerRadius = 24, double EdgeRange = 8, double Refraction = 3,
+internal sealed record LiquidGlassSettings(double BlurRadius = 16, double TintMix = .14, double Chroma = 1,
+    double SurfaceOpacity = .78, double CornerRadius = 24, double EdgeRange = 8, double Refraction = 3,
     double HighlightWidth = 1.1, double HighlightOpacity = .32)
 {
     internal static LiquidGlassSettings Default { get; } = new();
@@ -43,7 +43,7 @@ internal sealed record LiquidGlassSettings(double BlurRadius = 14, double TintMi
         BlurRadius is >= 2 and <= 32 &&
         TintMix is >= 0 and <= .30 &&
         Chroma is >= .85 and <= 1.15 &&
-        SurfaceOpacity is >= .08 and <= .60 &&
+        SurfaceOpacity is >= .08 and <= .84 &&
         CornerRadius is >= 10 and <= 32 &&
         EdgeRange is >= 2 and <= 16 &&
         Refraction is >= 0 and <= 5 &&

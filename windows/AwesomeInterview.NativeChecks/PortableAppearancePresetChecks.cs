@@ -44,7 +44,7 @@ internal static class PortableAppearancePresetChecks
             !new PortableStyle(Material: "none", GlassStrength: 60).IsValid &&
             !new PortableStyle(Material: "liquid-glass", GlassStrength: 60).IsValid &&
             !new PortableStyle(Material: "liquid-glass", FillWindow: true).IsValid &&
-            !new PortableStyle(Material: "liquid-glass", LiquidGlass: new(SurfaceOpacity: .61)).IsValid &&
+            !new PortableStyle(Material: "liquid-glass", LiquidGlass: new(SurfaceOpacity: .85)).IsValid &&
             !new PortableStyle(Material: "liquid-glass", LiquidGlass: new(Refraction: double.NaN)).IsValid &&
             !(savedLiquid with { PortableStyleFile = PortableAppearancePreset.OutlineFile }).UsesClearOutline,
             "invalid or conflicting material types/optical values are rejected and filename cannot override liquid glass");
@@ -125,7 +125,7 @@ internal static class PortableAppearancePresetChecks
                 importedLiquid.Apply(defaults).PortableTextOpacity == .89,
                 "export and reimport preserve the material, optical customization and current transparency");
             string badLiquid = Path.Combine(root.FullName, "invalid-liquid.json");
-            File.WriteAllText(badLiquid, File.ReadAllText(exportedLiquid).Replace("0.52", "0.99"));
+            File.WriteAllText(badLiquid, File.ReadAllText(exportedLiquid).Replace("0.78", "0.99"));
             check(PortableAppearancePreset.TryRead(badLiquid) == null,
                 "a liquid style with excessive opacity is not selectable");
             File.WriteAllText(file, """

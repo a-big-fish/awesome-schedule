@@ -15,9 +15,9 @@ internal sealed class PortableLiquidGlass
 {
     const int MaxSamplePixels = 40_000, MaxSampleSide = 256;
     const int MaxTexturePixels = 180_000, MaxTextureSide = 512;
-    const double MinimumCoverage = .45, MaximumSurfaceAlpha = .60;
-    const double StableMeanDifference = 1.5, StableOutlierFraction = .02;
-    const int StableChannelDifference = 3;
+    const double MinimumCoverage = .45, MaximumSurfaceAlpha = .84;
+    const double StableMeanDifference = 2.5, StableOutlierFraction = .05;
+    const int StableChannelDifference = 6;
     readonly Size dipSize;
     readonly LiquidGlassSettings settings;
     readonly int textureWidth, textureHeight;

@@ -7,7 +7,7 @@ namespace AwesomeInterview.NativeDemo;
 // Near-opaque pixels cannot be inverted reliably and are spatial holes.
 internal static class PortableLiquidBackdropRecovery
 {
-    internal const byte MaximumRecoverableAlpha = 199; // 78%, max inverse gain 4.56
+    internal const byte MaximumRecoverableAlpha = 229; // ~90%, max inverse gain 9.81
     const double CompositeTolerance = 2;
 
     internal static bool TryRecover(Color composite, byte b, byte g, byte r, byte a, out Color raw)

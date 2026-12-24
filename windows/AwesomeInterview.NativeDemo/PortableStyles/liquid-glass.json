@@ -10,10 +10,10 @@
     "GlassStrength": 0,
     "FillWindow": false,
     "LiquidGlass": {
-      "BlurRadius": 14,
+      "BlurRadius": 16,
       "TintMix": 0.14,
       "Chroma": 1.0,
-      "SurfaceOpacity": 0.52,
+      "SurfaceOpacity": 0.78,
       "CornerRadius": 24,
       "EdgeRange": 8,
       "Refraction": 3,

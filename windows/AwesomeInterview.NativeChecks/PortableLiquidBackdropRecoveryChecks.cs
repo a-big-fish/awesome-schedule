@@ -9,7 +9,7 @@ internal static class PortableLiquidBackdropRecoveryChecks
         bool accurate = true, stable = true;
         foreach (var source in new[] { Colors.White, Colors.Black, Colors.CornflowerBlue, Colors.Tomato, Colors.ForestGreen })
         {
-            foreach (byte alpha in new byte[] { 0, 45, 132, 153, 199 })
+            foreach (byte alpha in new byte[] { 0, 45, 132, 153, 199, 214, 229 })
             {
                 Color recovered = source;
                 // Each round rotates the optical tint to simulate backdrop updates.
@@ -25,12 +25,12 @@ internal static class PortableLiquidBackdropRecoveryChecks
                         Premul(overlay.G), Premul(overlay.R), alpha, out recovered);
                     int delta = Math.Max(Math.Abs(source.R - recovered.R), Math.Max(Math.Abs(source.G - recovered.G),
                         Math.Abs(source.B - recovered.B)));
-                    stable &= delta <= 3;
+                    stable &= delta <= 5;
                 }
             }
         }
         check(accurate && stable, "liquid recovery preserves controlled backgrounds over repeated composite frames");
-        check(!PortableLiquidBackdropRecovery.TryRecover(Colors.White, 220, 220, 220, 220, out _),
+        check(!PortableLiquidBackdropRecovery.TryRecover(Colors.White, 235, 235, 235, 235, out _),
             "liquid recovery excludes opaque glyphs and controls");
         check(!PortableLiquidBackdropRecovery.TryRecover(Colors.Black, 50, 50, 50, 70, out _),
             "liquid recovery rejects incompatible stale overlay pixels");
