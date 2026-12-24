@@ -7,7 +7,7 @@
   "TextTransparency": 0,
   "Style": {
     "Material": "liquid-glass",
-    "AdaptiveText": true,
+    "AdaptiveText": false,
     "GlassStrength": 0,
     "FillWindow": false,
     "LiquidGlass": {

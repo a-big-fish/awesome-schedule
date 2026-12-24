@@ -22,18 +22,16 @@ internal static class PortableAppearancePresetChecks
         var liquid = presets.Single(preset => preset.FileName == PortableAppearancePreset.LiquidGlassFile);
         check(liquid is { Name: "液态玻璃", OverallTransparency: 0, BackgroundTransparency: 88,
             BorderTransparency: 85, TextTransparency: 0, Style: { Material: "liquid-glass", IsLiquidGlass: true,
-                GlassStrength: 0, FillWindow: false, UsesAdaptiveText: true } } && liquid.Style.LiquidSettings == LiquidGlassSettings.BuiltIn &&
+                GlassStrength: 0, FillWindow: false, UsesAdaptiveText: false } } && liquid.Style.LiquidSettings == LiquidGlassSettings.BuiltIn &&
             presets.Where(preset => preset != liquid).All(preset => preset.Style?.IsLiquidGlass == false),
             "liquid glass is a separate sixth preset with independent optical defaults");
         check(presets.Where(preset => preset != liquid).All(preset => preset.Style?.UsesAdaptiveText != false) &&
             (liquid.Style! with { AdaptiveText = true }).UsesAdaptiveText &&
             !new PortableStyle(AdaptiveText: false).UsesAdaptiveText &&
-            new PortableStyle(Material: "liquid-glass").UsesAdaptiveText,
+            !new PortableStyle(Material: "liquid-glass").UsesAdaptiveText,
             "adaptive glyphs are a separately selectable module with compatible defaults");
         var previousLiquid = new PortableStyle(Material: "liquid-glass", LiquidGlass: LiquidGlassSettings.Default);
-        var previousLiquid170 = new PortableStyle(Material: "liquid-glass", LiquidGlass: LiquidGlassSettings.BuiltIn, AdaptiveText: false);
         check(PortableAppearancePreset.UpgradeSavedStyle(liquid.Apply(defaults) with { PortableStyle = previousLiquid }).PortableStyle == liquid.Style &&
-            PortableAppearancePreset.UpgradeSavedStyle(liquid.Apply(defaults) with { PortableStyle = previousLiquid170 }).PortableStyle == liquid.Style &&
             PortableAppearancePreset.UpgradeSavedStyle(liquid.Apply(defaults) with { PortableStyle = previousLiquid with { AdaptiveText = true } }).PortableStyle?.AdaptiveText == true,
             "untouched previous liquid preset upgrades but an explicit module selection survives");
         var savedLiquid = liquid.Apply(defaults) with

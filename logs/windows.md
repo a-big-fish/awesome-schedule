@@ -2,6 +2,14 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-24 · 回退液态玻璃默认开启文字自适应
+
+- 用户确认：液态玻璃默认不开启文字自适应；上一提交 `fd02e8e` 把液态玻璃默认改为开启是理解错误，已回退。
+- 回退：`liquid-glass.json` 恢复 `AdaptiveText: false`；`PortableStyle.UsesAdaptiveText` 恢复 `AdaptiveText ?? !IsLiquidGlass`（液态玻璃默认关闭，其他风格默认开启）；移除 1.7.0 液态玻璃预设到开启的迁移；恢复 `PortableAppearancePresetChecks` 与验收记录。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**。
+- 未验证：真实桌面复杂文字背景截图/鼠标交互；未发布、未改版本号。
+- 关联提交：见本次提交。
+
 ## 2026-12-24 · 液态玻璃「玻璃色调」改为横排三个按钮
 
 - 基线 `67775d3`，未提交、未推送。
@@ -10,15 +18,6 @@
 - 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**（与基线相同）；真实 WPF 控件离屏合成验收 **60 项通过**，覆盖三个按钮/无下拉框、默认与切换选中态、偏好与磁盘 JSON 同步、`ApplyPortableAppearance` 触发、其他光学参数与文字自适应不变、无障碍名称与 Tab 停靠、620px 默认面板 / 420px 最窄随身日程窗口 / 640px 设置页下等宽横排不溢出、非液态玻璃隐藏整行。截图与复现命令见 [验收记录](../windows/acceptance/2026-12-24/win-liquid-tone-buttons/README.md)。
 - 未验证：真实桌面抓屏与真实鼠标点击/键盘 Tab 与方向键焦点环（用生产 `OnClick` 路径、命中布局与 `Focusable`/`IsTabStop` 验证）、DPI/多显示器、真实透明液态玻璃窗口上的面板观感、真实账号与本地设置目录；本次为离屏真实控件渲染，不是真实屏幕截图。未发布、未改版本号。
 - 关联提交：`02ad30f`。
-
-## 2026-12-24 · 液态玻璃默认开启文字自适应
-
-- 问题：悬浮日程在复杂文字背景下文字不变色。根因：1.7.0 的 `liquid-glass.json` 显式 `AdaptiveText: false`，液态玻璃默认关闭逐字形自适应文字。
-- 方法：`liquid-glass.json` 改为 `AdaptiveText: true`；`PortableStyle.UsesAdaptiveText` 默认改为 true；`PortableAppearancePreset` 增加 1.7.0 内置液态玻璃样式（`AdaptiveText: false`）到新默认的迁移，用户自定义光学参数/显式关闭仍保留；更新 `PortableAppearancePresetChecks` 与验收记录。
-- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**（含 1.7.0 预设迁移检查）。
-- 未验证：真实桌面复杂文字背景截图/鼠标交互；未发布、未改版本号。
-- 关联提交：`fd02e8e`。
-
 ## 2026-12-24 · 高优先级日程在重叠时保持左侧
 
 - 问题：日视图时间线中，较晚开始的高优先级日程（如 14:00 优先级 29）被排到较早开始的低优先级日程（08:00 优先级 18）右侧。

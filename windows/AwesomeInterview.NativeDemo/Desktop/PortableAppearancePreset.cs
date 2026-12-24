@@ -20,14 +20,10 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
     internal const string LiquidGlassFile = "liquid-glass.json";
     static readonly string[] Packaged = [DefaultFile, OutlineFile, SoftFile, GlassFile, MinimalDarkFile, LiquidGlassFile];
     static readonly PortableStyle PreviousLiquidStyle = new(Material: "liquid-glass", LiquidGlass: LiquidGlassSettings.Default);
-    // 1.7.0 shipped the liquid glass preset with adaptive text explicitly off; upgrade it
-    // to the new default (on) unless the user changed other optical settings.
-    static readonly PortableStyle PreviousLiquidStyle170 = new(Material: "liquid-glass",
-        LiquidGlass: LiquidGlassSettings.BuiltIn, AdaptiveText: false);
     static bool IsPreviousLiquidPreset(PortableAppearancePreset? preset) =>
         preset is { FileName: LiquidGlassFile, Name: "液态玻璃", OverallTransparency: 0,
             BackgroundTransparency: 88, BorderTransparency: 85, TextTransparency: 0 } &&
-        (preset.Style == PreviousLiquidStyle || preset.Style == PreviousLiquidStyle170);
+        preset.Style == PreviousLiquidStyle;
 
     static readonly PortableStyle PreviousBundledStyle = new(GlassStrength: 42);
     static readonly PortableStyle[] PreviousFrostedStyles =
@@ -92,8 +88,7 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
 
     internal static DesktopPreferences UpgradeSavedStyle(DesktopPreferences saved)
     {
-        if (saved.PortableStyleFile == LiquidGlassFile &&
-            (saved.PortableStyle == PreviousLiquidStyle || saved.PortableStyle == PreviousLiquidStyle170) &&
+        if (saved.PortableStyleFile == LiquidGlassFile && saved.PortableStyle == PreviousLiquidStyle &&
             TryRead(Path.Combine(AppContext.BaseDirectory, "PortableStyles", LiquidGlassFile))?.Style is { } liquid)
             return saved with { PortableStyle = liquid };
         if (saved.PortableStyle == PreviousBundledStyle && saved.PortableStyleFile is null or OutlineFile or SoftFile)
