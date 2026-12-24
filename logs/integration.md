@@ -2,6 +2,13 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-24 · Windows 1.7.0 发布
+
+- 源码提交 `0614938`（main），Tag `windows-v1.7.0-20261224-01`。包含液态玻璃外观、文字自适应拆分、我的面试默认页/列表整理、时间选择器交互/缩放、重复任务只选时间/软删除、设置页分类切换/圆形滑块/快捷详情图片等。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **682 项通过**；Velopack 1.7.0 构建成功；R2 上传 EXE/MSI/完整包/清单/签名并校验；GitHub Release `windows-v1.7.0-20261224-01` 上传 EXE/ZIP；下载页显示 1.7.0，`/download/windows/installer` 302 指向 R2；更新清单 RSA 验签通过，安装程序未做 Authenticode 签名（`signing.status=pending`）。
+- 清理：R2/GitHub/本地移除 1.6.12 安装资产，保留 1.6.13/1.7.0；Tag 与版本记录保留。
+- 校验值：EXE `C23F0167…3668`、MSI `6C15A6BF…0A77`、完整包 `D2D1BFEB…B6E2`。
+
 ## 2026-12-23 · 关闭性能 issue #10/#17/#18
 
 - 本轮补充：Android SSE 401/403 停止重连（`16793e6`）、Web GZip 压缩（`71cfc9a`，尊重 `gzip;q=0`，跳过 SSE）。
