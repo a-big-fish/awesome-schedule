@@ -2,6 +2,14 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-24 · 液态玻璃默认开启文字自适应
+
+- 问题：悬浮日程在复杂文字背景下文字不变色。根因：1.7.0 的 `liquid-glass.json` 显式 `AdaptiveText: false`，液态玻璃默认关闭逐字形自适应文字。
+- 方法：`liquid-glass.json` 改为 `AdaptiveText: true`；`PortableStyle.UsesAdaptiveText` 默认改为 true；`PortableAppearancePreset` 增加 1.7.0 内置液态玻璃样式（`AdaptiveText: false`）到新默认的迁移，用户自定义光学参数/显式关闭仍保留；更新 `PortableAppearancePresetChecks` 与验收记录。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**（含 1.7.0 预设迁移检查）。
+- 未验证：真实桌面复杂文字背景截图/鼠标交互；未发布、未改版本号。
+- 关联提交：见本次提交。
+
 ## 2026-12-24 · 高优先级日程在重叠时保持左侧
 
 - 问题：日视图时间线中，较晚开始的高优先级日程（如 14:00 优先级 29）被排到较早开始的低优先级日程（08:00 优先级 18）右侧。

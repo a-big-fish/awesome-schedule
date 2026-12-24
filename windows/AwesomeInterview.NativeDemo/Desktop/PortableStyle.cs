@@ -11,7 +11,7 @@ internal sealed record PortableStyle(string? TextColor = null, string? MutedText
     internal static PortableStyle Default { get; } = new();
 
     internal bool IsLiquidGlass => Material == "liquid-glass";
-    internal bool UsesAdaptiveText => AdaptiveText ?? !IsLiquidGlass;
+    internal bool UsesAdaptiveText => AdaptiveText ?? true;
     internal LiquidGlassSettings LiquidSettings => LiquidGlass ?? LiquidGlassSettings.Default;
 
     internal bool IsValid => new[] { TextColor, MutedTextColor, AccentColor, SectionColor, EventColor, OutlineColor }.All(IsColor) &&
