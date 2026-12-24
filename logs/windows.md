@@ -9,6 +9,7 @@
 - 方法：`Desktop/PortableAppearanceEditor.cs` 的 `AddPortableLiquidToneControl` 把 `ComboBox` 换成横排三个 `RadioButton`（值仍为 `light` / `dark` / `natural`）。行改为 `Grid`：标签占 `Auto` 列，三个按钮各占一列 `*`，等宽横排、不换行；选中为蓝色主按钮（`#285DDD` 底、白字），未选中为白底 `#DCE3ED` 边框次要按钮；按钮模板补齐悬停、按下、键盘焦点（选中时深蓝边框）与禁用态。点击写入 `SurfaceTone`、保存偏好并 `ApplyPortableAppearance()`，保存失败回滚，重复点击已选中色调保持选中；非液态玻璃样式仍隐藏整行。无障碍：同一父级单选组、Tab 停靠、方向键切换，`AutomationProperties.Name` 为「玻璃色调：柔光浅色 / 深色 / 自然透色」，选中项 `ItemStatus` 为「当前色调」。未改液态玻璃其他光学参数、文字自适应开关、预设切换与保存/读取逻辑。
 - 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **683 项通过**（与基线相同）；真实 WPF 控件离屏合成验收 **60 项通过**，覆盖三个按钮/无下拉框、默认与切换选中态、偏好与磁盘 JSON 同步、`ApplyPortableAppearance` 触发、其他光学参数与文字自适应不变、无障碍名称与 Tab 停靠、620px 默认面板 / 420px 最窄随身日程窗口 / 640px 设置页下等宽横排不溢出、非液态玻璃隐藏整行。截图与复现命令见 [验收记录](../windows/acceptance/2026-12-24/win-liquid-tone-buttons/README.md)。
 - 未验证：真实桌面抓屏与真实鼠标点击/键盘 Tab 与方向键焦点环（用生产 `OnClick` 路径、命中布局与 `Focusable`/`IsTabStop` 验证）、DPI/多显示器、真实透明液态玻璃窗口上的面板观感、真实账号与本地设置目录；本次为离屏真实控件渲染，不是真实屏幕截图。未发布、未改版本号。
+- 关联提交：`02ad30f`。
 
 ## 2026-12-24 · 液态玻璃默认开启文字自适应
 
