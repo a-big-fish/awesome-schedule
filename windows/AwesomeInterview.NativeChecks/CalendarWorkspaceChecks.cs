@@ -71,6 +71,16 @@ internal static class CalendarWorkspaceChecks
             CalendarAutoPriority.For(dueCards["auto-urgent"].Segment.Item, dueNow) == 26 &&
             CalendarAutoPriority.For(dueCards["far-high"].Segment.Item, dueNow) == null,
             "auto priority is display-only and leaves the stored manual priority untouched");
+        var staggered = new[]
+        {
+            Entry("low-long", 480, 1080, 18),
+            Entry("high-short", 840, 900, 29),
+        };
+        var staggeredCards = CalendarTimelineLayout.Arrange(staggered, _ => 80, before)
+            .ToDictionary(card => card.Segment.Item.Id);
+        check(staggeredCards["high-short"].Column < staggeredCards["low-long"].Column &&
+            staggeredCards["high-short"].Left < staggeredCards["low-long"].Left,
+            "a later high-priority event stays left of an overlapping lower-priority event");
         var legacy = JsonSerializer.Deserialize<DesktopPreferences>("{}")!;
         var restored = JsonSerializer.Deserialize<DesktopPreferences>(
             JsonSerializer.Serialize(legacy with { SidebarCollapsed = true }))!;

@@ -77,6 +77,14 @@ internal static class CalendarTimelineLayout
                 else columns[column].Add(segment);
             }
 
+            // A later high-priority event must not sit to the right of an overlapping
+            // lower-priority event. Keep the greedy lane reuse, then order the lanes by
+            // their strongest effective priority so the highest-priority lane is leftmost.
+            columns = columns
+                .OrderByDescending(entries => entries.Max(entry => CalendarAutoPriority.Effective(entry.Item, now)))
+                .ThenBy(entries => entries.Min(entry => entry.Start))
+                .ToList();
+
             // Reused lanes share their left edge, but each card fits its own title.
             double left = Inset;
             for (int column = 0; column < columns.Count; column++)
