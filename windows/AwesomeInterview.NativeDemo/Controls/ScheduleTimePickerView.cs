@@ -13,12 +13,23 @@ using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
 namespace AwesomeInterview.NativeDemo;
 
-// The picker is a two-panel dialog: date/time on the left, the selected day's schedule
-// and free/busy preview on the right. The right panel follows the date, the chosen time
-// and the conflict filter, so a time can be chosen without leaving the dialog.
+// The picker is a resizable two-panel dialog: date/time on the left, the selected day's
+// schedule and free/busy preview on the right. The right panel is fully interactive:
+// the timeline picks a time by click or drag, event blocks and list rows jump to that
+// event's start (or end), and the conflict filter narrows both views. The left calendar
+// and time boxes stay available, so a time can still be typed without touching the preview.
 internal sealed class ScheduleTimePickerView
 {
-    const double TimelineHeight = 176;
+    const double MinWindowWidth = 900;
+    const double MinWindowHeight = 600;
+    const double DefaultWindowWidth = 1320;
+    const double DefaultWindowHeight = 920;
+    const double TimelineLabelWidth = 40;
+    const double MinHourHeight = 34;
+    const double MinBlockHeight = 22;
+    const double FallbackTimelineHeight = 260;
+    const double FallbackTimelineWidth = 420;
+    const int TimelineSnapMinutes = ScheduleAvailability.TimelineSnapMinutes;
 
     readonly WorkspaceProfile accountProfile;
     readonly IReadOnlyList<EventData> events;
@@ -26,16 +37,31 @@ internal sealed class ScheduleTimePickerView
     readonly string timezone;
     readonly bool timeOnly;
     readonly DateTime fixedDate;
+    readonly Style? buttonBase;
+    readonly Style cellStyle;
+    readonly Style rowStyle;
+    readonly Style rowConflictStyle;
 
     DateTime selectedDate;
     DateTime month;
     bool precise;
     bool filterConflicts;
     bool ready;
+    bool dateOnlyMode;
+    bool suppressing;
+    bool timelineDragging;
 
     IReadOnlyList<ScheduleDaySlot> currentSlots = Array.Empty<ScheduleDaySlot>();
     DateTime windowStart;
     DateTime windowEnd;
+    double timelineStartHour;
+    double timelineEndHour;
+    double timelineHourHeight;
+    double timelineWidth;
+    double hoverY = double.NaN;
+
+    Border? hoverLine;
+    Border? hoverPill;
 
     readonly Window window;
     readonly TextBlock subtitle;
@@ -48,6 +74,8 @@ internal sealed class ScheduleTimePickerView
     readonly Border timeCard;
     readonly TextBlock dateOnlyHint;
     readonly TextBlock repeatHint;
+    readonly TextBlock selectionSummary;
+    readonly TextBlock selectionHint;
     readonly TextBlock monthLabel = Text("", 15);
     readonly Button previousMonth;
     readonly Button nextMonth;
@@ -60,10 +88,14 @@ internal sealed class ScheduleTimePickerView
     readonly TextBlock availabilitySummary;
     readonly CheckBox conflictFilter;
     readonly Border timelineHost;
+    readonly ScrollViewer timelineScroll;
+    readonly Grid timelineGrid;
+    readonly Border timelineSurface;
     readonly Canvas timelineLabels = new();
     readonly Canvas timelineBlocks = new();
+    readonly ScrollViewer listScroll;
     readonly StackPanel eventList = new();
-    readonly TextBlock emptyEvents = Text("当天暂无日程", 12, "#8492A6", new Thickness(0, 8, 0, 0));
+    readonly TextBlock emptyEvents = Text("当天暂无日程", 12, "#8492A6");
     readonly Button confirm;
 
     internal Window Window => window;
@@ -83,16 +115,29 @@ internal sealed class ScheduleTimePickerView
         month = new DateTime(selectedDate.Year, selectedDate.Month, 1);
         precise = timeOnly || preciseInitially;
 
-        double leftWidth = timeOnly ? 300 : 396;
+        buttonBase = Application.Current?.TryFindResource(typeof(Button)) as Style;
+        cellStyle = CellStyle();
+        rowStyle = RowStyle(false);
+        rowConflictStyle = RowStyle(true);
+
+        // The dialog opens larger than before and can be resized or maximized, so the
+        // preview is never squeezed into a narrow column. The default is capped to the
+        // work area so it still fits smaller or scaled displays.
+        var workArea = SystemParameters.WorkArea;
+        double minWidth = timeOnly ? 780 : MinWindowWidth;
+        double minHeight = MinWindowHeight;
+        double width = Math.Min(DefaultWindowWidth, Math.Max(minWidth, workArea.Width - 80));
+        double height = Math.Min(DefaultWindowHeight, Math.Max(minHeight, workArea.Height - 60));
         window = new Window
         {
             Title = caption,
             Owner = owner,
-            Width = leftWidth + 320 + 14 + 40 + 16,
-            SizeToContent = SizeToContent.Height,
-            MaxHeight = Math.Max(360, SystemParameters.WorkArea.Height - 40),
+            Width = width,
+            Height = height,
+            MinWidth = minWidth,
+            MinHeight = minHeight,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ResizeMode = ResizeMode.NoResize,
+            ResizeMode = ResizeMode.CanResizeWithGrip,
             ShowInTaskbar = false,
             Background = Brush("#F6F8FC"),
             FontFamily = owner.FontFamily,
@@ -107,7 +152,8 @@ internal sealed class ScheduleTimePickerView
         subtitle = Text("", 12, "#64748B", new Thickness(0, 3, 0, 0));
         header.Children.Add(subtitle);
 
-        // Left panel: mode tabs, calendar and time inputs.
+        // Left panel: mode tabs, calendar and time inputs. It scrolls on its own when the
+        // window is short instead of stretching the dialog past the screen.
         var left = new StackPanel();
         if (!timeOnly)
         {
@@ -175,13 +221,45 @@ internal sealed class ScheduleTimePickerView
             12, "#64748B", new Thickness(0, 8, 0, 0));
         left.Children.Add(dateOnlyHint);
         left.Children.Add(repeatHint);
-        var leftCard = Card(left, new Thickness(14));
-        leftCard.VerticalAlignment = VerticalAlignment.Top;
 
-        // Right panel: the selected day's schedule and free/busy preview.
-        var right = new StackPanel();
-        var rightHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
-        var rightTitle = Text("日程与空闲", 14);
+        // The selection summary sits at the bottom of the left card, outside the calendar's
+        // scroll area, so what the confirm button will write stays visible at any height.
+        var summaryStack = new StackPanel();
+        selectionSummary = Text("", 13);
+        selectionSummary.FontWeight = FontWeights.SemiBold;
+        summaryStack.Children.Add(selectionSummary);
+        selectionHint = Text("", 12, "#64748B", new Thickness(0, 3, 0, 0));
+        summaryStack.Children.Add(selectionHint);
+        var summaryBox = new Border
+        {
+            Background = Brush("#F4F8FF"), BorderBrush = Brush("#E1EBFB"), BorderThickness = new Thickness(1),
+            CornerRadius = new(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0),
+            Child = summaryStack
+        };
+        var leftPanel = new DockPanel();
+        DockPanel.SetDock(summaryBox, Dock.Bottom);
+        leftPanel.Children.Add(summaryBox);
+        leftPanel.Children.Add(new ScrollViewer
+        {
+            Content = left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, CanContentScroll = false, Focusable = false
+        });
+
+        var leftCard = Card(leftPanel, new Thickness(14));
+        if (timeOnly) leftCard.VerticalAlignment = VerticalAlignment.Top;
+
+        // Right panel: the selected day's schedule and free/busy preview. It fills the window
+        // height: the timeline and the event list share the remaining space and scroll on
+        // their own, so neither is squeezed at the default or the minimum size.
+        var right = new Grid();
+        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        right.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.58, GridUnitType.Star), MinHeight = 170 });
+        right.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.42, GridUnitType.Star), MinHeight = 120 });
+
+        var rightHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var rightTitle = Text("日程与空闲", 15);
         rightTitle.FontWeight = FontWeights.SemiBold;
         rightHeader.Children.Add(rightTitle);
         rightDate = Text("", 12, "#64748B");
@@ -197,47 +275,90 @@ internal sealed class ScheduleTimePickerView
         pillRow.Children.Add(availabilityText);
         availabilityPill = new Border
         {
-            CornerRadius = new(10), Padding = new Thickness(9, 5, 10, 5), Margin = new Thickness(0, 10, 0, 6),
-            HorizontalAlignment = HorizontalAlignment.Left, Child = pillRow
+            CornerRadius = new(10), Padding = new Thickness(9, 5, 10, 5), Margin = new Thickness(0, 0, 10, 0),
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Child = pillRow
         };
-        right.Children.Add(availabilityPill);
-        availabilitySummary = Text("", 12, "#64748B", new Thickness(0, 0, 0, 6));
-        right.Children.Add(availabilitySummary);
+        var status = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        DockPanel.SetDock(availabilityPill, Dock.Left);
+        status.Children.Add(availabilityPill);
+        availabilitySummary = Text("", 12, "#64748B");
+        availabilitySummary.VerticalAlignment = VerticalAlignment.Center;
+        status.Children.Add(availabilitySummary);
+        Grid.SetRow(status, 1);
+        right.Children.Add(status);
+
         conflictFilter = new CheckBox
         {
-            Content = "仅显示冲突日程", FontSize = 12, Margin = new Thickness(0, 0, 0, 6), Foreground = Brush("#52647D")
+            Content = "仅显示冲突日程", FontSize = 12, Margin = new Thickness(0, 0, 0, 8),
+            Foreground = Brush("#52647D"), VerticalAlignment = VerticalAlignment.Center
         };
+        AutomationProperties.SetName(conflictFilter, "仅显示冲突日程");
         conflictFilter.Click += (_, _) => { filterConflicts = conflictFilter.IsChecked == true; RefreshAvailability(); };
+        Grid.SetRow(conflictFilter, 2);
         right.Children.Add(conflictFilter);
 
-        var timelineGrid = new Grid();
-        timelineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-        timelineGrid.ColumnDefinitions.Add(new ColumnDefinition());
+        // Timeline: a transparent surface behind the blocks takes click and drag picks;
+        // the blocks stay ordinary buttons so Tab/Enter/Space work without extra code.
+        timelineLabels.IsHitTestVisible = false;
+        timelineLabels.Width = TimelineLabelWidth;
         timelineBlocks.ClipToBounds = true;
-        timelineBlocks.SizeChanged += (_, _) => { if (ready) RefreshTimeline(); };
+        timelineSurface = new Border { Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        AutomationProperties.SetName(timelineSurface, "日程时间线");
+        timelineSurface.MouseLeftButtonDown += OnTimelineDown;
+        timelineSurface.MouseLeftButtonUp += OnTimelineUp;
+        timelineSurface.LostMouseCapture += (_, _) => timelineDragging = false;
+        timelineGrid = new Grid();
+        timelineGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(TimelineLabelWidth) });
+        timelineGrid.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(timelineLabels, 0);
+        Grid.SetColumn(timelineSurface, 1);
         Grid.SetColumn(timelineBlocks, 1);
         timelineGrid.Children.Add(timelineLabels);
+        timelineGrid.Children.Add(timelineSurface);
         timelineGrid.Children.Add(timelineBlocks);
+        timelineGrid.MouseMove += OnTimelineMove;
+        timelineGrid.MouseLeave += OnTimelineLeave;
+        timelineScroll = new ScrollViewer
+        {
+            Content = timelineGrid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, CanContentScroll = false, Focusable = false
+        };
+        timelineScroll.SizeChanged += (_, _) => { if (ready) RefreshTimeline(); };
+        timelineScroll.ScrollChanged += (_, e) => { if (ready && Math.Abs(e.ViewportWidthChange) > 0.5) RefreshTimeline(); };
         timelineHost = new Border
         {
-            Height = TimelineHeight + 16, Background = Brush("#F8FAFD"), BorderBrush = Brush("#E9EEF6"),
-            BorderThickness = new Thickness(1), CornerRadius = new(8), Padding = new Thickness(8),
-            Margin = new Thickness(0, 0, 0, 8), Child = timelineGrid
+            Background = Brush("#F8FAFD"), BorderBrush = Brush("#E9EEF6"), BorderThickness = new Thickness(1),
+            CornerRadius = new(8), Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 8), Child = timelineScroll
         };
+        Grid.SetRow(timelineHost, 3);
         right.Children.Add(timelineHost);
-        right.Children.Add(new ScrollViewer
+
+        listScroll = new ScrollViewer
         {
-            MaxHeight = 128, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = eventList
-        });
-        right.Children.Add(emptyEvents);
+            Content = eventList, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, CanContentScroll = false,
+            Focusable = false, Padding = new Thickness(0, 0, 4, 0)
+        };
+        AutomationProperties.SetName(listScroll, "当天日程列表");
+        var listArea = new Grid();
+        listArea.Children.Add(listScroll);
+        emptyEvents.HorizontalAlignment = HorizontalAlignment.Center;
+        emptyEvents.VerticalAlignment = VerticalAlignment.Top;
+        emptyEvents.Margin = new Thickness(0, 12, 0, 0);
+        listArea.Children.Add(emptyEvents);
+        Grid.SetRow(listArea, 4);
+        right.Children.Add(listArea);
+
         var rightCard = Card(right, new Thickness(14));
-        rightCard.VerticalAlignment = VerticalAlignment.Top;
 
         var body = new Grid();
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(leftWidth) });
+        body.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = timeOnly ? new GridLength(320) : new GridLength(0.36, GridUnitType.Star),
+            MinWidth = timeOnly ? 280 : 360, MaxWidth = timeOnly ? 360 : 460
+        });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(320) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.64, GridUnitType.Star), MinWidth = 400 });
         body.Children.Add(leftCard);
         Grid.SetColumn(leftCard, 0);
         body.Children.Add(rightCard);
@@ -251,6 +372,10 @@ internal sealed class ScheduleTimePickerView
         nowButton.HorizontalAlignment = HorizontalAlignment.Left;
         DockPanel.SetDock(nowButton, Dock.Left);
         footer.Children.Add(nowButton);
+        var footerHint = Text("点击时间线或日程可快速选时", 12, "#8492A6", new Thickness(12, 0, 0, 0));
+        footerHint.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(footerHint, Dock.Left);
+        footer.Children.Add(footerHint);
         var cancel = Button("取消", () => { if (Modal) window.DialogResult = false; else window.Close(); });
         cancel.IsCancel = true;
         cancel.MinHeight = 36;
@@ -275,18 +400,10 @@ internal sealed class ScheduleTimePickerView
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
         root.Children.Add(body);
-        window.Content = new Border
-        {
-            Background = Brush("#F6F8FC"),
-            Child = new ScrollViewer
-            {
-                Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, CanContentScroll = false
-            }
-        };
+        window.Content = new Border { Background = Brush("#F6F8FC"), Child = root };
 
-        hours.SelectionChanged += (_, _) => { if (ready) RefreshAvailability(); };
-        minutes.SelectionChanged += (_, _) => { if (ready) RefreshAvailability(); };
+        hours.SelectionChanged += (_, _) => { if (ready && !suppressing) RefreshAvailability(); };
+        minutes.SelectionChanged += (_, _) => { if (ready && !suppressing) RefreshAvailability(); };
         window.Loaded += (_, _) =>
         {
             if (timeOnly || precise) hours.Focus();
@@ -324,8 +441,13 @@ internal sealed class ScheduleTimePickerView
 
     internal void SetTime(int hour, int minute)
     {
-        hours.SelectedIndex = Math.Clamp(hour, 0, 23);
-        minutes.SelectedIndex = Math.Clamp(minute, 0, 59);
+        suppressing = true;
+        try
+        {
+            hours.SelectedIndex = Math.Clamp(hour, 0, 23);
+            minutes.SelectedIndex = Math.Clamp(minute, 0, 59);
+        }
+        finally { suppressing = false; }
         RefreshAvailability();
     }
 
@@ -355,18 +477,24 @@ internal sealed class ScheduleTimePickerView
         }
         selectedDate = now.Date;
         month = new DateTime(now.Year, now.Month, 1);
-        hours.SelectedIndex = now.Hour;
-        minutes.SelectedIndex = now.Minute;
         precise = true;
+        SetTime(now.Hour, now.Minute);
         RefreshCalendar();
         RefreshState();
     }
 
-    void UseSlotTime(ScheduleDaySlot slot)
+    // Picking an event or a timeline position always lands in the time boxes. A date-only
+    // pick switches to "指定时间" first, so the click has a visible effect and the confirm
+    // button returns the chosen time instead of the workday default.
+    void ApplyTime(TimeSpan time, bool switchToPrecise)
     {
-        var time = end ? slot.End : slot.Start;
-        SetTime(time.Hour, time.Minute);
+        bool modeChanged = switchToPrecise && !timeOnly && !precise;
+        if (modeChanged) precise = true;
+        SetTime(time.Hours, time.Minutes);
+        if (modeChanged) RefreshState();
     }
+
+    void UseSlotTime(ScheduleDaySlot slot) => ApplyTime((end ? slot.End : slot.Start).TimeOfDay, true);
 
     void MoveMonth(int direction)
     {
@@ -387,18 +515,21 @@ internal sealed class ScheduleTimePickerView
             if (ticks < 0 || ticks > DateTime.MaxValue.Ticks) { cells.Children.Add(new Border()); continue; }
             var day = new DateTime(ticks);
             var cell = Button(day.Day.ToString(), () => SelectDate(day));
-            cell.MinHeight = 0;
-            cell.Height = 34;
-            cell.Margin = new Thickness(2);
-            cell.Padding = new Thickness(0);
-            cell.FontSize = 13;
-            cell.BorderThickness = new Thickness(1);
+            cell.Style = cellStyle;
             bool chosen = day == selectedDate;
             bool today = day == CalendarProjection.Now.Date;
-            cell.Background = chosen ? Brush("#285DDD") : Brushes.Transparent;
-            cell.BorderBrush = chosen || today ? Brush("#285DDD") : Brushes.Transparent;
-            cell.Foreground = chosen ? Brushes.White : day.Month == month.Month ? Brush("#192C46") : Brush("#9AA7B8");
-            if (chosen) cell.FontWeight = FontWeights.SemiBold;
+            if (chosen)
+            {
+                cell.Background = Brush("#285DDD");
+                cell.BorderBrush = Brush("#285DDD");
+                cell.Foreground = Brushes.White;
+                cell.FontWeight = FontWeights.SemiBold;
+            }
+            else
+            {
+                cell.Foreground = day.Month == month.Month ? Brush("#192C46") : Brush("#9AA7B8");
+                if (today) cell.BorderBrush = Brush("#285DDD");
+            }
             AutomationProperties.SetName(cell, day.ToString("yyyy年M月d日 dddd") + (chosen ? "，已选中" : today ? "，今天" : ""));
             cell.Tag = day;
             cell.PreviewKeyDown += (_, e) =>
@@ -418,6 +549,12 @@ internal sealed class ScheduleTimePickerView
         subtitle.Text = $"{selectedDate:yyyy年M月d日 dddd} · {(timeOnly ? "仅选择时间" : precise ? "选择日期与时间" : "选择日期")}";
         dateLabel.Text = $"{selectedDate:yyyy年M月d日}  {Weekdays[((int)selectedDate.DayOfWeek + 6) % 7]}";
         rightDate.Text = $"{selectedDate:M月d日} {Weekdays[((int)selectedDate.DayOfWeek + 6) % 7]}";
+        selectionSummary.Text = timeOnly || precise
+            ? $"已选 {selectedDate:yyyy年M月d日} {hours.SelectedIndex:00}:{minutes.SelectedIndex:00}"
+            : $"已选 {selectedDate:yyyy年M月d日}（只选日期）";
+        selectionHint.Text = $"确认后写入「{window.Title}」";
+        // RefreshState runs before the time boxes settle in some callers, so the summary is
+        // refreshed again from RefreshAvailability whenever the chosen time changes.
         if (!timeOnly)
         {
             StyleTab(dateOnlyTab!, !precise);
@@ -439,11 +576,22 @@ internal sealed class ScheduleTimePickerView
         var workEnd = accountProfile.WorkTime(true);
         currentSlots = ScheduleAvailability.Slots(events, selectedDate, workStart, workEnd);
         var time = new TimeSpan(hours.SelectedIndex, minutes.SelectedIndex, 0);
-        bool dateOnly = !timeOnly && !precise;
-        (windowStart, windowEnd) = ScheduleAvailability.Window(selectedDate, time, end, dateOnly, workStart, workEnd);
-        int conflicts = currentSlots.Count(slot => ScheduleAvailability.Conflicts(slot, windowStart, windowEnd));
+        dateOnlyMode = !timeOnly && !precise;
+        (windowStart, windowEnd) = ScheduleAvailability.Window(selectedDate, time, end, dateOnlyMode, workStart, workEnd);
+        int conflicts = dateOnlyMode ? 0 : currentSlots.Count(slot => ScheduleAvailability.Conflicts(slot, windowStart, windowEnd));
         int workdayFree = ScheduleAvailability.FreeMinutes(currentSlots, selectedDate + workStart, selectedDate + workEnd);
-        if (conflicts == 0)
+        selectionSummary.Text = dateOnlyMode
+            ? $"已选 {selectedDate:yyyy年M月d日}（只选日期）"
+            : $"已选 {selectedDate:yyyy年M月d日} {hours.SelectedIndex:00}:{minutes.SelectedIndex:00}";
+        selectionHint.Text = $"确认后写入「{window.Title}」";
+        if (dateOnlyMode)
+        {
+            availabilityPill.Background = Brush("#EEF3FA");
+            availabilityDot.Fill = Brush("#8492A6");
+            availabilityText.Foreground = Brush("#52647D");
+            availabilityText.Text = "选择具体时间查看空闲";
+        }
+        else if (conflicts == 0)
         {
             availabilityPill.Background = Brush("#EAF7F0");
             availabilityDot.Fill = Brush("#13745C");
@@ -460,8 +608,17 @@ internal sealed class ScheduleTimePickerView
         availabilitySummary.Text = currentSlots.Count == 0
             ? "当天暂无日程"
             : $"当天 {currentSlots.Count} 项日程 · 工作时段空闲 {FormatMinutes(workdayFree)}";
-        conflictFilter.Content = $"仅显示冲突日程（{conflicts}）";
-        conflictFilter.IsEnabled = currentSlots.Count > 0;
+        if (dateOnlyMode)
+        {
+            // A date-only pick covers the whole workday, so "conflicts only" would list the
+            // same events. Reset the filter instead of leaving a disabled checked box.
+            filterConflicts = false;
+            conflictFilter.IsChecked = false;
+        }
+        conflictFilter.Content = dateOnlyMode ? "仅显示冲突日程" : $"仅显示冲突日程（{conflicts}）";
+        conflictFilter.IsEnabled = !dateOnlyMode && currentSlots.Count > 0;
+        conflictFilter.ToolTip = dateOnlyMode ? "选择具体时间后可按冲突筛选"
+            : currentSlots.Count == 0 ? "当天暂无日程" : conflicts == 0 ? "所选时段没有冲突日程" : null;
         BuildEventList();
         RefreshTimeline();
     }
@@ -469,20 +626,19 @@ internal sealed class ScheduleTimePickerView
     void BuildEventList()
     {
         eventList.Children.Clear();
-        var visible = filterConflicts
-            ? currentSlots.Where(slot => ScheduleAvailability.Conflicts(slot, windowStart, windowEnd)).ToList()
-            : currentSlots.ToList();
+        var visible = ScheduleAvailability.Visible(currentSlots, windowStart, windowEnd, filterConflicts, dateOnlyMode);
         emptyEvents.Visibility = visible.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        emptyEvents.Text = currentSlots.Count == 0 ? "当天暂无日程" : "所选时段没有冲突日程";
+        emptyEvents.Text = currentSlots.Count == 0 ? "当天暂无日程"
+            : filterConflicts && !dateOnlyMode ? "所选时段没有冲突日程" : "当天暂无日程";
         foreach (var slot in visible)
         {
-            bool conflict = ScheduleAvailability.Conflicts(slot, windowStart, windowEnd);
+            bool conflict = !dateOnlyMode && ScheduleAvailability.Conflicts(slot, windowStart, windowEnd);
             var accent = CalendarPriorityPalette.For(slot.Item.Priority).Accent;
             var row = new DockPanel();
             var bar = new Border
             {
                 Width = 3, CornerRadius = new(2), Background = conflict ? Brush("#E5484D") : accent,
-                Margin = new Thickness(0, 2, 8, 2)
+                Margin = new Thickness(0, 2, 9, 2)
             };
             DockPanel.SetDock(bar, Dock.Left);
             row.Children.Add(bar);
@@ -506,10 +662,7 @@ internal sealed class ScheduleTimePickerView
             row.Children.Add(body);
             var button = new Button
             {
-                Content = row, Background = Brushes.White, BorderBrush = Brush("#EDF1F7"),
-                BorderThickness = new Thickness(1), Padding = new Thickness(8, 6, 8, 6),
-                Margin = new Thickness(0, 0, 0, 4), MinHeight = 0,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, Cursor = Cursors.Hand,
+                Content = row, Style = conflict ? rowConflictStyle : rowStyle,
                 ToolTip = $"点击使用 {slot.Start:HH:mm}–{slot.End:HH:mm}"
             };
             AutomationProperties.SetName(button,
@@ -523,47 +676,76 @@ internal sealed class ScheduleTimePickerView
     {
         timelineLabels.Children.Clear();
         timelineBlocks.Children.Clear();
+        hoverLine = null;
+        hoverPill = null;
         var day = selectedDate.Date;
-        double startHour = Math.Min(accountProfile.WorkTime(false).TotalHours,
-            currentSlots.Count > 0 ? currentSlots.Min(slot => (slot.Start - day).TotalHours) : 24);
-        double endHour = Math.Max(accountProfile.WorkTime(true).TotalHours,
-            currentSlots.Count > 0 ? currentSlots.Max(slot => (slot.End - day).TotalHours) : 0);
-        startHour = Math.Max(0, Math.Floor(startHour));
-        endHour = Math.Min(24, Math.Ceiling(endHour));
-        if (endHour - startHour < 6) endHour = Math.Min(24, startHour + 6);
-        if (endHour <= startHour) endHour = Math.Min(24, startHour + 1);
-        double range = endHour - startHour;
-        double height = TimelineHeight;
-        double width = timelineBlocks.ActualWidth > 0 ? timelineBlocks.ActualWidth : 240;
+        (timelineStartHour, timelineEndHour) = ScheduleAvailability.TimelineRange(currentSlots, day,
+            accountProfile.WorkTime(false), accountProfile.WorkTime(true));
+        double range = timelineEndHour - timelineStartHour;
+        double viewportHeight = timelineScroll.ViewportHeight > 0 ? timelineScroll.ViewportHeight : FallbackTimelineHeight;
+        double viewportWidth = timelineScroll.ViewportWidth > 0 ? timelineScroll.ViewportWidth : FallbackTimelineWidth;
+        // Hour rows keep a readable minimum height; a long day scrolls the timeline instead
+        // of crushing the event blocks into unclickable slivers.
+        timelineHourHeight = Math.Max(MinHourHeight, viewportHeight / range);
+        double height = range * timelineHourHeight;
+        timelineWidth = Math.Max(120, viewportWidth - TimelineLabelWidth);
+        timelineGrid.Height = height;
+        timelineLabels.Width = TimelineLabelWidth;
+        timelineBlocks.Width = timelineWidth;
+
         int step = range <= 10 ? 1 : range <= 16 ? 2 : 3;
-        for (int hour = (int)startHour; hour <= (int)endHour; hour++)
+        for (int hour = (int)Math.Ceiling(timelineStartHour); hour <= (int)timelineEndHour; hour++)
         {
-            double y = (hour - startHour) * height / range;
-            if ((hour - (int)startHour) % step != 0) continue;
-            var label = Text($"{hour:00}:00", 10, "#8492A6");
-            Canvas.SetTop(label, Math.Clamp(y - 7, 0, height - 14));
-            timelineLabels.Children.Add(label);
-            var line = new Border { Height = 1, Background = Brush("#E9EEF6"), Width = width, IsHitTestVisible = false };
+            double y = (hour - timelineStartHour) * timelineHourHeight;
+            if ((hour - (int)timelineStartHour) % step == 0)
+            {
+                var label = Text($"{hour:00}:00", 10, "#8492A6");
+                Canvas.SetTop(label, Math.Clamp(y - 7, 0, Math.Max(0, height - 14)));
+                timelineLabels.Children.Add(label);
+            }
+            var line = new Border { Height = 1, Background = Brush("#E9EEF6"), Width = timelineWidth, IsHitTestVisible = false };
             Canvas.SetTop(line, y);
             timelineBlocks.Children.Add(line);
-        }
-        double bandTop = (windowStart - day).TotalHours - startHour;
-        double bandBottom = (windowEnd - day).TotalHours - startHour;
-        bandTop = Math.Clamp(bandTop, 0, range) * height / range;
-        bandBottom = Math.Clamp(bandBottom, 0, range) * height / range;
-        if (bandBottom > bandTop)
-        {
-            var band = new Border
+            if (hour < (int)timelineEndHour)
             {
-                Background = Brush("#1F285DDD"), BorderBrush = Brush("#285DDD"), BorderThickness = new Thickness(1),
-                CornerRadius = new(4), Width = width, Height = Math.Max(2, bandBottom - bandTop), IsHitTestVisible = false
-            };
-            Canvas.SetTop(band, bandTop);
-            timelineBlocks.Children.Add(band);
+                var half = new Border { Height = 1, Background = Brush("#F1F5FB"), Width = timelineWidth, IsHitTestVisible = false };
+                Canvas.SetTop(half, y + timelineHourHeight / 2);
+                timelineBlocks.Children.Add(half);
+            }
         }
-        var visible = filterConflicts
-            ? currentSlots.Where(slot => ScheduleAvailability.Conflicts(slot, windowStart, windowEnd)).ToList()
-            : currentSlots.ToList();
+
+        if (!dateOnlyMode)
+        {
+            double bandTop = ScheduleAvailability.TimelineOffset(windowStart - day, height, timelineStartHour, timelineEndHour);
+            double bandBottom = ScheduleAvailability.TimelineOffset(windowEnd - day, height, timelineStartHour, timelineEndHour);
+            if (bandBottom > bandTop)
+            {
+                var band = new Border
+                {
+                    Background = Brush("#1F285DDD"), BorderBrush = Brush("#285DDD"), BorderThickness = new Thickness(1),
+                    CornerRadius = new(4), Width = timelineWidth, Height = Math.Max(2, bandBottom - bandTop),
+                    IsHitTestVisible = false
+                };
+                Canvas.SetTop(band, bandTop);
+                timelineBlocks.Children.Add(band);
+            }
+        }
+
+        if (selectedDate == CalendarProjection.Now.Date)
+        {
+            var now = CalendarProjection.Now.TimeOfDay;
+            if (now.TotalHours >= timelineStartHour && now.TotalHours <= timelineEndHour)
+            {
+                var nowLine = new Border
+                {
+                    Height = 1.5, Background = Brush("#E5484D"), Width = timelineWidth, IsHitTestVisible = false
+                };
+                Canvas.SetTop(nowLine, ScheduleAvailability.TimelineOffset(now, height, timelineStartHour, timelineEndHour));
+                timelineBlocks.Children.Add(nowLine);
+            }
+        }
+
+        var visible = ScheduleAvailability.Visible(currentSlots, windowStart, windowEnd, filterConflicts, dateOnlyMode);
         var lanes = new List<DateTime>();
         var placed = new List<(ScheduleDaySlot Slot, int Lane)>();
         foreach (var slot in visible)
@@ -574,43 +756,182 @@ internal sealed class ScheduleTimePickerView
             placed.Add((slot, lane));
         }
         int laneCount = Math.Max(1, lanes.Count);
-        double gap = 3;
-        double laneWidth = Math.Max(24, (width - gap * (laneCount - 1)) / laneCount);
+        double gap = 4;
+        double laneWidth = Math.Max(28, (timelineWidth - gap * (laneCount - 1)) / laneCount);
         foreach (var (slot, lane) in placed)
         {
-            bool conflict = ScheduleAvailability.Conflicts(slot, windowStart, windowEnd);
-            double top = Math.Clamp((slot.Start - day).TotalHours - startHour, 0, range) * height / range;
-            double bottom = Math.Clamp((slot.End - day).TotalHours - startHour, 0, range) * height / range;
-            double blockHeight = Math.Max(16, bottom - top);
+            bool conflict = !dateOnlyMode && ScheduleAvailability.Conflicts(slot, windowStart, windowEnd);
+            double top = ScheduleAvailability.TimelineOffset(slot.Start - day, height, timelineStartHour, timelineEndHour);
+            double bottom = ScheduleAvailability.TimelineOffset(slot.End - day, height, timelineStartHour, timelineEndHour);
+            double blockHeight = Math.Max(MinBlockHeight, bottom - top);
             var accent = CalendarPriorityPalette.For(slot.Item.Priority).Accent;
-            var content = new StackPanel();
-            content.Children.Add(new TextBlock
+            UIElement content;
+            if (blockHeight >= 32)
             {
-                Text = $"{slot.Start:HH:mm}", FontSize = 10, Foreground = Brush("#52647D"), TextTrimming = TextTrimming.CharacterEllipsis
-            });
-            content.Children.Add(new TextBlock
+                var stack = new StackPanel();
+                stack.Children.Add(new TextBlock
+                {
+                    Text = $"{slot.Start:HH:mm}", FontSize = 10, Foreground = Brush("#52647D"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                stack.Children.Add(new TextBlock
+                {
+                    Text = slot.Item.Title, FontSize = 11, FontWeight = FontWeights.SemiBold,
+                    Foreground = Brush("#192C46"), TextTrimming = TextTrimming.CharacterEllipsis
+                });
+                content = stack;
+            }
+            else
             {
-                Text = slot.Item.Title, FontSize = 11, FontWeight = FontWeights.SemiBold,
-                Foreground = Brush("#192C46"), TextTrimming = TextTrimming.CharacterEllipsis
-            });
+                content = new TextBlock
+                {
+                    Text = $"{slot.Start:HH:mm} {slot.Item.Title}", FontSize = 10, Foreground = Brush("#192C46"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                };
+            }
             var block = new Button
             {
-                Content = content, Background = Brushes.White, BorderBrush = conflict ? Brush("#E5484D") : accent,
-                BorderThickness = new Thickness(3, 1, 1, 1), Padding = new Thickness(5, 2, 3, 2),
-                Margin = new Thickness(0), MinHeight = 0,
-                HorizontalContentAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Top,
-                Cursor = Cursors.Hand,
+                Content = content, Style = BlockStyle(conflict, accent), ClipToBounds = true,
+                VerticalContentAlignment = blockHeight >= 32 ? VerticalAlignment.Top : VerticalAlignment.Center,
+                Width = laneWidth, Height = blockHeight,
                 ToolTip = $"{slot.Start:HH:mm}–{slot.End:HH:mm}  {slot.Item.Title}（点击使用该时间）"
             };
             AutomationProperties.SetName(block, $"{slot.Item.Title}，{slot.Start:HH:mm}–{slot.End:HH:mm}，点击使用该时间");
             block.Click += (_, _) => UseSlotTime(slot);
             Canvas.SetLeft(block, lane * (laneWidth + gap));
             Canvas.SetTop(block, top);
-            block.Width = laneWidth;
-            block.Height = blockHeight;
             if (slot.Item.CompletedAt != null || slot.Item.CancelledAt != null) block.Opacity = .6;
             timelineBlocks.Children.Add(block);
         }
+        DrawTimelineHover();
+    }
+
+    void OnTimelineDown(object sender, MouseButtonEventArgs e)
+    {
+        timelineDragging = true;
+        timelineSurface.CaptureMouse();
+        SelectTimelineY(e.GetPosition(timelineBlocks).Y);
+        e.Handled = true;
+    }
+
+    void OnTimelineUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!timelineDragging) return;
+        timelineDragging = false;
+        if (timelineSurface.IsMouseCaptured) timelineSurface.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    void OnTimelineMove(object sender, MouseEventArgs e)
+    {
+        hoverY = e.GetPosition(timelineBlocks).Y;
+        if (timelineDragging) SelectTimelineY(hoverY);
+        else DrawTimelineHover();
+    }
+
+    void OnTimelineLeave(object sender, MouseEventArgs e)
+    {
+        if (timelineDragging) return;
+        hoverY = double.NaN;
+        if (hoverLine != null) timelineBlocks.Children.Remove(hoverLine);
+        if (hoverPill != null) timelineBlocks.Children.Remove(hoverPill);
+        hoverLine = null;
+        hoverPill = null;
+    }
+
+    void SelectTimelineY(double y)
+    {
+        double height = timelineBlocks.ActualHeight;
+        if (height <= 0) return;
+        var time = ScheduleAvailability.TimelineTime(y, height, timelineStartHour, timelineEndHour, TimelineSnapMinutes);
+        ApplyTime(time, true);
+    }
+
+    // A thin line and a time chip follow the pointer so the click target is obvious before
+    // the user commits to it. It is rebuilt with the timeline and never takes hit tests.
+    void DrawTimelineHover()
+    {
+        if (hoverLine != null) timelineBlocks.Children.Remove(hoverLine);
+        if (hoverPill != null) timelineBlocks.Children.Remove(hoverPill);
+        hoverLine = null;
+        hoverPill = null;
+        double height = timelineBlocks.ActualHeight;
+        if (double.IsNaN(hoverY) || height <= 0) return;
+        double y = Math.Clamp(hoverY, 0, height);
+        hoverLine = new Border
+        {
+            Height = 1, Width = timelineWidth, Background = Brush("#6B8FE8"), Opacity = .85, IsHitTestVisible = false
+        };
+        Canvas.SetTop(hoverLine, y);
+        timelineBlocks.Children.Add(hoverLine);
+        var time = ScheduleAvailability.TimelineTime(y, height, timelineStartHour, timelineEndHour, TimelineSnapMinutes);
+        hoverPill = new Border
+        {
+            Background = Brushes.White, BorderBrush = Brush("#98B6F9"), BorderThickness = new Thickness(1),
+            CornerRadius = new(4), Padding = new Thickness(4, 1, 4, 1), IsHitTestVisible = false,
+            Child = new TextBlock { Text = time.ToString(@"hh\:mm"), FontSize = 10, Foreground = Brush("#2357CE") }
+        };
+        Canvas.SetLeft(hoverPill, Math.Max(0, timelineWidth - 44));
+        Canvas.SetTop(hoverPill, Math.Clamp(y - 9, 0, Math.Max(0, height - 18)));
+        timelineBlocks.Children.Add(hoverPill);
+    }
+
+    // Blocks and list rows reuse the app's button template (border, hover, focus ring) and
+    // only change the resting colours and padding, so the dialog matches the rest of the app.
+    Style BlockStyle(bool conflict, Brush accent)
+    {
+        var style = new Style(typeof(Button), buttonBase);
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.White));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, conflict ? Brush("#E5484D") : accent));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(3, 1, 1, 1)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(5, 2, 3, 2)));
+        style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0d));
+        style.Setters.Add(new Setter(FrameworkElement.MinWidthProperty, 0d));
+        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Left));
+        style.Setters.Add(new Setter(FrameworkElement.CursorProperty, Cursors.Hand));
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#F1F5FE")));
+        hover.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#6890ED")));
+        style.Triggers.Add(hover);
+        return style;
+    }
+
+    Style RowStyle(bool conflict)
+    {
+        var style = new Style(typeof(Button), buttonBase);
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.White));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, conflict ? Brush("#F3C7C4") : Brush("#EDF1F7")));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(9, 7, 9, 7)));
+        style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0d));
+        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 6)));
+        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center));
+        style.Setters.Add(new Setter(FrameworkElement.CursorProperty, Cursors.Hand));
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#F1F5FE")));
+        hover.Setters.Add(new Setter(Control.BorderBrushProperty, Brush("#6890ED")));
+        style.Triggers.Add(hover);
+        return style;
+    }
+
+    Style CellStyle()
+    {
+        var style = new Style(typeof(Button), buttonBase);
+        style.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, Brushes.Transparent));
+        style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
+        style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0d));
+        style.Setters.Add(new Setter(FrameworkElement.HeightProperty, 34d));
+        style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(2)));
+        style.Setters.Add(new Setter(Control.FontSizeProperty, 13d));
+        style.Setters.Add(new Setter(FrameworkElement.CursorProperty, Cursors.Hand));
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, Brush("#EEF3FF")));
+        style.Triggers.Add(hover);
+        return style;
     }
 
     static void StyleTab(Button tab, bool active)

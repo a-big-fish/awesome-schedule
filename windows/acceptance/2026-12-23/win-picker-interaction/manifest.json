@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-23",
+  "baseline": "7c0f4b5",
+  "synthetic": true,
+  "method": "WPF RenderTargetBitmap of real controls driven through ScheduleTimePickerView with a mock transport; hit tests and routed click events verify the right-hand controls",
+  "screenshots": [
+    {
+      "file": "01-picker-default.png",
+      "state": "default 1320x920 picker: calendar, time, selection summary, 711px timeline and scrollable event list",
+      "sha256": "493cf710ac19603e93b6d123ef5bca11a6df242c28f2162c8cafb9b8f903ecb1"
+    },
+    {
+      "file": "02-picker-maximized.png",
+      "state": "maximized picker: timeline and list grow with the window",
+      "sha256": "7cfe4d816dc47d462b0556fa0160db4265c2f4de85b663eb67180addcb5dddc5"
+    },
+    {
+      "file": "03-picker-min-size.png",
+      "state": "minimum 900x600 picker: calendar, timeline and list scroll independently, footer actions stay visible",
+      "sha256": "753ef90f77efff70836fd41c7e69eee54271f3ec240f1acbc6802ba8a8621806"
+    },
+    {
+      "file": "04-picker-large.png",
+      "state": "1500x1000 picker: wider timeline column and more list rows",
+      "sha256": "0d7a2ae50510ddf828a7d384ee8ebfd7f5ac6ce36ebc8a6151f4bd5082470b3f"
+    },
+    {
+      "file": "05-picker-conflict-filter.png",
+      "state": "conflict filter on with a free selected slot: list reports no conflicting events",
+      "sha256": "8d8f36c1617d3926fe5e3fc63d38beb9e6afcc1800df9c4bb873fc6eac1555c4"
+    },
+    {
+      "file": "06-picker-date-only.png",
+      "state": "date-only picker: time card hidden, filter disabled, pill asks for a concrete time",
+      "sha256": "7f3edcb3960371f711c02f6ea1b0dce4a501113e22e53fc1b84865058f17fad1"
+    },
+    {
+      "file": "07-picker-date-only-after-click.png",
+      "state": "date-only picker after clicking the 09:00-10:00 block: switches to time mode, shows 10:00 and confirms that time",
+      "sha256": "99950ac1c4edab79815ca4fc40243c3bc48c18ab1a3328afcb69d24a77e60228"
+    },
+    {
+      "file": "08-picker-repeat.png",
+      "state": "repeat task time-only picker: no calendar or tabs, fixed series date, block click takes the start time",
+      "sha256": "6bec82aafbe671cd7141798f92c4c4bc1822e407e6fd03f70320c180ff1162ac"
+    }
+  ],
+  "native_checks": 644,
+  "synthetic_acceptance_checks": 57,
+  "release_build": "passed",
+  "published": false
+}
