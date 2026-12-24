@@ -22,12 +22,21 @@ internal static class PortableAppearancePresetChecks
         var liquid = presets.Single(preset => preset.FileName == PortableAppearancePreset.LiquidGlassFile);
         check(liquid is { Name: "液态玻璃", OverallTransparency: 0, BackgroundTransparency: 88,
             BorderTransparency: 85, TextTransparency: 0, Style: { Material: "liquid-glass", IsLiquidGlass: true,
-                GlassStrength: 0, FillWindow: false } } && liquid.Style.LiquidSettings == LiquidGlassSettings.Default &&
+                GlassStrength: 0, FillWindow: false, UsesAdaptiveText: false } } && liquid.Style.LiquidSettings == LiquidGlassSettings.BuiltIn &&
             presets.Where(preset => preset != liquid).All(preset => preset.Style?.IsLiquidGlass == false),
             "liquid glass is a separate sixth preset with independent optical defaults");
+        check(presets.Where(preset => preset != liquid).All(preset => preset.Style?.UsesAdaptiveText != false) &&
+            (liquid.Style! with { AdaptiveText = true }).UsesAdaptiveText &&
+            !new PortableStyle(AdaptiveText: false).UsesAdaptiveText &&
+            !new PortableStyle(Material: "liquid-glass").UsesAdaptiveText,
+            "adaptive glyphs are a separately selectable module with compatible defaults");
+        var previousLiquid = new PortableStyle(Material: "liquid-glass", LiquidGlass: LiquidGlassSettings.Default);
+        check(PortableAppearancePreset.UpgradeSavedStyle(liquid.Apply(defaults) with { PortableStyle = previousLiquid }).PortableStyle == liquid.Style &&
+            PortableAppearancePreset.UpgradeSavedStyle(liquid.Apply(defaults) with { PortableStyle = previousLiquid with { AdaptiveText = true } }).PortableStyle?.AdaptiveText == true,
+            "untouched previous liquid preset upgrades but an explicit module selection survives");
         var savedLiquid = liquid.Apply(defaults) with
         {
-            PortableStyle = liquid.Style! with { LiquidGlass = LiquidGlassSettings.Default with { BlurRadius = 19, Chroma = 1.08 } }
+            PortableStyle = liquid.Style! with { LiquidGlass = LiquidGlassSettings.Default with { BlurRadius = 19, Chroma = 1.08 }, AdaptiveText = true }
         };
         check(PortableAppearancePreset.UpgradeSavedStyle(JsonSerializer.Deserialize<DesktopPreferences>(
             JsonSerializer.Serialize(savedLiquid))!) == savedLiquid,
@@ -117,6 +126,12 @@ internal static class PortableAppearancePresetChecks
             check(PortableAppearancePreset.TryRead(packagedLiquid) == liquid &&
                 PortableAppearancePreset.ReadFolder(local).Count == 6,
                 "upgrading an existing styles directory seeds the missing liquid preset");
+            File.WriteAllText(packagedLiquid, JsonSerializer.Serialize(liquid with { Style = previousLiquid }));
+            PortableAppearancePreset.EnsureFolder(local);
+            check(PortableAppearancePreset.TryRead(packagedLiquid)?.Style == liquid.Style, "unchanged on-disk liquid preset is upgraded");
+            File.WriteAllText(packagedLiquid, JsonSerializer.Serialize(liquid with { Style = previousLiquid with { AdaptiveText = true } }));
+            PortableAppearancePreset.EnsureFolder(local);
+            check(PortableAppearancePreset.TryRead(packagedLiquid)?.Style?.AdaptiveText == true, "explicit on-disk adaptive module selection survives");
             string exportedLiquid = Path.Combine(root.FullName, "liquid-export.json");
             PortableAppearancePreset.Export(exportedLiquid, "自定义液态玻璃", savedLiquid with { PortableTextOpacity = .89 });
             var importedLiquid = PortableAppearancePreset.Import(exportedLiquid, local);

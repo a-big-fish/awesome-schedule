@@ -207,6 +207,64 @@ internal sealed partial class DesktopIntegration
         body.Children.Add(status);
     }
 
+    void AddPortableTextModuleControl(Panel body)
+    {
+        var toggle = new CheckBox
+        {
+            Content = "文字自适应（根据背景调整字形颜色）",
+            IsChecked = ActivePortableStyle.UsesAdaptiveText,
+            Margin = new(0, 6, 0, 8)
+        };
+        void Refresh() => toggle.IsChecked = ActivePortableStyle.UsesAdaptiveText;
+        toggle.Click += (_, _) =>
+        {
+            var previous = preferences;
+            preferences = preferences with { PortableStyle = ActivePortableStyle with { AdaptiveText = toggle.IsChecked == true } };
+            if (!SavePreferences()) preferences = previous;
+            ApplyPortableAppearance();
+            Refresh();
+        };
+        toggle.Loaded += (_, _) => { portableAppearanceChanged += Refresh; Refresh(); };
+        toggle.Unloaded += (_, _) => portableAppearanceChanged -= Refresh;
+        body.Children.Add(toggle);
+    }
+
+    void AddPortableLiquidToneControl(Panel body)
+    {
+        var tones = new ComboBox { ItemsSource = new[] { "柔光浅色", "深色", "自然透色" },
+            HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 126 };
+        AutomationProperties.SetName(tones, "液态玻璃色调");
+        var toneRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 8) };
+        toneRow.Children.Add(Text("玻璃色调", 12, margin: new(0, 4, 8, 0)));
+        toneRow.Children.Add(tones);
+        bool refreshing = false;
+        void RefreshTone()
+        {
+            refreshing = true;
+            toneRow.Visibility = ActivePortableStyle.IsLiquidGlass ? Visibility.Visible : Visibility.Collapsed;
+            tones.SelectedIndex = ActivePortableStyle.LiquidSettings.SurfaceTone switch
+            {
+                "light" => 0, "dark" => 1, _ => 2
+            };
+            refreshing = false;
+        }
+        tones.SelectionChanged += (_, _) =>
+        {
+            if (refreshing || !ActivePortableStyle.IsLiquidGlass || tones.SelectedIndex < 0) return;
+            var tone = tones.SelectedIndex switch { 0 => "light", 1 => "dark", _ => "natural" };
+            var previous = preferences;
+            var style = ActivePortableStyle;
+            preferences = preferences with { PortableStyle = style with { LiquidGlass = style.LiquidSettings with { SurfaceTone = tone } } };
+            if (!SavePreferences()) preferences = previous;
+            ApplyPortableAppearance();
+            RefreshTone();
+        };
+        toneRow.Loaded += (_, _) => { portableAppearanceChanged += RefreshTone; RefreshTone(); };
+        toneRow.Unloaded += (_, _) => portableAppearanceChanged -= RefreshTone;
+        body.Children.Add(toneRow);
+        RefreshTone();
+    }
+
     void AddPortableTransparencyControls(Panel body)
     {
         bool updating = false;

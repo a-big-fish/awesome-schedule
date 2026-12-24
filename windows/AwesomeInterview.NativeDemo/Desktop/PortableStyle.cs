@@ -6,11 +6,12 @@ namespace AwesomeInterview.NativeDemo;
 internal sealed record PortableStyle(string? TextColor = null, string? MutedTextColor = null,
     string? AccentColor = null, string? SectionColor = null, string? EventColor = null, string? OutlineColor = null,
     int GlassStrength = 0, int GlassRadius = 8, int GlassFeather = 10, string GlassTone = "dark", int GlassRefraction = 6,
-    bool FillWindow = false, string? Material = null, LiquidGlassSettings? LiquidGlass = null)
+    bool FillWindow = false, string? Material = null, LiquidGlassSettings? LiquidGlass = null, bool? AdaptiveText = null)
 {
     internal static PortableStyle Default { get; } = new();
 
     internal bool IsLiquidGlass => Material == "liquid-glass";
+    internal bool UsesAdaptiveText => AdaptiveText ?? !IsLiquidGlass;
     internal LiquidGlassSettings LiquidSettings => LiquidGlass ?? LiquidGlassSettings.Default;
 
     internal bool IsValid => new[] { TextColor, MutedTextColor, AccentColor, SectionColor, EventColor, OutlineColor }.All(IsColor) &&
@@ -35,11 +36,13 @@ internal sealed record PortableStyle(string? TextColor = null, string? MutedText
 
 internal sealed record LiquidGlassSettings(double BlurRadius = 16, double TintMix = .14, double Chroma = 1,
     double SurfaceOpacity = .78, double CornerRadius = 24, double EdgeRange = 8, double Refraction = 3,
-    double HighlightWidth = 1.1, double HighlightOpacity = .32)
+    double HighlightWidth = 1.1, double HighlightOpacity = .32, string SurfaceTone = "natural")
 {
     internal static LiquidGlassSettings Default { get; } = new();
+    internal static LiquidGlassSettings BuiltIn { get; } = new(BlurRadius: 24, SurfaceOpacity: .82, SurfaceTone: "light");
 
     internal bool IsValid =>
+        SurfaceTone is "natural" or "light" or "dark" &&
         BlurRadius is >= 2 and <= 32 &&
         TintMix is >= 0 and <= .30 &&
         Chroma is >= .85 and <= 1.15 &&

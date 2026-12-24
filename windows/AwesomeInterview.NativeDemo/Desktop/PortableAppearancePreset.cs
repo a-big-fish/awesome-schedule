@@ -19,6 +19,12 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
     internal const string MinimalDarkFile = "minimal-dark.json";
     internal const string LiquidGlassFile = "liquid-glass.json";
     static readonly string[] Packaged = [DefaultFile, OutlineFile, SoftFile, GlassFile, MinimalDarkFile, LiquidGlassFile];
+    static readonly PortableStyle PreviousLiquidStyle = new(Material: "liquid-glass", LiquidGlass: LiquidGlassSettings.Default);
+    static bool IsPreviousLiquidPreset(PortableAppearancePreset? preset) =>
+        preset is { FileName: LiquidGlassFile, Name: "液态玻璃", OverallTransparency: 0,
+            BackgroundTransparency: 88, BorderTransparency: 85, TextTransparency: 0 } &&
+        preset.Style == PreviousLiquidStyle;
+
     static readonly PortableStyle PreviousBundledStyle = new(GlassStrength: 42);
     static readonly PortableStyle[] PreviousFrostedStyles =
     [
@@ -61,14 +67,19 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
     static bool MatchesPreviousReadme(string content)
     {
         if (!content.Contains("`Style.FillWindow`", StringComparison.Ordinal)) return true;
-        if (content.Contains("`Style.Material`", StringComparison.Ordinal)) return false;
+        if (content.Contains("`Style.Material`", StringComparison.Ordinal))
+        {
+            var oldBytes = System.Text.Encoding.UTF8.GetBytes(content.Replace("\r\n", "\n", StringComparison.Ordinal));
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(oldBytes)) ==
+                "F25946F7B519EB0ACB69FCC37E7A61EC21A0A11E637ABB07470AF055ED242D64";
+        }
         // Update the previous packaged instructions without discarding edited notes.
         var bytes = System.Text.Encoding.UTF8.GetBytes(content.Replace("\r\n", "\n", StringComparison.Ordinal));
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) ==
             "147C9E4B3AAEBDD06D9EC7EEF7F52130C469172E9C729DA53F36A0F06339FE8C";
     }
 
-    static bool MatchesPreviousBundledPreset(PortableAppearancePreset? preset) => preset is { BackgroundTransparency: 100 }
+    static bool MatchesPreviousBundledPreset(PortableAppearancePreset? preset) => IsPreviousLiquidPreset(preset) || preset is { BackgroundTransparency: 100 }
         && (preset.Style == PreviousBundledStyle && preset is
                 ({ FileName: OutlineFile, Name: "清透描边", OverallTransparency: 0, BorderTransparency: 0, TextTransparency: 0 }
                 or { FileName: SoftFile, Name: "清透淡影", OverallTransparency: 50, BorderTransparency: 100, TextTransparency: 30 })
@@ -77,6 +88,9 @@ internal sealed record PortableAppearancePreset(string Name, int OverallTranspar
 
     internal static DesktopPreferences UpgradeSavedStyle(DesktopPreferences saved)
     {
+        if (saved.PortableStyleFile == LiquidGlassFile && saved.PortableStyle == PreviousLiquidStyle &&
+            TryRead(Path.Combine(AppContext.BaseDirectory, "PortableStyles", LiquidGlassFile))?.Style is { } liquid)
+            return saved with { PortableStyle = liquid };
         if (saved.PortableStyle == PreviousBundledStyle && saved.PortableStyleFile is null or OutlineFile or SoftFile)
             return saved with { PortableStyle = PortableStyle.Default };
         if (saved.PortableStyleFile == GlassFile && PreviousFrostedStyles.Contains(saved.PortableStyle) &&

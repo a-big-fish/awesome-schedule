@@ -18,8 +18,16 @@ namespace AwesomeInterview.NativeDemo;
 internal sealed partial class DesktopIntegration
 {
     const int MaximumLiquidSnapshotPixels = 4_194_304;
-    static readonly Color LiquidFallbackColor = Color.FromArgb(42, 235, 242, 250);
-    static readonly Brush LiquidFallbackBrush = MakeFrozenBrush(LiquidFallbackColor);
+    static readonly Brush NaturalLiquidFallback = MakeFrozenBrush(Color.FromArgb(42, 235, 242, 250));
+    static readonly Brush LightLiquidFallback = MakeFrozenBrush(Color.FromArgb(200, 237, 244, 252));
+    static readonly Brush DarkLiquidFallback = MakeFrozenBrush(Color.FromArgb(200, 30, 37, 48));
+    Brush LiquidFallbackBrush => (ActivePortableStyle.LiquidSettings.SurfaceTone switch
+    {
+        "light" => LightLiquidFallback,
+        "dark" => DarkLiquidFallback,
+        _ => NaturalLiquidFallback
+    });
+    Color LiquidFallbackColor => ((SolidColorBrush)LiquidFallbackBrush).Color;
 
     PortableLiquidGlass? portableLiquidPlan;
     PortableLiquidGlassFrame? portableLiquidFrame;

@@ -276,6 +276,14 @@ internal sealed class PortableLiquidGlass
                 var localTone = Rgb.Gray(Math.Min(255, light + (255 - light) * .065f));
                 rgb = Rgb.Mix(Rgb.Gray(light), rgb, chroma);
                 rgb = Rgb.Mix(rgb, localTone, tintMix);
+                // A fixed material appearance keeps dark or light foregrounds legible.
+                // Lift/compress the blurred field continuously while retaining hue and
+                // spatial color variation, independently of the glyph module.
+                float luminance = rgb.Brightness;
+                if (settings.SurfaceTone == "light" && luminance < 190)
+                    rgb = Rgb.Mix(rgb, Rgb.Gray(255), (190 - luminance) / (255 - luminance));
+                else if (settings.SurfaceTone == "dark" && luminance > 76)
+                    rgb = Rgb.Mix(default, rgb, 76 / luminance);
 
                 // Upper-left directional specular rim and a quieter inner
                 // shadow on the opposite side. The field interior remains flat.

@@ -114,6 +114,20 @@ internal static class PortableLiquidGlassChecks
               !refracted.Pixels.AsSpan().SequenceEqual(unrefracted.Pixels),
             "liquid glass refraction changes only the optical edge texture, not the center");
 
+        var frosted = new PortableLiquidGlass(new Rect(-700, 80, 620, 540), new Size(620, 540), LiquidGlassSettings.BuiltIn);
+        var contrasting = Sample(frosted, (x, _) => x < .5 ? Colors.Black : Colors.White);
+        var fixedInk = frosted.Render(contrasting)!;
+        var ink = Color.FromRgb(0x17, 0x24, 0x3B);
+        var backgrounds = new[] { fixedInk.CompositeAt(.22, .5), fixedInk.CompositeAt(.78, .5) };
+        check(PortableTextContrast.MeasureContrast(backgrounds, ink, 1).Minimum >= 4.5,
+            "light liquid material maintains fixed dark ink on black and white backgrounds");
+        check(backgrounds[0].R < backgrounds[1].R - 45,
+            "fixed appearance preserves spatial background structure");
+        var darkFinish = new PortableLiquidGlass(new Rect(-700, 80, 620, 540), new Size(620, 540),
+            LiquidGlassSettings.BuiltIn with { SurfaceTone = "dark" });
+        var darkInk = darkFinish.Render(contrasting)!;
+        check(PortableTextContrast.MeasureContrast([darkInk.CompositeAt(.22, .5), darkInk.CompositeAt(.78, .5)], Colors.White, 1).Minimum >= 4.5,
+            "dark liquid material supports a stable white foreground");
         Measure(plan, sunset, mixed);
     }
 

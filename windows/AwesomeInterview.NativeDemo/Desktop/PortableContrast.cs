@@ -128,6 +128,30 @@ internal sealed partial class DesktopIntegration
                 ClearPortableGlassTree(child, restoreInk, clearedAncestor);
     }
 
+    void RestorePortableNativeText()
+    {
+        RestoreNativeTextTree(portableHeader);
+        RestoreNativeTextTree(portableContent);
+        RestoreNativeTextTree(portableUnlock?.Content as Visual);
+        displayedPortableText.Clear();
+    }
+
+    static void RestoreNativeTextTree(Visual? visual)
+    {
+        if (visual == null) return;
+        if (visual is PortableGlyphText label)
+        {
+            label.RestoreNativeInk();
+            return;
+        }
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(visual); i++)
+            if (VisualTreeHelper.GetChild(visual, i) is Visual child)
+                RestoreNativeTextTree(child);
+    }
+
+    bool NeedsPortableSampling => SystemParameters.HighContrast || ActivePortableStyle.IsLiquidGlass ||
+        ActivePortableStyle.GlassStrength > 0 || ActivePortableStyle.UsesAdaptiveText;
+
     void SchedulePortableContrast(bool resetCadence = true)
     {
         if (portableContrastTimer == null) return;
@@ -138,7 +162,7 @@ internal sealed partial class DesktopIntegration
         }
         portableContrastRevision++;
         portableContrastTimer.Stop();
-        if (portable is not { IsVisible: true } || portableMoving || portableSessionLocked) return;
+        if (!NeedsPortableSampling || portable is not { IsVisible: true } || portableMoving || portableSessionLocked) return;
         portableContrastTimer.Interval = PortableSettleTime;
         portableContrastTimer.Start();
     }
@@ -167,7 +191,7 @@ internal sealed partial class DesktopIntegration
 
     async void SamplePortableContrast(object? sender, EventArgs args)
     {
-        if (sender is not DispatcherTimer timer || timer != portableContrastTimer ||
+        if (!NeedsPortableSampling || sender is not DispatcherTimer timer || timer != portableContrastTimer ||
             portable is not { IsVisible: true } || portableMoving || portableSessionLocked) return;
         if (portableSampling) return;
         var contrastBegin = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -175,11 +199,15 @@ internal sealed partial class DesktopIntegration
         bool urgent = portableContrastUrgent;
         long revision = portableContrastRevision;
 
+        bool adaptiveText = ActivePortableStyle.UsesAdaptiveText;
         var labels = new List<PortableLabelSample>();
-        CollectPortableLabels(portableHeader, labels);
-        CollectPortableLabels(portableContent, labels);
-        if (portableUnlock is { IsVisible: true, Content: FrameworkElement unlock })
-            CollectPortableLabels(unlock, labels);
+        if (adaptiveText || ActivePortableStyle.GlassStrength > 0 || SystemParameters.HighContrast)
+        {
+            CollectPortableLabels(portableHeader, labels);
+            CollectPortableLabels(portableContent, labels);
+            if (portableUnlock is { IsVisible: true, Content: FrameworkElement unlock })
+                CollectPortableLabels(unlock, labels);
+        }
         displayedPortableText.Clear();
         displayedPortableText.AddRange(labels.Select(sample => sample.Label));
 
@@ -212,6 +240,8 @@ internal sealed partial class DesktopIntegration
             if (ReferenceEquals(element, portableClock?.Parent)) clockSlotInk = area;
         }
         var style = ActivePortableStyle;
+        if (!adaptiveText && style.GlassStrength != 0 && style.GlassTone == "auto")
+            style = style with { GlassTone = style.TextColor is { } ink && !IsDarkPortableColor(ink) ? "dark" : "light" };
         bool hasGlass = style.GlassStrength != 0;
         var grouped = new HashSet<PortableGlassStrip>();
         bool needsBacking = NeedsPortableLabelBacking;
@@ -230,7 +260,7 @@ internal sealed partial class DesktopIntegration
         var clockDecorations = decorations.ToList();
         if (clockSlotInk is { } slot) clockDecorations.Remove(slot);
         var clockBlocked = hasGlass ? clockDecorations.Concat(glassBounds).ToArray() : clockDecorations.ToArray();
-        var samples = labels.Select((label, index) => !hasGlass || glass[index] == null && label.Strip == null
+        var samples = labels.Select((label, index) => adaptiveText && (!hasGlass || glass[index] == null && label.Strip == null)
             ? PortableSamplePoints(label, labels, ReferenceEquals(label.Label, portableClock) ? clockBlocked : blocked) : []).ToArray();
         var glassPoints = labels.Select((label, index) => glass[index]?.SamplePoints.Where(pixel =>
         {
@@ -273,6 +303,12 @@ internal sealed partial class DesktopIntegration
                 }
                 else backgroundChanged |= label.Layout.SetGlass(glass[index], glassFrames[index]);
 
+                if (!adaptiveText)
+                {
+                    foreach (var glyph in label.Layout.Glyphs)
+                        PaintPortableGlyph(glyph, new(source.Color, null), false);
+                    continue;
+                }
                 if ((label.Strip?.Frame ?? label.Layout.GlassFrame) is { } frame)
                 {
                     foreach (var glyph in label.Layout.Glyphs)

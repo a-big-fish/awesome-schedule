@@ -7,18 +7,20 @@
   "TextTransparency": 0,
   "Style": {
     "Material": "liquid-glass",
+    "AdaptiveText": false,
     "GlassStrength": 0,
     "FillWindow": false,
     "LiquidGlass": {
-      "BlurRadius": 16,
+      "BlurRadius": 24,
       "TintMix": 0.14,
       "Chroma": 1.0,
-      "SurfaceOpacity": 0.78,
+      "SurfaceOpacity": 0.82,
       "CornerRadius": 24,
       "EdgeRange": 8,
       "Refraction": 3,
       "HighlightWidth": 1.1,
-      "HighlightOpacity": 0.32
+      "HighlightOpacity": 0.32,
+      "SurfaceTone": "light"
     }
   }
 }

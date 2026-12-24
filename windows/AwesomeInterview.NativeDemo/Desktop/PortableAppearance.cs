@@ -36,7 +36,8 @@ internal sealed partial class DesktopIntegration
     double PortableEventOutlineOpacity => !SystemParameters.HighContrast && ActivePortableStyle.GlassStrength > 0
         ? Math.Max(.78, PortableBorderOpacity) : PortableBorderOpacity;
     PortableStyle ActivePortableStyle => preferences.PortableStyle is { IsValid: true } style ? style : PortableStyle.Default;
-    bool IsDarkPortableStyle => IsDarkPortableColor(ActivePortableStyle.SectionColor) ||
+    bool IsDarkPortableStyle => ActivePortableStyle.IsLiquidGlass && ActivePortableStyle.LiquidSettings.SurfaceTone != "natural"
+        ? ActivePortableStyle.LiquidSettings.SurfaceTone == "dark" : IsDarkPortableColor(ActivePortableStyle.SectionColor) ||
         (ActivePortableStyle.SectionColor == null && IsDarkPortableColor(ActivePortableStyle.TextColor));
     static bool IsDarkPortableColor(string? color)
     {
@@ -45,7 +46,7 @@ internal sealed partial class DesktopIntegration
             ((value >> 16 & 0xFF) * .299 + (value >> 8 & 0xFF) * .587 + (value & 0xFF) * .114) < 128;
     }
     bool NeedsPortableLabelBacking => !ActivePortableStyle.IsLiquidGlass && !preferences.UsesClearOutline &&
-        (ActivePortableStyle.GlassStrength > 0 || PortableBackgroundOpacity * PortableOverallOpacity < .90);
+        (ActivePortableStyle.GlassStrength > 0 || ActivePortableStyle.UsesAdaptiveText && PortableBackgroundOpacity * PortableOverallOpacity < .90);
     Border? portableNowLine;
     PortableGlyphText? portableClock;
     Window? portableUnlock;
@@ -109,13 +110,23 @@ internal sealed partial class DesktopIntegration
         "#F8FAFC" => IsDarkPortableStyle ? "#1B1F26" : color,
         _ => color
     };
-    string PortableInkColor(string color) => color switch
+    string PortableInkColor(string color)
     {
-        "#192C46" or "#263650" => ActivePortableStyle.TextColor ?? color,
-        "#52647D" or "#8492A6" => ActivePortableStyle.MutedTextColor ?? color,
-        PortableNowAccent or "#2357CE" => ActivePortableStyle.AccentColor ?? color,
-        _ => color
-    };
+        var style = ActivePortableStyle;
+        bool lightLiquid = style.IsLiquidGlass && style.LiquidSettings.SurfaceTone == "light";
+        bool darkLiquid = style.IsLiquidGlass && style.LiquidSettings.SurfaceTone == "dark";
+        bool darkFixedFrost = !style.UsesAdaptiveText && style.GlassStrength > 0 && style.GlassTone == "dark";
+        return color switch
+        {
+            "#192C46" or "#263650" => style.TextColor ?? (darkLiquid || darkFixedFrost
+                ? "#F4F6FA" : lightLiquid ? "#17243B" : color),
+            "#52647D" or "#8492A6" => style.MutedTextColor ?? (darkLiquid || darkFixedFrost
+                ? "#DAE2ED" : lightLiquid ? "#263650" : color),
+            "#2357CE" => style.AccentColor ?? (darkLiquid ? "#9CC0FF" : color),
+            PortableNowAccent => style.AccentColor ?? (darkLiquid ? "#FF919D" : color),
+            _ => color
+        };
+    }
 
     PortableGlyphText PortableText(string label, double size, string color, Thickness? margin = null)
     {
@@ -160,6 +171,8 @@ internal sealed partial class DesktopIntegration
         heading.FontWeight = FontWeights.SemiBold;
         body.Children.Add(heading);
         AddPortableStyleShortcuts(body);
+        AddPortableTextModuleControl(body);
+        AddPortableLiquidToneControl(body);
         AddPortableTransparencyControls(body);
         var footer = new DockPanel { Margin = new(0, 4, 0, 0) };
         var done = CompactPortableButton("完成", ClosePortableAppearance);
@@ -467,6 +480,8 @@ internal sealed partial class DesktopIntegration
         portableSectionTint.Opacity = ActivePortableStyle.IsLiquidGlass && !SystemParameters.HighContrast ? Math.Min(background, .035) : background;
         portableAppearanceChanged?.Invoke();
         if (!NeedsPortableLabelBacking) ClearPortableGlass(restoreInk: true);
+        if (!ActivePortableStyle.UsesAdaptiveText && !SystemParameters.HighContrast)
+            RestorePortableNativeText();
         portableTimelineInkClip?.RequestRefresh();
 
         if (portable == null || portableSurface == null) return;
@@ -562,6 +577,8 @@ internal sealed partial class DesktopIntegration
     {
         body.Children.Add(Text("随身日程外观", 19, margin: new(0, 24, 0, 14)));
         AddPortableStyleControls(body);
+        AddPortableTextModuleControl(body);
+        AddPortableLiquidToneControl(body);
         AddPortableTransparencyControls(body);
         if (!IsDarkPortableStyle)
         {
