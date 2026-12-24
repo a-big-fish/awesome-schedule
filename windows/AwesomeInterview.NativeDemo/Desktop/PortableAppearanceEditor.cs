@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using static AwesomeInterview.NativeDemo.WorkspaceControls;
 
 namespace AwesomeInterview.NativeDemo;
@@ -231,38 +232,113 @@ internal sealed partial class DesktopIntegration
 
     void AddPortableLiquidToneControl(Panel body)
     {
-        var tones = new ComboBox { ItemsSource = new[] { "柔光浅色", "深色", "自然透色" },
-            HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 126 };
-        AutomationProperties.SetName(tones, "液态玻璃色调");
-        var toneRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 8) };
-        toneRow.Children.Add(Text("玻璃色调", 12, margin: new(0, 4, 8, 0)));
-        toneRow.Children.Add(tones);
+        // Three side-by-side choices instead of a drop-down: the tone is a single pick among
+        // three, so radio semantics give keyboard arrows, a clear selected state and an
+        // accessible "selected" announcement without opening anything.
+        var toneRow = new Grid { Margin = new(0, 0, 0, 8) };
+        toneRow.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        for (int index = 0; index < 3; index++) toneRow.ColumnDefinitions.Add(new());
+        var label = Text("玻璃色调", 12, margin: new(0, 0, 8, 0));
+        label.VerticalAlignment = VerticalAlignment.Center;
+        toneRow.Children.Add(label);
+        (string Value, string Name)[] tones = [("light", "柔光浅色"), ("dark", "深色"), ("natural", "自然透色")];
+        var buttons = new RadioButton[tones.Length];
+        var template = LiquidToneButtonTemplate();
         bool refreshing = false;
         void RefreshTone()
         {
             refreshing = true;
             toneRow.Visibility = ActivePortableStyle.IsLiquidGlass ? Visibility.Visible : Visibility.Collapsed;
-            tones.SelectedIndex = ActivePortableStyle.LiquidSettings.SurfaceTone switch
+            string current = ActivePortableStyle.LiquidSettings.SurfaceTone;
+            for (int index = 0; index < buttons.Length; index++)
             {
-                "light" => 0, "dark" => 1, _ => 2
-            };
+                bool selected = tones[index].Value == (current is "light" or "dark" ? current : "natural");
+                buttons[index].IsChecked = selected;
+                buttons[index].Foreground = Brush(selected ? "#FFFFFF" : "#263650");
+                AutomationProperties.SetItemStatus(buttons[index], selected ? "当前色调" : "");
+            }
             refreshing = false;
         }
-        tones.SelectionChanged += (_, _) =>
+        for (int index = 0; index < tones.Length; index++)
         {
-            if (refreshing || !ActivePortableStyle.IsLiquidGlass || tones.SelectedIndex < 0) return;
-            var tone = tones.SelectedIndex switch { 0 => "light", 1 => "dark", _ => "natural" };
-            var previous = preferences;
-            var style = ActivePortableStyle;
-            preferences = preferences with { PortableStyle = style with { LiquidGlass = style.LiquidSettings with { SurfaceTone = tone } } };
-            if (!SavePreferences()) preferences = previous;
-            ApplyPortableAppearance();
-            RefreshTone();
-        };
+            var (value, name) = tones[index];
+            var button = new RadioButton
+            {
+                Content = name, Template = template, FontSize = 11, MinHeight = 25,
+                Padding = new(7, 3, 7, 3), Margin = new(0, 0, 4, 0),
+                Background = Brush("#FFFFFF"), Foreground = Brush("#263650"),
+                BorderBrush = Brush("#DCE3ED"), BorderThickness = new(1),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand
+            };
+            AutomationProperties.SetName(button, $"玻璃色调：{name}");
+            button.Checked += (_, _) =>
+            {
+                if (refreshing || !ActivePortableStyle.IsLiquidGlass) return;
+                var previous = preferences;
+                var style = ActivePortableStyle;
+                preferences = preferences with { PortableStyle = style with { LiquidGlass = style.LiquidSettings with { SurfaceTone = value } } };
+                if (!SavePreferences()) preferences = previous;
+                ApplyPortableAppearance();
+                RefreshTone();
+            };
+            Grid.SetColumn(button, index + 1);
+            toneRow.Children.Add(button);
+            buttons[index] = button;
+        }
         toneRow.Loaded += (_, _) => { portableAppearanceChanged += RefreshTone; RefreshTone(); };
         toneRow.Unloaded += (_, _) => portableAppearanceChanged -= RefreshTone;
         body.Children.Add(toneRow);
         RefreshTone();
+    }
+
+    static ControlTemplate LiquidToneButtonTemplate()
+    {
+        // Mirrors the app's flat rounded button: white secondary by default, blue primary
+        // when selected, with hover, pressed, keyboard focus and disabled states.
+        const string markup = """
+            <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="RadioButton">
+              <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Surface" Property="BorderBrush" Value="#6890ED"/>
+                </Trigger>
+                <Trigger Property="IsChecked" Value="True">
+                  <Setter TargetName="Surface" Property="Background" Value="#285DDD"/>
+                  <Setter TargetName="Surface" Property="BorderBrush" Value="#285DDD"/>
+                </Trigger>
+                <MultiTrigger>
+                  <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="True"/>
+                    <Condition Property="IsMouseOver" Value="True"/>
+                  </MultiTrigger.Conditions>
+                  <Setter TargetName="Surface" Property="Background" Value="#1F4FC4"/>
+                  <Setter TargetName="Surface" Property="BorderBrush" Value="#1F4FC4"/>
+                </MultiTrigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="Surface" Property="Opacity" Value="0.75"/>
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                  <Setter TargetName="Surface" Property="BorderBrush" Value="#2563EB"/>
+                  <Setter TargetName="Surface" Property="BorderThickness" Value="2"/>
+                </Trigger>
+                <MultiTrigger>
+                  <MultiTrigger.Conditions>
+                    <Condition Property="IsChecked" Value="True"/>
+                    <Condition Property="IsKeyboardFocused" Value="True"/>
+                  </MultiTrigger.Conditions>
+                  <Setter TargetName="Surface" Property="BorderBrush" Value="#16347A"/>
+                  <Setter TargetName="Surface" Property="BorderThickness" Value="2"/>
+                </MultiTrigger>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter TargetName="Surface" Property="Opacity" Value="0.45"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+            """;
+        return (ControlTemplate)System.Windows.Markup.XamlReader.Parse(markup);
     }
 
     void AddPortableTransparencyControls(Panel body)
