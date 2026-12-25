@@ -448,3 +448,11 @@
 - 验证：`uv run pytest -q tests/test_server_entrypoint.py` 9 passed（新增 `test_large_pages_are_gzip_compressed`）；`uv run pytest -q tests/test_native_calendar_adaptation.py` 通过（`gzip;q=0` 不压缩、`gzip` 压缩）；`uv run pytest -q tests` 见交付记录。
 - 未验证：真实浏览器/边缘的传输字节与 `load`/`lcp` 收益；未部署/发布。
 - 关联提交：`71cfc9a`。
+
+## 2026-12-24 · 短日程卡片自适应字体
+
+- 现象：日视图时间线里 15 分钟卡片（16px 高）被工作区 `padding: 10px` 吃掉内容区，标题被裁切；30/45 分钟卡片命中 `min-height: 76px`，内容溢出后被 `...` 覆盖层截断，背靠背 30 分钟还会重叠；60 分钟卡片内容也超出卡片。
+- 修复：新增时长密度类 `is-short`（<30 分钟，10px/1 行）、`is-compact`（30–44，12px/2 行）、`is-medium`（45–59，12.5px/2 行）、`is-brief`（60–89，13px/2 行），短卡片 `min-height: 0`，按档收紧内边距；标题用 `-webkit-line-clamp` 限行，`fitTitleSize()`/`fitShortTitles()` 按卡片内容宽度与标题文本宽度继续缩小字号（最低 7px），超过一行时加 `is-title-tall` 隐藏时间（30 分钟）或优先级（45 分钟）；15 分钟只显示标题，60 分钟保留时间/类型/优先级；短卡片不再使用 `...` 覆盖层。服务端 `_density_class()` 与浏览器 `shortEventPlan()` 同阈值，日/周/月/跨天模板与本地渲染共用密度类。
+- 验证：`node --test tests/js/*.test.cjs` 224 passed；`uv run pytest -q tests/test_personal_schedule_pages.py` 51 passed；`uv run pytest -q tests` 713 passed / 8 skipped；Edge headless CDP 本地隔离验收 17 张截图（1440×1080、960×1080、480×540、341×384，含 90% 缩放；日/周/月）无横向溢出/控件重叠，17 项交互检查通过。[Web 验收](../app/acceptance/2026-12-24/web-short-event-font/README.md)
+- 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、真实浏览器缩放菜单/DPR/字体差异、触屏/屏幕阅读器；无头 CDP 合成鼠标移动会释放 pointer capture，未在浏览器完成手动拖拽提交（拖拽槽位/自动优先级逻辑由 `tests/js/calendar_validation.test.cjs` 覆盖）；1/4 屏沿用 ≤700px 规则显示议程列表。
+- 关联提交：未提交（工作区改动，待主 Agent 集成）。

@@ -151,6 +151,8 @@
       week.forEach((day) => { day.querySelector('.personal-period-events').style.gridTemplateRows =
         heights.map(height => `${height}px`).join(' '); });
     }
+    const timeWrap = calendar.querySelector('.time-grid-wrap');
+    if (timeWrap) fitShortTitles(timeWrap);
   }
   function completeLineHeight(limit, lines) {
     // Move the cut above any line it crosses, including adjacent text on the same row.
@@ -158,6 +160,45 @@
       if (top < limit && bottom > limit) limit = top;
     }
     return Math.max(0, Math.floor(limit));
+  }
+  // Short slots get a smaller title from CSS; this pure helper shrinks it further
+  // until the text fits the line budget, never below minSize.
+  function fitTitleSize({baseSize, minSize = 7, textWidth, contentWidth, maxLines}) {
+    if (!(baseSize > 0) || !(textWidth > 0) || !(contentWidth > 0) || !(maxLines > 0)) return baseSize;
+    if (Math.ceil(textWidth / contentWidth) <= maxLines) return baseSize;
+    const scaled = baseSize * (maxLines * contentWidth) / textWidth;
+    return Math.max(minSize, Math.floor(scaled * 2) / 2);
+  }
+  const isShortCard = card => card.classList?.contains?.('is-short') || card.classList?.contains?.('is-compact')
+    || card.classList?.contains?.('is-medium') || card.classList?.contains?.('is-brief');
+  // The title must stay readable: shrink it to its line budget and hide the
+  // secondary lines that no longer fit under a tall title.
+  function fitShortTitles(wrap) {
+    if (typeof document === 'undefined' || !document.createElement) return;
+    const cards = [...wrap.querySelectorAll('.event-card.is-short, .event-card.is-compact, .event-card.is-medium, .event-card.is-brief')];
+    if (!cards.length) return;
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return;
+    const items = cards.map((card) => {
+      const title = card.querySelector('.event-title');
+      if (!title || !title.getClientRects?.().length) return null;
+      title.style.removeProperty('--event-title-size');
+      const cardStyle = getComputedStyle(card);
+      const titleStyle = getComputedStyle(title);
+      const padding = parseFloat(cardStyle.paddingLeft) + parseFloat(cardStyle.paddingRight);
+      const width = Math.max(1, card.clientWidth - padding);
+      const maxLines = Number(cardStyle.getPropertyValue('--event-title-lines')) || 2;
+      const baseSize = parseFloat(titleStyle.fontSize) || 12;
+      context.font = titleStyle.font;
+      const textWidth = context.measureText(title.textContent).width;
+      return {card, title, width, maxLines, baseSize, textWidth};
+    }).filter(Boolean);
+    for (const {card, title, width, maxLines, baseSize, textWidth} of items) {
+      const size = fitTitleSize({baseSize, textWidth, contentWidth: width, maxLines});
+      if (size < baseSize) title.style.setProperty('--event-title-size', `${size}px`);
+      const lines = Math.max(1, Math.ceil(textWidth * (size / baseSize) / width));
+      card.classList.toggle('is-title-tall', lines > 1);
+    }
   }
 
   function measureDayCard(card, content) {
@@ -185,6 +226,7 @@
     const update = () => {
       pending = false;
       if (!wrap.isConnected) return;
+      if (measure) fitShortTitles(wrap);
       const viewport = wrap.getBoundingClientRect();
       // Read all geometry before applying styles to avoid layout thrashing.
       const offsets = [...wrap.querySelectorAll('.event-card')].map((card) => {
@@ -202,7 +244,7 @@
         const {card, content, metrics, changed, offset} = item;
         if (changed) {
           // Short cards already show only the title; the "..." overlay would cover it.
-          const truncated = metrics.height !== undefined && !card.classList.contains('is-short');
+          const truncated = metrics.height !== undefined && !isShortCard(card);
           measurements.set(card, metrics);
           card.classList.toggle('is-content-truncated', truncated);
           if (truncated) {
@@ -280,7 +322,7 @@
       incompletePreference = incomplete;
     });
   }
-  if (typeof module !== 'undefined' && module.exports) { module.exports = {packDayCards}; return; }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = {packDayCards, fitTitleSize}; return; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   document.addEventListener('personal:navigated', init);

@@ -44,6 +44,59 @@ body.personal-dashboard-page.calendar-top-collapsed .calendar-top-collapse { dis
 .calendar-outbox-status .btn { padding: 4px 8px; min-height: 32px; font-size: 12px; }
 .personal-dashboard-page .personal-time-table { margin: 0; }
 .personal-dashboard-page .personal-time-table .event-card { max-width: none; padding: 10px; }
+/* Short slots shrink the title and drop secondary lines instead of clipping it.
+   The slot height decides the density class; the title keeps its line budget and
+   fitShortTitles() shrinks it further for long titles. */
+.personal-dashboard-page .personal-time-table .event-card:is(.is-short, .is-compact, .is-medium, .is-brief) {
+  justify-content: flex-start;
+  gap: 0;
+  min-height: 0;
+  border-left-width: 3px;
+  border-radius: 6px;
+}
+.personal-dashboard-page .personal-time-table .event-card.is-short { --event-title-size: 10px; --event-title-lines: 1; padding: 1px 6px; }
+.personal-dashboard-page .personal-time-table .event-card.is-compact { --event-title-size: 12px; --event-title-lines: 2; padding: 3px 7px; }
+.personal-dashboard-page .personal-time-table .event-card.is-medium { --event-title-size: 12.5px; --event-title-lines: 2; padding: 4px 8px; }
+.personal-dashboard-page .personal-time-table .event-card.is-brief { --event-title-size: 13px; --event-title-lines: 2; padding: 5px 9px; }
+.personal-dashboard-page .personal-time-table .event-card:is(.is-short, .is-compact, .is-medium, .is-brief) .event-head { display: block; }
+.personal-dashboard-page .personal-time-table .event-card:is(.is-short, .is-compact, .is-medium, .is-brief) .event-title {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--event-title-size, 12px);
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--event-title-lines, 2);
+}
+.personal-dashboard-page .personal-time-table .event-card.is-short .event-title { line-height: 1.15; }
+.personal-dashboard-page .personal-time-table .event-card:is(.is-compact, .is-medium, .is-brief) .event-time {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.personal-dashboard-page .personal-time-table .event-card.is-brief .event-time { font-size: 10.5px; }
+.personal-dashboard-page .personal-time-table .event-card.is-brief .event-meta {
+  margin-top: 1px;
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+.personal-dashboard-page .personal-time-table .event-card:is(.is-medium, .is-brief) .event-priority-line {
+  margin-top: 1px;
+  font-size: 9.5px;
+  line-height: 1.2;
+}
+.personal-dashboard-page .personal-time-table .event-card.is-short .event-time,
+.personal-dashboard-page .personal-time-table .event-card.is-short .event-meta,
+.personal-dashboard-page .personal-time-table .event-card.is-short .event-priority-line,
+.personal-dashboard-page .personal-time-table .event-card.is-compact .event-meta,
+.personal-dashboard-page .personal-time-table .event-card.is-compact .event-priority-line,
+.personal-dashboard-page .personal-time-table .event-card.is-medium .event-meta { display: none; }
+.personal-dashboard-page .personal-time-table .event-card.is-compact.is-title-tall .event-time,
+.personal-dashboard-page .personal-time-table .event-card.is-medium.is-title-tall .event-priority-line { display: none; }
 .personal-dashboard-page .personal-time-table .event-head { flex-direction: column; gap: 4px; align-items: stretch; }
 .personal-dashboard-page .event-title { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 .personal-dashboard-page .event-time { font-size: 11px; }

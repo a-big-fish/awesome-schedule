@@ -202,10 +202,22 @@ def _auto_priority(seconds_remaining: float) -> int | None:
     return None
 
 
+SHORT_EVENT_CLASSES = ((30, "is-short"), (45, "is-compact"), (60, "is-medium"), (90, "is-brief"))
+
+
+def _density_class(minutes: int) -> str:
+    """Pick the card density class for a slot; mirrors the browser's shortEventPlan."""
+    for limit, name in SHORT_EVENT_CLASSES:
+        if minutes < limit:
+            return name
+    return ""
+
+
 def _event_view(event: PersonalEvent, now: datetime) -> dict[str, Any]:
     start = event.start_at.astimezone(DISPLAY_ZONE)
     end = event.end_at.astimezone(DISPLAY_ZONE)
     status = "finished" if now >= end else "ongoing" if now >= start else "upcoming"
+    duration_minutes = int((end - start).total_seconds() // 60)
     deadline_at = (None if event.repeat_weekdays or "~" in event.id or event.completed_at or event.cancelled_at
                    or event.deleted_at
                    else end.timestamp() * 1000)
@@ -220,7 +232,8 @@ def _event_view(event: PersonalEvent, now: datetime) -> dict[str, Any]:
         "effective_priority": auto_priority if auto_priority is not None else event.priority,
         "completed_time": event.completed_at.astimezone(DISPLAY_ZONE) if event.completed_at else None,
         "start_minutes": start.hour * 60 + start.minute,
-        "duration_minutes": int((end - start).total_seconds() // 60),
+        "duration_minutes": duration_minutes,
+        "density_class": _density_class(duration_minutes),
         "status": status,
         "status_label": {"finished": "已结束", "ongoing": "进行中", "upcoming": "即将开始"}[status],
         "display_name": event.title,
@@ -253,6 +266,7 @@ def _week_day_segments(events: list[dict[str, Any]], day: date) -> list[dict[str
             **({"start_time": clipped_start, "end_time": clipped_end} if event.get("workday_only") else {}),
             "start_minutes": start_minutes,
             "duration_minutes": end_minutes - start_minutes,
+            "density_class": _density_class(end_minutes - start_minutes),
             "continues_before": start < day_start,
             "continues_after": end > day_end,
         })

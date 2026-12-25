@@ -207,7 +207,20 @@
     }
     return {dates,today,expanded,segment,now,selected,view};
   }
-  const classes=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}${(e.endMin-e.startMin)<30?' is-short':''}`;
+  // Short slots shrink their title and drop secondary lines instead of clipping it.
+  // The CSS class names below are shared with personal_calendar_workspace.css.
+  const SHORT_PLANS = [
+    {limit: 30, className: 'is-short', titleSize: 10, titleLines: 1, showTime: false, showMeta: false, showPriority: false},
+    {limit: 45, className: 'is-compact', titleSize: 12, titleLines: 2, showTime: true, showMeta: false, showPriority: false},
+    {limit: 60, className: 'is-medium', titleSize: 12.5, titleLines: 2, showTime: true, showMeta: false, showPriority: true},
+    {limit: 90, className: 'is-brief', titleSize: 13, titleLines: 2, showTime: true, showMeta: true, showPriority: true},
+  ];
+  function shortEventPlan(minutes) {
+    if (!Number.isFinite(minutes) || minutes <= 0) return null;
+    return SHORT_PLANS.find(plan => minutes < plan.limit) ?? null;
+  }
+  const densityClass = minutes => shortEventPlan(minutes)?.className ?? '';
+  const classes=e=>{const density=densityClass(e.endMin-e.startMin);return `type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}${density?' '+density:''}`;};
   const agendaClasses=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}`;
   const url=e=>`/my-schedule/events/${encodeURIComponent(e.id)}`;
   const nav=(view,day,more=false)=>`/my-schedule?view=${view}&amp;date_value=${day}${more?'&amp;show_all=1':''}`;
@@ -368,7 +381,7 @@
     page.body.append(root);
     return page;
   }
-  const api={parts,wallMs,shift,weekday,weekdayName,periodDate,periodMeta,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones};
+  const api={parts,wallMs,shift,weekday,weekdayName,periodDate,periodMeta,datesFor,scheduledCount,repeatStats,conflictingEvents,project,assignDayColumns,dayHTML,weekHTML,monthHTML,sideHTML,esc,localPage,priorityNumber,deadlineTone,autoPriority,effectivePriority,refreshDeadlineTones,shortEventPlan,densityClass};
   if(typeof module!=='undefined'&&module.exports) module.exports=api;
   else {
     window.awesomeInterviewCalendarModel=api;

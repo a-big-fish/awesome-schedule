@@ -36,6 +36,53 @@ def test_short_events_render_a_compact_card():
         app.dependency_overrides.clear()
 
 
+def test_short_events_render_density_classes_for_15_30_45_60_minutes():
+    from app.controller.personal_schedule_controller import _density_class
+
+    assert [_density_class(minutes) for minutes in (15, 30, 45, 60, 90)] == [
+        "is-short", "is-compact", "is-medium", "is-brief", ""]
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    zone = ZoneInfo("Asia/Shanghai")
+    day = datetime(2026, 12, 24, tzinfo=zone)
+    for hour, minutes, title in [(9, 15, "十五分钟"), (10, 30, "三十分钟"),
+                                 (11, 45, "四十五分钟"), (12, 60, "六十分钟")]:
+        start = day.replace(hour=hour)
+        service.create_manual(title=title, event_type="personal",
+                              start_at=start, end_at=start + timedelta(minutes=minutes))
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule?view=day&date_value=2026-12-24").text
+        for minutes, density in [(15, "is-short"), (30, "is-compact"),
+                                 (45, "is-medium"), (60, "is-brief")]:
+            assert re.search(
+                rf'class="event-card type-personal {density}"[^>]*--duration: {minutes};', page), density
+        # The day timeline keeps every secondary line in the markup; CSS decides
+        # which ones stay visible under each density class.
+        assert page.count("is-short") == 1
+        assert "is-compact" in page and "is-medium" in page and "is-brief" in page
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_short_card_css_shrinks_the_title_and_hides_secondary_lines():
+    css = Path("app/static/css/personal_calendar_workspace.css").read_text(encoding="utf-8")
+    for rule in (
+        ".personal-dashboard-page .personal-time-table .event-card.is-short { --event-title-size: 10px; --event-title-lines: 1; padding: 1px 6px; }",
+        ".personal-dashboard-page .personal-time-table .event-card.is-compact { --event-title-size: 12px; --event-title-lines: 2; padding: 3px 7px; }",
+        ".personal-dashboard-page .personal-time-table .event-card.is-medium { --event-title-size: 12.5px; --event-title-lines: 2; padding: 4px 8px; }",
+        ".personal-dashboard-page .personal-time-table .event-card.is-brief { --event-title-size: 13px; --event-title-lines: 2; padding: 5px 9px; }",
+        "min-height: 0;",
+        "font-size: var(--event-title-size, 12px);",
+        "-webkit-line-clamp: var(--event-title-lines, 2);",
+        ".personal-dashboard-page .personal-time-table .event-card.is-compact .event-meta,",
+        ".personal-dashboard-page .personal-time-table .event-card.is-medium .event-meta { display: none; }",
+        ".personal-dashboard-page .personal-time-table .event-card.is-compact.is-title-tall .event-time,",
+        ".personal-dashboard-page .personal-time-table .event-card.is-medium.is-title-tall .event-priority-line { display: none; }",
+    ):
+        assert rule in css, rule
+
+
 def test_overlapping_entries_get_distinct_columns_even_at_equal_priority():
     from app.controller.page_controller import _assign_entry_columns
 

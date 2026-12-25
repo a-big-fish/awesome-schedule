@@ -49,7 +49,73 @@ test('short events render a compact card that cannot spill into the next one', (
   ]), '2026-11-13', 'day', now));
   assert.equal((html.match(/is-short/g) || []).length, 1);
   assert.match(html, /class="event-card type-personal is-short"[^>]*--start-min:880/);
-  assert.match(html, /class="event-card type-personal"[^>]*--start-min:900/);
+  assert.match(html, /class="event-card type-personal is-brief"[^>]*--start-min:900/);
+});
+
+test('short events pick a density class and title budget for 15/30/45/60 minutes', () => {
+  const plans = [15, 30, 45, 60].map(minutes => model.shortEventPlan(minutes));
+  assert.deepEqual(plans.map(plan => plan.className), ['is-short', 'is-compact', 'is-medium', 'is-brief']);
+  assert.deepEqual(plans.map(plan => plan.titleSize), [10, 12, 12.5, 13]);
+  assert.deepEqual(plans.map(plan => plan.titleLines), [1, 2, 2, 2]);
+  assert.deepEqual(plans.map(plan => [plan.showTime, plan.showMeta, plan.showPriority]), [
+    [false, false, false], [true, false, false], [true, false, true], [true, true, true]]);
+  assert.equal(model.shortEventPlan(90), null);
+  assert.equal(model.shortEventPlan(0), null);
+  assert.equal(model.densityClass(15), 'is-short');
+  assert.equal(model.densityClass(30), 'is-compact');
+  assert.equal(model.densityClass(45), 'is-medium');
+  assert.equal(model.densityClass(60), 'is-brief');
+  assert.equal(model.densityClass(90), '');
+  assert.equal(model.densityClass(undefined), '');
+});
+
+test('day markup marks 15/30/45/60 minute cards with their density class', () => {
+  const day = '2026-11-13';
+  const events = [
+    event({id: 'm15', start_at: day + 'T09:00:00+08:00', end_at: day + 'T09:15:00+08:00'}),
+    event({id: 'm30', start_at: day + 'T10:00:00+08:00', end_at: day + 'T10:30:00+08:00'}),
+    event({id: 'm45', start_at: day + 'T11:00:00+08:00', end_at: day + 'T11:45:00+08:00'}),
+    event({id: 'm60', start_at: day + 'T12:00:00+08:00', end_at: day + 'T13:00:00+08:00'}),
+  ];
+  const html = model.dayHTML(model.project(snapshot(events), day, 'day', now));
+  assert.match(html, /class="event-card type-personal is-short"[^>]*--start-min:540/);
+  assert.match(html, /class="event-card type-personal is-compact"[^>]*--start-min:600/);
+  assert.match(html, /class="event-card type-personal is-medium"[^>]*--start-min:660/);
+  assert.match(html, /class="event-card type-personal is-brief"[^>]*--start-min:720/);
+  assert.equal((html.match(/is-short/g) || []).length, 1);
+});
+
+test('short card CSS keeps the title inside the slot and drops secondary lines', () => {
+  const css = require('node:fs').readFileSync('app/static/css/personal_calendar_workspace.css', 'utf8');
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-short { --event-title-size: 10px; --event-title-lines: 1; padding: 1px 6px; }'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-compact { --event-title-size: 12px; --event-title-lines: 2; padding: 3px 7px; }'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-medium { --event-title-size: 12.5px; --event-title-lines: 2; padding: 4px 8px; }'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-brief { --event-title-size: 13px; --event-title-lines: 2; padding: 5px 9px; }'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card:is(.is-short, .is-compact, .is-medium, .is-brief) .event-title {'));
+  assert.ok(css.includes('font-size: var(--event-title-size, 12px);'));
+  assert.ok(css.includes('-webkit-line-clamp: var(--event-title-lines, 2);'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-short .event-time,'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-compact .event-meta,'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-medium .event-meta { display: none; }'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-compact.is-title-tall .event-time,'));
+  assert.ok(css.includes('.personal-dashboard-page .personal-time-table .event-card.is-medium.is-title-tall .event-priority-line { display: none; }'));
+  assert.ok(css.includes('min-height: 0;'));
+});
+
+test('short titles shrink to their line budget and stay above the readable floor', () => {
+  const {fitTitleSize} = require('../../app/static/js/personal_calendar_filter.js');
+  // 15 min: one line at 10px; a long title shrinks to fit.
+  assert.equal(fitTitleSize({baseSize: 10, textWidth: 200, contentWidth: 226, maxLines: 1}), 10);
+  assert.equal(fitTitleSize({baseSize: 10, textWidth: 260, contentWidth: 226, maxLines: 1}), 8.5);
+  // 30 min: two lines at 12px; only a three-line title shrinks.
+  assert.equal(fitTitleSize({baseSize: 12, textWidth: 300, contentWidth: 226, maxLines: 2}), 12);
+  assert.equal(fitTitleSize({baseSize: 12, textWidth: 500, contentWidth: 226, maxLines: 2}), 10.5);
+  // 45/60 min: same two-line budget, larger base size.
+  assert.equal(fitTitleSize({baseSize: 12.5, textWidth: 500, contentWidth: 226, maxLines: 2}), 11);
+  assert.equal(fitTitleSize({baseSize: 13, textWidth: 500, contentWidth: 226, maxLines: 2}), 11.5);
+  // Never below the 7px floor, and invalid measurements keep the base size.
+  assert.equal(fitTitleSize({baseSize: 10, textWidth: 1000, contentWidth: 226, maxLines: 1}), 7);
+  assert.equal(fitTitleSize({baseSize: 12, textWidth: 0, contentWidth: 226, maxLines: 2}), 12);
 });
 
 test('local day markup keeps the agenda list used by narrow layouts', () => {
