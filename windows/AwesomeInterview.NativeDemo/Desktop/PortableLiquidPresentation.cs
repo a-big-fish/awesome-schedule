@@ -429,6 +429,13 @@ internal sealed partial class DesktopIntegration
                 ScreenBounds(surface) != bounds || LiquidHoverBounds() != hoverBounds ||
                 !synthetic && !LiquidOcclusions(window, bounds).AsSpan().SequenceEqual(occlusions)) return;
 
+            // An occluded sample cannot describe a new desktop. Retain the last
+            // valid frame for this geometry until the occlusion clears.
+            if (frame == null && oldFrame != null && occlusions.Length > 0)
+            {
+                timer.Interval = portableContrastCadence.AfterSample(false);
+                return;
+            }
             bool changed = !ReferenceEquals(oldFrame, frame);
             bool paintChanged = changed;
             ApplyPortableLiquidFrame(surface, frame);

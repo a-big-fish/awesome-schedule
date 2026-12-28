@@ -1,5 +1,22 @@
 # Awesome Schedule
 
+## 开发与验收清单
+
+- [x] Web、Windows、Android 统计看板基础功能
+- [x] Windows 随身日程液态玻璃与独立文字自适应开关
+- [ ] Windows 随身日程边界及闪烁回归验收
+- [ ] Android 近期改动模拟器回归验收
+
+### 待完成 PRD
+
+- [ ] PRD 4.0 iOS 原生客户端首版适配（规划，工程准备中）
+- [ ] PRD 3.3 简历审阅助手与外源 Skill 接入（规划）
+- [ ] PRD 3.1 Web Tailwind 样式迁移与响应式适配（规划）
+- [ ] PRD 3.0 日历本地优先架构优化（部分实施）
+- [ ] PRD 2.9 面试场次记录与 AI 模拟复盘（规划）
+- [ ] PRD 2.8 游客日程本地创建与登录同步（规划）
+- [ ] Windows 自然语言入口 Windows 自然语言控制与语音悬浮入口（部分实施）
+
 **开源的个人日程终端，支持三端同步。** Web 方便随地浏览，Windows 方便悬浮日程与电脑提醒，手机端方便语音速记。
 
 [在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [下载客户端](https://schedule.hunaochufang.xyz/download) · [面经广场](https://schedule.hunaochufang.xyz/my-schedule/experiences/plaza) · [八股广场](https://schedule.hunaochufang.xyz/my-schedule/bagu/plaza) · [提交记录](https://github.com/a-big-fish/awesome-schedule/commits/main/)

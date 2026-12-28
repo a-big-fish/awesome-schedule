@@ -469,6 +469,11 @@ internal sealed partial class DesktopIntegration
                 card.Background = PortableFill(color ?? "#EDF3FF");
                 SchedulePortableContrast(resetCadence: false);
             });
+            if (ActivePortableStyle.IsLiquidGlass)
+            {
+                card.BorderThickness = new(1, 1.5, 1, 1.5);
+                card.SnapsToDevicePixels = true;
+            }
             card.BorderBrush = PortableEventOutline(task.Completed ? "#A1ADBE" : ((SolidColorBrush)CalendarPriorityPalette.For(task.Event.Priority).Accent).Color.ToString());
             AutomationProperties.SetName(card, $"{task.Title}，{task.Hours}");
             Canvas.SetTop(card, top);

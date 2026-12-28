@@ -33,8 +33,8 @@ internal sealed partial class DesktopIntegration
     double PortableBackgroundOpacity => Math.Clamp(preferences.PortableOpacity, 0, 1);
     double PortableTextOpacity => Math.Clamp(preferences.PortableTextOpacity, .10, 1);
     double PortableBorderOpacity => Math.Clamp(preferences.PortableBorderOpacity, 0, 1);
-    double PortableEventOutlineOpacity => !SystemParameters.HighContrast && ActivePortableStyle.GlassStrength > 0
-        ? Math.Max(.78, PortableBorderOpacity) : PortableBorderOpacity;
+    double PortableEventOutlineOpacity => !SystemParameters.HighContrast && (ActivePortableStyle.GlassStrength > 0 || ActivePortableStyle.IsLiquidGlass)
+        ? Math.Max(ActivePortableStyle.IsLiquidGlass ? .58 : .78, PortableBorderOpacity) : PortableBorderOpacity;
     PortableStyle ActivePortableStyle => preferences.PortableStyle is { IsValid: true } style ? style : PortableStyle.Default;
     bool IsDarkPortableStyle => ActivePortableStyle.IsLiquidGlass && ActivePortableStyle.LiquidSettings.SurfaceTone != "natural"
         ? ActivePortableStyle.LiquidSettings.SurfaceTone == "dark" : IsDarkPortableColor(ActivePortableStyle.SectionColor) ||
