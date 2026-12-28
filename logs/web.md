@@ -14,7 +14,7 @@
 - 样式：`style.css` 统计看板段增加 `.stats-chart { position: relative; }`、`.stats-chart-svg.is-hovering .stats-line:not(.is-active)` 灰色规则、`.stats-line.is-active` 加粗、非当前圆点变灰、`.stats-guide`、`.stats-marker`、`.stats-tooltip`，并弱化非当前总计/图例。
 - 验证：`node --test tests/js/*.test.cjs` 248 passed（新增 `tests/js/personal_stats_chart.test.cjs`）；`uv run pytest -q tests/test_personal_schedule_pages.py` 60 passed；`uv run pytest -q tests` 733 passed / 8 skipped（160.91s）；Edge headless CDP 本地隔离验收 7 张悬停截图（30 天完成/未完成、7 天、90 天、480×900 窄屏、全 0、SPA 导航后），确认当前曲线高亮、其余灰色、参考线/标记/tooltip 与离开清除；7→90 天切换回归正常。[Web 验收](../app/acceptance/2026-12-24/web-stats-dashboard/README.md)
 - 未验证：1 点/2 点数据的真实浏览器悬停（单测覆盖路径构建与单点回退）、触屏、Firefox/Safari、真实浏览器缩放/DPR/字体差异、屏幕阅读器对 `aria-live` 的播报、保存失败 422 重渲染后的浏览器悬停（单测覆盖重渲染内容）；真实账号/生产/PostgreSQL/对象存储。
-- 关联提交：待提交。
+- 关联提交：`76ed673`。
 
 ## 2026-12-28 · 统计看板平滑曲线与置顶
 
