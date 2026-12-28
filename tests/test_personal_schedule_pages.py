@@ -11,10 +11,14 @@ from app.main import app
 from app.mapper.memory_my_resume_mapper import MemoryMyResumeMapper
 from app.mapper.memory_personal_event_mapper import MemoryPersonalEventMapper
 from app.mapper.memory_resume_mapper import MemoryResumeMapper
+from app.model.auth import AuthUser
 from app.model.my_resume_profile import MyResumeProfile
+from app.model.personal_event import PersonalEvent
 from app.model.resume import Resume
+from app.service.auth_service import hash_password
 from app.service.personal_schedule_service import PersonalScheduleService
 from app.service.resume_parser_service import ResumeParserService
+from tests.test_public_multiuser import _login, _public_fixture
 
 
 def test_short_events_render_a_compact_card():
@@ -1474,3 +1478,136 @@ def test_detail_and_edit_hide_priority_controls_for_deadline_events():
             assert updated.priority == 5
     finally:
         app.dependency_overrides.clear()
+
+
+def _profile_user(tmp_path):
+    app, users, _, events, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="stats-profile@example.com",
+                    password_hash=hash_password("stats-profile-password"),
+                    email_verified=True)
+    users.create_user(user)
+    return app, user, events
+
+
+def _seed_profile_stats(events, user):
+    zone = ZoneInfo("Asia/Shanghai")
+    today = datetime.now(zone).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def at(day_offset, hour):
+        return today + timedelta(days=day_offset, hours=hour)
+
+    events.save(PersonalEvent(
+        owner_id=user.id, title="今日完成", type="personal",
+        start_at=at(0, 9), end_at=at(0, 10),
+        created_at=at(0, 8), completed_at=at(0, 11),
+    ))
+    events.save(PersonalEvent(
+        owner_id=user.id, title="今日未完成", type="personal",
+        start_at=at(0, 11), end_at=at(0, 12), created_at=at(0, 8),
+    ))
+    events.save(PersonalEvent(
+        owner_id=user.id, title="昨日过期", type="personal",
+        start_at=at(-1, 9), end_at=at(-1, 10),
+        created_at=at(-1, 8), expired_unfinished_at=at(0, 8),
+    ))
+    events.save(PersonalEvent(
+        owner_id=user.id, title="明日任务", type="personal",
+        start_at=at(1, 9), end_at=at(1, 10), created_at=at(0, 8),
+    ))
+
+
+def test_profile_stats_dashboard_renders_svg_lines_legend_totals_and_switcher(tmp_path):
+    app, user, events = _profile_user(tmp_path)
+    _seed_profile_stats(events, user)
+    with TestClient(app, base_url="https://testserver") as client:
+        _login(client, user.email, "stats-profile-password")
+        page = client.get("/my-schedule/profile?stats_days=7")
+    assert page.status_code == 200
+    html = page.text
+    assert 'href="#stats-dashboard">统计看板</a>' in html
+    assert 'id="stats-dashboard"' in html
+    assert 'viewBox="0 0 720 260"' in html
+    assert 'class="stats-chart"' in html
+    assert html.count('class="stats-line ') == 4
+    for tone in ("completed", "unfinished", "expired", "created"):
+        assert f'class="stats-line stats-tone-{tone}"' in html
+    for label in ("完成", "未完成", "过期未完成", "新建"):
+        assert label in html
+    assert 'class="stats-legend"' in html
+    totals = re.search(r'<ul class="stats-totals".*?</ul>', html, re.S).group(0)
+    assert re.findall(r'<strong class="stats-total-value">(\d+)</strong>', totals) == ["1", "1", "1", "4"]
+    assert "时区 Asia/Shanghai" in html
+    assert "· 7 天 ·" in html
+    for option in (7, 30, 90):
+        assert f'href="/my-schedule/profile?stats_days={option}#stats-dashboard"' in html
+    active = re.search(r'<a href="/my-schedule/profile\?stats_days=7#stats-dashboard"[^>]*>', html).group(0)
+    assert 'aria-current="true"' in active
+    inactive = re.search(r'<a href="/my-schedule/profile\?stats_days=30#stats-dashboard"[^>]*>', html).group(0)
+    assert 'aria-current="true"' not in inactive
+    # 7 days render one point per series per day and all seven date labels.
+    assert html.count('class="stats-point ') == 28
+    assert html.count('text-anchor="middle"') == 7
+
+
+def test_profile_stats_dashboard_switches_7_30_90_and_clamps_range(tmp_path):
+    app, user, events = _profile_user(tmp_path)
+    _seed_profile_stats(events, user)
+    with TestClient(app, base_url="https://testserver") as client:
+        _login(client, user.email, "stats-profile-password")
+        for requested, expected in ((None, 30), (7, 7), (30, 30), (90, 90), (0, 1), (200, 90)):
+            params = {} if requested is None else {"stats_days": requested}
+            page = client.get("/my-schedule/profile", params=params)
+            assert page.status_code == 200
+            assert f"· {expected} 天 · 时区 Asia/Shanghai" in page.text
+            active = re.search(
+                rf'<a href="/my-schedule/profile\?stats_days={expected}#stats-dashboard"[^>]*>', page.text)
+            if expected in (7, 30, 90):
+                assert active is not None and 'aria-current="true"' in active.group(0)
+            else:
+                assert 'aria-current="true"' not in page.text
+
+
+def test_profile_stats_dashboard_handles_empty_and_all_zero_data(tmp_path):
+    app, user, _ = _profile_user(tmp_path)
+
+    class _EmptyStatsService:
+        def daily_stats(self, days):
+            return {"timezone": "Asia/Shanghai", "range": {"days": days, "start": "", "end": ""},
+                    "days": [], "totals": {"completed": 0, "unfinished": 0, "expired": 0, "created": 0}}
+
+    app.dependency_overrides[get_personal_schedule_service] = lambda: _EmptyStatsService()
+    with TestClient(app, base_url="https://testserver") as client:
+        _login(client, user.email, "stats-profile-password")
+        empty = client.get("/my-schedule/profile?stats_days=30")
+    assert empty.status_code == 200
+    assert "暂无统计数据" in empty.text
+    assert 'class="stats-chart"' not in empty.text
+    assert 'class="stats-line ' not in empty.text
+    assert "最近 30 天 · 时区 Asia/Shanghai" in empty.text
+
+    zero_app, zero_user, _ = _profile_user(tmp_path)
+    with TestClient(zero_app, base_url="https://testserver") as client:
+        _login(client, zero_user.email, "stats-profile-password")
+        zero = client.get("/my-schedule/profile?stats_days=7")
+    assert zero.status_code == 200
+    assert "暂无统计数据" not in zero.text
+    assert zero.text.count('class="stats-line ') == 4
+    assert re.findall(r'<strong class="stats-total-value">(\d+)</strong>', zero.text) == ["0", "0", "0", "0"]
+    assert '>0</text>' in zero.text and '>1</text>' in zero.text
+
+
+def test_profile_update_error_rerenders_stats_dashboard(tmp_path):
+    app, user, events = _profile_user(tmp_path)
+    _seed_profile_stats(events, user)
+    with TestClient(app, base_url="https://testserver") as client:
+        csrf = _login(client, user.email, "stats-profile-password")
+        page = client.post("/my-schedule/profile", data={
+            "csrf_token": csrf, "display_name": "统计用户",
+            "workday_start": "18:00", "workday_end": "08:00", "stats_days": "7",
+        })
+    assert page.status_code == 422
+    assert "工作结束时间必须晚于开始时间" in page.text
+    assert 'id="stats-dashboard"' in page.text
+    assert page.text.count('class="stats-line ') == 4
+    assert "· 7 天 · 时区 Asia/Shanghai" in page.text
+    assert 'name="stats_days" value="7"' in page.text

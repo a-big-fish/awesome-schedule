@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RepoRoot Condition="'$(RepoRoot)' == ''">$(MSBuildThisFileDirectory)../../../..</RepoRoot><OutputType>Exe</OutputType><TargetFramework>net10.0-windows10.0.19041.0</TargetFramework><UseWPF>true</UseWPF><ApplicationManifest>$(RepoRoot)/windows/AwesomeInterview.NativeDemo/app.manifest</ApplicationManifest><EnableDefaultCompileItems>true</EnableDefaultCompileItems><Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(RepoRoot)/windows/AwesomeInterview.NativeDemo/AwesomeInterview.NativeDemo.csproj" />
+  </ItemGroup>
+</Project>

@@ -41,6 +41,7 @@ final class NativeAccountScreen {
         void admin();
         void reminderChanged(boolean enabled);
         void notificationPermission();
+        void dailyStats(Consumer<JSONObject> loaded, Consumer<String> failed);
     }
 
     private static final int INK = Color.rgb(18, 33, 64);
@@ -68,6 +69,9 @@ final class NativeAccountScreen {
     private TextView syncPendingValue;
     private TextView calendarSyncValue;
     private TextView baguSyncValue;
+    private LinearLayout statsContainer;
+    private int statsGeneration;
+    private boolean statsLoading;
 
     NativeAccountScreen(Activity activity, Actions actions) {
         this.activity = activity;
@@ -86,6 +90,8 @@ final class NativeAccountScreen {
     }
 
     void show(JSONObject snapshot, boolean loggedIn) {
+        statsGeneration++;
+        statsLoading = false;
         body.removeAllViews();
         addTitle("我的", "账号、提醒与同步设置");
 
@@ -100,6 +106,7 @@ final class NativeAccountScreen {
             params.setMargins(dp(16), dp(4), dp(16), dp(14));
             account.addView(login, params);
             body.addView(account);
+            addStatsGroup(false);
             addEntryGroup(snapshot);
             addVersionGroup();
             return;
@@ -114,6 +121,7 @@ final class NativeAccountScreen {
         if (end.isEmpty()) end = "18:00";
 
         addProfileGroup(email, nickname, start, end);
+        addStatsGroup(true);
         addInterviewGroup();
         addReminderGroup();
         addModelGroup(value(snapshot, "user_id"));
@@ -221,6 +229,115 @@ final class NativeAccountScreen {
         LinearLayout card = group("面试");
         addLinkRow(card, "我的面试", "本机保存的面试记录与简历，按日期查看。", "", actions::interviews);
         body.addView(card);
+    }
+
+    // ---- daily statistics ---------------------------------------------------
+
+    /** Daily completion trend for the last 30 days, drawn by {@link NativeStatsChart}. */
+    private void addStatsGroup(boolean loggedIn) {
+        LinearLayout card = group("统计看板");
+        addCaption(card, "最近 30 天每日完成、未完成、过期未完成与新建数量，按 Asia/Shanghai 统计；需要联网读取。");
+        statsContainer = new LinearLayout(activity);
+        statsContainer.setOrientation(LinearLayout.VERTICAL);
+        statsContainer.setPadding(dp(16), 0, dp(16), dp(4));
+        card.addView(statsContainer, new LinearLayout.LayoutParams(-1, -2));
+        if (loggedIn) {
+            addDivider(card);
+            addLinkRow(card, "刷新统计", "重新读取最近 30 天的每日统计。", "", this::loadStats);
+        } else {
+            renderStatsMessage("登录后查看最近 30 天的完成与未完成趋势。");
+        }
+        body.addView(card);
+        if (loggedIn) loadStats();
+    }
+
+    private void loadStats() {
+        if (statsContainer == null || statsLoading) return;
+        statsLoading = true;
+        final int generation = ++statsGeneration;
+        renderStatsLoading();
+        actions.dailyStats(data -> {
+            if (generation != statsGeneration) return;
+            statsLoading = false;
+            renderStats(data);
+        }, error -> {
+            if (generation != statsGeneration) return;
+            statsLoading = false;
+            renderStatsError(error);
+        });
+    }
+
+    private void renderStatsLoading() {
+        if (statsContainer == null) return;
+        statsContainer.removeAllViews();
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(8), 0, dp(10));
+        android.widget.ProgressBar progress = new android.widget.ProgressBar(activity);
+        progress.setIndeterminate(true);
+        row.addView(progress, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView label = new TextView(activity);
+        label.setText("正在加载统计…");
+        label.setTextColor(MUTED);
+        label.setTextSize(13);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -2);
+        labelParams.leftMargin = dp(10);
+        row.addView(label, labelParams);
+        row.setContentDescription("正在加载统计");
+        statsContainer.addView(row);
+    }
+
+    private void renderStats(JSONObject response) {
+        if (statsContainer == null) return;
+        NativeStats.Daily daily = NativeStats.parse(response);
+        statsContainer.removeAllViews();
+        NativeStatsChart chart = new NativeStatsChart(activity);
+        chart.setData(daily);
+        statsContainer.addView(chart, new LinearLayout.LayoutParams(-1, -2));
+        TextView summary = new TextView(activity);
+        summary.setText(NativeStats.summary(daily));
+        summary.setTextColor(INK);
+        summary.setTextSize(13);
+        summary.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        summary.setPadding(0, dp(6), 0, 0);
+        statsContainer.addView(summary);
+        TextView range = new TextView(activity);
+        range.setText(NativeStats.rangeLabel(daily));
+        range.setTextColor(MUTED);
+        range.setTextSize(12);
+        range.setPadding(0, dp(2), 0, dp(8));
+        statsContainer.addView(range);
+    }
+
+    private void renderStatsError(String error) {
+        if (statsContainer == null) return;
+        statsContainer.removeAllViews();
+        String message = error == null || error.trim().isEmpty() ? "暂时无法加载统计，请重试" : error.trim();
+        TextView label = new TextView(activity);
+        label.setText("统计加载失败：" + message);
+        label.setTextColor(Color.rgb(180, 60, 40));
+        label.setTextSize(13);
+        label.setLineSpacing(dp(2), 1);
+        label.setPadding(0, dp(8), 0, dp(4));
+        statsContainer.addView(label);
+        Button retry = NativeButtons.make(activity, "重试", NativeButtons.Role.OUTLINED);
+        retry.setOnClickListener(view -> loadStats());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(44));
+        params.setMargins(0, dp(4), 0, dp(8));
+        statsContainer.addView(retry, params);
+    }
+
+    private void renderStatsMessage(String message) {
+        if (statsContainer == null) return;
+        statsContainer.removeAllViews();
+        TextView label = new TextView(activity);
+        label.setText(message);
+        label.setTextColor(MUTED);
+        label.setTextSize(13);
+        label.setLineSpacing(dp(2), 1);
+        label.setPadding(0, dp(6), 0, dp(10));
+        statsContainer.addView(label);
     }
 
     private void addEntryGroup(JSONObject snapshot) {

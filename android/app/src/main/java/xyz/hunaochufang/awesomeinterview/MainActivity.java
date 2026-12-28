@@ -463,6 +463,18 @@ public final class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName())));
             }
+            @Override public void dailyStats(java.util.function.Consumer<JSONObject> loaded,
+                                             java.util.function.Consumer<String> failed) {
+                if (!hasSessionCookie(CookieManager.getInstance().getCookie(ORIGIN))) {
+                    failed.accept("请先登录后查看统计");
+                    return;
+                }
+                if (workspaceBusy) {
+                    failed.accept("正在处理其他请求，请稍后重试");
+                    return;
+                }
+                workspaceRequest("GET", NativeWorkspace.API + "/stats/daily?days=30", null, loaded, failed);
+            }
         });
         accountScreen.view().setVisibility(View.GONE);
         content.addView(accountScreen.view(), new FrameLayout.LayoutParams(-1, -1));
@@ -941,6 +953,26 @@ public final class MainActivity extends Activity {
                 currentSnapshot = new JSONObject("{\"user_id\":\"00000000-0000-0000-0000-000000000001\",\"profile\":{" +
                         "\"email\":\"demo@example.com\",\"display_name\":\"演示用户\"," +
                         "\"workday_start\":\"09:00\",\"workday_end\":\"18:00\"},\"outbox\":[]}");
+                accountScreen.show(currentSnapshot, true);
+                accountScreen.view().setVisibility(View.VISIBLE);
+                navigation.setVisibility(View.VISIBLE);
+                activeTab = ACCOUNT_TAB;
+                updateNavigation();
+                return true;
+            } catch (Exception error) {
+                return false;
+            }
+        }
+        if ("account-stats".equals(screen)) {
+            // Debug acceptance only: a synthetic session lets the real stats request run against
+            // the loopback fixture. No real account, cookie or server is involved.
+            try {
+                currentSnapshot = new JSONObject("{\"user_id\":\"00000000-0000-0000-0000-000000000001\",\"profile\":{" +
+                        "\"email\":\"demo@example.com\",\"display_name\":\"演示用户\"," +
+                        "\"workday_start\":\"09:00\",\"workday_end\":\"18:00\"},\"outbox\":[]}");
+                CookieManager.getInstance().setCookie(ORIGIN,
+                        "schedule_session=synthetic-ui-refresh-session; Path=/; HttpOnly");
+                CookieManager.getInstance().flush();
                 accountScreen.show(currentSnapshot, true);
                 accountScreen.view().setVisibility(View.VISIBLE);
                 navigation.setVisibility(View.VISIBLE);

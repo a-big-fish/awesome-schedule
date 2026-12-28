@@ -179,16 +179,21 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
 
     void ShowProfileSettings(StackPanel body)
     {
+        var view = Content;
+        string shownCategory = category;
+        bool IsCurrentView() => Route == PageRoute.Settings && Content == view && category == shownCategory;
         body.Children.Add(Text("账号", 19, margin: new(0, 0, 0, 16)));
         if (Repository.Current == null || Repository.RequiresSignIn)
         {
             ShowLoginForm(body);
+            StatsDashboard.Add(body, Repository, IsCurrentView, Run);
             return;
         }
         if (accountProfile.Value is not { } profile)
         {
             LoadProfile(body, "正在获取账号信息…", "连接后可查看和修改账号信息。", "重新加载账号信息");
             AddLogoutButton(body);
+            StatsDashboard.Add(body, Repository, IsCurrentView, Run);
             return;
         }
 
@@ -293,6 +298,7 @@ internal sealed partial class SettingsPage(MainWindow shell, WorkspaceProfile ac
             ShowSettings("账号");
         }));
         AddLogoutButton(body);
+        StatsDashboard.Add(body, Repository, IsCurrentView, Run);
     }
 
     void AddLogoutButton(StackPanel body)

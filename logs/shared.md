@@ -2,6 +2,19 @@
 
 记录被多端消费的接口、解析、时间工具、语音和同步契约变更。每条记录写日期及任务、接口或行为变化、受影响消费者、兼容性、实际测试及结果、关联提交和剩余事项。维护规则见 [根治理](../AGENTS.md#任务恢复日志与验收)。
 
+## 2026-12-24 · 个人设置/我的统计看板每日统计契约
+
+- 新增 `PersonalScheduleService.daily_stats(days: int = 30) -> dict`，按 `Asia/Shanghai` 日界聚合最近 `days` 天（1–90，默认 30）的任务统计；Web 页面线直接调用该方法。
+- 新增移动 API `GET /api/mobile/v1/stats/daily?days=30`（`days` 1–90，默认 30，越界或非数字返回 422）。响应：`{"timezone":"Asia/Shanghai","range":{"days":N,"start":"YYYY-MM-DD","end":"YYYY-MM-DD"},"days":[{"date","completed","unfinished","expired","created"}],"totals":{"completed","unfinished","expired","created"}}`。`days` 从旧到新、长度等于 `days`，`end` 为北京时间当天，`start = end - (days-1)`；`totals` 为区间内各日之和。
+- 统计口径：
+  - `completed`：非重复任务按 `completed_at` 的北京时间日期；重复任务按 `repeat_completions` 的 key（occurrence 日期）计数，软删除重复系列保留的完成记录也计入（已废除/已删除系列的既有完成同样按历史事实计入）。
+  - `unfinished`：非重复任务按 `end_at` 日期，且 `completed_at`/`cancelled_at`/`expired_unfinished_at`/`deleted_at` 均为空；重复任务按区间内每个 occurrence 日期（`repeat_weekdays` 命中、不早于系列开始日、`day < repeat_closed_on`（如有，沿用 `_repeats_on` 的右开语义）、不在 `repeat_completions`、系列无 `cancelled_at`/`expired_unfinished_at`/`deleted_at`）。
+  - `expired`：按 `expired_unfinished_at` 的北京时间日期。
+  - `created`：按 `created_at` 的北京时间日期（含软删除重复系列）。
+- 鉴权沿用移动 API 现有 `require_current_user` 会话 Cookie（与 `/api/mobile/v1/*` 其他接口一致，不新增 Bearer 头）；响应 `Cache-Control: no-store`。Windows/Android 客户端已按同一契约实现，字段均为增量，旧客户端不受影响。
+- 验证：`uv run pytest -q tests/test_personal_schedule_service.py tests/test_mobile_stats_api.py` 17 passed；`uv run pytest -q tests` 730 passed / 8 skipped（共享工作区，含另一条 Web 页面线新增用例；stderr 的 `data/logs/app.log` 轮转 `PermissionError` 为既有 Windows 日志噪声，不影响结果）。
+- 影响端：Web、Windows、Android。未提交/未推送。
+
 ## 2026-12-24 · 过期未完成状态 `expired_unfinished_at` 契约
 
 - `PersonalEvent` 新增可选 `expired_unfinished_at`（nullable ISO 8601 字符串，JSON 字段名 `expired_unfinished_at`，与 `completed_at`/`cancelled_at` 同风格）。`model_dump(mode="json")` 输出带时区的 ISO 字符串；未设置时为 `null`。

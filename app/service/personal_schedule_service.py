@@ -37,6 +37,63 @@ class PersonalScheduleService:
     def list_events(self) -> list[PersonalEvent]:
         return self.mapper.list_all(self.owner_id)
 
+    def daily_stats(self, days: int = 30) -> dict:
+        """Aggregate per-day task counts in Asia/Shanghai for the last ``days`` days."""
+        if not 1 <= days <= 90:
+            raise ValueError("统计天数必须在 1 到 90 之间")
+        zone = ZoneInfo("Asia/Shanghai")
+        today = datetime.now(zone).date()
+        start = today - timedelta(days=days - 1)
+        buckets = {
+            start + timedelta(days=offset): {"completed": 0, "unfinished": 0, "expired": 0, "created": 0}
+            for offset in range(days)
+        }
+
+        def bump(day: date, key: str) -> None:
+            bucket = buckets.get(day)
+            if bucket is not None:
+                bucket[key] += 1
+
+        for event in self.list_events():
+            bump(event.created_at.astimezone(zone).date(), "created")
+            if event.expired_unfinished_at is not None:
+                bump(event.expired_unfinished_at.astimezone(zone).date(), "expired")
+            if event.repeat_weekdays:
+                # A completion is a historical fact, so soft-deleted series keep counting it.
+                for key in event.repeat_completions:
+                    try:
+                        bump(date.fromisoformat(key), "completed")
+                    except ValueError:
+                        continue
+                if event.cancelled_at or event.expired_unfinished_at or event.deleted_at:
+                    continue
+                first = event.start_at.astimezone(ZoneInfo(event.timezone)).date()
+                closed_on = event.repeat_closed_on
+                for day in buckets:
+                    if day < first or day.weekday() not in event.repeat_weekdays:
+                        continue
+                    if closed_on and day.isoformat() >= closed_on:
+                        continue
+                    if day.isoformat() in event.repeat_completions:
+                        continue
+                    bump(day, "unfinished")
+                continue
+            if event.completed_at is not None:
+                bump(event.completed_at.astimezone(zone).date(), "completed")
+            if (event.completed_at is None and event.cancelled_at is None
+                    and event.expired_unfinished_at is None and event.deleted_at is None):
+                bump(event.end_at.astimezone(zone).date(), "unfinished")
+
+        rows = [{"date": day.isoformat(), **buckets[day]} for day in sorted(buckets)]
+        totals = {key: sum(row[key] for row in rows)
+                  for key in ("completed", "unfinished", "expired", "created")}
+        return {
+            "timezone": "Asia/Shanghai",
+            "range": {"days": days, "start": start.isoformat(), "end": today.isoformat()},
+            "days": rows,
+            "totals": totals,
+        }
+
     @timed_phase("interview_options")
     def list_interview_options(self) -> list[dict]:
         """Load the small projection used by interview-note association forms."""

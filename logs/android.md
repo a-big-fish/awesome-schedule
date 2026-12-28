@@ -4,6 +4,22 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-28 · 我的页统计看板（每日完成趋势折线图）
+
+- 解决的问题：用户要求三端在个人设置/我的里新增统计看板，以折线图展示每日完成的任务、未完成的任务等；Android 端在「我的」页新增「统计看板」分组。
+- 方法：
+  - 新增纯 Java helper `NativeStats`：解析 `GET /api/mobile/v1/stats/daily?days=30` 契约（`timezone`/`range`/`days`/`totals`），缺省、负值、空日期兜底；提供 `niceStep`/`niceMax`、`xAt`/`yAt`、日期短格式、合计/区间/无障碍文案。
+  - 新增自绘 `NativeStatsChart`（不引入外部图表库）：4 条不同颜色折线（完成绿、未完成橙、过期未完成灰、新建蓝），图例含各序列合计并随宽度换行，y 轴 0–5 整数刻度与网格线，x 轴日期标签，空数据/全 0 提示；`onMeasure` 按宽度计算高度，适配 ScrollView 与 1.3 倍字体。
+  - `NativeAccountScreen` 新增「统计看板」分组（登录后位于「个人资料」之后；未登录显示登录提示），`Actions` 新增 `dailyStats(Consumer<JSONObject>, Consumer<String>)`；加载中/失败/重试/刷新/离线提示；用 generation 与 loading 标志避免旧回调覆盖新页面。
+  - `MainActivity` 的 `NativeAccountScreen.Actions` 实现 `dailyStats`，复用 `workspaceRequest("GET", NativeWorkspace.API + "/stats/daily?days=30", null, loaded, failed)`；未登录或 `workspaceBusy` 时直接回调失败，避免加载态悬挂。新增仅调试包可用的 `account-stats` 验收入口（合成快照 + 合成会话 Cookie，走真实请求路径）。
+  - `android/tests/ui_refresh_fixture.py` 新增 `/api/mobile/v1/stats/daily` 合成数据（`--stats normal|zero|empty|error`、`--stats-delay`、`/__control?stats=...`）；新增主机测试 `android/tests/NativeStatsTest.java`（59 项）。
+- 验证：
+  - `gradlew.bat --offline assembleDebug lintDebug` 与 `-PemulatorFixture=true` 均 BUILD SUCCESSFUL；lint 0 errors / 54 warnings / 1 hint（与基线一致，无新增告警类型）。
+  - 主机测试 `NativeStatsTest` 59 项通过（JDK 21 + android-json 0.0.20131108.vaadin1）。
+  - Android 15（API 35）x86_64 模拟器（AVD `stats-acceptance`，1080×2400 @ 420dpi）装 `.acceptance` 包（versionCode 1603，`1.4.0-alpha4.603-f48820e.20261228112204`，SHA-256 `d650d134…`），配合 `ui_refresh_fixture.py --port 8878` 合成数据完成 12 张截图：正常/全 0/空/503 失败/重试成功/加载中/断网/未登录/360dp+1.3 倍字体/既有分组；夹具日志确认 `GET /api/mobile/v1/stats/daily?days=30` 200；`adb logcat -b crash -d` 为空；uiautomator 读到图表无障碍描述。验收后卸载 `.acceptance` 包、停止夹具与模拟器、清理 `/sdcard/Download`。
+  - 证据见 [验收记录](../app/acceptance/2026-12-24/android-stats-dashboard/README.md)。
+- 未验证/边界：未接真实服务端统计接口（Web 线实现中），仅按契约用合成 JSON；未用真实账号/日程/时区边界；`days` 固定 30，未验证 1–90 其他取值；未在真机/平板/横屏/深色模式复验；未验证大数值坐标轴与真实断网/恢复、401 会话过期面板；「刷新统计」行与「重试」共用 `loadStats`，重试已实测。未提交、未推送。
+
 ## 2026-12-23 · SSE 401/403 停止重连
 
 - `NativeCalendarEvents` 在 `/api/mobile/v1/sync/events` 返回 401/403 时标记 `authFailed`，不再按 1–60s 退避重连，并清空 `active`；等待重新登录后 `start(cookie)` 重新建立订阅。网络错误/5xx 仍按原退避重连。

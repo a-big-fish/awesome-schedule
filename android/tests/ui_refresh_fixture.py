@@ -13,6 +13,11 @@ Run it on a spare host port and point the device at it, for example:
 ``--bagu empty`` makes the plaza return no cards (the client then falls back to its
 bundled sample card in debug builds) and ``--bagu error`` makes it fail so the retry
 state can be checked.
+
+``--stats normal|zero|empty|error`` serves the daily statistics dashboard contract
+(``GET /api/mobile/v1/stats/daily``); ``--stats-delay`` delays that endpoint so the
+loading state can be captured, and ``/__control?stats=...`` switches the mode without
+restarting the fixture.
 """
 
 import argparse
@@ -22,6 +27,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from struct import pack
+import time
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 from zlib import compress, crc32
@@ -139,6 +145,34 @@ BAGU_CARDS = [
 ]
 
 BAGU_MODE = "cards"
+STATS_MODE = "normal"
+STATS_DELAY = 0.0
+
+
+def stats_payload(mode):
+    """Synthetic 30-day daily statistics in the mobile stats contract shape."""
+    today = datetime.now(ZONE).date()
+    days = []
+    for offset in range(29, -1, -1):
+        day = today - timedelta(days=offset)
+        index = 29 - offset
+        if mode == "zero":
+            completed = unfinished = expired = created = 0
+        else:
+            completed = (index * 3 + 2) % 6
+            unfinished = (index * 2 + 1) % 3
+            expired = 1 if index % 7 == 0 else 0
+            created = (index + 1) % 4
+        days.append({"date": day.isoformat(), "completed": completed, "unfinished": unfinished,
+                     "expired": expired, "created": created})
+    totals = {key: sum(day[key] for day in days)
+              for key in ("completed", "unfinished", "expired", "created")}
+    return {
+        "timezone": "Asia/Shanghai",
+        "range": {"days": 30, "start": days[0]["date"], "end": days[-1]["date"]},
+        "days": days,
+        "totals": totals,
+    }
 
 
 def initial_state():
@@ -268,7 +302,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path == "/auth/form-config":
+        if path == "/__control":
+            self.control()
+        elif path == "/auth/form-config":
             self.send(200, {"csrf_token": "local-form"})
         elif path.startswith("/android/"):
             self.send(404, {})
@@ -282,10 +318,40 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, {"items": [], "total": 0, "page": 1, "pages": 1})
         elif path == "/api/mobile/v1/bagu/plaza":
             self.send_bagu_plaza()
+        elif path == "/api/mobile/v1/stats/daily":
+            self.send_stats()
         elif path == IMAGE_PATH:
             self.send(200, IMAGE, mime="image/png")
         else:
             self.send(404, {})
+
+    def control(self):
+        """Switch synthetic modes without restarting the fixture (acceptance only)."""
+        global STATS_MODE, BAGU_MODE
+        query = parse_qs(urlsplit(self.path).query)
+        if "stats" in query and query["stats"][0] in {"normal", "empty", "zero", "error"}:
+            STATS_MODE = query["stats"][0]
+        if "bagu" in query and query["bagu"][0] in {"cards", "empty", "error"}:
+            BAGU_MODE = query["bagu"][0]
+        self.send(200, {"stats": STATS_MODE, "bagu": BAGU_MODE})
+
+    def send_stats(self):
+        if STATS_DELAY:
+            time.sleep(STATS_DELAY)
+        if STATS_MODE == "error":
+            self.send(503, {"detail": "合成错误：用于验收统计失败重试"})
+            return
+        if STATS_MODE == "empty":
+            today = datetime.now(ZONE).date()
+            self.send(200, {
+                "timezone": "Asia/Shanghai",
+                "range": {"days": 30, "start": (today - timedelta(days=29)).isoformat(),
+                          "end": today.isoformat()},
+                "days": [],
+                "totals": {"completed": 0, "unfinished": 0, "expired": 0, "created": 0},
+            })
+            return
+        self.send(200, stats_payload(STATS_MODE))
 
     def send_bagu_plaza(self):
         if BAGU_MODE == "error":
@@ -356,15 +422,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global BAGU_MODE
+    global BAGU_MODE, STATS_MODE, STATS_DELAY
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8879)
     parser.add_argument("--bagu", choices=("cards", "empty", "error"), default="cards",
                         help="八股广场数据：cards 正常返回、empty 返回空列表、error 返回 503")
+    parser.add_argument("--stats", choices=("normal", "empty", "zero", "error"), default="normal",
+                        help="统计看板数据：normal 正常、empty 空列表、zero 全 0、error 返回 503")
+    parser.add_argument("--stats-delay", type=float, default=0.0,
+                        help="统计接口延迟秒数，用于截取加载中状态")
     arguments = parser.parse_args()
     BAGU_MODE = arguments.bagu
+    STATS_MODE = arguments.stats
+    STATS_DELAY = arguments.stats_delay
     with ThreadingHTTPServer(("127.0.0.1", arguments.port), Handler) as server:
-        print(f"Android UI refresh fixture on 127.0.0.1:{arguments.port} (bagu={BAGU_MODE})",
+        print(f"Android UI refresh fixture on 127.0.0.1:{arguments.port} "
+              f"(bagu={BAGU_MODE}, stats={STATS_MODE})",
               flush=True)
         server.serve_forever()
 

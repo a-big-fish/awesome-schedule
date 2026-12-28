@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-24",
+  "captured_at_china": "2026-12-28 11:31:12",
+  "scenario": "Android 我的页统计看板：最近 30 天每日完成/未完成/过期未完成/新建折线图",
+  "data": "合成",
+  "baseline": "f48820e",
+  "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "version_code": 1603,
+  "version_name": "1.4.0-alpha4.603-f48820e.20261228112204",
+  "apk_sha256": "d650d1347d9ed61ae5d3af79c831f07fd9b772b161e8587c861c921937a729e4",
+  "device": "Android 15 (API 35) x86_64 emulator, AVD stats-acceptance, 1080x2400 @ 420dpi",
+  "fixture": "android/tests/ui_refresh_fixture.py --port 8878 --stats normal|zero|empty|error",
+  "screenshots": [
+    {
+      "file": "01-account-stats-normal.png",
+      "test": "Normal 30-day synthetic stats; legend totals, y axis 0-5, date labels, summary and range."
+    },
+    {
+      "file": "02-account-stats-normal-scrolled.png",
+      "test": "Scrolled view showing the complete stats card, refresh row and the next group."
+    },
+    {
+      "file": "03-account-stats-zero.png",
+      "test": "All-zero series; legend totals 0, flat lines at baseline, empty-range note."
+    },
+    {
+      "file": "04-account-stats-empty.png",
+      "test": "Empty days array; chart shows the no-data message."
+    },
+    {
+      "file": "05-account-stats-error.png",
+      "test": "Fixture returns 503; error text and retry button are shown."
+    },
+    {
+      "file": "06-account-stats-retry-success.png",
+      "test": "Fixture switched back to normal and retry tapped; chart loads."
+    },
+    {
+      "file": "07-account-stats-loading.png",
+      "test": "Fixture delayed 15s; loading spinner and text are shown."
+    },
+    {
+      "file": "08-account-stats-offline.png",
+      "test": "Fixture stopped; connection failure message and retry button are shown."
+    },
+    {
+      "file": "09-account-stats-narrow-font-1.3.png",
+      "test": "360dp width with 1.3x system font; legend wraps to two rows."
+    },
+    {
+      "file": "10-account-stats-narrow-font-1.3-scrolled.png",
+      "test": "Narrow 1.3x font scrolled view; full chart, summary and range remain readable."
+    },
+    {
+      "file": "11-account-stats-logged-out.png",
+      "test": "Logged-out My page; stats group asks the user to sign in."
+    },
+    {
+      "file": "12-account-stats-lower-groups.png",
+      "test": "Logged-in lower groups (sync, about) remain unchanged."
+    }
+  ],
+  "checks": {
+    "assembleDebug_lintDebug": "BUILD SUCCESSFUL; 0 errors, 54 warnings, 1 hint",
+    "assembleDebug_lintDebug_emulatorFixture": "BUILD SUCCESSFUL; 0 errors, 54 warnings, 1 hint",
+    "host_test": "NativeStatsTest: PASS 59 checks",
+    "stats_request": "GET /api/mobile/v1/stats/daily?days=30 -> 200",
+    "crash_log": "empty"
+  }
+}

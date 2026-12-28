@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -13,6 +13,19 @@ from app.service.personal_schedule_service import PersonalScheduleService
 
 def _service() -> PersonalScheduleService:
     return PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+
+
+def _today() -> date:
+    return datetime.now(ZoneInfo("Asia/Shanghai")).date()
+
+
+def _at(day: date, hour: int, minute: int = 0) -> datetime:
+    return datetime.combine(day, datetime.min.time(), ZoneInfo("Asia/Shanghai")) + timedelta(
+        hours=hour, minutes=minute)
+
+
+def _save(service: PersonalScheduleService, **fields) -> PersonalEvent:
+    return service.mapper.save(PersonalEvent(owner_id=service.owner_id, type="personal", **fields))
 
 
 def test_overdue_defer_cancel_and_owner_boundaries():
@@ -157,3 +170,156 @@ def test_deleted_repeat_event_no_longer_conflicts_with_new_events():
         end_at=datetime(2026, 11, 16, 9, tzinfo=zone),
     )
     assert created.title == "新任务"
+
+
+def test_daily_stats_counts_completed_unfinished_expired_and_created():
+    service = _service()
+    today = _today()
+    yesterday = today - timedelta(days=1)
+    tomorrow = today + timedelta(days=1)
+    _save(service, title="已完成", start_at=_at(today, 9), end_at=_at(today, 10),
+          completed_at=_at(today, 10, 30), created_at=_at(today, 8))
+    _save(service, title="未完成", start_at=_at(today, 11), end_at=_at(today, 12),
+          created_at=_at(today, 8))
+    _save(service, title="过期未完成", start_at=_at(yesterday, 9), end_at=_at(yesterday, 10),
+          expired_unfinished_at=_at(today, 9), created_at=_at(yesterday, 8))
+    _save(service, title="已废除", start_at=_at(today, 13), end_at=_at(today, 14),
+          cancelled_at=_at(today, 9), created_at=_at(today, 8))
+    _save(service, title="未来任务", start_at=_at(tomorrow, 9), end_at=_at(tomorrow, 10),
+          created_at=_at(today, 8))
+
+    stats = service.daily_stats(3)
+    assert stats["timezone"] == "Asia/Shanghai"
+    assert stats["range"] == {"days": 3, "start": (today - timedelta(days=2)).isoformat(),
+                              "end": today.isoformat()}
+    rows = {row["date"]: row for row in stats["days"]}
+    assert rows[today.isoformat()] == {"date": today.isoformat(), "completed": 1, "unfinished": 1,
+                                       "expired": 1, "created": 4}
+    assert rows[yesterday.isoformat()] == {"date": yesterday.isoformat(), "completed": 0,
+                                           "unfinished": 0, "expired": 0, "created": 1}
+    assert rows[(today - timedelta(days=2)).isoformat()] == {
+        "date": (today - timedelta(days=2)).isoformat(), "completed": 0, "unfinished": 0,
+        "expired": 0, "created": 0}
+    assert stats["totals"] == {"completed": 1, "unfinished": 1, "expired": 1, "created": 5}
+
+
+def test_daily_stats_counts_repeat_occurrences_and_completions():
+    service = _service()
+    today = _today()
+    first = today - timedelta(days=2)
+    event = service.create_manual(
+        title="每日复习", event_type="personal", repeat_weekdays=list(range(7)),
+        start_at=_at(first, 8), end_at=_at(first, 9),
+    )
+    event.created_at = _at(first, 7)
+    service.mapper.save(event)
+    done_day = (today - timedelta(days=1)).isoformat()
+    service.set_event_completed(f"{event.id}~{done_day}", True)
+
+    stats = service.daily_stats(3)
+    rows = {row["date"]: row for row in stats["days"]}
+    assert rows[first.isoformat()] == {"date": first.isoformat(), "completed": 0, "unfinished": 1,
+                                       "expired": 0, "created": 1}
+    assert rows[done_day] == {"date": done_day, "completed": 1, "unfinished": 0, "expired": 0,
+                              "created": 0}
+    assert rows[today.isoformat()] == {"date": today.isoformat(), "completed": 0, "unfinished": 1,
+                                       "expired": 0, "created": 0}
+    assert stats["totals"] == {"completed": 1, "unfinished": 2, "expired": 0, "created": 1}
+
+
+def test_daily_stats_keeps_completions_of_soft_deleted_repeat_series():
+    service = _service()
+    today = _today()
+    first = today - timedelta(days=2)
+    event = service.create_manual(
+        title="已删除重复", event_type="personal", repeat_weekdays=list(range(7)),
+        start_at=_at(first, 8), end_at=_at(first, 9),
+    )
+    event.created_at = _at(first, 7)
+    service.mapper.save(event)
+    done_day = (today - timedelta(days=1)).isoformat()
+    service.set_event_completed(f"{event.id}~{done_day}", True)
+    assert service.delete_event(event.id)
+
+    stats = service.daily_stats(3)
+    rows = {row["date"]: row for row in stats["days"]}
+    assert rows[done_day]["completed"] == 1
+    assert rows[done_day]["unfinished"] == 0
+    assert rows[first.isoformat()]["unfinished"] == 0
+    assert rows[today.isoformat()]["unfinished"] == 0
+    assert stats["totals"] == {"completed": 1, "unfinished": 0, "expired": 0, "created": 1}
+
+
+def test_daily_stats_respects_repeat_closed_on():
+    service = _service()
+    today = _today()
+    first = today - timedelta(days=3)
+    event = service.create_manual(
+        title="已结束重复", event_type="personal", repeat_weekdays=list(range(7)),
+        start_at=_at(first, 8), end_at=_at(first, 9),
+    )
+    event.created_at = _at(first, 7)
+    event.repeat_closed_on = (today - timedelta(days=1)).isoformat()
+    service.mapper.save(event)
+
+    stats = service.daily_stats(4)
+    rows = {row["date"]: row for row in stats["days"]}
+    assert rows[first.isoformat()]["unfinished"] == 1
+    assert rows[(today - timedelta(days=2)).isoformat()]["unfinished"] == 1
+    assert rows[(today - timedelta(days=1)).isoformat()]["unfinished"] == 0
+    assert rows[today.isoformat()]["unfinished"] == 0
+    assert stats["totals"]["unfinished"] == 2
+
+
+def test_daily_stats_range_boundaries_and_validation():
+    service = _service()
+    today = _today()
+    old = today - timedelta(days=100)
+    _save(service, title="范围外", start_at=_at(old, 9), end_at=_at(old, 10),
+          completed_at=_at(old, 11), created_at=_at(old, 8))
+
+    single = service.daily_stats(1)
+    assert single["range"] == {"days": 1, "start": today.isoformat(), "end": today.isoformat()}
+    assert len(single["days"]) == 1
+    assert single["days"][0] == {"date": today.isoformat(), "completed": 0, "unfinished": 0,
+                                 "expired": 0, "created": 0}
+    assert single["totals"] == {"completed": 0, "unfinished": 0, "expired": 0, "created": 0}
+
+    widest = service.daily_stats(90)
+    assert widest["range"] == {"days": 90, "start": (today - timedelta(days=89)).isoformat(),
+                               "end": today.isoformat()}
+    assert len(widest["days"]) == 90
+    assert [row["date"] for row in widest["days"]] == [
+        (today - timedelta(days=89 - offset)).isoformat() for offset in range(90)]
+    assert widest["totals"] == {"completed": 0, "unfinished": 0, "expired": 0, "created": 0}
+
+    with pytest.raises(ValueError, match="1 到 90"):
+        service.daily_stats(0)
+    with pytest.raises(ValueError, match="1 到 90"):
+        service.daily_stats(91)
+
+
+def test_daily_stats_all_zero_without_events():
+    service = _service()
+    stats = service.daily_stats(7)
+    assert stats["timezone"] == "Asia/Shanghai"
+    assert len(stats["days"]) == 7
+    assert all(row["completed"] == row["unfinished"] == row["expired"] == row["created"] == 0
+               for row in stats["days"])
+    assert stats["totals"] == {"completed": 0, "unfinished": 0, "expired": 0, "created": 0}
+
+
+def test_daily_stats_buckets_by_shanghai_day_boundary():
+    service = _service()
+    today = _today()
+    yesterday = today - timedelta(days=1)
+    # 23:30 UTC on the previous day is 07:30 in Asia/Shanghai on the current day.
+    completed_at = datetime.combine(yesterday, datetime.min.time(), timezone.utc) + timedelta(
+        hours=23, minutes=30)
+    _save(service, title="跨日完成", start_at=_at(yesterday, 9), end_at=_at(yesterday, 10),
+          completed_at=completed_at, created_at=_at(yesterday, 8))
+
+    stats = service.daily_stats(2)
+    rows = {row["date"]: row for row in stats["days"]}
+    assert rows[today.isoformat()]["completed"] == 1
+    assert rows[yesterday.isoformat()]["completed"] == 0

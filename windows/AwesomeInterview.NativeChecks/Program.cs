@@ -580,6 +580,7 @@ InterviewListChecks.Run(Check);
 NoteImageViewportChecks.Run(Check);
 NoteImageLoadTriggerChecks.Run(Check);
 ScheduleDialogLayoutChecks.Run(Check);
+StatsDashboardChecks.Run(Check);
 await DesktopSingleInstanceChecks.RunAsync(Check);
 Console.WriteLine($"{passed} checks passed.");
 

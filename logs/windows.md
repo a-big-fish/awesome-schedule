@@ -2,6 +2,18 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-24 · 统计看板（每日完成/未完成/过期未完成/新建折线图）
+
+- 基线 `f48820e`，未提交、未推送。
+- 需求：三端在「个人设置/我的」新增统计看板；Windows 在账号页与设置「账号」分类展示最近 30 天每日完成、未完成、过期未完成、新建四条折线。
+- 方法：
+  - 新增 `Services/DailyStats.cs`（`DailyStats`/`DailyStatsRange`/`DailyStatsDay`/`DailyStatsTotals`，`Wire.Json` snake_case 反序列化，字段缺失回退空/0）与 `Services/StatsChartGeometry.cs`（四条固定序列、每天一点、全局最大值缩放、全 0 保持 1、最多 6 个 `MM-dd` 日期标签、整数 Y 轴刻度、空响应 `HasData=false`）。
+  - 新增 `Controls/StatsChart.cs`：`StatsChart`（图例 `WrapPanel`、`StatsPlot` 自绘网格/坐标轴/日期标签/四条折线与数据点、合计、范围/时区、空数据提示、`AutomationProperties.Name` 汇总），宽度随容器伸缩、高度 220，不引入外部图表库。
+  - 新增 `Pages/StatsDashboard.cs`：账号页与设置页复用的「统计看板」区块；`Repository.Api.GetAsync<DailyStats>("api/mobile/v1/stats/daily?days=30")` 异步加载，先显示「正在加载统计…」，失败/离线/未登录/会话过期分别给出提示与重试，加载后校验页面与账号未切换。
+  - `Pages/AccountPage.cs` 已登录视图与登录表单视图、`Pages/SettingsPage.cs`「账号」分类三条路径均加入同一区块；未改现有账号/登录/退出/设置逻辑。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **722 项通过**（基线 683，新增 39 项 `StatsDashboardChecks`）；真实 WPF 控件离屏合成验收 **39 项通过**，覆盖四条折线/图例/合计/日期标签/最大值缩放、640/420px 响应式、空数据/全 0/单日、加载中不阻塞、请求路径 `GET /api/mobile/v1/stats/daily?days=30`、失败/离线/未登录/会话过期提示。截图与复现命令见 [验收记录](../windows/acceptance/2026-12-24/win-stats-dashboard/README.md)。
+- 未验证：服务端统计路由由同批 Web 线实现，本机当前服务端尚无该路由，未做真实 HTTP 联调；Windows 沿用 `NativeApi` 会话 Cookie，未单独验证 Bearer；未真实桌面抓屏/鼠标键盘/DPI/多显示器/真实账号；未渲染完整账号页与设置页外壳；未发布、未改版本号。
+
 ## 2026-12-24 · 发布 1.7.1
 
 - 源码提交 `d1da09c`，Tag `windows-v1.7.1-20261224-02`，版本 `1.7.1`。包含液态玻璃“玻璃色调”横排三按钮、液态玻璃保持默认关闭文字自适应（回退 `fd02e8e`）、日视图重叠日程按优先级排列列。

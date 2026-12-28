@@ -479,3 +479,12 @@
 - 验证：`node --test tests/js/*.test.cjs` 224 passed；`uv run pytest -q tests/test_personal_schedule_pages.py` 51 passed；`uv run pytest -q tests` 713 passed / 8 skipped；Edge headless CDP 本地隔离验收 17 张截图（1440×1080、960×1080、480×540、341×384，含 90% 缩放；日/周/月）无横向溢出/控件重叠，17 项交互检查通过。[Web 验收](../app/acceptance/2026-12-24/web-short-event-font/README.md)
 - 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、真实浏览器缩放菜单/DPR/字体差异、触屏/屏幕阅读器；无头 CDP 合成鼠标移动会释放 pointer capture，未在浏览器完成手动拖拽提交（拖拽槽位/自动优先级逻辑由 `tests/js/calendar_validation.test.cjs` 覆盖）；1/4 屏沿用 ≤700px 规则显示议程列表。
 - 关联提交：`061a409`。
+
+## 2026-12-24 · Web 个人设置统计看板
+
+- 个人设置页新增“统计看板”区块与导航锚点：服务端渲染 SVG 折线图（`viewBox="0 0 720 260"`，响应式），4 条折线为完成（绿 `#12a150`）、未完成（橙 `#e07a2f`）、过期未完成（灰 `#8a94a6`）、新建（蓝 `#2458ff`）；带图例、y 轴整数刻度与横向网格、x 轴日期标签（7 天全显示，30/90 天均匀抽 7 个）、区间总计卡片、范围/时区说明；7/30/90 天切换链接 `?stats_days=7/30/90#stats-dashboard`，当前范围高亮；空 `days` 显示“暂无统计数据”，全 0 仍渲染 0–1 轴与平线。
+- `account_profile_controller.py`：`profile_page` 接收 `stats_days`（1–90 钳制），通过 `Depends(get_personal_schedule_service)` 调用 `service.daily_stats(days)`；`update_profile` 错误重渲染复用 `_profile_context`，读取表单隐藏字段 `stats_days` 保留范围；基础设置/模型配置/保存逻辑不变。
+- 样式加在 `style.css` 的 account-profile 段；移动端总计 2 列、导航 3 列。
+- 验证：`uv run pytest -q tests/test_personal_schedule_pages.py` 57 passed；`uv run pytest -q tests` 730 passed / 8 skipped；`node --test tests/js/*.test.cjs` 241 passed；Edge headless CDP 本地隔离验收 5 张截图（7/30/90 天 1440×1080、30 天 480×900、全 0 账号 1440×1080），无横向溢出；7→90 天切换后 URL 为 `?stats_days=90#stats-dashboard`、90 天高亮、锚点滚动到统计看板。[Web 验收](../app/acceptance/2026-12-24/web-stats-dashboard/README.md)
+- 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、触屏/屏幕阅读器、真实浏览器缩放/DPR；`personal_navigation.js` 仅识别 `#basic-settings`/`#resume-models`，`#stats-dashboard` 时导航高亮仍落在“基础设置”（未改该 JS，超出本次文件范围）；空 `days` 状态由单测覆盖，真实服务始终返回区间行；未提交/未推送。
+- 关联提交：未提交（工作区）。

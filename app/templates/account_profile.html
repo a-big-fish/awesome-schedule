@@ -5,10 +5,11 @@
 <div class="account-profile-page">
   <header class="account-profile-heading">
     <h1>个人设置</h1>
-    <p>管理账号偏好与简历助手模型。</p>
+    <p>管理账号偏好、每日任务统计与简历助手模型。</p>
   </header>
   <nav class="account-profile-nav" aria-label="设置分类">
     <a href="#basic-settings" aria-current="location">基础设置</a>
+    <a href="#stats-dashboard">统计看板</a>
     <a href="#resume-models">模型配置</a>
   </nav>
   <div class="account-profile-content">
@@ -18,6 +19,7 @@
       {% if error %}<p class="account-profile-error" role="alert">{{ error }}</p>{% endif %}
       <form action="/my-schedule/profile" method="post">
         <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <input type="hidden" name="stats_days" value="{{ stats_days }}">
         <label for="account-display-name">用户名</label>
         <input class="input" id="account-display-name" name="display_name" value="{{ entered_name if entered_name is defined else user.display_name or ('热心用户_' ~ user.email.split('@')[0][:3] if user.email else user.username or '') }}" maxlength="40" required autocomplete="nickname" aria-describedby="account-display-name-hint" placeholder="输入希望公开展示的名字">
         <p class="account-profile-hint" id="account-display-name-hint">1–40 个字符，允许与其他用户重名；修改后，已有公开面经也会显示新名字。</p>
@@ -33,6 +35,72 @@
         </fieldset>
         <button class="btn" type="submit">保存个人设置</button>
       </form>
+    </section>
+    <section class="card account-profile-card account-profile-stats" aria-labelledby="stats-dashboard">
+      <div class="account-profile-stats-head">
+        <h2 id="stats-dashboard" tabindex="-1">统计看板</h2>
+        <nav class="stats-range-switch" aria-label="统计范围">
+          {% for option in stats_range_options %}
+          <a href="/my-schedule/profile?stats_days={{ option }}#stats-dashboard"{% if stats_days == option %} aria-current="true"{% endif %}>{{ option }} 天</a>
+          {% endfor %}
+        </nav>
+      </div>
+      <p class="account-profile-hint stats-meta">
+        {% if stats_chart.has_data %}{{ stats_chart.range.start }} 至 {{ stats_chart.range.end }} · {{ stats_chart.range.days }} 天 · 时区 {{ stats_chart.timezone }}{% else %}最近 {{ stats_days }} 天 · 时区 {{ stats_chart.timezone }}{% endif %}
+      </p>
+      <ul class="stats-totals" aria-label="区间总计">
+        {% for item in stats_chart.series %}
+        <li class="stats-total stats-tone-{{ item.tone }}">
+          <span class="stats-swatch" aria-hidden="true"></span>
+          <span class="stats-total-label">{{ item.label }}</span>
+          <strong class="stats-total-value">{{ item.total }}</strong>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if stats_chart.has_data %}
+      <figure class="stats-chart">
+        <svg class="stats-chart-svg" viewBox="0 0 {{ stats_chart.width }} {{ stats_chart.height }}" role="img" aria-labelledby="stats-chart-title stats-chart-desc" preserveAspectRatio="xMidYMid meet">
+          <title id="stats-chart-title">每日任务统计折线图</title>
+          <desc id="stats-chart-desc">{{ stats_chart.range.start }} 至 {{ stats_chart.range.end }} 每日完成、未完成、过期未完成与新建任务数量。</desc>
+          <g class="stats-grid" aria-hidden="true">
+            {% for tick in stats_chart.y_ticks %}
+            <line x1="{{ stats_chart.plot_left }}" y1="{{ tick.y }}" x2="{{ stats_chart.plot_right }}" y2="{{ tick.y }}"></line>
+            {% endfor %}
+          </g>
+          <g class="stats-axis stats-axis-y" aria-hidden="true">
+            {% for tick in stats_chart.y_ticks %}
+            <text x="{{ stats_chart.plot_left - 8 }}" y="{{ tick.y + 4 }}" text-anchor="end">{{ tick.value }}</text>
+            {% endfor %}
+          </g>
+          <g class="stats-axis stats-axis-x" aria-hidden="true">
+            {% for label in stats_chart.x_labels %}
+            <text x="{{ label.x }}" y="{{ stats_chart.plot_bottom + 20 }}" text-anchor="middle">{{ label.text }}</text>
+            {% endfor %}
+          </g>
+          <g class="stats-lines">
+            {% for item in stats_chart.series %}
+            <path class="stats-line stats-tone-{{ item.tone }}" d="{{ item.path }}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
+            {% endfor %}
+          </g>
+          {% if stats_chart.show_points %}
+          <g class="stats-points">
+            {% for item in stats_chart.series %}
+            {% for point in item.points %}
+            <circle class="stats-point stats-tone-{{ item.tone }}" cx="{{ point.x }}" cy="{{ point.y }}" r="3.2"><title>{{ item.label }} {{ point.value }}</title></circle>
+            {% endfor %}
+            {% endfor %}
+          </g>
+          {% endif %}
+        </svg>
+        <figcaption class="stats-legend">
+          {% for item in stats_chart.series %}
+          <span class="stats-legend-item stats-tone-{{ item.tone }}"><span class="stats-swatch" aria-hidden="true"></span>{{ item.label }}</span>
+          {% endfor %}
+        </figcaption>
+      </figure>
+      {% else %}
+      <p class="stats-empty">暂无统计数据，完成或创建日程后这里会显示每日趋势。</p>
+      {% endif %}
     </section>
     {% include '_personal_resume_models.html' %}
   </div>

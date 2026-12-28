@@ -14,17 +14,21 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
     void ShowAccount(bool manual)
     {
         Begin(PageRoute.Account, "", "账号", "使用与 Web 相同的账号");
+        var view = Content;
+        bool IsCurrentView() => Route == PageRoute.Account && Content == view;
         if (Repository.Current != null && !manual && !Repository.RequiresSignIn)
         {
             Paragraph(Repository.Online ? "账号已连接，切换页面和日期直接使用本机数据。"
                 : "当前显示本机缓存，连接恢复后会自动同步。");
             Paragraph($"缓存更新：{Repository.Current.ServerTime.LocalDateTime:yyyy-MM-dd HH:mm}\n服务地址：{Repository.Api?.Server}");
+            var stats = new StackPanel();
+            StatsDashboard.Add(stats, Repository, IsCurrentView, Run, new Thickness(0, 0, 0, 6));
+            Content.Children.Add(Surface(stats, new(22)));
             Content.Children.Add(Button("重新登录", () => ShowAccount(true)));
             AddLogoutButton(Content);
             return;
         }
 
-        var view = Content;
         var body = new StackPanel { MaxWidth = 490, HorizontalAlignment = HorizontalAlignment.Left };
         if (Repository.RequiresSignIn)
             body.Children.Add(Text("登录已过期，重新登录后可继续同步。", 14, "#B42332", new(0, 0, 0, 14)));
@@ -50,7 +54,6 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
         savedActions.Children.Add(savedButtons);
 
         bool isSubmitting = false;
-        bool IsCurrentView() => Route == PageRoute.Account && Content == view;
         void Submit(Func<Task> signIn)
         {
             if (isSubmitting) return;
@@ -103,6 +106,9 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
         body.Children.Add(actions);
         if (Repository.Current != null && Repository.RequiresSignIn) AddLogoutButton(body);
         view.Children.Add(Surface(body, new(28)));
+        var statsPanel = new StackPanel();
+        StatsDashboard.Add(statsPanel, Repository, IsCurrentView, Run, new Thickness(0, 0, 0, 6));
+        view.Children.Add(Surface(statsPanel, new(22)));
 
         string initialServer = server.Text;
         Run(async () =>

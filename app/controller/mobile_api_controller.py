@@ -647,6 +647,15 @@ def calendar(request: Request,
     }, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/stats/daily")
+def daily_stats(response: Response,
+                days: int = Query(30, ge=1, le=90),
+                schedule: PersonalScheduleService = Depends(get_personal_schedule_service)) -> dict:
+    """Return the signed-in account's per-day task counts for the dashboard."""
+    response.headers["Cache-Control"] = "no-store"
+    return schedule.daily_stats(days)
+
+
 class NativeIdeaInput(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     note: str = Field(default="", max_length=20000)

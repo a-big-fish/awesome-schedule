@@ -23,7 +23,8 @@
     button.setAttribute('aria-label', open ? '收起导航' : '展开导航');
   };
   function updateSettingsNavigation() {
-    const section = window.location.hash === '#resume-models' ? '#resume-models' : '#basic-settings';
+    const section = ['#resume-models', '#stats-dashboard'].includes(window.location.hash)
+      ? window.location.hash : '#basic-settings';
     for (const link of document.querySelectorAll('.account-profile-nav a')) {
       if (link.hash === section) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
