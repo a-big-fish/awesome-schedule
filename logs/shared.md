@@ -8,7 +8,7 @@
 - 服务端 `PersonalScheduleService.resolve_overdue(event_id, "expired")` 仅对已到期且未完成/未废除/未删除的非重复日程生效：写入 `expired_unfinished_at=now`、清空 `reminder_offsets_minutes`、更新 `updated_at`；重复调用幂等（返回原值，不再改 `updated_at`）。已过期未完成日程不能再 `defer`/`cancel`；重复任务不支持该 action。Web 端点 `POST /my-schedule/events/{id}/overdue` 与 `calendar-sync` 的 `action="expired"` 均接受该值。
 - 消费者约定：活动日历（日/周/月/议程）与“接下来的安排/未完成日程/upcoming/overdue/next_deadline”忽略 `expired_unfinished_at` 非空的事件；`show_completed`/“全部日程”可显示并标注“过期未完成”；冲突检测忽略该状态。快照（`/my-schedule/calendar-data`、`/api/mobile/v1/snapshot`、`/api/mobile/v1/calendar`）继续返回带该字段的事件，旧客户端忽略未知字段即可。移动端 `POST /api/mobile/v1/events/{id}/overdue` 目前仍只接受 `defer|cancel`，Android/Windows 适配时再扩展。
 - 验证：`uv run pytest -q tests/test_personal_schedule_service.py tests/test_personal_schedule_pages.py tests/test_calendar_sync.py` 71 passed；`uv run pytest -q tests` 715 passed / 8 skipped；`node --test tests/js/*.test.cjs` 239 passed（含另一条线新增的备注图片用例）。
-- 影响端：Web、Windows、Android（快照/同步读取）。未提交/未推送。
+- 影响端：Web、Windows、Android（快照/同步读取）。关联提交：`ff23859`。
 
 ## 2026-12-23 · 重复任务软删除与 deleted_at 契约
 

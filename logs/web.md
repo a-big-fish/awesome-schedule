@@ -12,14 +12,14 @@
 - 修复：`personal_note_images.js` 新增 `imageSize`/`reserveImageSize`/`measureImage`/`prepareImageSize`，粘贴后先以 `data-note-pending` 占位，解码得到 `naturalWidth/naturalHeight` 后写入 `width`/`height` 属性，并在设置预览 `src` 前用 `fitImage()` 写入与自然 CSS 一致的像素宽高（不放大、不拉伸）；上传前用压缩后的尺寸再次预留，替换 `src` 不再塌陷；`ResizeObserver` 监听 figure 及其块容器，`destroy()` 断开；`figure` 改为 `width: fit-content; max-width: 100%`。状态/重试改为覆盖层：figure `position: relative`，状态层 `position: absolute; left/right/bottom: 0`、半透明白底、`pointer-events: none`（点击穿透仍可放大）；重试按钮绝对定位居中、去掉 `margin-top: 6px`；失败时状态条上移 `bottom: 46px`。上传/重试/压缩/透明 PNG/GIF/8MB 限制/粘贴/保存校验/图片 URL 契约未改。
 - 验证：`node --test tests/js/personal_note_images.test.cjs` 23 通过（新增 8 项）；`node --test tests/js/*.test.cjs` 239 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 52 通过；`uv run pytest -q tests` 715 通过、8 跳过。无头 Edge 本地隔离复现：修复前上传成功 figure 高 390.2→363.2（-27px）、下方段落 top 713.5→686.5；修复后 67 个采样 figure 高恒为 363.2、段落 top 恒为 686.5、scrollTop 0；失败/重试 104 个采样恒定；竖图 800×1200 figure 448px、小图 300×200 figure 200px；对话框 1440→1000 图片按比例缩放。截图与测量见 [Web 验收](../app/acceptance/2026-12-24/web-note-image-jitter/README.md)。
 - 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、真实浏览器缩放/DPR/系统字体、触屏/屏幕阅读器；浏览器端到端未验证 >512KB 且 >2560px 大图压缩路径（Node 测试覆盖）；未验证带 EXIF 旋转的真实照片；已保存备注中图片从 note 加载时仍按加载后自然尺寸出现（无已知尺寸）。
-- 关联提交：见本次提交。
+- 关联提交：`ff23859`。
 
 ## 2026-12-24 · 修复开始时间重置结束时间与“过期未完成”按钮
 
 - GitHub #20：`personal_time_picker.js` 的 `commitSelection` 在开始时间变化时不再无条件把结束时间设为开始后 1 小时。原结束时间仍晚于新开始时间时保留；结束时间为空、无效或早于/等于开始时间时才调整为开始后 1 小时；重复任务要求结束与开始同日，否则仍按开始后 1 小时修复。只选日期、重复模式切换、`reviewed_start`/`reviewed_end` 行为不变。
 - GitHub #19：`PersonalEvent` 新增可选 `expired_unfinished_at`；`PersonalScheduleService.resolve_overdue` 新增 `action="expired"`，仅对已到期且未完成/未废除/未删除的非重复日程生效，写入 `expired_unfinished_at`、清空提醒、更新 `updated_at`，重复调用幂等；已过期未完成日程不能再延期/废除。`overdue`/`remaining`/`upcoming_today`/`next_deadline` 与活动日历默认隐藏该状态，`show_completed`/“全部日程”仍显示并标注“过期未完成”；冲突检测忽略该状态。
 - Web：`personal_dashboard.html` 与 `personal_calendar_model.js` 的“未完成日程”区新增“过期未完成”按钮（POST `/my-schedule/events/{id}/overdue`，`action=expired`）；`personal_calendar_data.js` 的本地 outbox/乐观更新与回执处理该 action，提交后立即从“未完成日程”移除；`personal_calendar_outbox.js` 的 `rebase` 写入 `expired_unfinished_at` 并清空提醒；`personal_calendar_filter.js` 将 `is-expired` 与已完成/已废除一样在“全部日程”切换中隐藏；`style.css` 增加 `.personal-calendar.hide-completed .is-expired` 隐藏规则与过期未完成配色；详情页标注“过期未完成”。
-- 验证：`node --test tests/js/*.test.cjs` 239 通过（含另一条线新增的备注图片用例）；`uv run pytest -q tests/test_personal_schedule_pages.py tests/test_personal_schedule_service.py tests/test_calendar_sync.py` 71 通过；`uv run pytest -q tests` 715 通过、8 跳过。未修改 `app/static/css/personal_calendar_workspace.css`（另一条线在改备注图片 CSS）。未提交/未推送。
+- 验证：`node --test tests/js/*.test.cjs` 239 通过（含另一条线新增的备注图片用例）；`uv run pytest -q tests/test_personal_schedule_pages.py tests/test_personal_schedule_service.py tests/test_calendar_sync.py` 71 通过；`uv run pytest -q tests` 715 通过、8 跳过。未修改 `app/static/css/personal_calendar_workspace.css`（另一条线在改备注图片 CSS）。关联提交：`ff23859`。
 
 ## 2026-12-18 · Web 首屏 logo 优化
 
