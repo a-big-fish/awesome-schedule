@@ -9,7 +9,7 @@ namespace AwesomeInterview.NativeDemo;
 
 // Four-line daily stats chart built from plain WPF primitives (no chart library).
 // The legend, totals and range are real TextBlocks; the plot draws its axes, date
-// labels and polylines in OnRender so it follows the available width.
+// labels and smooth curves in OnRender so it follows the available width.
 internal sealed class StatsChart : Grid
 {
     readonly WrapPanel legend = new() { Orientation = Orientation.Horizontal, Margin = new(0, 0, 0, 6) };
@@ -52,9 +52,9 @@ internal sealed class StatsChart : Grid
         var model = StatsChartGeometry.Build(stats);
         Model = model;
         System.Windows.Automation.AutomationProperties.SetName(this, model.HasData
-            ? $"最近 {model.Dates.Count} 天统计折线图：完成 {model.Totals.Completed}，未完成 {model.Totals.Unfinished}，" +
+            ? $"最近 {model.Dates.Count} 天统计曲线图：完成 {model.Totals.Completed}，未完成 {model.Totals.Unfinished}，" +
               $"过期未完成 {model.Totals.Expired}，新建 {model.Totals.Created}"
-            : "统计折线图：暂无统计数据");
+            : "统计曲线图：暂无统计数据");
         legend.Children.Clear();
         if (!model.HasData)
         {
@@ -153,9 +153,9 @@ internal sealed class StatsPlot : FrameworkElement
             {
                 LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round
             };
-            for (int index = 1; index < points.Count; index++)
-                dc.DrawLine(pen, new Point(points[index - 1].X, points[index - 1].Y),
-                    new Point(points[index].X, points[index].Y));
+            var segments = StatsChartGeometry.Curve(points, plotTop, plotTop + plotHeight);
+            if (segments.Count > 0)
+                dc.DrawGeometry(null, pen, StatsChartGeometry.CurveGeometry(points, segments));
             foreach (var point in points)
                 dc.DrawEllipse(brush, null, new Point(point.X, point.Y), 2.2, 2.2);
         }

@@ -172,6 +172,7 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 @media (max-width: 1000px) {
   :is(.account-profile-nav, .personal-ideas-nav) { top: 76px; }
   :is(.account-profile-card, .personal-ideas-section) > h2 { scroll-margin-top: 76px; }
+  .account-profile-stats-head > h2 { scroll-margin-top: 76px; }
 }
 
 @media (max-width: 640px) {
@@ -190,6 +191,7 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
     background: var(--bg);
   }
   :is(.account-profile-card, .personal-ideas-section) > h2 { scroll-margin-top: 126px; }
+  .account-profile-stats-head > h2 { scroll-margin-top: 126px; }
   :is(.account-profile-nav, .personal-ideas-nav) a { text-align: center; }
 }
 
@@ -234,7 +236,7 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
   gap: 10px 16px;
   margin-bottom: 8px;
 }
-.account-profile-stats-head > h2 { margin: 0; }
+.account-profile-stats-head > h2 { margin: 0; scroll-margin-top: 20px; }
 .stats-range-switch {
   display: inline-flex;
   gap: 2px;

@@ -509,7 +509,7 @@ def test_profile_page_exposes_model_management(tmp_path):
         _login(client, user.email, "test-password")
         page = client.get("/my-schedule/profile")
         assert page.status_code == 200
-        assert 'href="#basic-settings" aria-current="location"' in page.text
+        assert 'href="#stats-dashboard" aria-current="location"' in page.text
         assert 'href="#resume-models">模型配置' in page.text
         assert 'id="account-display-name"' in page.text
         for marker in ('id="resume-models"', 'data-resume-models-list', 'data-resume-models-dialog',

@@ -18,12 +18,12 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
         bool IsCurrentView() => Route == PageRoute.Account && Content == view;
         if (Repository.Current != null && !manual && !Repository.RequiresSignIn)
         {
-            Paragraph(Repository.Online ? "账号已连接，切换页面和日期直接使用本机数据。"
-                : "当前显示本机缓存，连接恢复后会自动同步。");
-            Paragraph($"缓存更新：{Repository.Current.ServerTime.LocalDateTime:yyyy-MM-dd HH:mm}\n服务地址：{Repository.Api?.Server}");
             var stats = new StackPanel();
             StatsDashboard.Add(stats, Repository, IsCurrentView, Run, new Thickness(0, 0, 0, 6));
             Content.Children.Add(Surface(stats, new(22)));
+            Paragraph(Repository.Online ? "账号已连接，切换页面和日期直接使用本机数据。"
+                : "当前显示本机缓存，连接恢复后会自动同步。");
+            Paragraph($"缓存更新：{Repository.Current.ServerTime.LocalDateTime:yyyy-MM-dd HH:mm}\n服务地址：{Repository.Api?.Server}");
             Content.Children.Add(Button("重新登录", () => ShowAccount(true)));
             AddLogoutButton(Content);
             return;
@@ -105,10 +105,10 @@ internal sealed class AccountPage(MainWindow shell, Action showToday) : Workspac
             actions.Children.Add(Button("返回", ShowAccount));
         body.Children.Add(actions);
         if (Repository.Current != null && Repository.RequiresSignIn) AddLogoutButton(body);
-        view.Children.Add(Surface(body, new(28)));
         var statsPanel = new StackPanel();
         StatsDashboard.Add(statsPanel, Repository, IsCurrentView, Run, new Thickness(0, 0, 0, 6));
         view.Children.Add(Surface(statsPanel, new(22)));
+        view.Children.Add(Surface(body, new(28)));
 
         string initialServer = server.Text;
         Run(async () =>

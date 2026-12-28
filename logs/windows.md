@@ -2,6 +2,20 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-28 · 统计看板平滑曲线与置顶
+
+- 基线 `efb58f3`，未提交、未推送。
+- 问题：统计看板折线角度尖锐；统计看板位于设置「账号」分类最底部、账号页账号信息之后，用户要求移到顶部。
+- 方法：
+  - `Services/StatsChartGeometry.cs` 新增 `StatsCurveSegment`、`Curve` 与 `CurveGeometry`：单调三次 Hermite（Fritsch-Carlson 切线限制）转三次贝塞尔，曲线经过每个数据点；控制点按绘图区上下界钳制，保证曲线 y 值不越出绘图区；1 点不生成曲线段、2 点一条直线型平滑段、空数据无曲线、全 0 为基线水平曲线。
+  - `Controls/StatsChart.cs` 的 `StatsPlot.OnRender` 改用 `CurveGeometry` + `DrawGeometry` 绘制平滑曲线，保留数据点、图例、坐标轴、日期标签、合计与范围；不引入外部图表库。
+  - `Pages/StatsDashboard.cs` 的 `Add` 返回区块 `StackPanel`；加载中/失败/离线/未登录/会话过期提示与重试逻辑不变。
+  - `Pages/SettingsPage.cs`「账号」分类把统计看板移到标题之后、账号资料/登录表单之前（未登录/会话过期、资料加载中、已登录三条路径）；`Pages/AccountPage.cs` 已登录视图与登录表单视图都把统计卡片移到账号信息/登录表单之前。
+  - `AwesomeInterview.NativeChecks/StatsDashboardChecks.cs` 新增 12 项平滑曲线检查（段数、经过数据点、控制点范围、点间弯曲、贝塞尔命令、几何边界、全 0、空/单点、两点、尖峰）。
+  - `windows/acceptance/2026-12-24/win-stats-dashboard/Program.cs` 新增真实 `SettingsPage`/`AccountPage` 置顶检查与 9 张页面截图，重新生成原有图表/区块截图；README 更新。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **734 项通过**（基线 722，新增 12 项）；真实 WPF 控件离屏合成验收 **49 项通过**（基线 39，新增 10 项页面置顶检查），覆盖平滑曲线、640/420px、空/全 0/单日、加载中/失败/离线/未登录/会话过期，以及设置「账号」与账号页（已登录/登录表单/会话过期）统计看板位于顶部。截图与复现命令见 [验收记录](../windows/acceptance/2026-12-24/win-stats-dashboard/README.md)。
+- 未验证：服务端统计路由本机仍无，未做真实 HTTP 联调；未真实桌面抓屏/鼠标键盘/DPI/多显示器/真实账号；页面置顶检查使用合成 `MainWindow` 外壳，未渲染完整主窗口侧栏与页面标题；未发布、未改版本号。
+
 ## 2026-12-24 · 统计看板（每日完成/未完成/过期未完成/新建折线图）
 
 - 基线 `f48820e`，关联提交：`558f935`。

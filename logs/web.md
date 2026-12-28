@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-28 · 统计看板平滑曲线与置顶
+
+- 现象：统计看板折线为 `M/L` 直线段，转折尖锐；统计看板位于个人设置页最底部，需滚动才能看到。
+- 平滑曲线：`account_profile_controller.py` 新增 `_monotone_slopes()`/`_smooth_path()`，用 Fritsch-Carlson 单调三次插值转三次贝塞尔，路径改为 `M x y C c1x c1y c2x c2y x y ...`，不再出现 `L`；曲线经过每个数据点，单调插值不过冲，控制点 y 再钳制到 `[plot_top, plot_bottom]`；1 点输出 `M`、2 点 1 段 `C`、空数据空路径、全 0 贴 0 轴平滑直线；保留 7 天数据点圆点；SVG 标题改为“每日任务统计趋势图”。
+- 置顶：`account_profile.html` 导航与内容顺序改为“统计看板 / 基础设置 / 模型配置”，默认 `aria-current="location"` 在“统计看板”；`personal_navigation.js` 的 `updateSettingsNavigation()` 默认高亮 `#stats-dashboard`，仍识别 `#basic-settings`/`#resume-models`/`#stats-dashboard`；`profile_page` 的 `section=models` 仍 302 到 `#resume-models`；`style.css` 为统计看板标题补 `scroll-margin-top`（20/76/126px）。
+- 测试：`tests/test_personal_schedule_pages.py` 新增平滑路径（`C` 命令、逐点经过、控制点在绘图区内、C1 切线）、置顶顺序/默认高亮、7/30/90 切换、空数据/全 0、422 重渲染断言；`tests/test_resume_assistant.py` 同步默认高亮断言为 `#stats-dashboard`（仅一行）。
+- 验证：`uv run pytest -q tests/test_personal_schedule_pages.py` 59 passed；`uv run pytest -q tests` 732 passed / 8 skipped（211.17s，含并行 Android/Windows 改动）；`node --test tests/js/*.test.cjs` 241 passed；Edge headless CDP 本地隔离验收 5 张截图（7/30/90 天 1440×1080、30 天 480×900、全 0 1440×1080），统计看板在页面顶部（`scrollY=0`、`sectionRect.top=188`）、曲线平滑（仅 `M`/`C`，7/30/90 天各 6/29/89 段）、无横向溢出；`#basic-settings`/`#resume-models` 高亮与 7→90 天切换通过。[Web 验收](../app/acceptance/2026-12-24/web-stats-dashboard/README.md)
+- 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、触屏/屏幕阅读器、真实浏览器缩放/DPR；空 `days` 状态由单测覆盖，真实服务始终返回区间行；90 天密集数据未做降采样。
+- 关联提交：待提交。
+
 ## 2026-12-24 · 修复过期未完成按钮刷新与“显示更多”展开重复任务
 
 - 问题 1：点击“过期未完成”会整页刷新。根因：未完成日程的“延期/废除/过期未完成”表单含 `<input type="hidden" name="action" value="...">`，表单控件名 `action` 覆盖了 `form.action` 属性；`handlesMutation`/`reflectLocalRow`/`queueForm` 读取 `form.action` 得到输入元素而非 URL，提交未被本地优先处理器拦截，走原生 POST 刷新。修复：`personal_calendar_data.js` 新增 `formAction(form)`，优先读 `form.getAttribute('action')`，回退到字符串 `form.action`；`handlesMutation`/`reflectLocalRow`/`queueForm` 统一使用。修复后“过期未完成”与“延期/废除”都走本地缓存 + outbox 异步同步，不再刷新。
@@ -489,3 +499,5 @@
 - 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、触屏/屏幕阅读器、真实浏览器缩放/DPR；空 `days` 状态由单测覆盖，真实服务始终返回区间行。
 - 另修复 `personal_navigation.js` 的 `updateSettingsNavigation()`：识别 `#stats-dashboard`，统计看板锚点高亮“统计看板”而不是“基础设置”。
 - 关联提交：`558f935`。
+
+

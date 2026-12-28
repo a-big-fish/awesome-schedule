@@ -15,8 +15,11 @@ public final class NativeStatsTest {
         handlesEmptyAndZeroSeries();
         computesNiceAxis();
         mapsPointsIntoThePlotArea();
+        smoothsCurvesThroughEveryPoint();
+        clampsCurveControlPointsToPlotArea();
+        ordersAccountSectionsWithStatsOnTop();
         formatsLabels();
-        System.out.println("PASS: 59 daily statistics checks for parsing, axis and geometry");
+        System.out.println("PASS: 92 daily statistics checks for parsing, axis, smooth curves and section order");
     }
 
     private static void parsesContractResponse() throws Exception {
@@ -131,6 +134,126 @@ public final class NativeStatsTest {
         check(NativeStats.yAt(99, 10, 20f, 120f) == 20f, "value above max clamps to the top");
         check(NativeStats.yAt(-2, 10, 20f, 120f) == 120f, "negative value clamps to the baseline");
         check(NativeStats.yAt(3, 0, 20f, 120f) == 20f, "zero ceiling still maps safely");
+    }
+
+    private static void smoothsCurvesThroughEveryPoint() {
+        check(NativeStats.smoothSegments(new float[0], new float[0], 0f, 100f).length == 0,
+                "empty series has no curve segments");
+        check(NativeStats.smoothSegments(null, null, 0f, 100f).length == 0,
+                "null series has no curve segments");
+        check(NativeStats.smoothSegments(new float[]{10f}, new float[]{20f}, 0f, 100f).length == 0,
+                "single point has no curve segments");
+
+        float[][] two = NativeStats.smoothSegments(new float[]{10f, 110f}, new float[]{100f, 20f}, 0f, 100f);
+        check(two.length == 1, "two points produce one cubic Bezier segment");
+        check(two[0].length == 8, "each segment carries start, two controls and end");
+        check(two[0][0] == 10f && two[0][1] == 100f, "two-point curve starts at the first point");
+        check(two[0][6] == 110f && two[0][7] == 20f, "two-point curve ends at the second point");
+        check(near(two[0][2], 10f + 100f / 6f) && near(two[0][4], 110f - 100f / 6f),
+                "two-point control x values sit inside the segment");
+        check(near(two[0][3], 100f - 80f / 6f) && near(two[0][5], 20f + 80f / 6f),
+                "two-point control y values follow the straight line");
+
+        float[][] three = NativeStats.smoothSegments(new float[]{10f, 60f, 110f},
+                new float[]{100f, 20f, 80f}, 0f, 100f);
+        check(three.length == 2, "three points produce two cubic Bezier segments");
+        check(three[0][0] == 10f && three[0][1] == 100f, "first segment starts at the first point");
+        check(three[0][6] == 60f && three[0][7] == 20f, "first segment ends at the middle point");
+        check(three[1][0] == 60f && three[1][1] == 20f, "second segment starts at the middle point");
+        check(three[1][6] == 110f && three[1][7] == 80f, "second segment ends at the last point");
+        check(three[0][6] == three[1][0] && three[0][7] == three[1][1],
+                "segments join without a gap at the shared point");
+
+        float[] xs = {0f, 20f, 40f, 60f, 80f};
+        float[] ys = {100f, 60f, 80f, 20f, 90f};
+        float[][] five = NativeStats.smoothSegments(xs, ys, 0f, 100f);
+        check(five.length == 4, "five points produce four cubic Bezier segments");
+        boolean throughEveryPoint = true;
+        for (int index = 0; index < five.length; index++) {
+            throughEveryPoint &= five[index][0] == xs[index] && five[index][1] == ys[index]
+                    && five[index][6] == xs[index + 1] && five[index][7] == ys[index + 1];
+        }
+        check(throughEveryPoint, "the smooth curve passes through every data point");
+        boolean controlsInsideSpan = true;
+        for (float[] segment : five) {
+            float minX = Math.min(segment[0], segment[6]);
+            float maxX = Math.max(segment[0], segment[6]);
+            controlsInsideSpan &= segment[2] >= minX && segment[2] <= maxX
+                    && segment[4] >= minX && segment[4] <= maxX;
+        }
+        check(controlsInsideSpan, "control x values stay inside each segment");
+    }
+
+    private static void clampsCurveControlPointsToPlotArea() {
+        float[] xs = {0f, 10f, 20f, 30f};
+        float[] ys = {100f, -500f, 900f, 50f};
+        float[][] segments = NativeStats.smoothSegments(xs, ys, 0f, 100f);
+        boolean inside = true;
+        for (float[] segment : segments) {
+            inside &= segment[1] >= 0f && segment[1] <= 100f
+                    && segment[3] >= 0f && segment[3] <= 100f
+                    && segment[5] >= 0f && segment[5] <= 100f
+                    && segment[7] >= 0f && segment[7] <= 100f;
+        }
+        check(inside, "control y values are clamped to the plot area");
+
+        float[][] spike = NativeStats.smoothSegments(new float[]{0f, 10f, 20f},
+                new float[]{100f, 0f, 100f}, 0f, 100f);
+        boolean spikeInside = true;
+        for (float[] segment : spike) {
+            spikeInside &= segment[3] >= 0f && segment[3] <= 100f
+                    && segment[5] >= 0f && segment[5] <= 100f;
+        }
+        check(spikeInside, "a spike cannot push the curve outside the plot area");
+
+        float[][] flat = NativeStats.smoothSegments(new float[]{0f, 10f, 20f},
+                new float[]{100f, 100f, 100f}, 0f, 100f);
+        boolean flatAtBaseline = flat.length == 2;
+        for (float[] segment : flat) {
+            flatAtBaseline &= segment[1] == 100f && segment[3] == 100f
+                    && segment[5] == 100f && segment[7] == 100f;
+        }
+        check(flatAtBaseline, "an all-zero series stays flat on the baseline");
+    }
+
+    private static void ordersAccountSectionsWithStatsOnTop() {
+        String[] signedIn = NativeAccountSections.order(true);
+        check(signedIn.length == 9, "signed-in page keeps all nine sections");
+        check(NativeAccountSections.STATS.equals(signedIn[0]), "stats dashboard is the first section");
+        check(NativeAccountSections.PROFILE.equals(signedIn[1]), "profile follows the stats dashboard");
+        check(indexOf(signedIn, NativeAccountSections.STATS) < indexOf(signedIn, NativeAccountSections.PROFILE),
+                "stats dashboard sits before the profile form");
+        check(indexOf(signedIn, NativeAccountSections.INTERVIEW) > indexOf(signedIn, NativeAccountSections.PROFILE),
+                "interview group stays below the profile form");
+        check(indexOf(signedIn, NativeAccountSections.SIGNOUT) == signedIn.length - 1,
+                "sign-out stays last");
+        check(unique(signedIn), "signed-in sections are unique");
+
+        String[] signedOut = NativeAccountSections.order(false);
+        check(signedOut.length == 4, "signed-out page keeps four sections");
+        check(NativeAccountSections.ACCOUNT.equals(signedOut[0]), "login prompt stays at the top when signed out");
+        check(NativeAccountSections.STATS.equals(signedOut[1]), "stats dashboard follows the login prompt");
+        check(indexOf(signedOut, NativeAccountSections.PROFILE) < 0
+                && indexOf(signedOut, NativeAccountSections.SYNC) < 0
+                && indexOf(signedOut, NativeAccountSections.SIGNOUT) < 0,
+                "signed-out page hides profile, sync and sign-out");
+        check(unique(signedOut), "signed-out sections are unique");
+    }
+
+    private static int indexOf(String[] values, String target) {
+        for (int index = 0; index < values.length; index++) if (values[index].equals(target)) return index;
+        return -1;
+    }
+
+    private static boolean unique(String[] values) {
+        for (int i = 0; i < values.length; i++) {
+            for (int j = i + 1; j < values.length; j++) if (values[i].equals(values[j])) return false;
+        }
+        return true;
+    }
+
+    private static boolean near(float actual, float expected) {
+        return Math.abs(actual - expected) < 0.001f;
     }
 
     private static void formatsLabels() {

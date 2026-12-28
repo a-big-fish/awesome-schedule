@@ -8,34 +8,11 @@
     <p>管理账号偏好、每日任务统计与简历助手模型。</p>
   </header>
   <nav class="account-profile-nav" aria-label="设置分类">
-    <a href="#basic-settings" aria-current="location">基础设置</a>
-    <a href="#stats-dashboard">统计看板</a>
+    <a href="#stats-dashboard" aria-current="location">统计看板</a>
+    <a href="#basic-settings">基础设置</a>
     <a href="#resume-models">模型配置</a>
   </nav>
   <div class="account-profile-content">
-    <section class="card account-profile-card" aria-labelledby="basic-settings">
-      <h2 id="basic-settings" tabindex="-1">基础设置</h2>
-      {% if saved %}<p class="account-profile-success" role="status">个人设置已保存</p>{% endif %}
-      {% if error %}<p class="account-profile-error" role="alert">{{ error }}</p>{% endif %}
-      <form action="/my-schedule/profile" method="post">
-        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-        <input type="hidden" name="stats_days" value="{{ stats_days }}">
-        <label for="account-display-name">用户名</label>
-        <input class="input" id="account-display-name" name="display_name" value="{{ entered_name if entered_name is defined else user.display_name or ('热心用户_' ~ user.email.split('@')[0][:3] if user.email else user.username or '') }}" maxlength="40" required autocomplete="nickname" aria-describedby="account-display-name-hint" placeholder="输入希望公开展示的名字">
-        <p class="account-profile-hint" id="account-display-name-hint">1–40 个字符，允许与其他用户重名；修改后，已有公开面经也会显示新名字。</p>
-        <label for="account-email">登录邮箱</label>
-        <input class="input" id="account-email" type="text" value="{{ user.email or '未设置（管理员账号）' }}" disabled>
-        <p class="account-profile-hint">邮箱暂时不能修改。</p>
-        <fieldset class="account-workday"><legend>默认工作时间</legend>
-          <label for="workday-start">工作日开始时间</label>
-          <input class="input" type="time" id="workday-start" name="workday_start" value="{{ entered_start if entered_start is defined else user.workday_start }}" required>
-          <label for="workday-end">工作日结束时间</label>
-          <input class="input" type="time" id="workday-end" name="workday_end" value="{{ entered_end if entered_end is defined else user.workday_end }}" required>
-          <p class="account-profile-hint">新增日程只选日期、不指定时分时，开始和结束时间分别使用这里的设置，默认为 08:00–18:00。所有日期（含周末）均使用此默认时段；已保存的日程不会随设置改变。精确面试时间可单独指定。</p>
-        </fieldset>
-        <button class="btn" type="submit">保存个人设置</button>
-      </form>
-    </section>
     <section class="card account-profile-card account-profile-stats" aria-labelledby="stats-dashboard">
       <div class="account-profile-stats-head">
         <h2 id="stats-dashboard" tabindex="-1">统计看板</h2>
@@ -60,7 +37,7 @@
       {% if stats_chart.has_data %}
       <figure class="stats-chart">
         <svg class="stats-chart-svg" viewBox="0 0 {{ stats_chart.width }} {{ stats_chart.height }}" role="img" aria-labelledby="stats-chart-title stats-chart-desc" preserveAspectRatio="xMidYMid meet">
-          <title id="stats-chart-title">每日任务统计折线图</title>
+          <title id="stats-chart-title">每日任务统计趋势图</title>
           <desc id="stats-chart-desc">{{ stats_chart.range.start }} 至 {{ stats_chart.range.end }} 每日完成、未完成、过期未完成与新建任务数量。</desc>
           <g class="stats-grid" aria-hidden="true">
             {% for tick in stats_chart.y_ticks %}
@@ -101,6 +78,29 @@
       {% else %}
       <p class="stats-empty">暂无统计数据，完成或创建日程后这里会显示每日趋势。</p>
       {% endif %}
+    </section>
+    <section class="card account-profile-card" aria-labelledby="basic-settings">
+      <h2 id="basic-settings" tabindex="-1">基础设置</h2>
+      {% if saved %}<p class="account-profile-success" role="status">个人设置已保存</p>{% endif %}
+      {% if error %}<p class="account-profile-error" role="alert">{{ error }}</p>{% endif %}
+      <form action="/my-schedule/profile" method="post">
+        <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+        <input type="hidden" name="stats_days" value="{{ stats_days }}">
+        <label for="account-display-name">用户名</label>
+        <input class="input" id="account-display-name" name="display_name" value="{{ entered_name if entered_name is defined else user.display_name or ('热心用户_' ~ user.email.split('@')[0][:3] if user.email else user.username or '') }}" maxlength="40" required autocomplete="nickname" aria-describedby="account-display-name-hint" placeholder="输入希望公开展示的名字">
+        <p class="account-profile-hint" id="account-display-name-hint">1–40 个字符，允许与其他用户重名；修改后，已有公开面经也会显示新名字。</p>
+        <label for="account-email">登录邮箱</label>
+        <input class="input" id="account-email" type="text" value="{{ user.email or '未设置（管理员账号）' }}" disabled>
+        <p class="account-profile-hint">邮箱暂时不能修改。</p>
+        <fieldset class="account-workday"><legend>默认工作时间</legend>
+          <label for="workday-start">工作日开始时间</label>
+          <input class="input" type="time" id="workday-start" name="workday_start" value="{{ entered_start if entered_start is defined else user.workday_start }}" required>
+          <label for="workday-end">工作日结束时间</label>
+          <input class="input" type="time" id="workday-end" name="workday_end" value="{{ entered_end if entered_end is defined else user.workday_end }}" required>
+          <p class="account-profile-hint">新增日程只选日期、不指定时分时，开始和结束时间分别使用这里的设置，默认为 08:00–18:00。所有日期（含周末）均使用此默认时段；已保存的日程不会随设置改变。精确面试时间可单独指定。</p>
+        </fieldset>
+        <button class="btn" type="submit">保存个人设置</button>
+      </form>
     </section>
     {% include '_personal_resume_models.html' %}
   </div>

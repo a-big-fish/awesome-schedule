@@ -1,5 +1,7 @@
 """Personal account display settings and daily task statistics."""
 
+import math
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
@@ -57,6 +59,62 @@ def _axis_scale(max_value: int) -> tuple[int, list[int]]:
     return axis_max, list(range(0, axis_max + 1, step))
 
 
+def _monotone_slopes(points: list[dict]) -> list[float]:
+    """Fritsch-Carlson slopes keep the cubic monotone between data points."""
+    count = len(points)
+    if count < 2:
+        return [0.0] * count
+    deltas = []
+    for index in range(count - 1):
+        dx = points[index + 1]["x"] - points[index]["x"]
+        dy = points[index + 1]["y"] - points[index]["y"]
+        deltas.append(dy / dx if dx else 0.0)
+    slopes = [0.0] * count
+    slopes[0] = deltas[0]
+    slopes[-1] = deltas[-1]
+    for index in range(1, count - 1):
+        before, after = deltas[index - 1], deltas[index]
+        slopes[index] = (before + after) / 2 if before * after > 0 else 0.0
+    for index, delta in enumerate(deltas):
+        if delta == 0:
+            slopes[index] = slopes[index + 1] = 0.0
+            continue
+        alpha = slopes[index] / delta
+        beta = slopes[index + 1] / delta
+        magnitude = alpha * alpha + beta * beta
+        if magnitude > 9:
+            scale = 3 / math.sqrt(magnitude)
+            slopes[index] = scale * alpha * delta
+            slopes[index + 1] = scale * beta * delta
+    return slopes
+
+
+def _smooth_path(points: list[dict], plot_top: float, plot_bottom: float) -> str:
+    """Build a monotone cubic Bezier path that passes through every data point."""
+    if not points:
+        return ""
+    if len(points) == 1:
+        return f"M{points[0]['x']} {points[0]['y']}"
+    slopes = _monotone_slopes(points)
+
+    def clamp_y(value: float) -> float:
+        return round(max(plot_top, min(plot_bottom, value)), 2)
+
+    commands = [f"M{points[0]['x']} {points[0]['y']}"]
+    for index in range(len(points) - 1):
+        start, end = points[index], points[index + 1]
+        dx = end["x"] - start["x"]
+        control_one_x = round(start["x"] + dx / 3, 2)
+        control_one_y = clamp_y(start["y"] + slopes[index] * dx / 3)
+        control_two_x = round(end["x"] - dx / 3, 2)
+        control_two_y = clamp_y(end["y"] - slopes[index + 1] * dx / 3)
+        commands.append(
+            f"C{control_one_x} {control_one_y} {control_two_x} {control_two_y} "
+            f"{end['x']} {end['y']}"
+        )
+    return " ".join(commands)
+
+
 def _build_stats_chart(stats) -> dict:
     """Project the daily stats contract into SVG geometry for the template."""
     days = list(_field(stats, "days", []) or [])
@@ -92,10 +150,7 @@ def _build_stats_chart(stats) -> dict:
             {"x": round(x_at(index), 2), "y": round(y_at(value), 2), "value": value}
             for index, value in enumerate(values)
         ]
-        path = " ".join(
-            f"{'M' if index == 0 else 'L'}{point['x']} {point['y']}"
-            for index, point in enumerate(points)
-        )
+        path = _smooth_path(points, plot_top, plot_bottom)
         total = _field(totals, key, None)
         series.append({
             "key": key,

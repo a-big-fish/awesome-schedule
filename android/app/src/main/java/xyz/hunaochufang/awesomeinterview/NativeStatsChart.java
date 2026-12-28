@@ -10,12 +10,14 @@ import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * Hand-drawn multi-series line chart for the daily statistics dashboard.
+ * Hand-drawn multi-series smooth curve chart for the daily statistics dashboard.
  *
- * <p>Four coloured lines (completed, unfinished, expired, created) share one y axis, with a
+ * <p>Four coloured curves (completed, unfinished, expired, created) share one y axis, with a
  * wrapping legend that carries each series total, grid lines with integer tick labels and a few
- * date labels along the bottom. The view measures its own height from the available width, so it
- * works in a vertical ScrollView at any screen width and font scale. No chart library is used.
+ * date labels along the bottom. Each series is a Catmull-Rom curve converted to cubic Bezier
+ * segments, so it passes through every daily point without sharp corners; the view measures its
+ * own height from the available width, so it works in a vertical ScrollView at any screen width
+ * and font scale. No chart library is used.
  */
 final class NativeStatsChart extends View {
     private static final int INK = Color.rgb(18, 33, 64);
@@ -31,6 +33,8 @@ final class NativeStatsChart extends View {
     private final float density;
     private final float scaledDensity;
     private NativeStats.Daily data = NativeStats.empty();
+    private float[] xs = new float[0];
+    private float[] ys = new float[0];
 
     NativeStatsChart(Context context) {
         this(context, null);
@@ -52,6 +56,11 @@ final class NativeStatsChart extends View {
 
     void setData(NativeStats.Daily value) {
         data = value == null ? NativeStats.empty() : value;
+        int count = data.days.size();
+        if (xs.length != count) {
+            xs = new float[count];
+            ys = new float[count];
+        }
         setContentDescription(NativeStats.contentDescription(data));
         requestLayout();
         invalidate();
@@ -101,20 +110,23 @@ final class NativeStatsChart extends View {
         for (int series = 0; series < NativeStats.KEYS.length; series++) {
             line.setColor(NativeStats.COLORS[series]);
             line.setStrokeWidth(dp(2));
-            path.reset();
             for (int index = 0; index < count; index++) {
-                float x = NativeStats.xAt(index, count, left, right);
-                float y = NativeStats.yAt(data.days.get(index).value(series), max, top, bottom);
-                if (index == 0) path.moveTo(x, y);
-                else path.lineTo(x, y);
+                xs[index] = NativeStats.xAt(index, count, left, right);
+                ys[index] = NativeStats.yAt(data.days.get(index).value(series), max, top, bottom);
             }
-            if (count > 1) canvas.drawPath(path, line);
+            path.reset();
+            float[][] segments = NativeStats.smoothSegments(xs, ys, top, bottom);
+            if (segments.length > 0) {
+                path.moveTo(segments[0][0], segments[0][1]);
+                for (float[] segment : segments) {
+                    path.cubicTo(segment[2], segment[3], segment[4], segment[5], segment[6], segment[7]);
+                }
+                canvas.drawPath(path, line);
+            }
             dot.setColor(NativeStats.COLORS[series]);
             float radius = count == 1 ? dp(3.2f) : count <= 14 ? dp(2.4f) : dp(1.6f);
             for (int index = 0; index < count; index++) {
-                float x = NativeStats.xAt(index, count, left, right);
-                float y = NativeStats.yAt(data.days.get(index).value(series), max, top, bottom);
-                canvas.drawCircle(x, y, radius, dot);
+                canvas.drawCircle(xs[index], ys[index], radius, dot);
             }
         }
         if (data.allZero()) {

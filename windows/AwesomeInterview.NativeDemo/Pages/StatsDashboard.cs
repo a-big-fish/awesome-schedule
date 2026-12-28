@@ -14,7 +14,7 @@ internal static class StatsDashboard
 {
     internal const string Endpoint = "api/mobile/v1/stats/daily?days=30";
 
-    internal static void Add(Panel host, WorkspaceRepository repository, Func<bool> isCurrentView,
+    internal static StackPanel Add(Panel host, WorkspaceRepository repository, Func<bool> isCurrentView,
         Action<Func<Task>> run, Thickness? headingMargin = null)
     {
         var section = new StackPanel();
@@ -87,5 +87,6 @@ internal static class StatsDashboard
 
         retry.Click += (_, _) => Load();
         Load();
+        return section;
     }
 }

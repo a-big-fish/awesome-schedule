@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -184,6 +185,7 @@ static class Program
         try
         {
             await DashboardChecks(output, stats, temp.FullName);
+            await PageOrderChecks(output, stats, temp.FullName);
         }
         finally
         {
@@ -353,6 +355,244 @@ static class Program
         return chart;
     }
 
+    static async Task PageOrderChecks(string output, DailyStats stats, string tempRoot)
+    {
+        var settingsType = Demo.GetType("AwesomeInterview.NativeDemo.SettingsPage")!;
+        var accountType = Demo.GetType("AwesomeInterview.NativeDemo.AccountPage")!;
+
+        // Settings → 账号, signed in: the stats dashboard is the first section.
+        using (var repo = await CreateRepository(Path.Combine(tempRoot, "settings-signed-in"),
+            _ => Task.FromResult(Json(stats))))
+        {
+            var shell = CreateShell(repo);
+            var settings = CreateSettingsPage(shell, repo);
+            settingsType.GetMethod("ShowSettings", All, null, new[] { typeof(string) }, null)!
+                .Invoke(settings, new object[] { "账号" });
+            var viewport = (ScrollViewer)Property(shell, "Viewport")!;
+            var host = HostPage(viewport, 1100, 900);
+            await Task.Delay(80);
+            Flush();
+            var content = (FrameworkElement)viewport.Content;
+            var title = Descendants<TextBlock>(content)
+                .First(t => t.Text == "账号" && Math.Abs(t.FontSize - 19) < 0.01);
+            var statsHeading = Descendants<TextBlock>(content).First(t => t.Text == "统计看板");
+            var email = Descendants<TextBlock>(content).First(t => t.Text == "邮箱（不可修改）");
+            Check(Y(title, content) < Y(statsHeading, content) && Y(statsHeading, content) < Y(email, content),
+                "settings account category puts the stats dashboard above the account profile");
+            SaveVisual(viewport, Path.Combine(output, "13-settings-account-1100.png"));
+            host.Width = 640;
+            Flush();
+            SaveVisual(viewport, Path.Combine(output, "14-settings-account-640.png"));
+            host.Close();
+        }
+
+        // Settings → 账号, signed out: the stats dashboard stays above the login form.
+        using (var repo = await CreateRepository(Path.Combine(tempRoot, "settings-signed-out"),
+            _ => Task.FromResult(Json(stats)), signedOut: true))
+        {
+            var shell = CreateShell(repo);
+            var settings = CreateSettingsPage(shell, repo);
+            settingsType.GetMethod("ShowSettings", All, null, new[] { typeof(string) }, null)!
+                .Invoke(settings, new object[] { "账号" });
+            var viewport = (ScrollViewer)Property(shell, "Viewport")!;
+            var host = HostPage(viewport, 1100, 900);
+            await Task.Delay(80);
+            Flush();
+            var content = (FrameworkElement)viewport.Content;
+            var statsHeading = Descendants<TextBlock>(content).First(t => t.Text == "统计看板");
+            var loginLabel = Descendants<TextBlock>(content).First(t => t.Text == "邮箱或用户名");
+            Check(Y(statsHeading, content) < Y(loginLabel, content),
+                "settings signed-out account category puts the stats dashboard above the login form");
+            Check(Descendants<TextBlock>(content).Any(t => t.Text == "登录后可查看最近 30 天的统计看板。"),
+                "settings signed-out account category keeps the sign-in stats message");
+            SaveVisual(viewport, Path.Combine(output, "15-settings-signed-out-1100.png"));
+            host.Close();
+        }
+
+        // Settings → 账号, expired session: the stats dashboard stays above the login form.
+        using (var repo = await CreateRepository(Path.Combine(tempRoot, "settings-expired"),
+            _ => Task.FromResult(Json(stats)), sessionExpired: true))
+        {
+            var shell = CreateShell(repo);
+            var settings = CreateSettingsPage(shell, repo);
+            settingsType.GetMethod("ShowSettings", All, null, new[] { typeof(string) }, null)!
+                .Invoke(settings, new object[] { "账号" });
+            var viewport = (ScrollViewer)Property(shell, "Viewport")!;
+            var host = HostPage(viewport, 1100, 900);
+            await Task.Delay(80);
+            Flush();
+            var content = (FrameworkElement)viewport.Content;
+            var statsHeading = Descendants<TextBlock>(content).First(t => t.Text == "统计看板");
+            var loginLabel = Descendants<TextBlock>(content).First(t => t.Text == "邮箱或用户名");
+            Check(Y(statsHeading, content) < Y(loginLabel, content),
+                "settings expired account category puts the stats dashboard above the login form");
+            Check(Descendants<TextBlock>(content).Any(t => t.Text == "登录已过期，重新登录后可查看统计看板。"),
+                "settings expired account category keeps the expired stats message");
+            SaveVisual(viewport, Path.Combine(output, "16-settings-expired-1100.png"));
+            host.Close();
+        }
+
+        // Account page, signed in: the stats dashboard is above the account info.
+        using (var repo = await CreateRepository(Path.Combine(tempRoot, "account-signed-in"),
+            _ => Task.FromResult(Json(stats))))
+        {
+            var shell = CreateShell(repo);
+            var account = CreateAccountPage(shell);
+            accountType.GetMethod("ShowAccount", All, null, Type.EmptyTypes, null)!.Invoke(account, null);
+            var viewport = (ScrollViewer)Property(shell, "Viewport")!;
+            var host = HostPage(viewport, 1100, 900);
+            await Task.Delay(80);
+            Flush();
+            var content = (FrameworkElement)viewport.Content;
+            var statsHeading = Descendants<TextBlock>(content).First(t => t.Text == "统计看板");
+            var connected = Descendants<TextBlock>(content)
+                .First(t => t.Text.StartsWith("账号已连接", StringComparison.Ordinal));
+            Check(Y(statsHeading, content) < Y(connected, content),
+                "account page puts the stats dashboard above the account info");
+            SaveVisual(viewport, Path.Combine(output, "17-account-page-1100.png"));
+            host.Width = 640;
+            Flush();
+            SaveVisual(viewport, Path.Combine(output, "18-account-page-640.png"));
+            host.Close();
+        }
+
+        // Account page, signed out: the stats dashboard is above the login form.
+        using (var repo = await CreateRepository(Path.Combine(tempRoot, "account-signed-out"),
+            _ => Task.FromResult(Json(stats)), signedOut: true))
+        {
+            var shell = CreateShell(repo);
+            var account = CreateAccountPage(shell);
+            accountType.GetMethod("ShowAccount", All, null, Type.EmptyTypes, null)!.Invoke(account, null);
+            var viewport = (ScrollViewer)Property(shell, "Viewport")!;
+            var host = HostPage(viewport, 1100, 900);
+            await Task.Delay(80);
+            Flush();
+            var content = (FrameworkElement)viewport.Content;
+            var statsHeading = Descendants<TextBlock>(content).First(t => t.Text == "统计看板");
+            var serverLabel = Descendants<TextBlock>(content).First(t => t.Text == "服务地址");
+            Check(Y(statsHeading, content) < Y(serverLabel, content),
+                "account login form puts the stats dashboard above the login form");
+            Check(Descendants<TextBlock>(content).Any(t => t.Text == "登录后可查看最近 30 天的统计看板。"),
+                "account login form keeps the sign-in stats message");
+            SaveVisual(viewport, Path.Combine(output, "19-account-login-1100.png"));
+            host.Width = 640;
+            Flush();
+            SaveVisual(viewport, Path.Combine(output, "20-account-login-640.png"));
+            host.Close();
+        }
+
+        // Account page, expired session: the stats dashboard is above the login form.
+        using (var repo = await CreateRepository(Path.Combine(tempRoot, "account-expired"),
+            _ => Task.FromResult(Json(stats)), sessionExpired: true))
+        {
+            var shell = CreateShell(repo);
+            var account = CreateAccountPage(shell);
+            accountType.GetMethod("ShowAccount", All, null, Type.EmptyTypes, null)!.Invoke(account, null);
+            var viewport = (ScrollViewer)Property(shell, "Viewport")!;
+            var host = HostPage(viewport, 1100, 900);
+            await Task.Delay(80);
+            Flush();
+            var content = (FrameworkElement)viewport.Content;
+            var statsHeading = Descendants<TextBlock>(content).First(t => t.Text == "统计看板");
+            var expired = Descendants<TextBlock>(content)
+                .First(t => t.Text == "登录已过期，重新登录后可继续同步。");
+            Check(Y(statsHeading, content) < Y(expired, content),
+                "account expired login form puts the stats dashboard above the login form");
+            Check(Descendants<TextBlock>(content).Any(t => t.Text == "登录已过期，重新登录后可查看统计看板。"),
+                "account expired login form keeps the expired stats message");
+            SaveVisual(viewport, Path.Combine(output, "21-account-expired-1100.png"));
+            host.Close();
+        }
+    }
+
+    static object CreateSettingsPage(MainWindow shell, WorkspaceRepository repo)
+    {
+        var settingsType = Demo.GetType("AwesomeInterview.NativeDemo.SettingsPage")!;
+        var profileType = Demo.GetType("AwesomeInterview.NativeDemo.WorkspaceProfile")!;
+        var desktopType = Demo.GetType("AwesomeInterview.NativeDemo.DesktopIntegration")!;
+        var updateType = Demo.GetType("AwesomeInterview.NativeDemo.UpdateCoordinator")!;
+        var profile = Activator.CreateInstance(profileType, All, null, new object[] { repo }, null)!;
+        profileType.GetMethod("UpdateFromRepository", All)!.Invoke(profile, null);
+        var desktop = RuntimeHelpers.GetUninitializedObject(desktopType);
+        var updates = RuntimeHelpers.GetUninitializedObject(updateType);
+        return Activator.CreateInstance(settingsType, All, null,
+            new object[] { shell, profile, desktop, updates, (Action)(() => { }) }, null)!;
+    }
+
+    static object CreateAccountPage(MainWindow shell) =>
+        Activator.CreateInstance(Demo.GetType("AwesomeInterview.NativeDemo.AccountPage")!, All, null,
+            new object[] { shell, (Action)(() => { }) }, null)!;
+
+    static MainWindow CreateShell(WorkspaceRepository repository)
+    {
+        var shell = (MainWindow)RuntimeHelpers.GetUninitializedObject(typeof(MainWindow));
+        typeof(DispatcherObject).GetFields(All).FirstOrDefault(field => field.FieldType == typeof(Dispatcher))
+            ?.SetValue(shell, Dispatcher.CurrentDispatcher);
+        SetField(shell, "<Repository>k__BackingField", repository);
+        SetField(shell, "<Viewport>k__BackingField", new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, CanContentScroll = false,
+            Background = Brush("#F6F8FC")
+        });
+        SetField(shell, "<Status>k__BackingField", new TextBlock());
+        SetField(shell, "<Route>k__BackingField",
+            Enum.Parse(Demo.GetType("AwesomeInterview.NativeDemo.PageRoute")!, "Today"));
+        SetField(shell, "<FormDirty>k__BackingField", false);
+        SetField(shell, "heading", new TextBlock());
+        SetField(shell, "subtitle", new TextBlock());
+        SetField(shell, "pageActions", new ContentControl());
+        SetField(shell, "nav", new List<Button>());
+        SetField(shell, "EventPanel", new Border());
+        var ideaBubbleType = Demo.GetType("AwesomeInterview.NativeDemo.IdeaBubble")!;
+        SetField(shell, "ideaBubble", Activator.CreateInstance(ideaBubbleType, All, null,
+            new object[] { (Action)(() => { }), (Action<IdeaData>)(_ => { }), (Action<IdeaData>)(_ => { }), (Action)(() => { }) }, null));
+        SetField(shell, "<Updates>k__BackingField",
+            RuntimeHelpers.GetUninitializedObject(Demo.GetType("AwesomeInterview.NativeDemo.UpdateCoordinator")!));
+        return shell;
+    }
+
+    static Window HostPage(FrameworkElement content, double width, double height)
+    {
+        var window = new Window
+        {
+            ShowInTaskbar = false, WindowStyle = WindowStyle.None, Width = width, Height = height,
+            Left = -10000, Top = -10000, ShowActivated = false, ResizeMode = ResizeMode.NoResize,
+            Background = Brushes.White, Foreground = Brush("#192C46"),
+            FontFamily = new FontFamily("Microsoft YaHei UI"), FontSize = 14,
+            Content = content
+        };
+        window.Show();
+        return window;
+    }
+
+    static double Y(FrameworkElement element, FrameworkElement root) =>
+        element.TranslatePoint(new Point(0, 0), root).Y;
+
+    static void SetField(object target, string name, object? value) =>
+        target.GetType().GetField(name, All)!.SetValue(target, value);
+
+    static object? Property(object target, string name) =>
+        target.GetType().GetProperty(name, All)!.GetValue(target);
+
+    static T[] Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        var found = new List<T>();
+        Walk(root, found);
+        return found.ToArray();
+    }
+
+    static void Walk<T>(DependencyObject node, List<T> found) where T : DependencyObject
+    {
+        int count = VisualTreeHelper.GetChildrenCount(node);
+        for (int index = 0; index < count; index++)
+        {
+            var child = VisualTreeHelper.GetChild(node, index);
+            if (child is T match) found.Add(match);
+            Walk(child, found);
+        }
+    }
+
     static FrameworkElement DashboardStage(StackPanel host) => new Border
     {
         Background = Brush("#F4F7FB"), Padding = new Thickness(16),
@@ -415,7 +655,8 @@ static class Program
     static Snapshot SeedSnapshot() => new()
     {
         SchemaVersion = 1, UserId = UserId, ServerTime = DateTimeOffset.UtcNow,
-        Events = new(), Experiences = new(), Todos = new(), Ideas = new()
+        Events = new(), Experiences = new(), Todos = new(), Ideas = new(),
+        Profile = new ProfileData(UserId, "合成用户", "fixture@example.test", "08:00", "18:00")
     };
 
     static HttpResponseMessage Json<T>(T value) => new(HttpStatusCode.OK)

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows;
+using System.Windows.Media;
 using AwesomeInterview.NativeDemo.Data;
 
 namespace AwesomeInterview.NativeDemo;
@@ -10,6 +12,8 @@ internal sealed record StatsSeries(string Key, string Label, string Color, IRead
 internal sealed record StatsAxisLabel(int Index, string Text);
 
 internal sealed record StatsPoint(double X, double Y);
+
+internal sealed record StatsCurveSegment(StatsPoint Start, StatsPoint Control1, StatsPoint Control2, StatsPoint End);
 
 internal sealed record StatsChartModel(
     IReadOnlyList<StatsSeries> Series,
@@ -96,5 +100,76 @@ internal static class StatsChartGeometry
             points[index] = new StatsPoint(x, y);
         }
         return points;
+    }
+
+    // Smooth curve through every data point: monotone cubic Hermite tangents
+    // (Fritsch-Carlson) converted to cubic Bezier segments. Monotone tangents keep the
+    // curve inside the data range, and control points are clamped to the plot area so
+    // the rendered curve can never leave it.
+    internal static IReadOnlyList<StatsCurveSegment> Curve(IReadOnlyList<StatsPoint> points,
+        double top, double bottom)
+    {
+        if (points.Count < 2) return Array.Empty<StatsCurveSegment>();
+        int count = points.Count;
+        var slopes = new double[count - 1];
+        for (int index = 0; index < count - 1; index++)
+        {
+            double dx = points[index + 1].X - points[index].X;
+            slopes[index] = dx <= 0 ? 0 : (points[index + 1].Y - points[index].Y) / dx;
+        }
+        var tangents = new double[count];
+        tangents[0] = slopes[0];
+        tangents[count - 1] = slopes[count - 2];
+        for (int index = 1; index < count - 1; index++)
+            tangents[index] = (slopes[index - 1] + slopes[index]) / 2;
+        for (int index = 0; index < count - 1; index++)
+        {
+            double slope = slopes[index];
+            if (slope == 0)
+            {
+                tangents[index] = 0;
+                tangents[index + 1] = 0;
+                continue;
+            }
+            double alpha = tangents[index] / slope;
+            double beta = tangents[index + 1] / slope;
+            double magnitude = alpha * alpha + beta * beta;
+            if (magnitude <= 9) continue;
+            double scale = 3 / Math.Sqrt(magnitude);
+            tangents[index] = scale * alpha * slope;
+            tangents[index + 1] = scale * beta * slope;
+        }
+        double low = Math.Min(top, bottom), high = Math.Max(top, bottom);
+        var segments = new StatsCurveSegment[count - 1];
+        for (int index = 0; index < count - 1; index++)
+        {
+            var start = points[index];
+            var end = points[index + 1];
+            double dx = end.X - start.X;
+            var control1 = new StatsPoint(start.X + dx / 3,
+                Math.Clamp(start.Y + tangents[index] * dx / 3, low, high));
+            var control2 = new StatsPoint(end.X - dx / 3,
+                Math.Clamp(end.Y - tangents[index + 1] * dx / 3, low, high));
+            segments[index] = new StatsCurveSegment(start, control1, control2, end);
+        }
+        return segments;
+    }
+
+    // Cubic Bezier path for the smooth curve, shared by the WPF plot and NativeChecks.
+    internal static StreamGeometry CurveGeometry(IReadOnlyList<StatsPoint> points,
+        IReadOnlyList<StatsCurveSegment> segments)
+    {
+        var geometry = new StreamGeometry();
+        if (points.Count == 0) return geometry;
+        using (var context = geometry.Open())
+        {
+            context.BeginFigure(new Point(points[0].X, points[0].Y), isFilled: false, isClosed: false);
+            foreach (var segment in segments)
+                context.BezierTo(new Point(segment.Control1.X, segment.Control1.Y),
+                    new Point(segment.Control2.X, segment.Control2.Y),
+                    new Point(segment.End.X, segment.End.Y), isStroked: true, isSmoothJoin: true);
+        }
+        geometry.Freeze();
+        return geometry;
     }
 }

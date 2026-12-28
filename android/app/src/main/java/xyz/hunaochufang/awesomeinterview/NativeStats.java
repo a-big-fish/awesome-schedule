@@ -151,6 +151,51 @@ final class NativeStats {
         return bottom - (bottom - top) * ratio;
     }
 
+    /**
+     * Builds a smooth Catmull-Rom curve through the given points, expressed as cubic Bezier
+     * segments. Each returned row is {@code {x0, y0, c1x, c1y, c2x, c2y, x1, y1}} for one
+     * {@code cubicTo} command, so the curve passes through every input point. Control points are
+     * clamped to {@code [top, bottom]} and to the segment's x span, which keeps the drawn curve
+     * inside the plot area. Fewer than two points produce no segments (the chart draws a dot).
+     */
+    static float[][] smoothSegments(float[] xs, float[] ys, float top, float bottom) {
+        if (xs == null || ys == null) return new float[0][];
+        int count = Math.min(xs.length, ys.length);
+        if (count < 2) return new float[0][];
+        float low = Math.min(top, bottom);
+        float high = Math.max(top, bottom);
+        float[][] segments = new float[count - 1][8];
+        for (int index = 0; index < count - 1; index++) {
+            float x1 = xs[index];
+            float y1 = ys[index];
+            float x2 = xs[index + 1];
+            float y2 = ys[index + 1];
+            float x0 = index == 0 ? x1 : xs[index - 1];
+            float y0 = index == 0 ? y1 : ys[index - 1];
+            float x3 = index + 2 >= count ? x2 : xs[index + 2];
+            float y3 = index + 2 >= count ? y2 : ys[index + 2];
+            float c1x = x1 + (x2 - x0) / 6f;
+            float c1y = y1 + (y2 - y0) / 6f;
+            float c2x = x2 - (x3 - x1) / 6f;
+            float c2y = y2 - (y3 - y1) / 6f;
+            float minX = Math.min(x1, x2);
+            float maxX = Math.max(x1, x2);
+            segments[index][0] = x1;
+            segments[index][1] = clamp(y1, low, high);
+            segments[index][2] = clamp(c1x, minX, maxX);
+            segments[index][3] = clamp(c1y, low, high);
+            segments[index][4] = clamp(c2x, minX, maxX);
+            segments[index][5] = clamp(c2y, low, high);
+            segments[index][6] = x2;
+            segments[index][7] = clamp(y2, low, high);
+        }
+        return segments;
+    }
+
+    private static float clamp(float value, float low, float high) {
+        return Math.max(low, Math.min(high, value));
+    }
+
     /** "2026-11-25" becomes "11-25"; anything shorter is returned unchanged. */
     static String shortDate(String date) {
         if (date == null) return "";

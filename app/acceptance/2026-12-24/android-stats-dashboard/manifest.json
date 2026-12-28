@@ -1,27 +1,27 @@
 {
   "date": "2026-12-24",
-  "captured_at_china": "2026-12-28 11:31:12",
-  "scenario": "Android 我的页统计看板：最近 30 天每日完成/未完成/过期未完成/新建折线图",
+  "captured_at_china": "2026-12-28 13:57:00",
+  "scenario": "Android 我的页统计看板：最近 30 天每日完成/未完成/过期未完成/新建平滑曲线图，置顶于我的页",
   "data": "合成",
-  "baseline": "f48820e",
+  "baseline": "efb58f3",
   "application_id": "xyz.hunaochufang.awesomeinterview.acceptance",
-  "version_code": 1603,
-  "version_name": "1.4.0-alpha4.603-f48820e.20261228112204",
-  "apk_sha256": "d650d1347d9ed61ae5d3af79c831f07fd9b772b161e8587c861c921937a729e4",
-  "device": "Android 15 (API 35) x86_64 emulator, AVD stats-acceptance, 1080x2400 @ 420dpi",
+  "version_code": 1605,
+  "version_name": "1.4.0-alpha4.605-efb58f3.20261228134731",
+  "apk_sha256": "0cf2d5c4be7fd391f4bf205b36bde3702b490bd53da2bffec4215cab1e72ce4b",
+  "device": "Android 15 (API 35) x86_64 emulator, AVD stats-acceptance, 1080x2400 @ 420dpi (override; physical 1080x2340 @ 440dpi)",
   "fixture": "android/tests/ui_refresh_fixture.py --port 8878 --stats normal|zero|empty|error",
   "screenshots": [
     {
       "file": "01-account-stats-normal.png",
-      "test": "Normal 30-day synthetic stats; legend totals, y axis 0-5, date labels, summary and range."
+      "test": "Normal 30-day synthetic stats at the top of the My page, before the profile form; smooth curves, legend totals, y axis 0-5, date labels, summary and range."
     },
     {
       "file": "02-account-stats-normal-scrolled.png",
-      "test": "Scrolled view showing the complete stats card, refresh row and the next group."
+      "test": "Scrolled view showing the refresh row, profile, interview and reminder groups."
     },
     {
       "file": "03-account-stats-zero.png",
-      "test": "All-zero series; legend totals 0, flat lines at baseline, empty-range note."
+      "test": "All-zero series; legend totals 0, flat curve at baseline, empty-range note."
     },
     {
       "file": "04-account-stats-empty.png",
@@ -45,26 +45,26 @@
     },
     {
       "file": "09-account-stats-narrow-font-1.3.png",
-      "test": "360dp width with 1.3x system font; legend wraps to two rows."
+      "test": "360dp width with 1.3x system font; stats stays at the top and the legend wraps to two rows."
     },
     {
       "file": "10-account-stats-narrow-font-1.3-scrolled.png",
-      "test": "Narrow 1.3x font scrolled view; full chart, summary and range remain readable."
+      "test": "Narrow 1.3x font scrolled view; profile and interview groups remain readable."
     },
     {
       "file": "11-account-stats-logged-out.png",
-      "test": "Logged-out My page; stats group asks the user to sign in."
+      "test": "Logged-out My page; login prompt stays at the top and the stats group follows it."
     },
     {
       "file": "12-account-stats-lower-groups.png",
-      "test": "Logged-in lower groups (sync, about) remain unchanged."
+      "test": "Logged-in lower groups (sync, about, sign-out) remain unchanged."
     }
   ],
   "checks": {
     "assembleDebug_lintDebug": "BUILD SUCCESSFUL; 0 errors, 54 warnings, 1 hint",
     "assembleDebug_lintDebug_emulatorFixture": "BUILD SUCCESSFUL; 0 errors, 54 warnings, 1 hint",
-    "host_test": "NativeStatsTest: PASS 59 checks",
-    "stats_request": "GET /api/mobile/v1/stats/daily?days=30 -> 200",
+    "host_test": "NativeStatsTest: PASS 92 checks",
+    "stats_request": "GET /api/mobile/v1/stats/daily?days=30 -> 200 (initial load and refresh row)",
     "crash_log": "empty"
   }
 }

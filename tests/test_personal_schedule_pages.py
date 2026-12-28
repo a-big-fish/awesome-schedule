@@ -1516,6 +1516,54 @@ def _seed_profile_stats(events, user):
     ))
 
 
+def _stats_path_segments(path):
+    """Split a stats SVG path into (start, control1, control2, end) cubic segments."""
+    tokens = re.findall(r"[MLC]|-?\d+(?:\.\d+)?", path)
+    segments = []
+    index = 0
+    current = None
+    while index < len(tokens):
+        command = tokens[index]
+        index += 1
+        if command == "M":
+            current = (float(tokens[index]), float(tokens[index + 1]))
+            index += 2
+        elif command == "C":
+            values = [float(value) for value in tokens[index:index + 6]]
+            index += 6
+            control_one = (values[0], values[1])
+            control_two = (values[2], values[3])
+            end = (values[4], values[5])
+            segments.append((current, control_one, control_two, end))
+            current = end
+        else:
+            raise AssertionError(f"unexpected path command {command}")
+    return segments
+
+
+def _assert_smooth_curve(path, expected_points, plot_top, plot_bottom):
+    """A smooth curve uses C commands, hits every point and stays inside the plot."""
+    assert path.startswith("M")
+    assert "L" not in path
+    segments = _stats_path_segments(path)
+    assert len(segments) == len(expected_points) - 1
+    assert segments[0][0] == expected_points[0]
+    for index, (start, control_one, control_two, end) in enumerate(segments):
+        assert start == expected_points[index]
+        assert end == expected_points[index + 1]
+        for _, y in (control_one, control_two):
+            assert plot_top <= y <= plot_bottom
+    # C1 continuity: both handles of an interior point share one tangent.
+    for index in range(1, len(expected_points) - 1):
+        point = expected_points[index]
+        incoming = segments[index - 1][2]
+        outgoing = segments[index][1]
+        incoming_slope = (point[1] - incoming[1]) / (point[0] - incoming[0])
+        outgoing_slope = (outgoing[1] - point[1]) / (outgoing[0] - point[0])
+        # Coordinates are rounded to 2 decimals, so allow a sub-pixel tangent drift.
+        assert abs(incoming_slope - outgoing_slope) <= 0.01 * max(1.0, abs(incoming_slope))
+
+
 def test_profile_stats_dashboard_renders_svg_lines_legend_totals_and_switcher(tmp_path):
     app, user, events = _profile_user(tmp_path)
     _seed_profile_stats(events, user)
@@ -1524,8 +1572,15 @@ def test_profile_stats_dashboard_renders_svg_lines_legend_totals_and_switcher(tm
         page = client.get("/my-schedule/profile?stats_days=7")
     assert page.status_code == 200
     html = page.text
-    assert 'href="#stats-dashboard">统计看板</a>' in html
+    nav = re.search(r'<nav class="account-profile-nav"[^>]*>(.*?)</nav>', html, re.S).group(1)
+    assert re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', nav) == [
+        ("#stats-dashboard", "统计看板"), ("#basic-settings", "基础设置"), ("#resume-models", "模型配置")]
+    assert '<a href="#stats-dashboard" aria-current="location">统计看板</a>' in nav
+    assert 'aria-current' not in re.search(r'<a href="#basic-settings"[^>]*>', nav).group(0)
+    assert 'aria-current' not in re.search(r'<a href="#resume-models"[^>]*>', nav).group(0)
     assert 'id="stats-dashboard"' in html
+    # The stats dashboard is the first section, above basic settings and model config.
+    assert html.index('id="stats-dashboard"') < html.index('id="basic-settings"') < html.index('id="resume-models"')
     assert 'viewBox="0 0 720 260"' in html
     assert 'class="stats-chart"' in html
     assert html.count('class="stats-line ') == 4
@@ -1547,6 +1602,17 @@ def test_profile_stats_dashboard_renders_svg_lines_legend_totals_and_switcher(tm
     # 7 days render one point per series per day and all seven date labels.
     assert html.count('class="stats-point ') == 28
     assert html.count('text-anchor="middle"') == 7
+    # Every series is a smooth cubic curve that passes through its seven data points.
+    paths = re.findall(r'<path class="stats-line stats-tone-(\w+)" d="([^"]+)"', html)
+    assert [tone for tone, _ in paths] == ["completed", "unfinished", "expired", "created"]
+    circles = re.findall(
+        r'<circle class="stats-point stats-tone-(\w+)" cx="([\d.]+)" cy="([\d.]+)"', html)
+    assert len(circles) == 28
+    points_by_tone = {}
+    for tone, cx, cy in circles:
+        points_by_tone.setdefault(tone, []).append((float(cx), float(cy)))
+    for tone, path in paths:
+        _assert_smooth_curve(path, points_by_tone[tone], 16, 226)
 
 
 def test_profile_stats_dashboard_switches_7_30_90_and_clamps_range(tmp_path):
@@ -1559,12 +1625,18 @@ def test_profile_stats_dashboard_switches_7_30_90_and_clamps_range(tmp_path):
             page = client.get("/my-schedule/profile", params=params)
             assert page.status_code == 200
             assert f"· {expected} 天 · 时区 Asia/Shanghai" in page.text
+            assert '<a href="#stats-dashboard" aria-current="location">统计看板</a>' in page.text
             active = re.search(
                 rf'<a href="/my-schedule/profile\?stats_days={expected}#stats-dashboard"[^>]*>', page.text)
             if expected in (7, 30, 90):
                 assert active is not None and 'aria-current="true"' in active.group(0)
             else:
                 assert 'aria-current="true"' not in page.text
+            paths = re.findall(r'<path class="stats-line stats-tone-\w+" d="([^"]+)"', page.text)
+            assert len(paths) == 4
+            for path in paths:
+                assert path.startswith("M") and "L" not in path
+                assert path.count("C") == expected - 1
 
 
 def test_profile_stats_dashboard_handles_empty_and_all_zero_data(tmp_path):
@@ -1594,6 +1666,69 @@ def test_profile_stats_dashboard_handles_empty_and_all_zero_data(tmp_path):
     assert zero.text.count('class="stats-line ') == 4
     assert re.findall(r'<strong class="stats-total-value">(\d+)</strong>', zero.text) == ["0", "0", "0", "0"]
     assert '>0</text>' in zero.text and '>1</text>' in zero.text
+    zero_paths = re.findall(r'<path class="stats-line stats-tone-\w+" d="([^"]+)"', zero.text)
+    assert len(zero_paths) == 4
+    for path in zero_paths:
+        segments = _stats_path_segments(path)
+        assert len(segments) == 6
+        for start, control_one, control_two, end in segments:
+            assert {start[1], control_one[1], control_two[1], end[1]} == {226.0}
+
+
+def test_stats_chart_builds_smooth_curves_for_every_range_and_edge_case():
+    from app.controller.account_profile_controller import _build_stats_chart
+
+    def stats(days):
+        return {
+            "timezone": "Asia/Shanghai",
+            "range": {"days": len(days), "start": days[0]["date"] if days else "",
+                      "end": days[-1]["date"] if days else ""},
+            "days": days,
+            "totals": {},
+        }
+
+    def day(index, **values):
+        return {"date": f"2026-12-{index + 1:02d}", "completed": 0, "unfinished": 0,
+                "expired": 0, "created": 0, **values}
+
+    for count in (7, 30, 90):
+        chart = _build_stats_chart(stats([
+            day(index, completed=index % 5, unfinished=(index * 3) % 4,
+                expired=1 if index % 9 == 0 else 0, created=(index * 2) % 6)
+            for index in range(count)
+        ]))
+        assert chart["has_data"] is True
+        for series in chart["series"]:
+            expected = [(point["x"], point["y"]) for point in series["points"]]
+            assert len(expected) == count
+            _assert_smooth_curve(series["path"], expected, chart["plot_top"], chart["plot_bottom"])
+
+    single = _build_stats_chart(stats([day(0, completed=3)]))
+    point = single["series"][0]["points"][0]
+    assert single["series"][0]["path"] == f"M{point['x']} {point['y']}"
+    assert "C" not in single["series"][0]["path"]
+
+    pair = _build_stats_chart(stats([day(0, completed=1), day(1, completed=4)]))
+    pair_points = [(item["x"], item["y"]) for item in pair["series"][0]["points"]]
+    assert pair["series"][0]["path"].count("C") == 1
+    _assert_smooth_curve(pair["series"][0]["path"], pair_points, pair["plot_top"], pair["plot_bottom"])
+
+    empty = _build_stats_chart(stats([]))
+    assert empty["has_data"] is False
+    assert all(series["path"] == "" for series in empty["series"])
+
+    zero = _build_stats_chart(stats([day(index) for index in range(7)]))
+    assert zero["all_zero"] is True
+    for series in zero["series"]:
+        expected = [(item["x"], item["y"]) for item in series["points"]]
+        assert all(y == zero["plot_bottom"] for _, y in expected)
+        _assert_smooth_curve(series["path"], expected, zero["plot_top"], zero["plot_bottom"])
+
+
+def test_settings_navigation_script_defaults_to_stats_dashboard():
+    script = Path("app/static/js/personal_navigation.js").read_text(encoding="utf-8")
+    assert "['#stats-dashboard', '#basic-settings', '#resume-models'].includes(window.location.hash)" in script
+    assert "? window.location.hash : '#stats-dashboard';" in script
 
 
 def test_profile_update_error_rerenders_stats_dashboard(tmp_path):
@@ -1608,6 +1743,10 @@ def test_profile_update_error_rerenders_stats_dashboard(tmp_path):
     assert page.status_code == 422
     assert "工作结束时间必须晚于开始时间" in page.text
     assert 'id="stats-dashboard"' in page.text
+    assert '<a href="#stats-dashboard" aria-current="location">统计看板</a>' in page.text
+    assert page.text.index('id="stats-dashboard"') < page.text.index('id="basic-settings"')
     assert page.text.count('class="stats-line ') == 4
+    assert all("C" in path for path in re.findall(
+        r'<path class="stats-line stats-tone-\w+" d="([^"]+)"', page.text))
     assert "· 7 天 · 时区 Asia/Shanghai" in page.text
     assert 'name="stats_days" value="7"' in page.text

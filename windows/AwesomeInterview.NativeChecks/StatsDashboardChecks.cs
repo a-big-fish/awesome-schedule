@@ -81,6 +81,27 @@ internal static class StatsDashboardChecks
         check(points[0].Y == 120, "a zero value sits on the baseline");
         check(points[6].Y == 20, "the maximum value sits on the top grid line");
 
+        // Smooth curve: one cubic Bezier segment per gap, passing through every point.
+        var curve = StatsChartGeometry.Curve(points, 20, 120);
+        check(curve.Count == points.Count - 1, "the smooth curve has one cubic segment per day gap");
+        bool passesThrough = true;
+        for (int index = 0; index < curve.Count; index++)
+            passesThrough &= curve[index].Start == points[index] && curve[index].End == points[index + 1];
+        check(passesThrough, "the smooth curve passes through every data point");
+        check(curve.All(segment => segment.Control1.Y >= 20 && segment.Control1.Y <= 120 &&
+                                   segment.Control2.Y >= 20 && segment.Control2.Y <= 120),
+            "smooth curve control points stay inside the plot height");
+        check(curve.Any(segment =>
+                Math.Abs(segment.Control1.Y - (segment.Start.Y + (segment.End.Y - segment.Start.Y) / 3)) > 0.01 ||
+                Math.Abs(segment.Control2.Y - (segment.End.Y - (segment.End.Y - segment.Start.Y) / 3)) > 0.01),
+            "the smooth curve bends between points instead of drawing straight lines");
+        var curveGeometry = StatsChartGeometry.CurveGeometry(points, curve);
+        var curvePath = curveGeometry.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        check(curvePath.Contains('M') && curvePath.Contains('C'),
+            "the smooth curve geometry uses cubic Bezier commands");
+        check(curveGeometry.Bounds.Top >= 20 - 0.01 && curveGeometry.Bounds.Bottom <= 120 + 0.01,
+            "the smooth curve geometry stays inside the plot height");
+
         // All-zero days still render a chart with a non-zero scale.
         var zeroDays = Enumerable.Range(0, 30).Select(index => new DailyStatsDay
         {
@@ -93,6 +114,11 @@ internal static class StatsDashboardChecks
             "all-zero data keeps four zero series");
         var zeroPoints = StatsChartGeometry.Points(zero.Series[0].Values, zero.MaxValue, 0, 0, 100, 100);
         check(zeroPoints.All(point => point.Y == 100), "all-zero points sit on the baseline");
+        var zeroCurve = StatsChartGeometry.Curve(zeroPoints, 0, 100);
+        check(zeroCurve.Count == zeroPoints.Count - 1 && zeroCurve.All(segment =>
+                segment.Start.Y == 100 && segment.End.Y == 100 &&
+                segment.Control1.Y == 100 && segment.Control2.Y == 100),
+            "all-zero data keeps a flat smooth curve on the baseline");
 
         // Empty response: no days, no axis labels, no points.
         var empty = StatsChartGeometry.Build(new DailyStats());
@@ -102,6 +128,8 @@ internal static class StatsDashboardChecks
         check(empty.AxisLabels.Count == 0, "an empty response has no date labels");
         check(StatsChartGeometry.Points(Array.Empty<int>(), 1, 0, 0, 100, 100).Count == 0,
             "an empty series produces no points");
+        check(StatsChartGeometry.Curve(Array.Empty<StatsPoint>(), 0, 100).Count == 0,
+            "an empty series produces no curve segments");
         check(StatsChartGeometry.Build(null).Series.Count == 4 && !StatsChartGeometry.Build(null).HasData,
             "a missing response renders the empty chart");
 
@@ -115,6 +143,23 @@ internal static class StatsDashboardChecks
         var singlePoints = StatsChartGeometry.Points(single.Series[0].Values, single.MaxValue, 0, 0, 100, 100);
         check(singlePoints.Count == 1 && singlePoints[0].X == 50 && singlePoints[0].Y == 0,
             "a single day sits centered at the top of the plot");
+        check(StatsChartGeometry.Curve(singlePoints, 0, 100).Count == 0,
+            "a single point produces no curve segments");
+
+        // Two points and a sharp spike: the curve stays smooth and inside the plot.
+        var twoPoints = StatsChartGeometry.Points(new[] { 0, 5 }, 5, 0, 0, 100, 100);
+        var twoCurve = StatsChartGeometry.Curve(twoPoints, 0, 100);
+        check(twoCurve.Count == 1 && twoCurve[0].Start == twoPoints[0] && twoCurve[0].End == twoPoints[1],
+            "two points produce one smooth segment through both points");
+        check(Math.Abs(twoCurve[0].Control1.Y - (twoPoints[0].Y + (twoPoints[1].Y - twoPoints[0].Y) / 3)) < 1e-9 &&
+              Math.Abs(twoCurve[0].Control2.Y - (twoPoints[1].Y - (twoPoints[1].Y - twoPoints[0].Y) / 3)) < 1e-9,
+            "two points keep a straight smooth segment");
+        var spike = StatsChartGeometry.Points(new[] { 0, 5, 0 }, 5, 0, 0, 100, 100);
+        var spikeCurve = StatsChartGeometry.Curve(spike, 0, 100);
+        check(spikeCurve.Count == 2 && spikeCurve.All(segment =>
+                segment.Control1.Y >= 0 && segment.Control1.Y <= 100 &&
+                segment.Control2.Y >= 0 && segment.Control2.Y <= 100),
+            "a sharp spike stays inside the plot height");
 
         // Y ticks stay integer, sorted and bounded.
         check(StatsChartGeometry.YTicks(7).SequenceEqual(new[] { 0, 2, 4, 5, 7 }),

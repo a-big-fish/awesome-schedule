@@ -4,6 +4,22 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-28 · 统计看板平滑曲线与置顶
+
+- 解决的问题：用户反馈统计看板折线角度太尖锐，要求用平滑曲线连接；统计看板位于设置靠后位置，要求移到「我的」页顶部。
+- 方法：
+  - `NativeStats` 新增 `smoothSegments`：把每日数据点按 Catmull-Rom 样条转成三次贝塞尔分段（每段 `{x0,y0,c1x,c1y,c2x,c2y,x1,y1}`），曲线经过每个数据点；控制点 y 限制在绘图区 `[top,bottom]`、x 限制在段内，避免曲线越界；少于 2 点返回空分段（1 点只画圆点）。
+  - `NativeStatsChart` 改用 `Path.cubicTo` 绘制平滑曲线，保留数据点圆点、图例（含各序列合计）、y 轴整数刻度与网格线、x 轴日期标签、图下合计与区间；`xs`/`ys` 在 `setData` 预分配，避免 `onDraw` 分配（lint 无新增告警）。
+  - 新增纯 Java `NativeAccountSections` 定义「我的」页分组顺序；`NativeAccountScreen.show()` 按该顺序渲染：登录后「统计看板」在「个人资料」之前，未登录时「账号」登录提示仍在顶部、「统计看板」紧随其后；加载中/失败/重试/刷新/离线/未登录提示与 generation 逻辑保持不变。
+  - `NativeStatsTest` 扩充到 92 项，新增平滑曲线分段（贝塞尔端点、控制点、经过每个数据点、1 点/2 点/空/全 0、控制点限制在绘图区）与分组顺序（统计看板在个人资料之前；未登录登录提示在前、统计看板第二）断言。
+- 验证：
+  - `gradlew.bat --offline assembleDebug lintDebug` 与 `-PemulatorFixture=true` 均 BUILD SUCCESSFUL；lint 0 errors / 54 warnings / 1 hint（与基线一致）。
+  - 主机测试 `NativeStatsTest` 92 项通过（JDK 21 + android-json 0.0.20131108.vaadin1）。
+  - Android 15（API 35）x86_64 模拟器（AVD `stats-acceptance`，1080×2400 @ 420dpi 覆盖值）装 `.acceptance` 包（versionCode 1605，`1.4.0-alpha4.605-efb58f3.20261228134731`，SHA-256 `0cf2d5c4…`），配合 `ui_refresh_fixture.py --port 8878` 合成数据重拍 12 张截图：正常/滚动/全 0/空/503 失败/重试成功/加载中/断网/360dp+1.3 倍字体/窄屏滚动/未登录/既有分组；夹具日志确认 `GET /api/mobile/v1/stats/daily?days=30` 200（首次加载与点「刷新统计」后各一次）；`adb logcat -b crash -d` 为空；uiautomator 读到图表无障碍描述。验收后卸载 `.acceptance` 包、停止夹具与模拟器、清理 `/sdcard/Download`。
+  - 证据见 [验收记录](../app/acceptance/2026-12-24/android-stats-dashboard/README.md)。
+- 未验证/边界：未接真实服务端统计接口（Web 线实现中），仅按契约用合成 JSON；未用真实账号/日程/时区边界；`days` 固定 30，未验证 1–90 其他取值；未在真机/平板/横屏/深色模式复验；1 点/2 点曲线仅主机测试覆盖，未做设备截图；未验证大数值坐标轴与真实断网/401 会话过期面板。
+- 关联提交：未提交（基线 `efb58f3`）。
+
 ## 2026-12-28 · 我的页统计看板（每日完成趋势折线图）
 
 - 解决的问题：用户要求三端在个人设置/我的里新增统计看板，以折线图展示每日完成的任务、未完成的任务等；Android 端在「我的」页新增「统计看板」分组。

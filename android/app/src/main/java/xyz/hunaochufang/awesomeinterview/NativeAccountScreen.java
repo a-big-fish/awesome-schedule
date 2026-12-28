@@ -95,23 +95,6 @@ final class NativeAccountScreen {
         body.removeAllViews();
         addTitle("我的", "账号、提醒与同步设置");
 
-        if (!loggedIn) {
-            LinearLayout account = group("账号");
-            addCaption(account, snapshot == null
-                    ? "尚未登录。登录后可以同步日程、待办与面经。"
-                    : "登录已过期，当前为本机只读缓存。保存修改前需要重新登录；重新登录后未保存的表单草稿仍会保留，可再次确认保存。");
-            Button login = NativeButtons.make(activity, "登录", NativeButtons.Role.PRIMARY);
-            login.setOnClickListener(v -> actions.login());
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
-            params.setMargins(dp(16), dp(4), dp(16), dp(14));
-            account.addView(login, params);
-            body.addView(account);
-            addStatsGroup(false);
-            addEntryGroup(snapshot);
-            addVersionGroup();
-            return;
-        }
-
         JSONObject profile = snapshot == null ? null : snapshot.optJSONObject("profile");
         String email = value(profile, "email");
         String nickname = value(profile, "display_name");
@@ -120,18 +103,59 @@ final class NativeAccountScreen {
         String end = value(profile, "workday_end");
         if (end.isEmpty()) end = "18:00";
 
-        addProfileGroup(email, nickname, start, end);
-        addStatsGroup(true);
-        addInterviewGroup();
-        addReminderGroup();
-        addModelGroup(value(snapshot, "user_id"));
-        addEntryGroup(snapshot);
-        addSyncGroup(snapshot);
-        addVersionGroup();
-        addSignOutGroup();
+        for (String section : NativeAccountSections.order(loggedIn)) {
+            switch (section) {
+                case NativeAccountSections.ACCOUNT:
+                    addAccountGroup(snapshot);
+                    break;
+                case NativeAccountSections.STATS:
+                    addStatsGroup(loggedIn);
+                    break;
+                case NativeAccountSections.PROFILE:
+                    addProfileGroup(email, nickname, start, end);
+                    break;
+                case NativeAccountSections.INTERVIEW:
+                    addInterviewGroup();
+                    break;
+                case NativeAccountSections.REMINDER:
+                    addReminderGroup();
+                    break;
+                case NativeAccountSections.MODEL:
+                    addModelGroup(value(snapshot, "user_id"));
+                    break;
+                case NativeAccountSections.ENTRY:
+                    addEntryGroup(snapshot);
+                    break;
+                case NativeAccountSections.SYNC:
+                    addSyncGroup(snapshot);
+                    break;
+                case NativeAccountSections.VERSION:
+                    addVersionGroup();
+                    break;
+                case NativeAccountSections.SIGNOUT:
+                    addSignOutGroup();
+                    break;
+                default:
+                    break;
+            }
+        }
     }
 
     // ---- groups -------------------------------------------------------------
+
+    /** Signed-out prompt: explains the read-only cache and offers the login button. */
+    private void addAccountGroup(JSONObject snapshot) {
+        LinearLayout account = group("账号");
+        addCaption(account, snapshot == null
+                ? "尚未登录。登录后可以同步日程、待办与面经。"
+                : "登录已过期，当前为本机只读缓存。保存修改前需要重新登录；重新登录后未保存的表单草稿仍会保留，可再次确认保存。");
+        Button login = NativeButtons.make(activity, "登录", NativeButtons.Role.PRIMARY);
+        login.setOnClickListener(v -> actions.login());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+        params.setMargins(dp(16), dp(4), dp(16), dp(14));
+        account.addView(login, params);
+        body.addView(account);
+    }
 
     private void addProfileGroup(String email, String nickname, String start, String end) {
         LinearLayout card = group("个人资料");
