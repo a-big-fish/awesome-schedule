@@ -1,24 +1,72 @@
 # Awesome Schedule
 
-**一个开源的个人日程工作台。** 把工作、学习和求职安排放进同一张日历，记下还没定时间的想法，按优先级处理今天的事。遇到面试，还可以在这里读简历、记录追问和复盘。
+**开源的个人日程终端，支持三端同步。** Web 方便随地浏览，Windows 方便悬浮日程与电脑提醒，手机端方便语音速记。
 
-[在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [面经广场](https://schedule.hunaochufang.xyz/my-schedule/experiences/plaza) · [八股广场](https://schedule.hunaochufang.xyz/my-schedule/bagu/plaza) · [下载客户端](https://schedule.hunaochufang.xyz/download) · [提交记录](https://github.com/a-big-fish/awesome-schedule/commits/main/)
+[在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [下载客户端](https://schedule.hunaochufang.xyz/download) · [面经广场](https://schedule.hunaochufang.xyz/my-schedule/experiences/plaza) · [八股广场](https://schedule.hunaochufang.xyz/my-schedule/bagu/plaza) · [提交记录](https://github.com/a-big-fish/awesome-schedule/commits/main/)
 
-Awesome Schedule is an open-source personal calendar. Use the Web app to read and edit without installing a client, leave the Windows calendar visible while you work, and capture new plans by voice on Android.
+Awesome Schedule is an open-source personal scheduling terminal with three-platform sync: use the Web app to browse and edit anywhere, keep a floating schedule and desktop reminders on Windows, and capture plans by voice on Android.
+
+## 这是什么？
+
+Awesome Schedule 是一个开源、可自建的个人日程终端：把工作、学习和生活安排放进同一张日历，在 Web、Windows 和 Android 之间同步。它不要求你一直打开一个网页：工作时可以把当天日程悬浮在桌面一角，到点由电脑提醒；出门时用手机按住说一句，核对转写后直接排进日历；需要完整编辑时再打开 Web 工作区。
+
+- **Web**：打开浏览器就能查看和编辑，支持日/周/月视图、待安排、优先级、邀请解析、本地缓存与后台同步。
+- **Windows**：原生悬浮日程，支持时间表、今日清单、本周打卡，置顶、透明度、鼠标穿透、系统通知提醒和纯离线模式。
+- **Android**：语音速记，支持端侧/云端转写、核对后解析、系统提醒、离线缓存和待同步队列。
+- **服务端**：FastAPI + PostgreSQL，可自建多用户站点；支持对象存储保存简历等文件。
 
 可从 `main` 分支获取源码。游客可先试用示例日程或浏览面经广场列表，登录后进入自己的日程表。
 
+## 适合谁
+
+- 想要一个**桌面悬浮日程 + 到点提醒**、又不想被网页标签页绑住的人；
+- 经常在**手机、电脑、网页**之间切换，需要三端同步的人；
+- 希望**开源、可自建、数据在自己手里**的人；
+- 求职季需要日程管理，并想顺带用**简历优化 / 模拟面试**辅助准备的人（附带模块，见下文）。
+
+## 常见问题（FAQ）
+
+**Awesome Schedule 是什么？**
+Awesome Schedule 是一个开源的个人日程终端，支持 Web、Windows 和 Android 三端同步。Web 方便随地浏览，Windows 方便悬浮日程与电脑提醒，手机端方便语音速记。
+
+**三端如何同步？**
+使用同一个账号。Web 把日程和待安排保存在 IndexedDB，修改先显示再由待同步队列提交；Windows 支持纯离线模式，关闭并联网后补传；Android 支持离线缓存和待同步队列。联网后三端同步。
+
+**Windows 版有什么特点？**
+原生悬浮日程，支持时间表、今日清单、本周打卡三种场景，可置顶、调透明度、空闲时鼠标穿透、临时解锁；到点通过 Windows 系统通知提醒；支持纯离线模式和应用内更新。
+
+**Android 版有什么特点？**
+按住说话快速记录，支持端侧 Zipformer 和云端转写；核对文字后在本机按规则解析，也可以切到云端模型；支持系统提醒、离线缓存和待同步队列。
+
+**Web 版需要安装吗？可以自建吗？**
+不需要安装，浏览器打开即可。服务端基于 FastAPI，可配合 PostgreSQL 和对象存储自建多用户站点，见「自建 Web」。
+
+**面试和简历功能是重点吗？**
+面试与简历是日程之外的附带模块，目前不是项目的主要竞争力。其中「根据简历进行优化」（简历分析）和「根据简历进行问答」（模拟面试）有一些设计，适合求职季辅助；面经整理、八股广场和我的面试作为补充。
+
+**是否开源、免费？**
+代码采用 MIT License，可自建；第三方资源保留各自版权与许可证。
+
+**支持 iOS 吗？**
+iOS 处于适配准备阶段，暂无可下载版本，见 [iOS 开发目录](ios/README.md)。
+
+## English overview
+
+Awesome Schedule is an open-source personal scheduling terminal with three-platform sync. Use the Web app to browse and edit your calendar anywhere, keep a floating schedule with desktop reminders on Windows, and capture plans by voice on Android. It is self-hostable (FastAPI + PostgreSQL), supports local-first caching and background sync, and includes optional resume analysis and mock-interview tools for job seekers.
+
+Keywords: open-source calendar, personal schedule, self-hosted calendar, Windows floating calendar, Android voice notes, three-platform sync, FastAPI, WPF, Kotlin, resume optimization, mock interview.
+
 ## 三端愿景
 
-同一个账号可以在 Web、Windows 和 Android 上接着处理自己的日程。出门时用手机记下一件事，回到电脑用网页补齐细节，工作时用桌面的随身日程留意接下来的安排。
+同一个账号可以在 Web、Windows 和 Android 上接着处理自己的日程。Web 方便随地浏览，Windows 方便悬浮日程与电脑提醒，手机端方便语音速记：出门时用手机记下一件事，回到电脑用网页补齐细节，工作时用桌面的随身日程留意接下来的安排。
 
 ### Web · 打开浏览器就能查阅和编辑
 
-无需下载安装客户端。临时换一台设备也能打开日历，查看和编辑日程、整理待安排事项、阅读面经。需要调整时间、填写备注或在 PDF 旁校对简历时，网页版提供完整的工作区；面试前还可以在八股广场刷题，用模拟面试练习表达。 [在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [Web 使用与运维](app/README.md)
+无需下载安装客户端。临时换一台设备也能打开日历，查看和编辑日程、整理待安排事项、填写备注；需要完整工作区时，网页版提供日/周/月视图、优先级、邀请解析和本地缓存。 [在线日程表](https://schedule.hunaochufang.xyz/my-schedule) · [Web 使用与运维](app/README.md)
 
 ### Windows · 零打扰的桌面随身日程
 
-工作时把当天的安排留在桌面一角，抬眼就能看到当前时间和接下来的任务。悬浮日程可在时间表、今日清单和本周打卡之间切换，支持置顶、透明度调节、极简深色等外观和空闲时鼠标穿透，点击下层窗口可以照常工作。要操作日程时，再临时解锁。 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows) · [Windows 使用说明](windows/README.md)
+工作时把当天的安排留在桌面一角，抬眼就能看到当前时间和接下来的任务。悬浮日程可在时间表、今日清单和本周打卡之间切换，支持置顶、透明度调节、极简深色等外观和空闲时鼠标穿透，点击下层窗口可以照常工作。要操作日程时，再临时解锁；到点通过 Windows 系统通知提醒。 [下载 Windows 版](https://schedule.hunaochufang.xyz/download/windows) · [Windows 使用说明](windows/README.md)
 
 <p align="center">
   <img src="assets/readme/windows-floating-calendar.jpg" width="49%" alt="壁纸场景：清透描边的随身日程浮在桌面壁纸上，显示时间表与当前时间">
@@ -57,13 +105,15 @@ Awesome Schedule is an open-source personal calendar. Use the Web app to read an
 
 </details>
 
-## 面试、面经与简历
+## 面试与简历（附带模块）
 
+> 面试与简历是日程之外的附带模块，目前不是项目的主要竞争力。相对有设计的是两块：**根据简历进行优化**（简历分析）和**根据简历进行问答**（模拟面试）。面经整理、八股广场和我的面试作为求职季的补充。
+
+- **简历分析（根据简历进行优化）**　选择「简历分析」逐条检查技术栈、项目职责、量化证据、句式和篇幅，建议可定位到 PDF 页；空泛项目会给出 `[示范改进（仅作参考）]`，不会把示范写成用户真实经历。分析历史按简历和账号隔离。
+- **模拟面试（根据简历进行问答）**　在「我的面试 → 简历助手」里选择「模拟面试」。面试官围绕简历项目、八股和追问链提问，回答后自动分析缺失点并生成下一题；可查看历史面试、恢复进行中的场次。没有足够可验证技术样本时只给结束和鼓励，不伪造技术正确率或空泛建议。
 - **我的面试**　集中查看面试安排、入会链接和当前 PDF 简历，给一场面试关联对应的面经。
 - **面经整理**　可逐题记录、粘贴全文或导入 Markdown、文字层 PDF。保留多级追问、现场回答和复盘答案，支持预览及导出 Markdown 或 PDF。选择公开的记录可在面经广场按公司浏览。
 - **八股广场**　按技术方向、知识点和深度筛选标准八股卡片，支持「过关模式」隐藏答案自测和「背题模式」显示答案复习；重要题目可标注重点并写私人笔记。卡片区分已核验/草稿，答案默认模糊，点击后展开。广场支持自动筛选和滚动懒加载，避免一次加载全部题库。
-- **模拟面试**　在「我的面试 → 简历助手」里选择「模拟面试」。面试官围绕简历项目、八股和追问链提问，回答后自动分析缺失点并生成下一题；可查看历史面试、恢复进行中的场次。没有足够可验证技术样本时只给结束和鼓励，不伪造技术正确率或空泛建议。
-- **简历分析**　选择「简历分析」逐条检查技术栈、项目职责、量化证据、句式和篇幅，建议可定位到 PDF 页；空泛项目会给出 `[示范改进（仅作参考）]`，不会把示范写成用户真实经历。分析历史按简历和账号隔离。
 - **自定义模型**　可添加 OpenAI 兼容接口并选择一个或两个模型对照分析；模拟面试和简历分析共用账号模型配置，不把两套业务服务耦合。日程和面经的常用功能无需配置模型。 [模型与运维说明](app/README.md)
 
 ## 下载与更新
@@ -134,3 +184,7 @@ node --test tests/js/*.test.cjs
 截图或录屏可以直接拖进描述框。缺少平台或问题描述的 issue，可能会被要求补充信息后再处理。
 
 `.env`、运行数据、日志、签名材料和真实简历留在本机。项目代码采用 [MIT License](LICENSE)，第三方资源保留各自的版权与许可证。
+
+## 关键词
+
+个人日程、开源日历、自建日程、三端同步、Web 日程、Windows 悬浮日程、电脑提醒、Android 语音速记、语音转文字、待安排、优先级、FastAPI、PostgreSQL、WPF、Kotlin、简历优化、简历分析、模拟面试、面经、八股、求职日程。
