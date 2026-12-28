@@ -241,11 +241,14 @@
     doc.querySelector('[name="end_at"]').value = day + 'T' + snapshot.workday_end;
     return doc;
   }
-  const handlesMutation=(form,submitter)=>form.method?.toUpperCase()==='POST'&&/^\/my-schedule\/events(?:\/[^/]+\/(?:edit|priority|completion|delete|overdue|close-repeat))?$/.test(new URL(submitter?.getAttribute?.('formaction') || form.action,location.href).pathname);
+  // A form control named "action" (the overdue forms) shadows form.action; read the
+  // attribute so completion/defer/cancel/expired all take the local-first path.
+  const formAction=form=>form.getAttribute?.('action') || (typeof form.action === 'string' ? form.action : '');
+  const handlesMutation=(form,submitter)=>form.method?.toUpperCase()==='POST'&&/^\/my-schedule\/events(?:\/[^/]+\/(?:edit|priority|completion|delete|overdue|close-repeat))?$/.test(new URL(submitter?.getAttribute?.('formaction') || formAction(form),location.href).pathname);
   // The sidebar lists are server-rendered, so a queued completion/defer/cancel must also leave the DOM
   // immediately; otherwise the local-first write looks like it did nothing until the next refresh.
   function reflectLocalRow(form) {
-    const match=new URL(form.action,location.href).pathname.match(/\/events\/[^/]+\/(completion|delete|overdue|close-repeat)$/);
+    const match=new URL(formAction(form),location.href).pathname.match(/\/events\/[^/]+\/(completion|delete|overdue|close-repeat)$/);
     if(!match)return;
     const payload=new FormData(form);
     const action=match[1]==='overdue'?(payload.get('action')||'defer'):match[1];
@@ -321,7 +324,7 @@
     if(!snapshot && !await ensure())throw Error('尚未加载日程，联网加载一次后即可本地保存');
   }
   async function queueForm(form) {
-    const path=new URL(form.action,location.href).pathname,match=path.match(/\/events\/([^/]+)\/(.+)$/);
+    const path=new URL(formAction(form),location.href).pathname,match=path.match(/\/events\/([^/]+)\/(.+)$/);
     if (!match || match[2] === 'edit' || form.dataset?.completionForm !== undefined) await window.awesomeInterviewPrepareEventNote?.(form);
     await requireSnapshot();
     const data=new FormData(form),get=name=>String(data.get(name)||'');

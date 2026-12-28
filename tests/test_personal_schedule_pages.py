@@ -422,6 +422,33 @@ def test_dashboard_completion_moves_events_and_grays_calendar_views():
         app.dependency_overrides.pop(get_personal_schedule_service, None)
 
 
+def test_show_more_does_not_expand_future_repeating_occurrences():
+    zone = ZoneInfo("Asia/Shanghai")
+    today = datetime.now(zone).date()
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    service.create_manual(
+        title="每日站会", event_type="personal",
+        start_at=datetime.combine(today, datetime.min.time(), zone) + timedelta(hours=9),
+        end_at=datetime.combine(today, datetime.min.time(), zone) + timedelta(hours=10),
+        repeat_weekdays=[0, 1, 2, 3, 4, 5, 6],
+    )
+    tomorrow = today + timedelta(days=1)
+    service.create_manual(
+        title="明天会议", event_type="personal",
+        start_at=datetime.combine(tomorrow, datetime.min.time(), zone) + timedelta(hours=10),
+        end_at=datetime.combine(tomorrow, datetime.min.time(), zone) + timedelta(hours=11),
+    )
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            expanded = client.get("/my-schedule?show_all=1")
+            section = expanded.text.split("personal-upcoming-section")[1].split("</section>")[0]
+            assert section.count("每日站会") == 1
+            assert "明天会议" in section
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
 def test_completion_cannot_change_another_users_event():
     mapper = MemoryPersonalEventMapper()
     owner = PersonalScheduleService(mapper, MemoryMyResumeMapper(), owner_id="owner")

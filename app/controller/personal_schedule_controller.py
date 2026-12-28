@@ -365,7 +365,8 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
     remaining = [item for item in event_views
                  if not item.get("deleted_at") and not item["completed_at"] and not item["cancelled_at"]
                  and not item["expired_unfinished_at"]
-                 and (item["end_time"] > now or (item["repeat_weekdays"] and item["start_time"].date() == now.date()))]
+                 and ((item["repeat_weekdays"] and item["start_time"].date() == now.date())
+                      or (not item["repeat_weekdays"] and item["end_time"] > now))]
     overdue = sorted((item for item in event_views if not item.get("deleted_at") and not item["completed_at"]
                       and not item["cancelled_at"] and not item["expired_unfinished_at"]
                       and not item["repeat_weekdays"] and item["end_time"] <= now),

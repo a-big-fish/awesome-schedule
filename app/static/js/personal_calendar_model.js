@@ -353,7 +353,7 @@
   const csrfField=csrf=>csrf?`<input type="hidden" name="csrf_token" value="${esc(csrf)}">`:'';
   function sideHTML(ctx,csrf,more) {
     const todayStart=wallMs(ctx.today,0),tomorrow=todayStart+DAY;
-    const remaining=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.expired_unfinished_at&&(e.end>ctx.now||e.repeat_weekdays?.length&&parts(e.start).day===ctx.today));
+    const remaining=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.expired_unfinished_at&&(e.repeat_weekdays?.length?parts(e.start).day===ctx.today:e.end>ctx.now));
     const upcoming=more?remaining:remaining.filter(e=>e.start<tomorrow&&!(e.skip_weekends&&weekday(ctx.today)>=5));
     const completed=ctx.expanded.filter(e=>e.completed_at&&parts(Date.parse(e.completed_at)).day===ctx.today).sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at));
     const overdue=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.expired_unfinished_at&&!e.repeat_weekdays?.length&&e.end<=ctx.now).sort((a,b)=>a.end-b.end||a.id.localeCompare(b.id));

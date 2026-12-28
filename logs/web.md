@@ -6,6 +6,14 @@
 
 ---
 
+## 2026-12-24 · 修复过期未完成按钮刷新与“显示更多”展开重复任务
+
+- 问题 1：点击“过期未完成”会整页刷新。根因：未完成日程的“延期/废除/过期未完成”表单含 `<input type="hidden" name="action" value="...">`，表单控件名 `action` 覆盖了 `form.action` 属性；`handlesMutation`/`reflectLocalRow`/`queueForm` 读取 `form.action` 得到输入元素而非 URL，提交未被本地优先处理器拦截，走原生 POST 刷新。修复：`personal_calendar_data.js` 新增 `formAction(form)`，优先读 `form.getAttribute('action')`，回退到字符串 `form.action`；`handlesMutation`/`reflectLocalRow`/`queueForm` 统一使用。修复后“过期未完成”与“延期/废除”都走本地缓存 + outbox 异步同步，不再刷新。
+- 问题 2：“显示更多”会展开未来重复任务。修复：`personal_calendar_model.js` 的 `sideHTML` 与 `personal_schedule_controller.py` 的 `_dashboard_context` 的 `remaining` 改为：非重复任务按 `end > now`，重复任务仅保留当天 occurrence；`upcoming_all`/“显示更多”不再展开未来重复任务。
+- 验证：`node --test tests/js/personal_calendar_data.test.cjs tests/js/personal_calendar_model.test.cjs` 51 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 53 通过；无头 Edge 本地隔离验收（合成数据）：点击“过期未完成”无整页刷新（window marker 保留）、行立即移除、`calendar-sync` 发送 `action=expired` 并返回 200、服务端 `expired_unfinished_at` 写入、outbox 清空；`show_all=1` 仅显示当天“每日站会”与“明天会议”，不再展开未来重复 occurrence。截图见 [Web 验收](../app/acceptance/2026-12-24/web-overdue-button/README.md)。
+- 未验证：真实账号/生产/PostgreSQL/对象存储；Firefox/Safari；真实浏览器缩放/DPR/字体差异；触屏/屏幕阅读器。
+- 关联提交：见本次提交。
+
 ## 2026-12-24 · 修复备注编辑器图片上方打字抖动
 
 - GitHub #21：备注编辑器在上方插入图片后，在下方段落打字时输入框整体抖动。根因：`NoteImage` 上传状态 `figcaption`（27px）与流式重试按钮（40px）参与 figure 高度；图片预览没有预留尺寸，`src` 替换时盒子不受约束；备注容器 `overflow-anchor: none`，高度变化直接推动下方段落。

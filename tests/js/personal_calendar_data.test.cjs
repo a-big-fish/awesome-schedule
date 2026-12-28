@@ -142,6 +142,17 @@ test('handlesMutation still owns every local-first calendar write', () => {
   assert.equal(app.api.handlesMutation(form('/my-schedule/ideas')), false);
 });
 
+test('overdue forms with an action field still take the local-first path', () => {
+  const app = harness();
+  // A form control named "action" shadows form.action; the handler must read the attribute.
+  const shadowed = {
+    method: 'post',
+    action: {name: 'action', value: 'expired'},
+    getAttribute: name => name === 'action' ? '/my-schedule/events/abc/overdue' : null,
+  };
+  assert.equal(app.api.handlesMutation(shadowed), true);
+});
+
 
 test('create and edit await note preparation before entering the calendar queue', async () => {
   const preparationError = new Error('图片正在上传');

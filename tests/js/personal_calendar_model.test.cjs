@@ -484,6 +484,20 @@ test('deleted events do not conflict with new events or take deadline priority',
   assert.equal(model.autoPriority({id: 'deleted', end: now + 3600000, deleted_at: '2026-11-13T10:00:00+08:00'}, now), null);
 });
 
+test('show more keeps only today\'s repeating task, not future occurrences', () => {
+  const day = '2026-11-13';
+  const repeat = event({id: 'daily', title: '每日站会', start_at: day + 'T09:00:00+08:00',
+    end_at: day + 'T10:00:00+08:00', repeat_weekdays: [0, 1, 2, 3, 4, 5, 6]});
+  const future = event({id: 'future', title: '明天会议', start_at: '2026-11-14T10:00:00+08:00',
+    end_at: '2026-11-14T11:00:00+08:00'});
+  const ctx = model.project(snapshot([repeat, future]), day, 'day', now);
+  const more = model.sideHTML(ctx, '', true);
+  const upcoming = more.split('personal-upcoming-section')[1].split('</section>')[0];
+  assert.match(upcoming, /每日站会/);
+  assert.match(upcoming, /明天会议/);
+  assert.equal((upcoming.match(/每日站会/g) || []).length, 1);
+});
+
 test('expired unfinished events leave active lists but stay labelled in the calendar', () => {
   const day = '2026-11-13';
   const expired = event({id: 'expired', title: '过期任务', start_at: day + 'T08:00:00+08:00',
