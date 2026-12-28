@@ -1,5 +1,6 @@
 from datetime import date, datetime, timedelta
 from pathlib import Path
+import json
 import re
 from zoneinfo import ZoneInfo
 
@@ -1613,6 +1614,25 @@ def test_profile_stats_dashboard_renders_svg_lines_legend_totals_and_switcher(tm
         points_by_tone.setdefault(tone, []).append((float(cx), float(cy)))
     for tone, path in paths:
         _assert_smooth_curve(path, points_by_tone[tone], 16, 226)
+    # Hover hooks: embedded chart data, series markers, tooltip and script.
+    assert 'data-stats-chart' in html
+    assert re.search(
+        r'<div class="stats-tooltip" data-stats-tooltip role="status" aria-live="polite" hidden></div>',
+        html)
+    assert 'js/personal_stats_chart.js' in html
+    for tone in ("completed", "unfinished", "expired", "created"):
+        assert f'data-series="{tone}"' in html
+    data_match = re.search(
+        r'<script type="application/json" id="stats-chart-data"[^>]*>(.*?)</script>', html, re.S)
+    assert data_match is not None
+    chart_data = json.loads(data_match.group(1))
+    assert [item["key"] for item in chart_data["series"]] == [
+        "completed", "unfinished", "expired", "created"]
+    for item in chart_data["series"]:
+        assert len(item["points"]) == 7
+        assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", point["date"]) for point in item["points"])
+        assert [point["value"] for point in item["points"]] == item["values"]
+    assert chart_data["plot_top"] == 16 and chart_data["plot_bottom"] == 226
 
 
 def test_profile_stats_dashboard_switches_7_30_90_and_clamps_range(tmp_path):
@@ -1701,6 +1721,8 @@ def test_stats_chart_builds_smooth_curves_for_every_range_and_edge_case():
         for series in chart["series"]:
             expected = [(point["x"], point["y"]) for point in series["points"]]
             assert len(expected) == count
+            assert [point["date"] for point in series["points"]] == [
+                f"2026-12-{index + 1:02d}" for index in range(count)]
             _assert_smooth_curve(series["path"], expected, chart["plot_top"], chart["plot_bottom"])
 
     single = _build_stats_chart(stats([day(0, completed=3)]))
@@ -1729,6 +1751,14 @@ def test_settings_navigation_script_defaults_to_stats_dashboard():
     script = Path("app/static/js/personal_navigation.js").read_text(encoding="utf-8")
     assert "['#stats-dashboard', '#basic-settings', '#resume-models'].includes(window.location.hash)" in script
     assert "? window.location.hash : '#stats-dashboard';" in script
+
+
+def test_stats_chart_hover_script_samples_paths_and_reinitializes():
+    script = Path("app/static/js/personal_stats_chart.js").read_text(encoding="utf-8")
+    for hook in ("getPointAtLength", "getTotalLength", "pointermove", "pointerleave",
+                 "personal:navigated", "is-hovering", "is-active", "stats-guide",
+                 "stats-marker", "stats-tooltip", "data-stats-chart-data"):
+        assert hook in script
 
 
 def test_profile_update_error_rerenders_stats_dashboard(tmp_path):

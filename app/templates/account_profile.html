@@ -35,7 +35,7 @@
         {% endfor %}
       </ul>
       {% if stats_chart.has_data %}
-      <figure class="stats-chart">
+      <figure class="stats-chart" data-stats-chart>
         <svg class="stats-chart-svg" viewBox="0 0 {{ stats_chart.width }} {{ stats_chart.height }}" role="img" aria-labelledby="stats-chart-title stats-chart-desc" preserveAspectRatio="xMidYMid meet">
           <title id="stats-chart-title">每日任务统计趋势图</title>
           <desc id="stats-chart-desc">{{ stats_chart.range.start }} 至 {{ stats_chart.range.end }} 每日完成、未完成、过期未完成与新建任务数量。</desc>
@@ -56,19 +56,21 @@
           </g>
           <g class="stats-lines">
             {% for item in stats_chart.series %}
-            <path class="stats-line stats-tone-{{ item.tone }}" d="{{ item.path }}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
+            <path class="stats-line stats-tone-{{ item.tone }}" d="{{ item.path }}" data-series="{{ item.key }}" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
             {% endfor %}
           </g>
           {% if stats_chart.show_points %}
           <g class="stats-points">
             {% for item in stats_chart.series %}
             {% for point in item.points %}
-            <circle class="stats-point stats-tone-{{ item.tone }}" cx="{{ point.x }}" cy="{{ point.y }}" r="3.2"><title>{{ item.label }} {{ point.value }}</title></circle>
+            <circle class="stats-point stats-tone-{{ item.tone }}" cx="{{ point.x }}" cy="{{ point.y }}" data-series="{{ item.key }}" r="3.2"><title>{{ item.label }} {{ point.value }}</title></circle>
             {% endfor %}
             {% endfor %}
           </g>
           {% endif %}
         </svg>
+        <div class="stats-tooltip" data-stats-tooltip role="status" aria-live="polite" hidden></div>
+        <script type="application/json" id="stats-chart-data" data-stats-chart-data>{{ stats_chart|tojson }}</script>
         <figcaption class="stats-legend">
           {% for item in stats_chart.series %}
           <span class="stats-legend-item stats-tone-{{ item.tone }}"><span class="stats-swatch" aria-hidden="true"></span>{{ item.label }}</span>

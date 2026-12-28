@@ -6,6 +6,16 @@
 
 ---
 
+## 2026-12-28 · 统计看板悬停高亮与数据提示
+
+- 个人设置统计看板新增鼠标悬停交互：指针在 SVG 内移动时高亮当前曲线（加粗 3.5px、保持原色），其余曲线变灰（`#cbd5e1`、透明度 0.55），显示垂直虚线参考线、当前数据点圆点标记与 tooltip（日期 + 4 条序列数值，当前序列行加粗）；离开 SVG 清除全部激活态。7/30/90 天、窄屏响应式、全 0 数据与 SPA 导航后均可用。
+- 数据与模板：`account_profile_controller.py` 的 `_build_stats_chart()` 为每个 point 增加 `date`；`account_profile.html` 在图表内嵌入 `<script type="application/json" id="stats-chart-data" data-stats-chart-data>{{ stats_chart|tojson }}</script>`，路径/7 天圆点加 `data-series`，新增 `data-stats-tooltip`（`role="status" aria-live="polite"`）。
+- 脚本：新增 `app/static/js/personal_stats_chart.js`，在 `personal_base.html` 的 scripts 块以 `defer` 加载（所有个人页可用，SPA 导航到个人设置后由 `personal:navigated` 重新初始化）。用 `getScreenCTM()` 映射坐标；对每条 `.stats-line` 用 `getTotalLength()`/`getPointAtLength()` 每 4 个 SVG 单位采样，取最近采样点距离 ≤ 24 的曲线；再按鼠标 x 找最近数据点；1 点路径长度为 0 时回退到数据点采样；tooltip 位置跟随鼠标并钳制在 SVG 内，`pointer-events: none`。
+- 样式：`style.css` 统计看板段增加 `.stats-chart { position: relative; }`、`.stats-chart-svg.is-hovering .stats-line:not(.is-active)` 灰色规则、`.stats-line.is-active` 加粗、非当前圆点变灰、`.stats-guide`、`.stats-marker`、`.stats-tooltip`，并弱化非当前总计/图例。
+- 验证：`node --test tests/js/*.test.cjs` 248 passed（新增 `tests/js/personal_stats_chart.test.cjs`）；`uv run pytest -q tests/test_personal_schedule_pages.py` 60 passed；`uv run pytest -q tests` 733 passed / 8 skipped（160.91s）；Edge headless CDP 本地隔离验收 7 张悬停截图（30 天完成/未完成、7 天、90 天、480×900 窄屏、全 0、SPA 导航后），确认当前曲线高亮、其余灰色、参考线/标记/tooltip 与离开清除；7→90 天切换回归正常。[Web 验收](../app/acceptance/2026-12-24/web-stats-dashboard/README.md)
+- 未验证：1 点/2 点数据的真实浏览器悬停（单测覆盖路径构建与单点回退）、触屏、Firefox/Safari、真实浏览器缩放/DPR/字体差异、屏幕阅读器对 `aria-live` 的播报、保存失败 422 重渲染后的浏览器悬停（单测覆盖重渲染内容）；真实账号/生产/PostgreSQL/对象存储。
+- 关联提交：待提交。
+
 ## 2026-12-28 · 统计看板平滑曲线与置顶
 
 - 现象：统计看板折线为 `M/L` 直线段，转折尖锐；统计看板位于个人设置页最底部，需滚动才能看到。
@@ -499,5 +509,6 @@
 - 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、触屏/屏幕阅读器、真实浏览器缩放/DPR；空 `days` 状态由单测覆盖，真实服务始终返回区间行。
 - 另修复 `personal_navigation.js` 的 `updateSettingsNavigation()`：识别 `#stats-dashboard`，统计看板锚点高亮“统计看板”而不是“基础设置”。
 - 关联提交：`558f935`。
+
 
 

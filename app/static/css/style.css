@@ -295,12 +295,44 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .stats-tone-unfinished { --stats-color: var(--stats-unfinished); }
 .stats-tone-expired { --stats-color: var(--stats-expired); }
 .stats-tone-created { --stats-color: var(--stats-created); }
-.stats-chart { margin: 0; }
+.stats-chart { position: relative; margin: 0; }
 .stats-chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .stats-grid line { stroke: #e6ebf2; stroke-width: 1; }
 .stats-axis text { fill: var(--muted); font-size: 11px; }
-.stats-line { stroke: var(--stats-color); }
-.stats-point { fill: var(--stats-color); stroke: var(--surface); stroke-width: 1.5; }
+.stats-line { stroke: var(--stats-color); transition: stroke .15s ease, opacity .15s ease, stroke-width .15s ease; }
+.stats-point { fill: var(--stats-color); stroke: var(--surface); stroke-width: 1.5; transition: fill .15s ease, opacity .15s ease; }
+.stats-chart-svg.is-hovering .stats-line:not(.is-active) { stroke: #cbd5e1; opacity: .55; }
+.stats-chart-svg.is-hovering .stats-point:not(.is-active) { fill: #cbd5e1; opacity: .45; }
+.stats-line.is-active { stroke-width: 3.5; opacity: 1; }
+.stats-point.is-active { stroke-width: 2; opacity: 1; }
+.stats-hover-layer { display: none; pointer-events: none; }
+.stats-hover-layer.is-visible { display: inline; }
+.stats-guide { stroke: #94a3b8; stroke-width: 1; stroke-dasharray: 4 4; }
+.stats-marker { fill: var(--stats-color); stroke: var(--surface); stroke-width: 2; }
+.stats-tooltip {
+  position: absolute;
+  z-index: 5;
+  min-width: 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.55;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.stats-tooltip[hidden] { display: none; }
+.stats-tooltip-date { margin-bottom: 2px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stats-tooltip-row { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.stats-tooltip-row.is-active { color: var(--text); font-weight: 600; }
+.stats-tooltip-row .stats-swatch { width: 8px; height: 8px; }
+.stats-tooltip-value { margin-left: auto; font-variant-numeric: tabular-nums; }
+.stats-total, .stats-legend-item { transition: opacity .15s ease; }
+.account-profile-stats.is-hovering .stats-total:not(.is-active),
+.account-profile-stats.is-hovering .stats-legend-item:not(.is-active) { opacity: .45; }
 .stats-legend {
   display: flex;
   flex-wrap: wrap;

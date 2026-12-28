@@ -4,6 +4,8 @@
 
 本次为统计看板的第二轮验收：折线改为平滑曲线，统计看板从设置页底部移到顶部。
 
+> 2026-12-28 追加第三轮验收：鼠标悬停高亮当前曲线、其他曲线变灰、显示当前日期数据。见文末“第三轮：悬停高亮与数据提示”。
+
 ## 环境
 
 - 本地隔离服务：`APP_MODE=public_personal`、`STORAGE_BACKEND=postgres`（仅用于通过公开模式启动校验，实际数据全部由内存 mapper 覆盖），`PERFORMANCE_DB_PATH=data/test-runtime/web-stats-dashboard/performance.sqlite3`、`LOG_DIR=data/test-runtime/web-stats-dashboard/logs`、`AI_PROVIDER=static`、`EVENT_TEXT_PARSER_ENGINE=rules`、`SPEECH_MODE=0`、`CALENDAR_SYNC_NOTIFICATIONS=false`、`PERFORMANCE_ENABLED=false`。
@@ -64,4 +66,54 @@
 - Firefox/Safari、真实浏览器缩放/DPR/系统字体差异、触屏、屏幕阅读器。
 - 空 `days` 状态由单测用桩服务覆盖；真实 `daily_stats` 始终返回区间内每天一行，因此截图中的“空数据”表现为全 0 而非无行。
 - 90 天数据点密集，平滑曲线在相邻点间仍有小幅起伏；这是逐点经过的单调三次插值的预期表现，未做降采样。
+- 未提交、未推送。
+
+## 第三轮：悬停高亮与数据提示（2026-12-28）
+
+采集时间 2026-12-28 14:10–14:30（北京时间）。基线：`main` `95042ff`，工作区包含本次未提交的 Web 实现。验收只读取当前实现，不提交、不推送。
+
+### 实现要点
+
+- 数据：`account_profile_controller.py` 的 `_build_stats_chart()` 为每个 `point` 增加 `date`（`YYYY-MM-DD`，来自 `days[index].date`）；`account_profile.html` 在图表 `<figure>` 内嵌入 `<script type="application/json" id="stats-chart-data" data-stats-chart-data>{{ stats_chart|tojson }}</script>`，路径与 7 天圆点增加 `data-series`，并加入 `data-stats-tooltip` 的 `role="status" aria-live="polite"` 提示层。
+- 脚本：新增 `app/static/js/personal_stats_chart.js`，在 `personal_base.html` 的 scripts 块以 `defer` 加载（所有个人页可用，SPA 导航到个人设置后由 `personal:navigated` 重新初始化）。鼠标/指针在 SVG 内移动时用 `getScreenCTM()` 把客户端坐标映射到 SVG 坐标；对每条 `.stats-line` 用 `getTotalLength()`/`getPointAtLength()` 每 4 个 SVG 单位采样，取最近采样点距离 ≤ 24 的曲线为当前曲线（超出阈值或离开绘图区不激活）；再按鼠标 x 找该曲线最近数据点，得到日期与索引。激活时给 SVG 与统计区块加 `is-hovering`、当前曲线/圆点/总计/图例加 `is-active`，显示垂直虚线参考线、当前数据点圆点标记与 tooltip（日期 + 4 条序列数值，当前序列行加粗）；tooltip 位置跟随鼠标并钳制在 SVG 内，`pointer-events: none`。`pointerleave`/`pointercancel`/非鼠标 `pointerup` 清除全部激活态；窗口缩放时清除。1 点路径长度为 0 时回退到数据点采样。
+- 样式：`style.css` 统计看板段增加 `.stats-chart { position: relative; }`、`.stats-chart-svg.is-hovering .stats-line:not(.is-active)` 灰色 `#cbd5e1` + 透明度 0.55、`.stats-line.is-active` 3.5px 加粗、非当前圆点变灰、`.stats-guide`、`.stats-marker`、`.stats-tooltip` 及非当前总计/图例弱化。
+- 测试：新增 `tests/js/personal_stats_chart.test.cjs`（最近曲线/阈值、最近点索引、tooltip 行、tooltip 钳制、单点路径回退、脚本钩子）；`tests/test_personal_schedule_pages.py` 增加图表 JSON、`data-series`、tooltip、脚本加载与 point `date` 断言。
+
+### 截图
+
+报告写入 `data/test-runtime/web-stats-dashboard/hover-*.json`，记录 SVG 类名、4 条曲线的 `stroke`/`opacity`/`stroke-width`、参考线、标记、tooltip 文本与矩形、激活的总计/图例/圆点数量。
+
+| 文件 | 视口 | 展示内容 |
+| --- | --- | --- |
+| `hover-completed-30d.png` | 1440×1080 | 30 天图悬停“完成”曲线第 20 个数据点（2026-12-19）：完成曲线保持绿色并加粗到 3.5px，未完成/过期未完成/新建曲线变灰 `rgb(203, 213, 225)`、透明度 0.55；垂直虚线参考线 x=499.17，绿色标记在 (499.17, 184)；tooltip 显示 `2026-12-19` 与 完成 2 / 未完成 3 / 过期未完成 0 / 新建 6，当前行“完成”加粗；总计与图例仅“完成”保持高亮。 |
+| `hover-unfinished-30d.png` | 1440×1080 | 30 天图悬停“未完成”曲线第 20 个数据点：未完成曲线保持橙色并加粗，其余 3 条变灰；标记在 (499.17, 163)；tooltip 同一日期，当前行“未完成 3”加粗；总计与图例仅“未完成”高亮。 |
+| `hover-7d.png` | 1440×1080 | 7 天图悬停“完成”曲线第 3 个数据点（2026-12-25）：完成曲线加粗、其余变灰，7 个完成圆点保持原色（`activePoints=7`）；tooltip 显示 完成 4 / 未完成 3 / 过期未完成 0 / 新建 7。 |
+| `hover-90d.png` | 1440×1080 | 90 天图悬停“完成”曲线第 45 个数据点（2026-11-14）：完成曲线加粗、其余变灰；tooltip 显示 完成 3 / 未完成 1 / 过期未完成 1 / 新建 6。 |
+| `hover-30d-480x900.png` | 480×900 | 窄屏 30 天图（SVG 412×149）悬停“完成”第 20 个数据点：坐标映射与 tooltip 钳制正常，tooltip 矩形 (156, 500, 150×113) 完全落在 SVG (34, 500, 412×149) 内；无横向溢出。 |
+| `hover-zero-7d.png` | 1440×1080 | 无日程账号全 0 的 7 天图：4 条曲线重叠在 y=226，悬停后第一条“完成”激活（绿色加粗），其余变灰；tooltip 显示 2026-12-25 与 4 项均为 0。 |
+| `hover-spa-navigated-30d.png` | 1440×1080 | 从 `/my-schedule` 点击导航“个人设置”经 SPA 导航到 `/my-schedule/profile` 后再悬停“完成”第 20 个数据点：`personal:navigated` 重新初始化成功，激活态、参考线、标记与 tooltip 与直接加载一致。 |
+
+### 验证结论
+
+- 悬停激活：`hover-completed-30d.json` 中 `svgClass="stats-chart-svg is-hovering"`、`sectionClass` 含 `is-hovering`；完成曲线 `is-active`、`stroke=rgb(18, 161, 80)`、`opacity=1`、`stroke-width=3.5px`；其余 3 条 `stroke=rgb(203, 213, 225)`、`opacity=0.55`、`stroke-width=2.5px`；参考线 `x1=x2=499.17, y1=16, y2=226` 可见；标记 `cx=499.17, cy=184` 可见；tooltip `hidden=false`、`role=status`、`aria-live=polite`、`pointer-events=none`，文本 `2026-12-19完成2未完成3过期未完成0新建6`；激活总计/图例均为“完成”。
+- 切换曲线：`hover-unfinished-30d.json` 中未完成曲线 `is-active`、橙色 `rgb(224, 122, 47)`、3.5px，其余 3 条灰色；激活总计/图例为“未完成”。
+- 离开清除：`hover-leave-30d.json` 中鼠标移出 SVG 后 `svgClass="stats-chart-svg"`、参考线与标记 `visible=false`、tooltip `hidden=true` 且文本为空、4 条曲线恢复原色与 2.5px 线宽、无激活总计/图例。
+- 范围与响应式：7/30/90 天、480×900 窄屏与全 0 账号均能激活并显示正确日期与数值；窄屏 tooltip 被钳制在 SVG 内。
+- SPA 重新初始化：`hover-spa-navigated-30d.json` 的 URL 为 `/my-schedule/profile`，悬停状态与直接加载一致。
+- 回归：7 天页点击“90 天”后 URL 为 `/my-schedule/profile?stats_days=90#stats-dashboard`，90 天高亮，导航“统计看板”为 `location`（`check-switch-hover.json`）；置顶顺序与 422 重渲染由 `tests/test_personal_schedule_pages.py` 覆盖。
+
+### 实际命令与结果
+
+- `node --test tests/js/*.test.cjs`：248 passed。
+- `uv run pytest -q tests/test_personal_schedule_pages.py`：60 passed。
+- `uv run pytest -q tests`：733 passed / 8 skipped（160.91s）。
+- 本地隔离服务：`uv run python docs/tasks/20261224-web-stats-dashboard/serve_synthetic.py --port 8952`。
+- 截图：`node docs/tasks/20261224-web-stats-dashboard/capture.mjs --url "http://127.0.0.1:8952/my-schedule/profile?stats_days=30" --out "app/acceptance/2026-12-24/web-stats-dashboard/hover-completed-30d.png" --session-file "data/test-runtime/web-stats-dashboard/session-demo.txt" --report "data/test-runtime/web-stats-dashboard/hover-completed-30d.json" --hover-series completed --hover-index 20`（其余截图同理，分别替换 `stats_days`、`--hover-series`、`--hover-index`、`--width/--height`、`--session-file`；SPA 截图加 `--url ".../my-schedule" --click-text "个人设置"`；离开检查加 `--hover-leave true`）。
+
+### 未验证与已知问题
+
+- 1 点/2 点数据的真实浏览器悬停：真实 `daily_stats` 始终返回区间内每天一行，浏览器只验证了 7/30/90 天与全 0；1 点路径回退由 `tests/js/personal_stats_chart.test.cjs` 的 `seriesSamples` 用例覆盖，2 点路径由 `_build_stats_chart` 单测覆盖。
+- 触屏、Firefox/Safari、真实浏览器缩放/DPR/系统字体差异、屏幕阅读器对 `aria-live` 的实际播报。
+- 保存失败 422 重渲染后的浏览器悬停：由 `tests/test_personal_schedule_pages.py` 覆盖重渲染内容，未在浏览器提交非法表单验证。
+- 真实账号、生产部署、PostgreSQL、对象存储、真实日程数据。
 - 未提交、未推送。

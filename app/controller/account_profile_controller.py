@@ -147,7 +147,12 @@ def _build_stats_chart(stats) -> dict:
     for key, label in STATS_SERIES:
         values = values_by_key[key]
         points = [
-            {"x": round(x_at(index), 2), "y": round(y_at(value), 2), "value": value}
+            {
+                "x": round(x_at(index), 2),
+                "y": round(y_at(value), 2),
+                "value": value,
+                "date": str(_field(days[index], "date", "")),
+            }
             for index, value in enumerate(values)
         ]
         path = _smooth_path(points, plot_top, plot_bottom)
