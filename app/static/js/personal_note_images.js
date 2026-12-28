@@ -30,7 +30,42 @@
     return editorLibrary;
   }
 
-  function makeImagePreview(src, lazy = false) {
+  function imageSize(source) {
+    const width = source?.naturalWidth || source?.width || 0;
+    const height = source?.naturalHeight || source?.height || 0;
+    return width > 0 && height > 0 ? {width, height} : null;
+  }
+
+  // Reserve the final box before an image loads or swaps src so the note editor
+  // never collapses the preview and shifts the paragraphs below it.
+  function reserveImageSize(image, size) {
+    const box = imageSize(size);
+    if (!image || !box) return false;
+    const width = String(box.width), height = String(box.height);
+    const currentWidth = typeof image.getAttribute === 'function' ? image.getAttribute('width') : image.width;
+    const currentHeight = typeof image.getAttribute === 'function' ? image.getAttribute('height') : image.height;
+    image.width = box.width;
+    image.height = box.height;
+    if (typeof image.setAttribute === 'function') {
+      image.setAttribute('width', width);
+      image.setAttribute('height', height);
+    }
+    return String(currentWidth ?? '') !== width || String(currentHeight ?? '') !== height;
+  }
+
+  async function measureImage(file) {
+    let decoded;
+    try {
+      decoded = await decodeImage(file);
+      return imageSize(decoded.source);
+    } catch {
+      return null;
+    } finally {
+      decoded?.release();
+    }
+  }
+
+  function makeImagePreview(src, lazy = false, size = null, defer = false) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'personal-note-image-open';
@@ -41,6 +76,7 @@
     image.alt = '备注图片';
     image.draggable = false;
     if (lazy) image.loading = 'lazy';
+    reserveImageSize(image, size);
     const retry = document.createElement('span');
     retry.className = 'personal-note-image-retry';
     retry.textContent = '图片加载失败，点击重试';
@@ -53,6 +89,7 @@
       button.setAttribute('aria-label', '重新加载备注图片');
     });
     image.addEventListener('load', () => {
+      if (!image.getAttribute('width') || !image.getAttribute('height')) reserveImageSize(image, image);
       image.hidden = false;
       retry.hidden = true;
       button.dataset.noteImageOpen = '';
@@ -66,7 +103,7 @@
       image.src = src;
     });
     button.append(image, retry);
-    image.src = src;
+    if (!defer) image.src = src;
     return button;
   }
 
@@ -149,16 +186,16 @@
     return {source: image, release: () => URL.revokeObjectURL(url)};
   }
 
-  async function prepareImage(file) {
+  async function prepareImageSize(file) {
     if (!file || typeof file.type !== 'string' || !file.type.startsWith('image/') ||
-        file.type === 'image/gif' || file.size <= settings.compressMinBytes) return file;
+        file.type === 'image/gif' || file.size <= settings.compressMinBytes) return {file, size: null};
     let decoded;
     try {
       decoded = await decodeImage(file);
       const {source} = decoded;
       const width = source.naturalWidth || source.width || 0;
       const height = source.naturalHeight || source.height || 0;
-      if (!width || !height) return file;
+      if (!width || !height) return {file, size: null};
       const scale = Math.min(1, settings.maxEdge / Math.max(width, height));
       const targetWidth = Math.max(1, Math.round(width * scale));
       const targetHeight = Math.max(1, Math.round(height * scale));
@@ -166,20 +203,26 @@
       canvas.width = targetWidth;
       canvas.height = targetHeight;
       const context = canvas.getContext('2d');
-      if (!context || typeof canvas.toBlob !== 'function') return file;
+      if (!context || typeof canvas.toBlob !== 'function') return {file, size: {width, height}};
       context.drawImage(source, 0, 0, targetWidth, targetHeight);
       const alpha = mayHaveAlpha(file) ? alphaState(context, targetWidth, targetHeight) : 'opaque';
       // A fully transparent clipboard PNG may still hide recoverable RGB data; keep its bytes.
-      if (alpha === 'invisible') return file;
+      if (alpha === 'invisible') return {file, size: {width, height}};
       const type = alpha === 'transparent' ? 'image/png' : 'image/jpeg';
       const blob = await new Promise(resolve => canvas.toBlob(resolve, type, settings.quality));
-      if (!blob || !blob.size || blob.size >= file.size || blob.size > maxImageBytes) return file;
-      return blob;
+      if (!blob || !blob.size || blob.size >= file.size || blob.size > maxImageBytes) {
+        return {file, size: {width, height}};
+      }
+      return {file: blob, size: {width: targetWidth, height: targetHeight}};
     } catch {
-      return file;
+      return {file, size: null};
     } finally {
       decoded?.release();
     }
+  }
+
+  async function prepareImage(file) {
+    return (await prepareImageSize(file)).file;
   }
 
   async function uploadPicture(file, signal) {
@@ -213,8 +256,31 @@
       this.figure.className = 'personal-note-image';
       this.figure.tabIndex = -1;
       if (!this.url && !this.file) return this.figure;
-      if (!this.url) this.preview = URL.createObjectURL(this.file);
-      const previewButton = makeImagePreview(this.url || this.preview);
+      if (!this.url) {
+        this.preview = URL.createObjectURL(this.file);
+        // Hold a placeholder box until the file dimensions are known so the status
+        // overlay never floats above the figure.
+        this.figure.dataset.notePending = '';
+      }
+      const previewButton = makeImagePreview(this.url || this.preview, false, null, !this.url);
+      this.image = previewButton.querySelector('img');
+      this.image?.addEventListener('load', () => {
+        const natural = imageSize(this.image);
+        if (natural && !this.preparedSize) {
+          this.size = natural;
+          reserveImageSize(this.image, natural);
+        }
+        this.fitImage();
+        this.settlePreview();
+      });
+      if (typeof ResizeObserver === 'function') {
+        this.resizeObserver = new ResizeObserver(() => this.fitImage());
+        this.resizeObserver.observe(this.figure);
+        // The figure is fit-content, so it does not grow back when the dialog widens;
+        // observe the block wrapper that actually holds the available width.
+        if (typeof queueMicrotask === 'function') queueMicrotask(() => this.observeParent());
+        else setTimeout(() => this.observeParent(), 0);
+      }
       this.status = document.createElement('figcaption');
       this.status.className = 'personal-note-status';
       this.status.role = 'status';
@@ -225,8 +291,56 @@
       this.retry.hidden = true;
       this.retry.onclick = () => this.upload();
       this.figure.append(previewButton, this.status, this.retry);
-      if (this.file) this.upload();
+      if (this.file) {
+        this.uploading = this.upload();
+        this.measuring = this.measurePreview();
+      }
       return this.figure;
+    }
+
+    async measurePreview() {
+      const file = this.file;
+      const image = this.image;
+      if (!file || !image) return;
+      const size = await measureImage(file);
+      if (this.removed) return;
+      if (size) {
+        this.size = size;
+        reserveImageSize(image, size);
+        this.fitImage();
+      }
+      if (!image.getAttribute('src')) image.src = this.preview;
+      this.settlePreview();
+    }
+
+    // Size the preview from the known dimensions so the box never collapses while the
+    // image loads or swaps src; the natural CSS fit is reproduced exactly.
+    fitImage() {
+      const image = this.image;
+      const size = this.size;
+      if (!image || !size || !this.figure) return;
+      const parent = this.figure.parentElement;
+      const parentRect = parent && typeof parent.getBoundingClientRect === 'function' ? parent.getBoundingClientRect() : null;
+      const rect = typeof this.figure.getBoundingClientRect === 'function' ? this.figure.getBoundingClientRect() : null;
+      const width = parentRect?.width || rect?.width || this.figure.clientWidth;
+      if (!width) return;
+      const maxHeight = typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(image).maxHeight) : NaN;
+      const heightLimit = Number.isFinite(maxHeight) && maxHeight > 0 ? maxHeight : 28 * 16;
+      const scale = Math.min(1, width / size.width, heightLimit / size.height);
+      image.style.width = `${Math.max(1, Math.round(size.width * scale * 100) / 100)}px`;
+      image.style.height = `${Math.max(1, Math.round(size.height * scale * 100) / 100)}px`;
+    }
+
+    settlePreview() {
+      const image = this.image;
+      if (!this.figure?.dataset || !image || typeof image.getAttribute !== 'function') return;
+      if (image.getAttribute('width') && image.getAttribute('height')) delete this.figure.dataset.notePending;
+      this.observeParent();
+    }
+
+    observeParent() {
+      const parent = this.figure?.parentElement;
+      if (parent && this.resizeObserver) this.resizeObserver.observe(parent);
     }
 
     async upload() {
@@ -236,10 +350,26 @@
       this.retry.disabled = true;
       this.removed = false;
       try {
-        this.prepared ??= await prepareImage(this.file);
+        if (!this.prepared) {
+          const prepared = await prepareImageSize(this.file);
+          this.prepared = prepared.file;
+          this.preparedSize = prepared.size;
+        }
+        if (this.preparedSize) this.size = this.preparedSize;
+        const image = this.image ??= this.figure.querySelector('img');
+        if (this.size) {
+          reserveImageSize(image, this.size);
+          this.fitImage();
+        }
         this.url = await this.uploadWithRetry(this.prepared);
+        // The persisted bytes keep the prepared dimensions, so reserve them before
+        // swapping src to avoid a collapse while the new image loads.
+        if (this.size) {
+          reserveImageSize(image, this.size);
+          this.fitImage();
+        }
         // Display the persisted bytes so repaired clipboard PNGs are visible while editing.
-        this.figure.querySelector('img').src = this.url;
+        image.src = this.url;
         this.file = null;
         delete this.figure.dataset.noteState;
         this.status.textContent = '';
@@ -298,6 +428,7 @@
     destroy() {
       this.removed = true;
       this.request?.abort('removed');
+      this.resizeObserver?.disconnect();
       if (this.preview) URL.revokeObjectURL(this.preview);
     }
   }
@@ -516,7 +647,8 @@
     });
   }
 
-  const api = {prepareImage, uploadPicture, NoteImage, assertNoteReady, settings, imagePath, maxImageBytes};
+  const api = {prepareImage, prepareImageSize, uploadPicture, NoteImage, assertNoteReady, settings, imagePath,
+    maxImageBytes, imageSize, reserveImageSize, measureImage};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // The normal save paths await serialization before creating FormData.

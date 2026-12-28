@@ -102,6 +102,16 @@ test('restores, edits and grid forms leave the sidebar lists alone', () => {
   assert.equal(cancel.row.removed, true);
 });
 
+test('a queued expired action leaves the overdue list immediately', () => {
+  const app = harness();
+  const expired = rowHarness({counter: '1'});
+  expired.form.action = '/my-schedule/events/abc/overdue';
+  submit(app, expired.form, {action: 'expired'});
+  assert.equal(expired.row.removed, true);
+  assert.equal(expired.counterNode.textContent, '0');
+  assert.equal(expired.list.cleared, true);
+});
+
 test('the submitted command uses the picked times, not the cached shell values', () => {
   const app = harness();
   const form = {};

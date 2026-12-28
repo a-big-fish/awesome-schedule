@@ -145,3 +145,18 @@ test('deleting a repeat series keeps its completed occurrences while a single ev
   acknowledge(single,single.outbox[0],{deleted_id:'one',server_time:'2026-11-13T05:00:00Z'});
   assert.deepEqual(single.confirmed_events,[]);
 });
+
+test('expired unfinished keeps the record, clears reminders and survives acknowledgement',()=>{
+  const state=base();
+  state.confirmed_events[0].reminder_offsets_minutes=[10];
+  state.outbox=[operation('expired')];
+  rebase(state);
+  assert.equal(state.events[0].expired_unfinished_at,'2026-11-13T04:00:00Z');
+  assert.deepEqual(state.events[0].reminder_offsets_minutes,[]);
+  assert.equal(state.events[0].cancelled_at,undefined);
+  acknowledge(state,state.outbox[0],{event:{...state.confirmed_events[0],
+    expired_unfinished_at:'2026-11-13T04:00:00Z',reminder_offsets_minutes:[]},
+    server_time:'2026-11-13T04:00:01Z'});
+  assert.equal(state.outbox.length,0);
+  assert.equal(state.events[0].expired_unfinished_at,'2026-11-13T04:00:00Z');
+});

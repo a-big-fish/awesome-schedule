@@ -1,0 +1,7267 @@
+{
+  "label": "before",
+  "scenario": "upload",
+  "base": "http://127.0.0.1:8941",
+  "eventId": "note-jitter",
+  "editUrl": "http://127.0.0.1:8941/my-schedule/events/note-jitter/edit",
+  "image": {
+    "width": 1200,
+    "height": 800
+  },
+  "delayMs": 1500,
+  "viewport": {
+    "width": 1440,
+    "height": 1080
+  },
+  "screenshots": [
+    {
+      "name": "before-paste",
+      "file": "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-24\\web-note-image-jitter\\before-upload-before-paste.png",
+      "at": 2269
+    },
+    {
+      "name": "uploading",
+      "file": "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-24\\web-note-image-jitter\\before-upload-uploading.png",
+      "at": 3456
+    },
+    {
+      "name": "after-upload",
+      "file": "E:\\Practice\\awesome interview\\app\\acceptance\\2026-12-24\\web-note-image-jitter\\before-upload-after-upload.png",
+      "at": 4926
+    }
+  ],
+  "events": [
+    {
+      "t": 2321.7,
+      "type": "childList",
+      "attribute": null,
+      "target": "DIV.codex-editor__redactor",
+      "value": null,
+      "text": null
+    },
+    {
+      "t": 2321.8,
+      "type": "childList",
+      "attribute": null,
+      "target": "DIV.codex-editor__redactor",
+      "value": null,
+      "text": null
+    },
+    {
+      "t": 2321.8,
+      "type": "childList",
+      "attribute": null,
+      "target": "DIV.codex-editor__redactor",
+      "value": null,
+      "text": null
+    },
+    {
+      "t": 2321.8,
+      "type": "childList",
+      "attribute": null,
+      "target": "DIV.codex-editor__redactor",
+      "value": null,
+      "text": null
+    },
+    {
+      "t": 2326.3,
+      "type": "attributes",
+      "attribute": "hidden",
+      "target": "SPAN.personal-note-image-retry",
+      "value": "",
+      "text": null
+    },
+    {
+      "t": 2723.6,
+      "type": "childList",
+      "attribute": null,
+      "target": "DIV.ce-paragraph",
+      "value": null,
+      "text": null
+    },
+    {
+      "t": 2723.7,
+      "type": "characterData",
+      "attribute": null,
+      "target": "undefined",
+      "value": null,
+      "text": "在图片下方打字"
+    },
+    {
+      "t": 3000.8,
+      "type": "characterData",
+      "attribute": null,
+      "target": "undefined",
+      "value": null,
+      "text": "在图片下方打字，输入框不应跳动"
+    },
+    {
+      "t": 3280.3,
+      "type": "characterData",
+      "attribute": null,
+      "target": "undefined",
+      "value": null,
+      "text": "在图片下方打字，输入框不应跳动。继续输入"
+    },
+    {
+      "t": 4086.6,
+      "type": "attributes",
+      "attribute": "src",
+      "target": "IMG",
+      "value": "/my-schedule/note-images/49c383e66bbac512a2f2c3edcb7b640b07490e20606fda16dada07e88cadf1d2.png",
+      "text": null
+    },
+    {
+      "t": 4086.6,
+      "type": "attributes",
+      "attribute": "data-note-state",
+      "target": "FIGURE.personal-note-image",
+      "value": null,
+      "text": null
+    },
+    {
+      "t": 4086.6,
+      "type": "childList",
+      "attribute": null,
+      "target": "FIGCAPTION.personal-note-status",
+      "value": null,
+      "text": null
+    },
+    {
+      "t": 4086.6,
+      "type": "attributes",
+      "attribute": "hidden",
+      "target": "BUTTON.btn",
+      "value": "",
+      "text": null
+    },
+    {
+      "t": 4105.5,
+      "type": "attributes",
+      "attribute": "hidden",
+      "target": "SPAN.personal-note-image-retry",
+      "value": "",
+      "text": null
+    }
+  ],
+  "samples": [
+    {
+      "t": 2274.6,
+      "figures": [],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 502,
+          "height": 240,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 238,
+        "clientHeight": 238
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 535,
+        "height": 301.5,
+        "width": 650.8
+      },
+      "caret": null,
+      "active": "H1.section-title",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2325.6,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2359.3,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2405.6,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2438,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2480.1,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2515,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2562,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2597.9,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2639.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2685.9,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2717.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 0,
+        "bottom": 0,
+        "height": 0
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2754.8,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2796.1,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2841.3,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2888.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2920.7,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2965.5,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 2996.9,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3034.8,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3075.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3122.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3168.6,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3198.2,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3245.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3277.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3321.7,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3355.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3400.8,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3446.9,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3477.5,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3523.8,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3555.6,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3601.4,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3647.2,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3678,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3724.6,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3755.7,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3801.2,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3835,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3875.3,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3925.3,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 3955.9,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4000.6,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4046.7,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4077.5,
+      "figures": [
+        {
+          "state": "uploading",
+          "figure": {
+            "top": 316.2,
+            "bottom": 706.4,
+            "height": 390.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "9-4cdf-ba83-c3c94a351015",
+          "status": {
+            "text": "正在上传图片…",
+            "display": "block",
+            "position": "static",
+            "rect": {
+              "top": 685.4,
+              "bottom": 706.4,
+              "height": 21,
+              "width": 544.8
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 713.5,
+            "bottom": 749.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 780.4,
+          "height": 518.4,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 521,
+        "clientHeight": 516
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 813.4,
+        "height": 579.9,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 721.5,
+        "bottom": 741.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4115.3,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4168.8,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4200.4,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4246.1,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4276.2,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4323.5,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4355,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4400.4,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4446.4,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4479.3,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4525.2,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4570.1,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4601.1,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4648,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4678.7,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4724.6,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4755.1,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4801,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4835.4,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4877.6,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4925,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "DIV.ce-paragraph",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4970.6,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.event-dialog-close",
+      "dialogScroll": 0
+    },
+    {
+      "t": 4995.9,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.event-dialog-close",
+      "dialogScroll": 0
+    },
+    {
+      "t": 5049.4,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.event-dialog-close",
+      "dialogScroll": 0
+    },
+    {
+      "t": 5080.6,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.personal-note-image-open",
+      "dialogScroll": 0
+    },
+    {
+      "t": 5126.3,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.personal-note-image-open",
+      "dialogScroll": 0
+    },
+    {
+      "t": 5157.6,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.personal-note-image-open",
+      "dialogScroll": 0
+    },
+    {
+      "t": 5203.9,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.personal-note-image-open",
+      "dialogScroll": 0
+    },
+    {
+      "t": 5235.6,
+      "figures": [
+        {
+          "state": null,
+          "figure": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "img": {
+            "top": 316.2,
+            "bottom": 679.4,
+            "height": 363.2,
+            "width": 544.8
+          },
+          "imgAttr": {
+            "width": null,
+            "height": null
+          },
+          "natural": {
+            "width": 1200,
+            "height": 800
+          },
+          "imgSrc": "da16dada07e88cadf1d2.png",
+          "status": {
+            "text": "",
+            "display": "none",
+            "position": "static",
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          },
+          "retry": {
+            "hidden": true,
+            "disabled": true,
+            "rect": {
+              "top": 0,
+              "bottom": 0,
+              "height": 0,
+              "width": 0
+            }
+          }
+        }
+      ],
+      "paragraphs": [
+        {
+          "text": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "rect": {
+            "top": 273,
+            "bottom": 309,
+            "height": 36,
+            "width": 544.8
+          }
+        },
+        {
+          "text": "在图片下方打字，输入框不应跳动。继续输入",
+          "rect": {
+            "top": 686.5,
+            "bottom": 722.5,
+            "height": 36,
+            "width": 544.8
+          }
+        }
+      ],
+      "holder": {
+        "rect": {
+          "top": 262,
+          "bottom": 757.5,
+          "height": 495.5,
+          "width": 650.8
+        },
+        "scrollTop": 0,
+        "scrollHeight": 494,
+        "clientHeight": 494
+      },
+      "field": {
+        "top": 233.5,
+        "bottom": 790.5,
+        "height": 557,
+        "width": 650.8
+      },
+      "caret": {
+        "top": 694.5,
+        "bottom": 714.5,
+        "height": 20
+      },
+      "active": "BUTTON.personal-note-image-open",
+      "dialogScroll": 0
+    }
+  ],
+  "summary": {
+    "sampleCount": 75,
+    "sampleWindowMs": 2961,
+    "figureHeight": {
+      "min": 363.2,
+      "max": 390.2,
+      "range": 27,
+      "values": [
+        390.2,
+        363.2
+      ]
+    },
+    "figureTop": {
+      "min": 316.2,
+      "max": 316.2,
+      "range": 0,
+      "values": [
+        316.2
+      ]
+    },
+    "paragraphBelowTop": {
+      "min": 273,
+      "max": 713.5,
+      "range": 440.5,
+      "values": [
+        273,
+        713.5,
+        686.5
+      ]
+    },
+    "paragraphBelowHeight": {
+      "min": 36,
+      "max": 36,
+      "range": 0
+    },
+    "holderScrollTop": {
+      "min": 0,
+      "max": 0,
+      "range": 0,
+      "values": [
+        0
+      ]
+    },
+    "caretTop": {
+      "min": 0,
+      "max": 721.5,
+      "range": 721.5,
+      "values": [
+        0,
+        721.5,
+        694.5
+      ]
+    },
+    "imageStates": [
+      "uploading",
+      null
+    ],
+    "statusTexts": [
+      "正在上传图片…",
+      ""
+    ],
+    "statusDisplays": [
+      "block",
+      "none"
+    ],
+    "retryHidden": [
+      true
+    ]
+  },
+  "paste": {
+    "fileSize": 64295,
+    "fileType": "image/png",
+    "defaultPrevented": true,
+    "imageBlocks": 1,
+    "paragraphs": [
+      "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+      ""
+    ],
+    "active": "DIV.ce-paragraph"
+  },
+  "typing": [
+    {
+      "text": "在图片下方打字",
+      "at": 2725,
+      "via": "Input.insertText"
+    },
+    {
+      "text": "，输入框不应跳动",
+      "at": 3003,
+      "via": "Input.insertText"
+    },
+    {
+      "text": "。继续输入",
+      "at": 3282,
+      "via": "Input.insertText"
+    }
+  ],
+  "saveGuard": {
+    "blocked": true,
+    "message": "图片正在上传，请稍候再保存。"
+  },
+  "viewer": {
+    "available": true,
+    "opened": true,
+    "loaded": true,
+    "naturalWidth": 1200,
+    "naturalHeight": 800,
+    "src": "da16dada07e88cadf1d2.png"
+  },
+  "pasteAt": 2312.600000023842,
+  "uploadStartedAt": 2322.3000000715256,
+  "uploadFinishedAt": 4085.100000023842,
+  "uploadRequests": [
+    "/my-schedule/note-images"
+  ],
+  "final": {
+    "note": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+    "figures": 1,
+    "paragraphs": [
+      "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+      "在图片下方打字，输入框不应跳动。继续输入"
+    ],
+    "status": "",
+    "states": [
+      null
+    ]
+  }
+}

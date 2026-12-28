@@ -225,6 +225,34 @@ def test_overdue_module_actions_and_calendar_cancelled_style():
         app.dependency_overrides.clear()
 
 
+def test_overdue_expired_unfinished_button_and_calendar_label():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    event = service.create_manual(title="过期未完成样本", event_type="personal",
+                                  start_at=now - timedelta(hours=2), end_at=now - timedelta(hours=1),
+                                  reminder_offsets_minutes=[10])
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule").text
+            assert "未完成日程" in page
+            assert 'name="action" value="expired"' in page
+            assert "过期未完成" in page
+            response = client.post(f"/my-schedule/events/{event.id}/overdue", data={"action": "expired"})
+            assert response.status_code == 200
+            assert 'class="personal-overdue-section"' not in response.text
+            assert "is-expired" in response.text and "过期未完成" in response.text
+            stored = service.get_event(event.id)
+            assert stored.expired_unfinished_at is not None
+            assert stored.reminder_offsets_minutes == []
+            context = _dashboard_context(service, now.date(), events=service.list_events())
+            assert [item["id"] for item in context["overdue"]] == []
+            assert [item["id"] for item in context["upcoming_all"]] == []
+            assert any(item["id"] == event.id for item in context["entries"])
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_personal_manual_create_edit_and_delete_pages():
     profile = MemoryMyResumeMapper()
     service = PersonalScheduleService(MemoryPersonalEventMapper(), profile)

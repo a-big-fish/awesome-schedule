@@ -339,15 +339,37 @@ body.personal-dashboard-page.calendar-top-collapsed [data-calendar-sync] { displ
 .personal-note-editor .ce-toolbar__content { max-width: none; }
 .personal-note-editor .codex-editor__redactor { padding-bottom: 1.5rem !important; }
 .personal-note-editor .ce-paragraph { white-space: pre-wrap; overflow-wrap: anywhere; }
-.personal-note-image { margin: .45rem 0; }
+.personal-note-image { position: relative; width: fit-content; max-width: 100%; margin: .45rem 0; }
+.personal-note-image[data-note-pending] { min-width: 12rem; min-height: 8rem; }
 .personal-note-editor img,
 .personal-summary-note img { display: block; width: auto; max-width: 100%; max-height: 28rem; height: auto; border-radius: 6px; }
 .personal-note-image[data-note-state="uploading"] img { opacity: .6; }
 .personal-note-image[data-note-state="failed"] img { outline: 2px solid var(--danger); }
 .personal-note-help, .personal-note-status { margin: 6px 0 0; color: var(--muted); font-size: .875rem; }
 .personal-note-status:empty { display: none; }
-.personal-note-status[data-error] { color: var(--danger); }
-.personal-note-image .btn { margin-top: 6px; }
+.personal-note-image .personal-note-status {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 0 0 6px 6px;
+  background: rgb(255 255 255 / 88%);
+  pointer-events: none;
+}
+.personal-note-status[data-error],
+.personal-note-image .personal-note-status[data-error] { color: var(--danger); }
+.personal-note-image[data-note-state="failed"] .personal-note-status { bottom: 46px; }
+.personal-note-image .btn {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
 .personal-note-image-open {
   display: block;
   max-width: 100%;

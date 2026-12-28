@@ -35,7 +35,7 @@ function loadNoteImages({fetch, createImageBitmap, canvas} = {}) {
         calls.canvases.push(created);
         return created;
       }
-      return {style: {}, dataset: {}, setAttribute() {}, append() {}, addEventListener() {}};
+      return new FakeElement(tag);
     },
     get activeElement() { return null; },
     getSelection: () => null,
@@ -62,6 +62,93 @@ function loadNoteImages({fetch, createImageBitmap, canvas} = {}) {
   vm.createContext(context);
   vm.runInContext(source, context);
   return {api: module.exports, calls, TypeError: vm.runInContext('TypeError', context)};
+}
+
+function matches(element, selector) {
+  if (selector.startsWith('.')) return String(element.className).split(/\s+/).includes(selector.slice(1));
+  return element.tagName === selector.toUpperCase();
+}
+
+function findElement(root, selector) {
+  for (const child of root.children) {
+    if (matches(child, selector)) return child;
+    const nested = findElement(child, selector);
+    if (nested) return nested;
+  }
+  return null;
+}
+
+// Minimal DOM node with the attribute, style and listener surface the note image tool uses.
+class FakeElement {
+  constructor(tag) {
+    this.tagName = tag.toUpperCase();
+    this.children = [];
+    this.attributes = {};
+    this.dataset = {};
+    this.style = {};
+    this.listeners = {};
+    this.log = [];
+    this.className = '';
+    this.textContent = '';
+    this.hidden = false;
+    this.clientWidth = 0;
+    this.naturalWidth = 0;
+    this.naturalHeight = 0;
+  }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+    this.log.push(`attr:${name}=${value}`);
+  }
+  getAttribute(name) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null;
+  }
+  removeAttribute(name) { delete this.attributes[name]; }
+  append(...nodes) {
+    for (const node of nodes) {
+      node.parent = this;
+      this.children.push(node);
+    }
+  }
+  addEventListener(type, handler) { (this.listeners[type] ||= []).push(handler); }
+  emit(type, event = {}) { for (const handler of this.listeners[type] || []) handler(event); }
+  querySelector(selector) { return findElement(this, selector); }
+  focus() {}
+  getBoundingClientRect() { return {width: this.clientWidth, height: 0, top: 0, left: 0, right: this.clientWidth, bottom: 0}; }
+  get width() { return Number(this.getAttribute('width')) || 0; }
+  set width(value) { this.setAttribute('width', value); }
+  get height() { return Number(this.getAttribute('height')) || 0; }
+  set height(value) { this.setAttribute('height', value); }
+  get src() { return this.getAttribute('src') || ''; }
+  set src(value) {
+    this.attributes.src = String(value);
+    this.log.push(`src:${value}`);
+  }
+}
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return {promise, resolve, reject};
+}
+
+function renderNote(api, file, {width = 544.8} = {}) {
+  const files = new Map([['upload-1', file]]);
+  const changes = [];
+  const note = new api.NoteImage({
+    data: {uploadId: 'upload-1'},
+    config: {files},
+    block: {dispatchChange: () => changes.push('change')},
+  });
+  const figure = note.render();
+  figure.clientWidth = width;
+  return {
+    note,
+    figure,
+    changes,
+    image: figure.querySelector('img'),
+    status: figure.querySelector('.personal-note-status'),
+    retry: figure.querySelector('.btn'),
+  };
 }
 
 function makeNote(api, file) {
@@ -332,4 +419,151 @@ test('saving is blocked after an upload fails', () => {
     querySelector: selector => selector === '[data-note-state="failed"]' ? {} : null,
   };
   assert.throws(() => api.assertNoteReady(holder), /请重试上传或删除上传失败的图片，再保存日程。/);
+});
+
+test('imageSize and reserveImageSize store the intrinsic box on the image', () => {
+  const {api} = loadNoteImages();
+  const image = new FakeElement('img');
+  assert.equal(api.reserveImageSize(image, {width: 1200, height: 800}), true);
+  assert.equal(image.getAttribute('width'), '1200');
+  assert.equal(image.getAttribute('height'), '800');
+  assert.equal(api.reserveImageSize(image, {width: 1200, height: 800}), false);
+  assert.equal(api.reserveImageSize(image, null), false);
+  const natural = api.imageSize({naturalWidth: 640, naturalHeight: 480});
+  assert.equal(natural.width, 640);
+  assert.equal(natural.height, 480);
+  const intrinsic = api.imageSize({width: 320, height: 200});
+  assert.equal(intrinsic.width, 320);
+  assert.equal(intrinsic.height, 200);
+  assert.equal(api.imageSize({naturalWidth: 0, naturalHeight: 0}), null);
+});
+
+test('measureImage reads the decoded dimensions and releases the bitmap', async () => {
+  let closed = 0;
+  const {api} = loadNoteImages({
+    createImageBitmap: () => ({width: 640, height: 480, close() { closed++; }}),
+  });
+  const size = await api.measureImage({type: 'image/png', size: 100});
+  assert.equal(size.width, 640);
+  assert.equal(size.height, 480);
+  assert.equal(closed, 1);
+});
+
+test('measureImage yields no size when the file cannot be decoded', async () => {
+  const {api} = loadNoteImages({
+    createImageBitmap: () => { throw Error('cannot decode'); },
+  });
+  assert.equal(await api.measureImage({type: 'image/png', size: 100}), null);
+});
+
+test('the preview waits for the file dimensions before setting src', async () => {
+  const bitmap = deferred();
+  const upload = deferred();
+  const {api} = loadNoteImages({
+    createImageBitmap: () => bitmap.promise,
+    fetch: async () => upload.promise,
+  });
+  const {note, figure, image} = renderNote(api, {type: 'image/png', size: 100});
+  assert.equal(figure.dataset.noteState, 'uploading');
+  assert.equal(figure.dataset.notePending, '', 'the figure holds a placeholder box while measuring');
+  assert.equal(image.getAttribute('src'), null, 'src waits for the measured dimensions');
+  bitmap.resolve({width: 1200, height: 800, close() {}});
+  await note.measuring;
+  assert.equal(image.getAttribute('width'), '1200');
+  assert.equal(image.getAttribute('height'), '800');
+  assert.equal(image.getAttribute('src'), 'blob:test');
+  assert.equal(image.style.width, '544.8px');
+  assert.equal(image.style.height, '363.2px');
+  assert.equal(figure.dataset.notePending, undefined);
+  upload.resolve({ok: true, status: 201, json: async () => ({url: imageUrl})});
+  await note.uploading;
+});
+
+test('the preview reserves the file box and keeps it when the upload replaces src', async () => {
+  const upload = deferred();
+  const {api} = loadNoteImages({
+    createImageBitmap: () => ({width: 1200, height: 800, close() {}}),
+    fetch: async () => upload.promise,
+  });
+  const {note, figure, image, status, retry} = renderNote(api, {type: 'image/png', size: 100});
+  await note.measuring;
+  assert.equal(image.style.width, '544.8px');
+  assert.equal(image.style.height, '363.2px');
+  const before = {width: image.style.width, height: image.style.height};
+  upload.resolve({ok: true, status: 201, json: async () => ({url: imageUrl})});
+  await note.uploading;
+  assert.equal(image.getAttribute('src'), imageUrl);
+  assert.equal(image.getAttribute('width'), '1200');
+  assert.equal(image.getAttribute('height'), '800');
+  assert.equal(image.style.width, before.width);
+  assert.equal(image.style.height, before.height);
+  assert.equal(figure.dataset.noteState, undefined);
+  assert.equal(status.textContent, '');
+  assert.equal(retry.hidden, true);
+  const widthIndex = image.log.lastIndexOf('attr:width=1200');
+  const srcIndex = image.log.lastIndexOf(`src:${imageUrl}`);
+  assert.ok(widthIndex >= 0 && srcIndex > widthIndex, 'the box is reserved before src is swapped');
+});
+
+test('upload reserves the prepared dimensions before replacing src', async () => {
+  const upload = deferred();
+  const canvas = makeCanvas({alpha: 255, blobSize: 1000});
+  const {api} = loadNoteImages({
+    createImageBitmap: () => ({width: 4000, height: 3000, close() {}}),
+    canvas: () => canvas,
+    fetch: async () => upload.promise,
+  });
+  const {note, image} = renderNote(api, {type: 'image/jpeg', size: 2 * 1024 * 1024});
+  await note.measuring;
+  // The preview shows the original, but the upload reserves the re-encoded size.
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(canvas.width, 2560);
+  assert.equal(canvas.height, 1920);
+  assert.equal(image.getAttribute('width'), '2560');
+  assert.equal(image.getAttribute('height'), '1920');
+  upload.resolve({ok: true, status: 201, json: async () => ({url: imageUrl})});
+  await note.uploading;
+  assert.equal(image.getAttribute('src'), imageUrl);
+  assert.equal(image.getAttribute('width'), '2560');
+  assert.equal(image.getAttribute('height'), '1920');
+  assert.equal(image.style.height, '408.6px');
+  const widthIndex = image.log.lastIndexOf('attr:width=2560');
+  const srcIndex = image.log.lastIndexOf(`src:${imageUrl}`);
+  assert.ok(widthIndex >= 0 && srcIndex > widthIndex, 'the prepared box is reserved before src is swapped');
+});
+
+test('a failed upload keeps the reserved image box and shows the retry overlay', async () => {
+  const {api} = loadNoteImages({
+    createImageBitmap: () => ({width: 1200, height: 800, close() {}}),
+    fetch: async () => ({ok: false, status: 422, json: async () => ({detail: '图片损坏或格式不支持'})}),
+  });
+  const {note, figure, image, status, retry} = renderNote(api, {type: 'image/png', size: 100});
+  await note.measuring;
+  await note.uploading;
+  assert.equal(figure.dataset.noteState, 'failed');
+  assert.equal(image.getAttribute('width'), '1200');
+  assert.equal(image.getAttribute('height'), '800');
+  assert.equal(image.style.width, '544.8px');
+  assert.equal(image.style.height, '363.2px');
+  assert.equal(status.textContent, '图片损坏或格式不支持');
+  assert.equal(retry.hidden, false);
+  assert.equal(retry.disabled, false);
+});
+
+test('note image status and retry overlays never add height to the figure', () => {
+  const css = fs.readFileSync('app/static/css/personal_calendar_workspace.css', 'utf8');
+  const rule = selector => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return css.match(new RegExp(escaped + '\\s*\\{([^}]*)\\}'))?.[1] ?? '';
+  };
+  assert.match(rule('.personal-note-image'), /position:\s*relative/);
+  assert.match(rule('.personal-note-image[data-note-pending]'), /min-height:\s*8rem/);
+  assert.match(rule('.personal-note-image .personal-note-status'), /position:\s*absolute/);
+  assert.match(rule('.personal-note-image .personal-note-status'), /bottom:\s*0/);
+  assert.match(rule('.personal-note-image .personal-note-status'), /pointer-events:\s*none/);
+  assert.match(rule('.personal-note-image .btn'), /position:\s*absolute/);
+  assert.doesNotMatch(rule('.personal-note-image .btn'), /margin-top/);
+  assert.match(rule('.personal-note-image[data-note-state="failed"] .personal-note-status'), /bottom:\s*46px/);
+  assert.match(rule('.personal-note-status:empty'), /display:\s*none/);
+  assert.match(rule('.personal-note-image .personal-note-status[data-error]'), /color:\s*var\(--danger\)/);
 });

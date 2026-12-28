@@ -111,6 +111,7 @@ class PersonalScheduleService:
             event for event in self.list_events()
             if event.id != proposed.id
             and event.cancelled_at is None
+            and event.expired_unfinished_at is None
             and event.deleted_at is None
             and self._overlaps_active_occurrence(proposed, event)
         ]
@@ -394,13 +395,15 @@ class PersonalScheduleService:
         return self.mapper.save(event)
 
     def resolve_overdue(self, event_id: str, action: str, end_at: datetime | None = None) -> PersonalEvent:
-        """Defer or cancel an owned, overdue and unfinished event."""
+        """Defer, cancel or mark an owned, overdue and unfinished event as expired."""
         event = self.get_event(event_id)
         if event is None:
             raise LookupError("日程不存在")
         now = datetime.now(ZoneInfo("Asia/Shanghai"))
-        if event.completed_at or event.cancelled_at or event.end_at > now:
+        if event.completed_at or event.cancelled_at or event.deleted_at or event.end_at > now:
             raise ValueError("仅可处理已到期且未完成的日程")
+        if action in {"defer", "cancel"} and event.expired_unfinished_at is not None:
+            raise ValueError("过期未完成的日程不能再延期或废除")
         if action == "defer":
             if end_at is None:
                 raise ValueError("请选择新的结束时间")
@@ -410,6 +413,13 @@ class PersonalScheduleService:
             event.end_at = end_at
         elif action == "cancel":
             event.cancelled_at = now
+            event.reminder_offsets_minutes = []
+        elif action == "expired":
+            if event.repeat_weekdays:
+                raise ValueError("重复任务不支持标记为过期未完成")
+            if event.expired_unfinished_at is not None:
+                return event
+            event.expired_unfinished_at = now
             event.reminder_offsets_minutes = []
         else:
             raise ValueError("日程操作无效")

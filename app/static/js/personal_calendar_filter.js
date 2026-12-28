@@ -14,6 +14,8 @@
   }
 
   const isRepeat = card => card.classList?.contains('is-repeating') || (card.getAttribute?.('href') || '').includes('~');
+  const isHiddenStatus = element => element.classList.contains('is-completed')
+    || element.classList.contains('is-cancelled') || element.classList.contains('is-expired');
   function packGroup(cards, measureWidth, rank, orderKey, manualRank = card => Number(card.dataset.manualPriority) || rank(card)) {
     const placed = [];
     const ordered = cards.slice().sort((a, b) => rank(b) - rank(a)
@@ -77,7 +79,7 @@
     const cards = [...calendar.querySelectorAll('.calendar-board-event')];
     const hideCompleted = calendar.classList.contains('hide-completed');
     const active = cards.filter(card => !hideCompleted
-      || (!card.classList.contains('is-completed') && !card.classList.contains('is-cancelled')));
+      || !isHiddenStatus(card));
     const rowNumbers = [...new Set(active.map(card => Number(card.dataset.boardRow)))].sort((a, b) => a - b);
     const collapsed = calendar.dataset.boardCollapsed !== 'false';
     const visibleRows = collapsed ? rowNumbers.slice(0, BOARD_ROW_LIMIT) : rowNumbers;
@@ -98,7 +100,7 @@
   }
   function repack(calendar) {
     const visible = (selector) => [...calendar.querySelectorAll(selector)]
-      .filter((element) => !calendar.classList.contains('hide-completed') || (!element.classList.contains('is-completed') && !element.classList.contains('is-cancelled')));
+      .filter((element) => !calendar.classList.contains('hide-completed') || !isHiddenStatus(element));
     const dayCards = visible('.time-grid .event-card');
     const grid = calendar.querySelector('.time-grid');
     if (grid && dayCards.length) {
@@ -129,7 +131,7 @@
     repackBoard(calendar);
     calendar.querySelectorAll('.personal-week-day').forEach((day) => {
       packOverlaps([...day.querySelectorAll('.personal-week-event')].filter((element) =>
-        !calendar.classList.contains('hide-completed') || (!element.classList.contains('is-completed') && !element.classList.contains('is-cancelled'))),
+        !calendar.classList.contains('hide-completed') || !isHiddenStatus(element)),
       (element) => {
         const start = parseFloat(element.style.top);
         return {start, end: start + parseFloat(element.style.height)};
@@ -143,7 +145,7 @@
       const week = days.slice(offset, offset + 7);
       const items = week.flatMap((day) => [...day.querySelectorAll('.personal-period-event')]);
       const active = items.filter((item) =>
-        !calendar.classList.contains('hide-completed') || (!item.classList.contains('is-completed') && !item.classList.contains('is-cancelled')));
+        !calendar.classList.contains('hide-completed') || !isHiddenStatus(item));
       const lanes = [...new Set(active.map((item) => Number(item.dataset.originalLane)))].sort((a, b) => a - b);
       active.forEach((item) => { item.style.gridRow = String(lanes.indexOf(Number(item.dataset.originalLane)) + 1); });
       const heights = lanes.map(lane => Math.max(24, ...active.filter(item => Number(item.dataset.originalLane) === lane)

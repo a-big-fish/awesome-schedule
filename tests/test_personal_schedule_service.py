@@ -41,6 +41,32 @@ def test_overdue_defer_cancel_and_owner_boundaries():
         service.set_event_completed(expired.id, True)
 
 
+def test_overdue_expired_unfinished_is_idempotent_and_keeps_the_record():
+    service = _service()
+    now = datetime.now(ZoneInfo("Asia/Shanghai"))
+    event = service.create_manual(title="过期未完成任务", event_type="personal",
+                                  start_at=now - timedelta(hours=2), end_at=now - timedelta(hours=1),
+                                  reminder_offsets_minutes=[10])
+    expired = service.resolve_overdue(event.id, "expired")
+    assert expired.expired_unfinished_at is not None
+    assert expired.reminder_offsets_minutes == []
+    assert expired.cancelled_at is None and expired.completed_at is None
+    assert expired.model_dump(mode="json")["expired_unfinished_at"].endswith("+08:00")
+    again = service.resolve_overdue(event.id, "expired")
+    assert again.expired_unfinished_at == expired.expired_unfinished_at
+    assert again.updated_at == expired.updated_at
+    assert service.get_event(event.id).expired_unfinished_at == expired.expired_unfinished_at
+    with pytest.raises(ValueError, match="不能再延期或废除"):
+        service.resolve_overdue(event.id, "cancel")
+    future = service.create_manual(title="未来任务", event_type="personal",
+                                   start_at=now + timedelta(hours=1), end_at=now + timedelta(hours=2))
+    with pytest.raises(ValueError, match="仅可处理"):
+        service.resolve_overdue(future.id, "expired")
+    other = PersonalScheduleService(service.mapper, service.profile_mapper, owner_id="other")
+    with pytest.raises(LookupError):
+        other.resolve_overdue(event.id, "expired")
+
+
 def test_manual_event_and_soft_overlap_warning():
     service = _service()
     start = datetime(2026, 10, 2, 9, 0)

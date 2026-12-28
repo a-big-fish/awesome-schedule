@@ -39,7 +39,7 @@ class CalendarEventInput(BaseModel):
 
 class CalendarSyncInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    action: Literal["create", "edit", "priority", "completion", "delete", "defer", "cancel", "close_repeat"]
+    action: Literal["create", "edit", "priority", "completion", "delete", "defer", "cancel", "expired", "close_repeat"]
     event_id: UUID
     occurrence_day: date | None = None
     event: CalendarEventInput | None = None

@@ -1,0 +1,904 @@
+{
+  "task": "GitHub issue #21 Web 备注编辑器在上方插入图片后打字输入框抖动",
+  "date": "2026-12-24",
+  "baseline": "5ca3ff7",
+  "environment": {
+    "server": "docs/tasks/20261224-web-note-image-jitter/serve_synthetic.py (APP_MODE=local, STORAGE_BACKEND=memory, 127.0.0.1:8941)",
+    "browser": "Microsoft Edge headless CDP, deviceScaleFactor=1, 1440x1080",
+    "data": "synthetic event note-jitter on 2026-12-28 with note \"第一段：合成备注文字，用于在段落末尾粘贴图片。\"",
+    "image": "synthetic PNG drawn on a canvas and pasted into the note editor"
+  },
+  "runs": [
+    {
+      "name": "before-upload",
+      "label": "before",
+      "scenario": "upload",
+      "image": "1200x800",
+      "delayMs": 1500,
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "paste": {
+        "imageBlocks": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          ""
+        ],
+        "active": "DIV.ce-paragraph"
+      },
+      "summary": {
+        "sampleCount": 75,
+        "sampleWindowMs": 2961,
+        "figureHeight": {
+          "min": 363.2,
+          "max": 390.2,
+          "range": 27,
+          "values": [
+            390.2,
+            363.2
+          ]
+        },
+        "figureTop": {
+          "min": 316.2,
+          "max": 316.2,
+          "range": 0,
+          "values": [
+            316.2
+          ]
+        },
+        "paragraphBelowTop": {
+          "min": 273,
+          "max": 713.5,
+          "range": 440.5,
+          "values": [
+            273,
+            713.5,
+            686.5
+          ]
+        },
+        "paragraphBelowHeight": {
+          "min": 36,
+          "max": 36,
+          "range": 0
+        },
+        "holderScrollTop": {
+          "min": 0,
+          "max": 0,
+          "range": 0,
+          "values": [
+            0
+          ]
+        },
+        "caretTop": {
+          "min": 0,
+          "max": 721.5,
+          "range": 721.5,
+          "values": [
+            0,
+            721.5,
+            694.5
+          ]
+        },
+        "imageStates": [
+          "uploading",
+          null
+        ],
+        "statusTexts": [
+          "正在上传图片…",
+          ""
+        ],
+        "statusDisplays": [
+          "block",
+          "none"
+        ],
+        "retryHidden": [
+          true
+        ]
+      },
+      "settled": {
+        "samples": 74,
+        "figureHeights": [
+          390.2,
+          363.2
+        ],
+        "figureHeightRange": 27,
+        "paragraphBelowTops": [
+          713.5,
+          686.5
+        ],
+        "paragraphBelowTopRange": 27,
+        "holderScrollTops": [
+          0
+        ]
+      },
+      "viewer": {
+        "available": true,
+        "opened": true,
+        "loaded": true,
+        "naturalWidth": 1200,
+        "naturalHeight": 800,
+        "src": "da16dada07e88cadf1d2.png"
+      },
+      "saveGuard": {
+        "blocked": true,
+        "message": "图片正在上传，请稍候再保存。"
+      },
+      "retry": null,
+      "resize": null,
+      "final": {
+        "note": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+        "figures": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "在图片下方打字，输入框不应跳动。继续输入"
+        ],
+        "status": "",
+        "states": [
+          null
+        ]
+      },
+      "screenshots": [
+        "before-upload-before-paste.png",
+        "before-upload-uploading.png",
+        "before-upload-after-upload.png"
+      ]
+    },
+    {
+      "name": "before-failure",
+      "label": "before",
+      "scenario": "failure",
+      "image": "1200x800",
+      "delayMs": 1200,
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "paste": {
+        "imageBlocks": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          ""
+        ],
+        "active": "DIV.ce-paragraph"
+      },
+      "summary": {
+        "sampleCount": 64,
+        "sampleWindowMs": 2525,
+        "figureHeight": {
+          "min": 390.2,
+          "max": 430.2,
+          "range": 40,
+          "values": [
+            390.2,
+            430.2
+          ]
+        },
+        "figureTop": {
+          "min": 316.2,
+          "max": 316.2,
+          "range": 0,
+          "values": [
+            316.2
+          ]
+        },
+        "paragraphBelowTop": {
+          "min": 273,
+          "max": 753.5,
+          "range": 480.5,
+          "values": [
+            273,
+            713.5,
+            753.5
+          ]
+        },
+        "paragraphBelowHeight": {
+          "min": 36,
+          "max": 36,
+          "range": 0
+        },
+        "holderScrollTop": {
+          "min": 0,
+          "max": 0,
+          "range": 0,
+          "values": [
+            0
+          ]
+        },
+        "caretTop": {
+          "min": 0,
+          "max": 761.5,
+          "range": 761.5,
+          "values": [
+            0,
+            721.5,
+            761.5
+          ]
+        },
+        "imageStates": [
+          "uploading",
+          "failed"
+        ],
+        "statusTexts": [
+          "正在上传图片…",
+          "图片损坏或格式不支持"
+        ],
+        "statusDisplays": [
+          "block"
+        ],
+        "retryHidden": [
+          true,
+          false
+        ]
+      },
+      "settled": {
+        "samples": 63,
+        "figureHeights": [
+          390.2,
+          430.2
+        ],
+        "figureHeightRange": 40,
+        "paragraphBelowTops": [
+          713.5,
+          753.5
+        ],
+        "paragraphBelowTopRange": 40,
+        "holderScrollTops": [
+          0
+        ]
+      },
+      "viewer": {
+        "available": true,
+        "opened": true,
+        "loaded": true,
+        "naturalWidth": 1200,
+        "naturalHeight": 800,
+        "src": "a-4ba1-ae59-25364db98d87"
+      },
+      "saveGuard": null,
+      "retry": null,
+      "resize": null,
+      "final": {
+        "note": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+        "figures": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "在图片下方打字，输入框不应跳动。继续输入"
+        ],
+        "status": "",
+        "states": [
+          "failed"
+        ]
+      },
+      "screenshots": [
+        "before-failure-before-paste.png",
+        "before-failure-uploading.png",
+        "before-failure-after-upload.png"
+      ]
+    },
+    {
+      "name": "after-upload",
+      "label": "after",
+      "scenario": "upload",
+      "image": "1200x800",
+      "delayMs": 1500,
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "paste": {
+        "imageBlocks": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          ""
+        ],
+        "active": "DIV.ce-paragraph"
+      },
+      "summary": {
+        "sampleCount": 69,
+        "sampleWindowMs": 2728,
+        "figureHeight": {
+          "min": 128,
+          "max": 363.2,
+          "range": 235.2,
+          "values": [
+            128,
+            363.2
+          ]
+        },
+        "figureTop": {
+          "min": 316.2,
+          "max": 316.2,
+          "range": 0,
+          "values": [
+            316.2
+          ]
+        },
+        "paragraphBelowTop": {
+          "min": 273,
+          "max": 686.5,
+          "range": 413.5,
+          "values": [
+            273,
+            451.4,
+            686.5
+          ]
+        },
+        "paragraphBelowHeight": {
+          "min": 36,
+          "max": 36,
+          "range": 0
+        },
+        "holderScrollTop": {
+          "min": 0,
+          "max": 0,
+          "range": 0,
+          "values": [
+            0
+          ]
+        },
+        "caretTop": {
+          "min": 0,
+          "max": 694.5,
+          "range": 694.5,
+          "values": [
+            0,
+            694.5
+          ]
+        },
+        "imageStates": [
+          "uploading",
+          null
+        ],
+        "statusTexts": [
+          "正在上传图片…",
+          ""
+        ],
+        "statusDisplays": [
+          "block",
+          "none"
+        ],
+        "retryHidden": [
+          true
+        ]
+      },
+      "settled": {
+        "samples": 67,
+        "figureHeights": [
+          363.2
+        ],
+        "figureHeightRange": 0,
+        "paragraphBelowTops": [
+          686.5
+        ],
+        "paragraphBelowTopRange": 0,
+        "holderScrollTops": [
+          0
+        ]
+      },
+      "viewer": {
+        "available": true,
+        "opened": true,
+        "loaded": true,
+        "naturalWidth": 1200,
+        "naturalHeight": 800,
+        "src": "da16dada07e88cadf1d2.png"
+      },
+      "saveGuard": {
+        "blocked": true,
+        "message": "图片正在上传，请稍候再保存。"
+      },
+      "retry": null,
+      "resize": {
+        "before": {
+          "imageWidth": 544.8,
+          "imageHeight": 363.2,
+          "figureHeight": 363.2,
+          "ratio": 1.5,
+          "styleWidth": "544.77px",
+          "styleHeight": "363.18px"
+        },
+        "after": {
+          "imageWidth": 419.5,
+          "imageHeight": 279.7,
+          "figureHeight": 279.7,
+          "ratio": 1.5,
+          "styleWidth": "419.48px",
+          "styleHeight": "279.66px"
+        },
+        "restored": {
+          "imageWidth": 544.8,
+          "imageHeight": 363.2,
+          "figureHeight": 363.2,
+          "ratio": 1.5,
+          "styleWidth": "544.77px",
+          "styleHeight": "363.18px"
+        }
+      },
+      "final": {
+        "note": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+        "figures": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "在图片下方打字，输入框不应跳动。继续输入"
+        ],
+        "status": "",
+        "states": [
+          null
+        ]
+      },
+      "screenshots": [
+        "after-upload-before-paste.png",
+        "after-upload-uploading.png",
+        "after-upload-after-upload.png"
+      ]
+    },
+    {
+      "name": "after-failure",
+      "label": "after",
+      "scenario": "failure",
+      "image": "1200x800",
+      "delayMs": 1200,
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "paste": {
+        "imageBlocks": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          ""
+        ],
+        "active": "DIV.ce-paragraph"
+      },
+      "summary": {
+        "sampleCount": 105,
+        "sampleWindowMs": 4174,
+        "figureHeight": {
+          "min": 363.2,
+          "max": 363.2,
+          "range": 0,
+          "values": [
+            363.2
+          ]
+        },
+        "figureTop": {
+          "min": 316.2,
+          "max": 316.2,
+          "range": 0,
+          "values": [
+            316.2
+          ]
+        },
+        "paragraphBelowTop": {
+          "min": 273,
+          "max": 686.5,
+          "range": 413.5,
+          "values": [
+            273,
+            686.5
+          ]
+        },
+        "paragraphBelowHeight": {
+          "min": 36,
+          "max": 36,
+          "range": 0
+        },
+        "holderScrollTop": {
+          "min": 0,
+          "max": 0,
+          "range": 0,
+          "values": [
+            0
+          ]
+        },
+        "caretTop": {
+          "min": 0,
+          "max": 694.5,
+          "range": 694.5,
+          "values": [
+            0,
+            694.5
+          ]
+        },
+        "imageStates": [
+          "uploading",
+          "failed",
+          null
+        ],
+        "statusTexts": [
+          "正在上传图片…",
+          "图片损坏或格式不支持",
+          ""
+        ],
+        "statusDisplays": [
+          "block",
+          "none"
+        ],
+        "retryHidden": [
+          true,
+          false
+        ]
+      },
+      "settled": {
+        "samples": 104,
+        "figureHeights": [
+          363.2
+        ],
+        "figureHeightRange": 0,
+        "paragraphBelowTops": [
+          686.5
+        ],
+        "paragraphBelowTopRange": 0,
+        "holderScrollTops": [
+          0
+        ]
+      },
+      "viewer": {
+        "available": true,
+        "opened": true,
+        "loaded": true,
+        "naturalWidth": 1200,
+        "naturalHeight": 800,
+        "src": "da16dada07e88cadf1d2.png"
+      },
+      "saveGuard": null,
+      "retry": {
+        "before": {
+          "height": 363.2,
+          "width": 544.8,
+          "imageHeight": 363.2,
+          "state": "failed",
+          "retryHidden": false
+        },
+        "after": {
+          "height": 363.2,
+          "width": 544.8,
+          "imageHeight": 363.2,
+          "state": null,
+          "retryHidden": true,
+          "status": "",
+          "src": "da16dada07e88cadf1d2.png",
+          "widthAttr": "1200",
+          "heightAttr": "800"
+        }
+      },
+      "resize": null,
+      "final": {
+        "note": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+        "figures": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "在图片下方打字，输入框不应跳动。继续输入"
+        ],
+        "status": "",
+        "states": [
+          null
+        ]
+      },
+      "screenshots": [
+        "after-failure-before-paste.png",
+        "after-failure-uploading.png",
+        "after-failure-after-upload.png",
+        "after-failure-retry-success.png"
+      ]
+    },
+    {
+      "name": "after-tall-upload",
+      "label": "after-tall",
+      "scenario": "upload",
+      "image": "800x1200",
+      "delayMs": 1200,
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "paste": {
+        "imageBlocks": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          ""
+        ],
+        "active": "DIV.ce-paragraph"
+      },
+      "summary": {
+        "sampleCount": 63,
+        "sampleWindowMs": 2483,
+        "figureHeight": {
+          "min": 448,
+          "max": 448,
+          "range": 0,
+          "values": [
+            448
+          ]
+        },
+        "figureTop": {
+          "min": 288.2,
+          "max": 316.2,
+          "range": 28,
+          "values": [
+            316.2,
+            288.2
+          ]
+        },
+        "paragraphBelowTop": {
+          "min": 273,
+          "max": 771.4,
+          "range": 498.4,
+          "values": [
+            273,
+            771.4,
+            743.4
+          ]
+        },
+        "paragraphBelowHeight": {
+          "min": 36,
+          "max": 36,
+          "range": 0
+        },
+        "holderScrollTop": {
+          "min": 0,
+          "max": 28,
+          "range": 28,
+          "values": [
+            0,
+            28
+          ]
+        },
+        "caretTop": {
+          "min": 0,
+          "max": 751.4,
+          "range": 751.4,
+          "values": [
+            0,
+            751.4
+          ]
+        },
+        "imageStates": [
+          "uploading",
+          null
+        ],
+        "statusTexts": [
+          "正在上传图片…",
+          ""
+        ],
+        "statusDisplays": [
+          "block",
+          "none"
+        ],
+        "retryHidden": [
+          true
+        ]
+      },
+      "settled": {
+        "samples": 62,
+        "figureHeights": [
+          448
+        ],
+        "figureHeightRange": 0,
+        "paragraphBelowTops": [
+          771.4,
+          743.4
+        ],
+        "paragraphBelowTopRange": 28,
+        "holderScrollTops": [
+          0,
+          28
+        ]
+      },
+      "viewer": {
+        "available": true,
+        "opened": true,
+        "loaded": true,
+        "naturalWidth": 800,
+        "naturalHeight": 1200,
+        "src": "67a237e6b43077f4b7d4.png"
+      },
+      "saveGuard": {
+        "blocked": true,
+        "message": "图片正在上传，请稍候再保存。"
+      },
+      "retry": null,
+      "resize": {
+        "before": {
+          "imageWidth": 298.7,
+          "imageHeight": 448,
+          "figureHeight": 448,
+          "ratio": 0.667,
+          "styleWidth": "298.67px",
+          "styleHeight": "448px"
+        },
+        "after": {
+          "imageWidth": 298.7,
+          "imageHeight": 448,
+          "figureHeight": 448,
+          "ratio": 0.667,
+          "styleWidth": "298.67px",
+          "styleHeight": "448px"
+        },
+        "restored": {
+          "imageWidth": 298.7,
+          "imageHeight": 448,
+          "figureHeight": 448,
+          "ratio": 0.667,
+          "styleWidth": "298.67px",
+          "styleHeight": "448px"
+        }
+      },
+      "final": {
+        "note": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+        "figures": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "在图片下方打字，输入框不应跳动。继续输入"
+        ],
+        "status": "",
+        "states": [
+          null
+        ]
+      },
+      "screenshots": [
+        "after-tall-upload-before-paste.png",
+        "after-tall-upload-uploading.png",
+        "after-tall-upload-after-upload.png"
+      ]
+    },
+    {
+      "name": "after-small-upload",
+      "label": "after-small",
+      "scenario": "upload",
+      "image": "300x200",
+      "delayMs": 1200,
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "paste": {
+        "imageBlocks": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          ""
+        ],
+        "active": "DIV.ce-paragraph"
+      },
+      "summary": {
+        "sampleCount": 63,
+        "sampleWindowMs": 2482,
+        "figureHeight": {
+          "min": 128,
+          "max": 200,
+          "range": 72,
+          "values": [
+            128,
+            200
+          ]
+        },
+        "figureTop": {
+          "min": 316.2,
+          "max": 316.2,
+          "range": 0,
+          "values": [
+            316.2
+          ]
+        },
+        "paragraphBelowTop": {
+          "min": 273,
+          "max": 523.4,
+          "range": 250.39999999999998,
+          "values": [
+            273,
+            451.4,
+            523.4
+          ]
+        },
+        "paragraphBelowHeight": {
+          "min": 36,
+          "max": 36,
+          "range": 0
+        },
+        "holderScrollTop": {
+          "min": 0,
+          "max": 0,
+          "range": 0,
+          "values": [
+            0
+          ]
+        },
+        "caretTop": {
+          "min": 0,
+          "max": 531.4,
+          "range": 531.4,
+          "values": [
+            0,
+            531.4
+          ]
+        },
+        "imageStates": [
+          "uploading",
+          null
+        ],
+        "statusTexts": [
+          "正在上传图片…",
+          ""
+        ],
+        "statusDisplays": [
+          "block",
+          "none"
+        ],
+        "retryHidden": [
+          true
+        ]
+      },
+      "settled": {
+        "samples": 61,
+        "figureHeights": [
+          200
+        ],
+        "figureHeightRange": 0,
+        "paragraphBelowTops": [
+          523.4
+        ],
+        "paragraphBelowTopRange": 0,
+        "holderScrollTops": [
+          0
+        ]
+      },
+      "viewer": {
+        "available": true,
+        "opened": true,
+        "loaded": true,
+        "naturalWidth": 300,
+        "naturalHeight": 200,
+        "src": "5b5ab16d4e72ffedf6ad.png"
+      },
+      "saveGuard": {
+        "blocked": true,
+        "message": "图片正在上传，请稍候再保存。"
+      },
+      "retry": null,
+      "resize": {
+        "before": {
+          "imageWidth": 300,
+          "imageHeight": 200,
+          "figureHeight": 200,
+          "ratio": 1.5,
+          "styleWidth": "300px",
+          "styleHeight": "200px"
+        },
+        "after": {
+          "imageWidth": 300,
+          "imageHeight": 200,
+          "figureHeight": 200,
+          "ratio": 1.5,
+          "styleWidth": "300px",
+          "styleHeight": "200px"
+        },
+        "restored": {
+          "imageWidth": 300,
+          "imageHeight": 200,
+          "figureHeight": 200,
+          "ratio": 1.5,
+          "styleWidth": "300px",
+          "styleHeight": "200px"
+        }
+      },
+      "final": {
+        "note": "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+        "figures": 1,
+        "paragraphs": [
+          "第一段：合成备注文字，用于在段落末尾粘贴图片。",
+          "在图片下方打字，输入框不应跳动。继续输入"
+        ],
+        "status": "",
+        "states": [
+          null
+        ]
+      },
+      "screenshots": [
+        "after-small-upload-before-paste.png",
+        "after-small-upload-uploading.png",
+        "after-small-upload-after-upload.png"
+      ]
+    }
+  ]
+}

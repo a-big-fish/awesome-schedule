@@ -249,7 +249,11 @@ function initTimePicker() {
         if (!validValue(endValue.value) || endValue.value <= next) updateEndFromStart(next);
         else endField.__timeMode = 'date';
       } else {
-        updateEndFromStart(next, repeatMode);
+        // Keep an end that still follows the new start; only repair an empty, invalid or
+        // no-longer-later end. Repeat tasks must stay on the series day.
+        const keepEnd = validValue(endValue.value) && endValue.value > next
+          && (!repeatMode || endValue.value.slice(0, 10) === next.slice(0, 10));
+        if (!keepEnd) updateEndFromStart(next, repeatMode);
       }
     }
     value.dispatchEvent(new Event('input', {bubbles: true}));

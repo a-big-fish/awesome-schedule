@@ -198,7 +198,7 @@
     viewContainer.insertAdjacentHTML('beforebegin', view==='day'?model.dayHTML(ctx):view==='week'?model.weekHTML(ctx):model.monthHTML(ctx));
     viewContainer.remove();
     calendar.dataset.selectedDate=day;calendar.dataset.selectedView=view;
-    const future=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&e.end>ctx.now).map(e=>e.end);
+    const future=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.expired_unfinished_at&&e.end>ctx.now).map(e=>e.end);
     calendar.dataset.nextDeadline=future.length?new Date(Math.min(...future)).toISOString():'';
     const first=day.slice(0,7)+'-01',month=n=>{const d=new Date(first+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+n);return d.toISOString().slice(0,10)};
     const previous=view==='day'?model.shift(day,-1):view==='week'?model.shift(day,-7):month(-1);
@@ -250,7 +250,7 @@
     const payload=new FormData(form);
     const action=match[1]==='overdue'?(payload.get('action')||'defer'):match[1];
     if(action==='completion'&&payload.get('completed')!=='true')return;  // 恢复完成：留在“今日已完成”
-    if(!['completion','delete','defer','cancel'].includes(action))return;
+    if(!['completion','delete','defer','cancel','expired'].includes(action))return;
     const row=form.closest('.personal-side-row, .personal-overdue-row');
     if(!row)return;
     const section=row.closest('.personal-overdue-section');
@@ -529,7 +529,7 @@
     let start=e.start_at,end=e.end_at;
     if(day&&e.repeat_weekdays?.length){const a=model.parts(Date.parse(start),e.timezone),b=model.parts(Date.parse(end),e.timezone);start=new Date(model.wallMs(day,a.minutes,e.timezone)).toISOString();end=new Date(model.wallMs(day,b.minutes,e.timezone)).toISOString()}
     const date=value=>{const p=model.parts(Date.parse(value));return p.day+' '+String(Math.floor(p.minutes/60)).padStart(2,'0')+':'+String(p.minutes%60).padStart(2,'0')};
-    return `<section class="card personal-form-page"${e.repeat_weekdays?.length?' data-repeat-event':''}><div class="personal-event-summary"><span class="personal-type-pill">${esc({personal:'个人事项',meeting:'普通会议',interview:'面试',exam:'笔试',course:'课程',recruiting:'招聘活动'}[e.type])}</span><div class="personal-event-title-row"><h1>${esc(e.title)}</h1>${deleteForm}</div><dl><div><dt>时间</dt><dd>${date(start)} — ${date(end)}</dd></div>`+
+    return `<section class="card personal-form-page"${e.repeat_weekdays?.length?' data-repeat-event':''}><div class="personal-event-summary"><span class="personal-type-pill">${esc({personal:'个人事项',meeting:'普通会议',interview:'面试',exam:'笔试',course:'课程',recruiting:'招聘活动'}[e.type])}</span><div class="personal-event-title-row"><h1>${esc(e.title)}</h1>${deleteForm}</div>${e.expired_unfinished_at?'<p class="personal-repeat-stats">过期未完成</p>':''}<dl><div><dt>时间</dt><dd>${date(start)} — ${date(end)}</dd></div>`+
       `<div><dt>优先级</dt><dd>${priorityField}</dd></div>`+
       (e.room_number?`<div><dt>会议号</dt><dd>${esc(e.room_number)}</dd></div>`:'')+
       (safeLink(e.meeting_url)?`<div><dt>会议链接</dt><dd><a class="btn" href="${safeLink(e.meeting_url)}" target="_blank" rel="noopener noreferrer">点击入会</a></dd></div>`:'')+

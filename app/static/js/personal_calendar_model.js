@@ -22,9 +22,9 @@
     for (const [hours, priority] of AUTO_PRIORITY_THRESHOLDS) if (remaining <= hours * 3600000) return priority;
     return null;
   }
-  // Display-only priority 21-30; repeats, completed and cancelled tasks keep the manual value.
+  // Display-only priority 21-30; repeats, completed, cancelled and expired tasks keep the manual value.
   function autoPriority(event, now) {
-    if (event.completed_at || event.cancelled_at || event.deleted_at || event.repeat_weekdays?.length || String(event.id).includes('~')) return null;
+    if (event.completed_at || event.cancelled_at || event.expired_unfinished_at || event.deleted_at || event.repeat_weekdays?.length || String(event.id).includes('~')) return null;
     const end = Number.isFinite(event.end) ? event.end : Date.parse(event.end_at);
     if (!Number.isFinite(end)) return null;
     return autoPriorityFromRemaining(end - now);
@@ -33,7 +33,7 @@
     return autoPriority(event, now) ?? priorityNumber(event.priority, event.priority_scale ?? 20);
   }
   function deadlineAttributes(event, now) {
-    if (event.completed_at || event.cancelled_at || event.deleted_at || event.repeat_weekdays?.length || String(event.id).includes("~") || !Number.isFinite(event.end))
+    if (event.completed_at || event.cancelled_at || event.expired_unfinished_at || event.deleted_at || event.repeat_weekdays?.length || String(event.id).includes("~") || !Number.isFinite(event.end))
       return '';
     return ` data-deadline-at="${event.end}" data-deadline-tone="${deadlineTone(event.end - now)}"`;
   }
@@ -108,7 +108,7 @@
     const interval = e => ({start: Date.parse(e.start_at), end: Date.parse(e.end_at), skipWeekends: e.skip_weekends});
     const window = interval(proposed);
     return events.filter(event => {
-      if (event.id === eventId || event.cancelled_at || event.deleted_at) return false;
+      if (event.id === eventId || event.cancelled_at || event.expired_unfinished_at || event.deleted_at) return false;
       // Always expand the series in the single event's window.
       if (proposed.repeat_weekdays?.length && !event.repeat_weekdays?.length)
         return !event.completed_at && activeOverlap(interval(event), proposed);
@@ -179,7 +179,7 @@
     const todayStart = wallMs(today, 0);
     for (const event of snapshot.events) {
       // Old completed items outside the grid cannot appear in today's sidebar either.
-      if (view === 'month' && !event.repeat_weekdays?.length && (event.cancelled_at ||
+      if (view === 'month' && !event.repeat_weekdays?.length && (event.cancelled_at || event.expired_unfinished_at ||
           (event.completed_at && Date.parse(event.completed_at) < todayStart)) &&
           (Date.parse(event.end_at) <= firstVisible || Date.parse(event.start_at) >= afterVisible)) continue;
       const source = {...event, priority: priorityNumber(event.priority, event.priority_scale ?? 100),
@@ -220,11 +220,11 @@
     return SHORT_PLANS.find(plan => minutes < plan.limit) ?? null;
   }
   const densityClass = minutes => shortEventPlan(minutes)?.className ?? '';
-  const classes=e=>{const density=densityClass(e.endMin-e.startMin);return `type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}${density?' '+density:''}`;};
-  const agendaClasses=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}`;
+  const classes=e=>{const density=densityClass(e.endMin-e.startMin);return `type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}${e.expired_unfinished_at?' is-expired':''}${density?' '+density:''}`;};
+  const agendaClasses=e=>`type-${esc(e.type)}${e.repeat_weekdays?.length?' is-repeating':''}${e.completed_at?' is-completed':''}${e.cancelled_at?' is-cancelled':''}${e.expired_unfinished_at?' is-expired':''}`;
   const url=e=>`/my-schedule/events/${encodeURIComponent(e.id)}`;
   const nav=(view,day,more=false)=>`/my-schedule?view=${view}&amp;date_value=${day}${more?'&amp;show_all=1':''}`;
-  const title=e=>esc(e.title)+(e.cancelled_at?' · 已废除':'')+(e.awaiting_sync?' · 待同步':'');
+  const title=e=>esc(e.title)+(e.cancelled_at?' · 已废除':'')+(e.expired_unfinished_at?' · 过期未完成':'')+(e.awaiting_sync?' · 待同步':'');
   function summaries(ctx,days) {
     const items=ctx.expanded.filter(e=>!e.deleted_at&&parts(e.start).day!==parts(e.end-1).day).map(e=>({e,indexes:days.map((d,i)=>ctx.segment(e,d)?i:-1).filter(i=>i>=0)})).filter(x=>x.indexes.length);
     if(!items.length)return '';
@@ -353,15 +353,15 @@
   const csrfField=csrf=>csrf?`<input type="hidden" name="csrf_token" value="${esc(csrf)}">`:'';
   function sideHTML(ctx,csrf,more) {
     const todayStart=wallMs(ctx.today,0),tomorrow=todayStart+DAY;
-    const remaining=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&(e.end>ctx.now||e.repeat_weekdays?.length&&parts(e.start).day===ctx.today));
+    const remaining=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.expired_unfinished_at&&(e.end>ctx.now||e.repeat_weekdays?.length&&parts(e.start).day===ctx.today));
     const upcoming=more?remaining:remaining.filter(e=>e.start<tomorrow&&!(e.skip_weekends&&weekday(ctx.today)>=5));
     const completed=ctx.expanded.filter(e=>e.completed_at&&parts(Date.parse(e.completed_at)).day===ctx.today).sort((a,b)=>Date.parse(b.completed_at)-Date.parse(a.completed_at));
-    const overdue=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.repeat_weekdays?.length&&e.end<=ctx.now).sort((a,b)=>a.end-b.end||a.id.localeCompare(b.id));
+    const overdue=ctx.expanded.filter(e=>!e.deleted_at&&!e.completed_at&&!e.cancelled_at&&!e.expired_unfinished_at&&!e.repeat_weekdays?.length&&e.end<=ctx.now).sort((a,b)=>a.end-b.end||a.id.localeCompare(b.id));
     const stats=e=>e.repeat_weekdays?.length?`<small class="personal-repeat-stats"> · 连续完成 ${e.repeat_streak||0} 天 · 累积未完成 ${e.repeat_missed||0} 天</small>`:'';
     const card=e=>`<a href="${url(e)}" class="personal-upcoming-item"${deadlineAttributes(e,ctx.now)}><span>${parts(e.start).day.slice(5)} ${hm(parts(e.start).minutes)} · ${labels[e.type]}</span><strong>${title(e)}${stats(e)}</strong></a>`;
     const completion=(e,done)=>`<form action="${url(e)}/completion" method="post">${csrfField(csrf)}<input type="hidden" name="completed" value="${done}"><button class="personal-side-action" type="submit">${done?'完成':'恢复'}</button>${done?'<button type="button" class="personal-side-action" data-complete-note>备注完成</button>':''}</form>`;
     return `<section class="personal-upcoming-section"><div class="personal-side-heading"><h2>接下来的安排</h2>${more||remaining.length>upcoming.length?`<a href="${nav(ctx.view,ctx.selected,!more)}">${more?'收起':'显示更多'}</a>`:''}</div><div class="personal-side-list">`+upcoming.map(e=>`<div class="personal-side-row">${card(e)}${completion(e,true)}</div>`).join('')+(!upcoming.length?'<p class="muted-text">今天暂无待完成安排</p>':'')+'</div></section>'+
-      (overdue.length?`<section class="personal-overdue-section"><div class="personal-side-heading"><h2>未完成日程 ${overdue.length}</h2></div><div class="personal-side-list">`+overdue.map(e=>{const min=parts(Math.max(ctx.now+60000,e.end)),id='defer-'+e.id;return `<div class="personal-overdue-row">${card(e)}<div class="personal-overdue-actions"><button type="button" class="personal-side-action" data-defer-open="${esc(id)}">延期</button>${completion(e,true)}<form action="${url(e)}/overdue" method="post">${csrfField(csrf)}<input type="hidden" name="action" value="cancel"><button type="submit" class="personal-side-action">废除</button></form></div><dialog id="${esc(id)}" class="personal-defer-dialog"><h2>延期：${title(e)}</h2><p>新的结束时间不可早于原结束时间或当前时间。</p><form action="${url(e)}/overdue" method="post" data-defer-form>${csrfField(csrf)}<input type="hidden" name="action" value="defer"><label>新的结束时间<input class="input" type="datetime-local" name="end_at" required min="${min.day}T${hm(min.minutes)}"></label><p role="alert" data-defer-error></p><div class="settings-actions"><button type="button" class="btn secondary" data-defer-close>取消</button><button type="submit" class="btn">确认延期</button></div></form></dialog></div>`}).join('')+'</div></section>':'')+
+      (overdue.length?`<section class="personal-overdue-section"><div class="personal-side-heading"><h2>未完成日程 <span class="muted-text">${overdue.length}</span></h2></div><div class="personal-side-list">`+overdue.map(e=>{const min=parts(Math.max(ctx.now+60000,e.end)),id='defer-'+e.id;return `<div class="personal-overdue-row">${card(e)}<div class="personal-overdue-actions"><button type="button" class="personal-side-action" data-defer-open="${esc(id)}">延期</button>${completion(e,true)}<form action="${url(e)}/overdue" method="post">${csrfField(csrf)}<input type="hidden" name="action" value="cancel"><button type="submit" class="personal-side-action">废除</button></form><form action="${url(e)}/overdue" method="post">${csrfField(csrf)}<input type="hidden" name="action" value="expired"><button type="submit" class="personal-side-action">过期未完成</button></form></div><dialog id="${esc(id)}" class="personal-defer-dialog"><h2>延期：${title(e)}</h2><p>新的结束时间不可早于原结束时间或当前时间。</p><form action="${url(e)}/overdue" method="post" data-defer-form>${csrfField(csrf)}<input type="hidden" name="action" value="defer"><label>新的结束时间<input class="input" type="datetime-local" name="end_at" required min="${min.day}T${hm(min.minutes)}"></label><p role="alert" data-defer-error></p><div class="settings-actions"><button type="button" class="btn secondary" data-defer-close>取消</button><button type="submit" class="btn">确认延期</button></div></form></dialog></div>`}).join('')+'</div></section>':'')+
       `<details class="personal-completed-section" ${completed.length?'open':''}><summary>今日已完成 ${completed.length||''}</summary><div class="personal-side-list">`+completed.map(e=>`<div class="personal-side-row is-completed">${card(e)}${completion(e,false)}</div>`).join('')+(!completed.length?'<p class="muted-text">今天还没有完成的安排</p>':'')+'</div></details><a class="btn secondary personal-workspace-link" href="/my-schedule/interviews">打开我的面试工作台</a>';
   }
   function localPage(template, title, activePath, bodyClass = '') {

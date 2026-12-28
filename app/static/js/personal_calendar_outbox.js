@@ -50,6 +50,7 @@
       }
       if (c.action === 'defer') e.end_at = c.end_at;
       if (c.action === 'cancel') { e.cancelled_at = op.created_at; e.reminder_offsets_minutes = []; }
+      if (c.action === 'expired') { e.expired_unfinished_at = op.created_at; e.reminder_offsets_minutes = []; }
       if (c.action === 'close_repeat') e.repeat_closed_on = op.closed_on;
       e.updated_at = op.created_at;
       events.set(id, e);

@@ -989,6 +989,8 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .personal-defer-dialog [role="alert"] { color: #b42318; }
 .personal-calendar .is-cancelled { background: #fff1dc; color: #804800; border-color: #bf7a20; text-decoration: line-through; }
 .personal-calendar.hide-completed .is-cancelled { display: none !important; }
+.personal-calendar .is-expired { background: #f1f5f9; color: #475569; border-color: #94a3b8; }
+.personal-calendar.hide-completed .is-expired { display: none !important; }
 .personal-upcoming-item { display: grid; gap: 4px; }
 .personal-upcoming-item span { font-size: 12px; color: var(--muted); }
 .personal-side-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

@@ -14,6 +14,7 @@
       </form>
     </div>
     {% if event.repeat_weekdays %}<p class="personal-repeat-stats">重复任务 · 连续完成 {{ event.repeat_streak }} 天 · 累积未完成 {{ event.repeat_missed }} 天</p>{% endif %}
+    {% if event.expired_unfinished_at %}<p class="personal-repeat-stats">过期未完成</p>{% endif %}
     <dl>
       <div><dt>时间</dt><dd>{{ event.start_at.strftime('%Y-%m-%d %H:%M') }} — {{ event.end_at.strftime('%Y-%m-%d %H:%M') }}</dd></div>
       <div><dt>优先级</dt><dd>

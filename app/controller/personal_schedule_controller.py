@@ -219,7 +219,7 @@ def _event_view(event: PersonalEvent, now: datetime) -> dict[str, Any]:
     status = "finished" if now >= end else "ongoing" if now >= start else "upcoming"
     duration_minutes = int((end - start).total_seconds() // 60)
     deadline_at = (None if event.repeat_weekdays or "~" in event.id or event.completed_at or event.cancelled_at
-                   or event.deleted_at
+                   or event.expired_unfinished_at or event.deleted_at
                    else end.timestamp() * 1000)
     auto_priority = None if deadline_at is None else _auto_priority((end - now).total_seconds())
     return {
@@ -350,7 +350,9 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
                     "display_workday_end": workday_end} for item in expanded]
     calendar_views = [item for item in event_views if not item.get("deleted_at")]
     if not show_completed:
-        calendar_views = [item for item in calendar_views if not item["completed_at"] and not item["cancelled_at"]]
+        calendar_views = [item for item in calendar_views
+                          if not item["completed_at"] and not item["cancelled_at"]
+                          and not item["expired_unfinished_at"]]
     views = _week_day_segments(calendar_views, selected_date)
     earliest = min((item["start_minutes"] // 60 for item in views), default=6)
     latest = max(((item["start_minutes"] + item["duration_minutes"] + 59) // 60
@@ -361,9 +363,12 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
     today_start = datetime.combine(now.date(), datetime.min.time(), DISPLAY_ZONE)
     tomorrow_start = today_start + timedelta(days=1)
     remaining = [item for item in event_views
-                 if not item.get("deleted_at") and not item["completed_at"] and not item["cancelled_at"] and (item["end_time"] > now or (item["repeat_weekdays"] and item["start_time"].date() == now.date()))]
+                 if not item.get("deleted_at") and not item["completed_at"] and not item["cancelled_at"]
+                 and not item["expired_unfinished_at"]
+                 and (item["end_time"] > now or (item["repeat_weekdays"] and item["start_time"].date() == now.date()))]
     overdue = sorted((item for item in event_views if not item.get("deleted_at") and not item["completed_at"]
-                      and not item["cancelled_at"] and not item["repeat_weekdays"] and item["end_time"] <= now),
+                      and not item["cancelled_at"] and not item["expired_unfinished_at"]
+                      and not item["repeat_weekdays"] and item["end_time"] <= now),
                      key=lambda item: (item["end_time"], item["id"]))
     upcoming_today = [item for item in remaining if item["start_time"] < tomorrow_start and not (item.get("skip_weekends") and now.weekday() >= 5)]
     completed_today = sorted(
@@ -465,7 +470,7 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
     if selected_view == "week":
         for day in calendar_days:
             for item in day["week_segments"]:
-                if not item["completed_at"] and not item["cancelled_at"]:
+                if not item["completed_at"] and not item["cancelled_at"] and not item["expired_unfinished_at"]:
                     board_active_rows.add(item["board_row"])
     board_active_row_numbers = sorted(board_active_rows)
     board_visible_row_numbers = set(board_active_row_numbers[:5])

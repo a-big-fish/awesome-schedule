@@ -159,7 +159,7 @@ class CalendarSyncService:
                 event = schedule.set_event_completed(target, command.completed, command.completion_note)
                 if event.repeat_weekdays:
                     event = schedule.get_event(event_id)
-            elif command.action in {"defer", "cancel"}:
+            elif command.action in {"defer", "cancel", "expired"}:
                 event = schedule.resolve_overdue(target, command.action, command.end_at)
             elif command.action == "close_repeat":
                 event = schedule.close_repeat(event_id)

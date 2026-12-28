@@ -297,3 +297,62 @@ test('current time in repeat mode only changes the time', () => {
   assert.ok(start.input.value.startsWith('2026-11-18T'));
   assert.equal(dialog.closed, true);
 });
+
+function pickStartTime({start, end, repeat = false, hour, minute}) {
+  const {dialog, parts} = dialogHarness();
+  const {form, fields} = repeatForm({repeat, start, end});
+  fields.push(start.field, end.field);
+  start.field.closest = selector => selector === 'form' ? form : null;
+  end.field.closest = selector => selector === 'form' ? form : null;
+  const listeners = boot({fields: [start.field, end.field], dialog});
+  listeners['personal:navigated']();
+  dialog.dispatchEvent(new CustomEvent('time:open', {detail: start.field}));
+  const options = parts['[data-time-options]'];
+  if (!repeat) {
+    const next = options.children.find(node => node.textContent === '下一步：选择时间');
+    assert.ok(next, 'the calendar step must offer the time step');
+    next.click();
+  }
+  const columns = options.children.find(node => node.className === 'personal-clock-columns');
+  const hourGrid = columns.children[0].children.find(node => node.className === 'personal-time-grid');
+  const minuteGrid = columns.children[1].children.find(node => node.className === 'personal-time-grid');
+  hourGrid.children.find(node => node.textContent === hour).click();
+  minuteGrid.children.find(node => node.textContent === minute).click();
+  options.children.find(node => node.textContent === '确认时间').click();
+  return {start, end, dialog};
+}
+
+test('changing the start time keeps an end that still follows it', () => {
+  const start = fieldHarness({name: 'start_at', value: '2026-11-18T08:00'});
+  const end = fieldHarness({name: 'end_at', value: '2026-11-18T18:00'});
+  const {dialog} = pickStartTime({start, end, hour: '09', minute: '00'});
+  assert.equal(start.input.value, '2026-11-18T09:00');
+  assert.equal(end.input.value, '2026-11-18T18:00');
+  assert.equal(end.trigger.textContent, '2026/11/18 18:00');
+  assert.equal(dialog.closed, true);
+});
+
+test('changing the start time repairs an end that no longer follows it', () => {
+  const start = fieldHarness({name: 'start_at', value: '2026-11-18T08:00'});
+  const end = fieldHarness({name: 'end_at', value: '2026-11-18T09:30'});
+  pickStartTime({start, end, hour: '10', minute: '00'});
+  assert.equal(start.input.value, '2026-11-18T10:00');
+  assert.equal(end.input.value, '2026-11-18T11:00');
+  assert.equal(end.trigger.textContent, '2026/11/18 11:00');
+});
+
+test('repeat tasks keep a same-day end that still follows the new start', () => {
+  const start = fieldHarness({name: 'start_at', value: '2026-11-18T09:00'});
+  const end = fieldHarness({name: 'end_at', value: '2026-11-18T10:00'});
+  pickStartTime({start, end, repeat: true, hour: '09', minute: '30'});
+  assert.equal(start.input.value, '2026-11-18T09:30');
+  assert.equal(end.input.value, '2026-11-18T10:00');
+});
+
+test('repeat tasks repair an end that no longer follows the new start on the series day', () => {
+  const start = fieldHarness({name: 'start_at', value: '2026-11-18T09:00'});
+  const end = fieldHarness({name: 'end_at', value: '2026-11-18T10:00'});
+  pickStartTime({start, end, repeat: true, hour: '10', minute: '00'});
+  assert.equal(start.input.value, '2026-11-18T10:00');
+  assert.equal(end.input.value, '2026-11-18T11:00');
+});

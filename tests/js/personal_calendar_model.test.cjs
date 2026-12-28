@@ -483,3 +483,40 @@ test('deleted events do not conflict with new events or take deadline priority',
   }), []);
   assert.equal(model.autoPriority({id: 'deleted', end: now + 3600000, deleted_at: '2026-11-13T10:00:00+08:00'}, now), null);
 });
+
+test('expired unfinished events leave active lists but stay labelled in the calendar', () => {
+  const day = '2026-11-13';
+  const expired = event({id: 'expired', title: '过期任务', start_at: day + 'T08:00:00+08:00',
+    end_at: day + 'T09:00:00+08:00', expired_unfinished_at: '2026-11-13T10:00:00+08:00'});
+  const overdue = event({id: 'overdue', title: '逾期任务', start_at: day + 'T10:00:00+08:00',
+    end_at: day + 'T11:00:00+08:00'});
+  const future = event({id: 'future', title: '后续任务', start_at: day + 'T13:00:00+08:00',
+    end_at: day + 'T14:00:00+08:00'});
+  const ctx = model.project(snapshot([expired, overdue, future]), day, 'day', now);
+  const side = model.sideHTML(ctx, '', false);
+  assert.doesNotMatch(side, /过期任务/);
+  assert.match(side, /逾期任务/);
+  assert.match(side, /后续任务/);
+  const overdueSection = side.split('personal-overdue-section')[1].split('</section>')[0];
+  assert.match(overdueSection, /逾期任务/);
+  assert.doesNotMatch(overdueSection, /过期任务/);
+  assert.match(overdueSection, /value="expired"/);
+  assert.match(overdueSection, /过期未完成/);
+  for (const view of ['day', 'week', 'month']) {
+    const html = model[view + 'HTML'](model.project(snapshot([expired]), day, view, now));
+    assert.match(html, /is-expired/);
+    assert.match(html, /过期未完成/);
+  }
+  const projected = model.project(snapshot([expired]), day, 'day', now).expanded[0];
+  assert.equal(projected.auto_priority, null);
+  const expiredHtml = model.dayHTML(model.project(snapshot([expired]), day, 'day', now));
+  const expiredLinks = [...expiredHtml.matchAll(/<a[^>]+>/g)].map(match => match[0])
+    .filter(tag => tag.includes('/events/expired'));
+  assert.ok(expiredLinks.length);
+  assert.ok(expiredLinks.every(tag => !tag.includes('data-deadline-at')));
+  const css = require('node:fs').readFileSync('app/static/css/style.css', 'utf8');
+  assert.ok(css.includes('.personal-calendar.hide-completed .is-expired { display: none !important; }'));
+  assert.deepEqual(model.conflictingEvents([expired], {
+    start_at: day + 'T08:00:00+08:00', end_at: day + 'T09:00:00+08:00',
+  }), []);
+});

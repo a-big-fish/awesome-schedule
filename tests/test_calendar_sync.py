@@ -271,6 +271,14 @@ def test_sync_repeat_completion_close_and_overdue_operations(tmp_path):
         cancelled = create('废除任务')
         assert post({'action':'cancel', 'event_id':cancelled}).json()['event']['cancelled_at']
         assert post({'action':'completion', 'event_id':cancelled, 'completed':True}).status_code == 422
+        expired_unfinished = create('过期未完成任务')
+        op = str(uuid4())
+        command = {'action':'expired', 'event_id':expired_unfinished}
+        expired_response = post(command, op)
+        assert expired_response.status_code == 200
+        assert expired_response.json()['event']['expired_unfinished_at']
+        assert expired_response.json()['event']['reminder_offsets_minutes'] == []
+        assert post(command, op).json() == expired_response.json()
 
 
 def test_sync_delete_soft_deletes_repeat_series_and_keeps_completions(tmp_path):
