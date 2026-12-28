@@ -14,7 +14,7 @@
 - 测试：`tests/test_personal_schedule_pages.py` 新增平滑路径（`C` 命令、逐点经过、控制点在绘图区内、C1 切线）、置顶顺序/默认高亮、7/30/90 切换、空数据/全 0、422 重渲染断言；`tests/test_resume_assistant.py` 同步默认高亮断言为 `#stats-dashboard`（仅一行）。
 - 验证：`uv run pytest -q tests/test_personal_schedule_pages.py` 59 passed；`uv run pytest -q tests` 732 passed / 8 skipped（211.17s，含并行 Android/Windows 改动）；`node --test tests/js/*.test.cjs` 241 passed；Edge headless CDP 本地隔离验收 5 张截图（7/30/90 天 1440×1080、30 天 480×900、全 0 1440×1080），统计看板在页面顶部（`scrollY=0`、`sectionRect.top=188`）、曲线平滑（仅 `M`/`C`，7/30/90 天各 6/29/89 段）、无横向溢出；`#basic-settings`/`#resume-models` 高亮与 7→90 天切换通过。[Web 验收](../app/acceptance/2026-12-24/web-stats-dashboard/README.md)
 - 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、触屏/屏幕阅读器、真实浏览器缩放/DPR；空 `days` 状态由单测覆盖，真实服务始终返回区间行；90 天密集数据未做降采样。
-- 关联提交：待提交。
+- 关联提交：`2ef341b`。
 
 ## 2026-12-24 · 修复过期未完成按钮刷新与“显示更多”展开重复任务
 

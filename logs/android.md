@@ -18,7 +18,7 @@
   - Android 15（API 35）x86_64 模拟器（AVD `stats-acceptance`，1080×2400 @ 420dpi 覆盖值）装 `.acceptance` 包（versionCode 1605，`1.4.0-alpha4.605-efb58f3.20261228134731`，SHA-256 `0cf2d5c4…`），配合 `ui_refresh_fixture.py --port 8878` 合成数据重拍 12 张截图：正常/滚动/全 0/空/503 失败/重试成功/加载中/断网/360dp+1.3 倍字体/窄屏滚动/未登录/既有分组；夹具日志确认 `GET /api/mobile/v1/stats/daily?days=30` 200（首次加载与点「刷新统计」后各一次）；`adb logcat -b crash -d` 为空；uiautomator 读到图表无障碍描述。验收后卸载 `.acceptance` 包、停止夹具与模拟器、清理 `/sdcard/Download`。
   - 证据见 [验收记录](../app/acceptance/2026-12-24/android-stats-dashboard/README.md)。
 - 未验证/边界：未接真实服务端统计接口（Web 线实现中），仅按契约用合成 JSON；未用真实账号/日程/时区边界；`days` 固定 30，未验证 1–90 其他取值；未在真机/平板/横屏/深色模式复验；1 点/2 点曲线仅主机测试覆盖，未做设备截图；未验证大数值坐标轴与真实断网/401 会话过期面板。
-- 关联提交：未提交（基线 `efb58f3`）。
+- 关联提交：`2ef341b`（基线 `efb58f3`）。
 
 ## 2026-12-28 · 我的页统计看板（每日完成趋势折线图）
 
