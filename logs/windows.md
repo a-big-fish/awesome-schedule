@@ -4,7 +4,7 @@
 
 ## 2026-12-24 · 统计看板（每日完成/未完成/过期未完成/新建折线图）
 
-- 基线 `f48820e`，未提交、未推送。
+- 基线 `f48820e`，关联提交：`558f935`。
 - 需求：三端在「个人设置/我的」新增统计看板；Windows 在账号页与设置「账号」分类展示最近 30 天每日完成、未完成、过期未完成、新建四条折线。
 - 方法：
   - 新增 `Services/DailyStats.cs`（`DailyStats`/`DailyStatsRange`/`DailyStatsDay`/`DailyStatsTotals`，`Wire.Json` snake_case 反序列化，字段缺失回退空/0）与 `Services/StatsChartGeometry.cs`（四条固定序列、每天一点、全局最大值缩放、全 0 保持 1、最多 6 个 `MM-dd` 日期标签、整数 Y 轴刻度、空响应 `HasData=false`）。

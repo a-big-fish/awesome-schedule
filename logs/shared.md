@@ -13,7 +13,7 @@
   - `created`：按 `created_at` 的北京时间日期（含软删除重复系列）。
 - 鉴权沿用移动 API 现有 `require_current_user` 会话 Cookie（与 `/api/mobile/v1/*` 其他接口一致，不新增 Bearer 头）；响应 `Cache-Control: no-store`。Windows/Android 客户端已按同一契约实现，字段均为增量，旧客户端不受影响。
 - 验证：`uv run pytest -q tests/test_personal_schedule_service.py tests/test_mobile_stats_api.py` 17 passed；`uv run pytest -q tests` 730 passed / 8 skipped（共享工作区，含另一条 Web 页面线新增用例；stderr 的 `data/logs/app.log` 轮转 `PermissionError` 为既有 Windows 日志噪声，不影响结果）。
-- 影响端：Web、Windows、Android。未提交/未推送。
+- 影响端：Web、Windows、Android。关联提交：`558f935`。
 
 ## 2026-12-24 · 过期未完成状态 `expired_unfinished_at` 契约
 

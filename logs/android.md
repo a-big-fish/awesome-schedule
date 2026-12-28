@@ -18,7 +18,8 @@
   - 主机测试 `NativeStatsTest` 59 项通过（JDK 21 + android-json 0.0.20131108.vaadin1）。
   - Android 15（API 35）x86_64 模拟器（AVD `stats-acceptance`，1080×2400 @ 420dpi）装 `.acceptance` 包（versionCode 1603，`1.4.0-alpha4.603-f48820e.20261228112204`，SHA-256 `d650d134…`），配合 `ui_refresh_fixture.py --port 8878` 合成数据完成 12 张截图：正常/全 0/空/503 失败/重试成功/加载中/断网/未登录/360dp+1.3 倍字体/既有分组；夹具日志确认 `GET /api/mobile/v1/stats/daily?days=30` 200；`adb logcat -b crash -d` 为空；uiautomator 读到图表无障碍描述。验收后卸载 `.acceptance` 包、停止夹具与模拟器、清理 `/sdcard/Download`。
   - 证据见 [验收记录](../app/acceptance/2026-12-24/android-stats-dashboard/README.md)。
-- 未验证/边界：未接真实服务端统计接口（Web 线实现中），仅按契约用合成 JSON；未用真实账号/日程/时区边界；`days` 固定 30，未验证 1–90 其他取值；未在真机/平板/横屏/深色模式复验；未验证大数值坐标轴与真实断网/恢复、401 会话过期面板；「刷新统计」行与「重试」共用 `loadStats`，重试已实测。未提交、未推送。
+- 未验证/边界：未接真实服务端统计接口（Web 线实现中），仅按契约用合成 JSON；未用真实账号/日程/时区边界；`days` 固定 30，未验证 1–90 其他取值；未在真机/平板/横屏/深色模式复验；未验证大数值坐标轴与真实断网/恢复、401 会话过期面板；「刷新统计」行与「重试」共用 `loadStats`，重试已实测。
+- 关联提交：`558f935`。
 
 ## 2026-12-23 · SSE 401/403 停止重连
 

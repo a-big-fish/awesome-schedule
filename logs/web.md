@@ -486,5 +486,6 @@
 - `account_profile_controller.py`：`profile_page` 接收 `stats_days`（1–90 钳制），通过 `Depends(get_personal_schedule_service)` 调用 `service.daily_stats(days)`；`update_profile` 错误重渲染复用 `_profile_context`，读取表单隐藏字段 `stats_days` 保留范围；基础设置/模型配置/保存逻辑不变。
 - 样式加在 `style.css` 的 account-profile 段；移动端总计 2 列、导航 3 列。
 - 验证：`uv run pytest -q tests/test_personal_schedule_pages.py` 57 passed；`uv run pytest -q tests` 730 passed / 8 skipped；`node --test tests/js/*.test.cjs` 241 passed；Edge headless CDP 本地隔离验收 5 张截图（7/30/90 天 1440×1080、30 天 480×900、全 0 账号 1440×1080），无横向溢出；7→90 天切换后 URL 为 `?stats_days=90#stats-dashboard`、90 天高亮、锚点滚动到统计看板。[Web 验收](../app/acceptance/2026-12-24/web-stats-dashboard/README.md)
-- 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、触屏/屏幕阅读器、真实浏览器缩放/DPR；`personal_navigation.js` 仅识别 `#basic-settings`/`#resume-models`，`#stats-dashboard` 时导航高亮仍落在“基础设置”（未改该 JS，超出本次文件范围）；空 `days` 状态由单测覆盖，真实服务始终返回区间行；未提交/未推送。
-- 关联提交：未提交（工作区）。
+- 未验证：真实账号/生产/PostgreSQL/对象存储、Firefox/Safari、触屏/屏幕阅读器、真实浏览器缩放/DPR；空 `days` 状态由单测覆盖，真实服务始终返回区间行。
+- 另修复 `personal_navigation.js` 的 `updateSettingsNavigation()`：识别 `#stats-dashboard`，统计看板锚点高亮“统计看板”而不是“基础设置”。
+- 关联提交：`558f935`。
