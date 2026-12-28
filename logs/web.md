@@ -12,7 +12,7 @@
 - 问题 2：“显示更多”会展开未来重复任务。修复：`personal_calendar_model.js` 的 `sideHTML` 与 `personal_schedule_controller.py` 的 `_dashboard_context` 的 `remaining` 改为：非重复任务按 `end > now`，重复任务仅保留当天 occurrence；`upcoming_all`/“显示更多”不再展开未来重复任务。
 - 验证：`node --test tests/js/personal_calendar_data.test.cjs tests/js/personal_calendar_model.test.cjs` 51 通过；`uv run pytest -q tests/test_personal_schedule_pages.py` 53 通过；无头 Edge 本地隔离验收（合成数据）：点击“过期未完成”无整页刷新（window marker 保留）、行立即移除、`calendar-sync` 发送 `action=expired` 并返回 200、服务端 `expired_unfinished_at` 写入、outbox 清空；`show_all=1` 仅显示当天“每日站会”与“明天会议”，不再展开未来重复 occurrence。截图见 [Web 验收](../app/acceptance/2026-12-24/web-overdue-button/README.md)。
 - 未验证：真实账号/生产/PostgreSQL/对象存储；Firefox/Safari；真实浏览器缩放/DPR/字体差异；触屏/屏幕阅读器。
-- 关联提交：见本次提交。
+- 关联提交：`3c64e5a`。
 
 ## 2026-12-24 · 修复备注编辑器图片上方打字抖动
 
