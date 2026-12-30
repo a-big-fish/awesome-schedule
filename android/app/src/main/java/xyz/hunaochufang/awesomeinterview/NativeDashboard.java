@@ -41,7 +41,11 @@ final class NativeDashboard extends LinearLayout {
     interface Actions {
         void createTodo(LocalDate date);
         default void toggleNavigation() {}
-        default void createAt(LocalDate day, int minute) { }
+        default void createAt(LocalDate day, int minute) {
+            createAt(day, minute, Math.min(1440, minute + 60));
+        }
+        /** Create an event with the start and end minutes selected on the timeline. */
+        default void createAt(LocalDate day, int startMinute, int endMinute) { }
         void completeTodo(String id, boolean completed);
         void openIdeas();
         void deleteTodo(String id, String title);
@@ -60,14 +64,12 @@ final class NativeDashboard extends LinearLayout {
     private static final int NOW_RED = Color.rgb(184, 49, 65);
     private static final int PALE = Color.rgb(226, 247, 245);
     private static final int LINE = Color.rgb(222, 231, 235);
+    private static final int DRAFT_BLUE = Color.rgb(47, 111, 237);
     private static final int CALENDAR_INSET = 12;
     private static final int CURRENT_TIME_SP = 16;
     private static final int WEEK_CURRENT_TIME_SP = 12;
     private static final Typeface CLOCK_FACE = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
     private static final String[] WEEKDAYS = {"一", "二", "三", "四", "五", "六", "日"};
-    private static final String[] WEEK_HEADER = {"日", "1", "2", "3", "4", "5", "六"};
-    private static final java.time.temporal.WeekFields SUNDAY_WEEK =
-            java.time.temporal.WeekFields.SUNDAY_START;
     private static final ZoneId ZONE = CalendarProjection.DISPLAY_ZONE;
     private final Actions actions;
     private final NativeNoteImages noteImages;
@@ -567,7 +569,7 @@ final class NativeDashboard extends LinearLayout {
         LinearLayout switcher = new LinearLayout(getContext());
         switcher.setBackground(background(Color.rgb(236, 244, 245), 12, Color.TRANSPARENT));
         addViewOption(switcher, "日视图", CalendarMode.DAY);
-        addViewOption(switcher, "周视图", CalendarMode.WEEK);
+        addViewOption(switcher, "三日视图", CalendarMode.WEEK);
         if (landscape()) {
             dateHeading.setTextSize(16);
             dateRow.addView(switcher, new LayoutParams(dp(148), -2));
@@ -614,8 +616,12 @@ final class NativeDashboard extends LinearLayout {
         if (controlsMode != mode || controlsDemo != showingDemo()) buildCalendarControls();
         String datePattern = isMonth() ? "yyyy年M月" : "yyyy年M月d日";
         String heading = selected.format(DateTimeFormatter.ofPattern(datePattern));
-        if (mode == CalendarMode.WEEK) heading += " · 第"
-                + selected.get(SUNDAY_WEEK.weekOfWeekBasedYear()) + "周";
+        if (mode == CalendarMode.WEEK) {
+            LocalDate end = selected.plusDays(CalendarWindow.WEEK_DAYS - 1);
+            heading = selected.format(DateTimeFormatter.ofPattern("yyyy年M月d日")) + "–"
+                    + end.format(DateTimeFormatter.ofPattern(
+                    end.getYear() == selected.getYear() ? "M月d日" : "yyyy年M月d日"));
+        }
         dateHeading.setText(heading);
         dateHeading.setContentDescription("选择日期，当前 " + selected);
 
@@ -640,7 +646,7 @@ final class NativeDashboard extends LinearLayout {
         TextView arrow = NativeButtons.make(getContext(), direction < 0 ? "‹" : "›", NativeButtons.Role.TEXT);
         arrow.setTextSize(25);
         arrow.setContentDescription(isMonth() ? (direction < 0 ? "上个月" : "下个月")
-                : mode == CalendarMode.WEEK ? (direction < 0 ? "上周" : "下周")
+                : mode == CalendarMode.WEEK ? (direction < 0 ? "前三天" : "后三天")
                 : (direction < 0 ? "前一天" : "后一天"));
         arrow.setOnClickListener(view -> movePeriod(direction));
         row.addView(arrow, new LayoutParams(dp(48), dp(48)));
@@ -760,22 +766,38 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private LinearLayout calendarDay(LocalDate day, boolean outside, String weekdayLabel) {
+        return calendarDay(day, outside, weekdayLabel, false);
+    }
+
+    private LinearLayout calendarDay(LocalDate day, boolean outside, String weekdayLabel, boolean inline) {
         LinearLayout cell = vertical(0, 3, 0, 3);
         cell.setGravity(Gravity.CENTER);
         cell.setMinimumHeight(dp(48));
         boolean active = day.equals(selected);
         boolean today = day.equals(LocalDate.now(ZONE));
         int count = segments(day).size();
-        if (weekdayLabel != null) {
-            TextView weekday = text(weekdayLabel, 11, MUTED, false);
-            weekday.setGravity(Gravity.CENTER);
-            cell.addView(weekday);
-        }
         TextView number = text(Integer.toString(day.getDayOfMonth()), 14,
                 active ? Color.WHITE : today ? TEAL : outside ? MUTED : INK, active || today);
         number.setGravity(Gravity.CENTER);
         if (active || today) number.setBackground(background(active ? Color.rgb(0, 122, 127) : PALE, 20, Color.TRANSPARENT));
-        cell.addView(number, new LayoutParams(dp(32), dp(28)));
+        if (weekdayLabel != null && inline) {
+            LinearLayout row = new LinearLayout(getContext());
+            row.setGravity(Gravity.CENTER);
+            TextView weekday = text(weekdayLabel, 11, MUTED, false);
+            weekday.setGravity(Gravity.CENTER);
+            row.addView(weekday);
+            LayoutParams numberSlot = new LayoutParams(dp(32), dp(28));
+            numberSlot.leftMargin = dp(4);
+            row.addView(number, numberSlot);
+            cell.addView(row);
+        } else {
+            if (weekdayLabel != null) {
+                TextView weekday = text(weekdayLabel, 11, MUTED, false);
+                weekday.setGravity(Gravity.CENTER);
+                cell.addView(weekday);
+            }
+            cell.addView(number, new LayoutParams(dp(32), dp(28)));
+        }
         View marker = new View(getContext());
         if (count > 0) marker.setBackground(background(TEAL, 3, Color.TRANSPARENT));
         LayoutParams dot = new LayoutParams(dp(4), dp(4));
@@ -921,7 +943,7 @@ final class NativeDashboard extends LinearLayout {
     private void renderWeek(int previousOffset) {
         dayTimelineScroll = null;
         dayTimelineOverflow = false;
-        LocalDate sunday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        LocalDate[] days = CalendarWindow.week(selected);
         LinearLayout dates = new LinearLayout(getContext());
         dates.setPadding(weekTimeGutter, 0, 0, 0);
         LinearLayout allDayRow = new LinearLayout(getContext());
@@ -938,10 +960,11 @@ final class NativeDashboard extends LinearLayout {
         columnsSlot.leftMargin = weekTimeGutter;
         axes.addView(columns, columnsSlot);
         var chronological = java.util.Comparator.comparingInt((CalendarProjection.Segment item) -> item.startMinute);
-        for (int i = 0; i < 7; i++) {
-            LocalDate day = sunday.plusDays(i);
+        for (int i = 0; i < days.length; i++) {
+            LocalDate day = days[i];
             List<CalendarProjection.Segment> entries = segments(day);
-            View dateCell = calendarDay(day, false, WEEK_HEADER[i]);
+            View dateCell = calendarDay(day, false,
+                    "周" + WEEKDAYS[day.getDayOfWeek().getValue() - 1], true);
             if (day.equals(selected) && !entries.isEmpty()) {
                 String heading = day.format(DateTimeFormatter.ofPattern("M月d日")) + "的日程";
                 dateCell.setContentDescription(dateCell.getContentDescription() + "，点按查看当天日程");
@@ -987,12 +1010,12 @@ final class NativeDashboard extends LinearLayout {
             periodHeader.addView(separator, new LayoutParams(-1, dp(1)));
         }
         LocalDate today = LocalDate.now(ZONE);
-        boolean currentWeek = !today.isBefore(sunday) && today.isBefore(sunday.plusWeeks(1));
-        if (currentWeek) addCurrentTime(axes, true);
+        boolean currentWindow = CalendarWindow.contains(selected, today);
+        if (currentWindow) addCurrentTime(axes, true);
         LayoutParams grid = new LayoutParams(-1, timelinePosition(1440) + dp(36));
         grid.setMargins(dp(CALENDAR_INSET), 0, dp(CALENDAR_INSET), 0);
         body.addView(axes, grid);
-        focusTimeline(previousOffset, currentWeek ? minuteOfDay() : 8 * 60);
+        focusTimeline(previousOffset, currentWindow ? minuteOfDay() : 8 * 60);
     }
 
     private void addWeekAllDayCell(LinearLayout row, LocalDate day, List<CalendarProjection.Segment> entries) {
@@ -1004,7 +1027,7 @@ final class NativeDashboard extends LinearLayout {
         var palette = colors(first);
         String title = first.event.optString("title");
         boolean multiple = ordered.size() > 1;
-        TextView bar = text(multiple ? ordered.size() + " 项 ›" : title, 10, palette.title(), true);
+        TextView bar = text(multiple ? ordered.size() + " 项 ›" : title, 11, palette.title(), true);
         bar.setMinHeight(dp(22));
         bar.setPadding(0, dp(2), 0, dp(2));
         bar.setGravity(Gravity.CENTER);
@@ -1099,7 +1122,7 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private TextView weekCardTitle(String title, int color, boolean bold) {
-        TextView label = text(title, 10, color, bold);
+        TextView label = text(title, 11, color, bold);
         label.setIncludeFontPadding(false);
         label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -1315,41 +1338,178 @@ final class NativeDashboard extends LinearLayout {
         words.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> pin.run());
     }
 
-    private TextView draft;
+    private View draft;
+    private LocalDate draftDay;
+    private int draftStart, draftEnd, draftBaseStart, draftBaseEnd, draftDragMode;
+    private float draftDownY;
 
     private void clearDraft() {
         if (draft != null && draft.getParent() instanceof FrameLayout parent) parent.removeView(draft);
         draft = null;
+        draftDay = null;
+        draftDragMode = 0;
     }
 
     private void enableDraft(FrameLayout column, LocalDate day) {
         if (showingDemo()) return;
+        column.setClipChildren(false);
         final int[] pending = {480};
+        final float[] pendingX = {0};
         column.setOnTouchListener((view, event) -> {
             if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                float y = event.getY() - timelinePosition(0);
-                pending[0] = Math.max(0, Math.min(1410, (int) (y * 2 / dp(52)) * 30));
+                pending[0] = draftMinute(event.getY());
+                pendingX[0] = event.getX();
             }
             return false;
         });
-        column.setContentDescription(day + "，点按空白时段预览新日程");
+        column.setContentDescription(day + "，点按空白时段新建日程");
         column.setOnClickListener(v -> {
-            clearDraft();
             int minute = pending[0];
-            draft = text(mode == CalendarMode.WEEK ? "＋" : " ＋ 新建日程  " + formatTime(minute), 13, INK, true);
-            draft.setGravity(Gravity.CENTER);
-            draft.setBackground(background(0xffdff5f5, 6, 0xff8acccc));
-            draft.setContentDescription(day + " " + formatTime(minute) + " 新建日程");
-            draft.setOnClickListener(button -> {
+            if (mode == CalendarMode.WEEK) {
                 clearDraft();
-                actions.createAt(day, minute);
-            });
-            int duration = Math.min(60, 1440 - minute);
-            FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-1,
-                    timelinePosition(minute + duration) - timelinePosition(minute));
-            slot.topMargin = timelinePosition(minute);
-            column.addView(draft, 0, slot);
+                TextView plus = text("＋", 13, INK, true);
+                plus.setGravity(Gravity.CENTER);
+                plus.setBackground(background(0xffdff5f5, 6, 0xff8acccc));
+                plus.setContentDescription(day + " " + formatTime(minute) + " 新建日程");
+                plus.setOnClickListener(button -> {
+                    clearDraft();
+                    actions.createAt(day, minute);
+                });
+                int duration = Math.min(60, 1440 - minute);
+                FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(-1,
+                        timelinePosition(minute + duration) - timelinePosition(minute));
+                slot.topMargin = timelinePosition(minute);
+                draft = plus;
+                column.addView(plus, 0, slot);
+            } else {
+                int[] range = CalendarDraft.initial(minute);
+                showDraftSelection(column, day, range[0], range[1], pendingX[0]);
+            }
         });
+    }
+
+    private int draftMinute(float y) {
+        int minute = Math.round((y - timelinePosition(0)) * 60f / dp(52));
+        return CalendarDraft.snap(minute, mode == CalendarMode.WEEK ? 30 : CalendarDraft.SNAP);
+    }
+
+    /** Day-view selection box: blue outline, centered label and circular top/bottom handles. */
+    @SuppressLint("ClickableViewAccessibility") // Handles are dragged, not clicked.
+    private void showDraftSelection(FrameLayout column, LocalDate day, int start, int end, float touchX) {
+        clearDraft();
+        draftDay = day;
+        draftStart = Math.max(0, Math.min(1440 - CalendarDraft.MIN, start));
+        draftEnd = Math.max(draftStart + CalendarDraft.MIN, Math.min(1440, end));
+        FrameLayout box = new FrameLayout(getContext());
+        box.setClipChildren(false);
+        box.setBackground(draftBackground());
+        box.setContentDescription(draftDescription());
+        TextView label = text("添加日程", 13, DRAFT_BLUE, true);
+        label.setGravity(Gravity.CENTER);
+        label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        box.addView(label, new FrameLayout.LayoutParams(-1, -1));
+        View top = draftHandle();
+        FrameLayout.LayoutParams topSlot = new FrameLayout.LayoutParams(dp(16), dp(16),
+                Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        topSlot.topMargin = -dp(8);
+        box.addView(top, topSlot);
+        View bottom = draftHandle();
+        FrameLayout.LayoutParams bottomSlot = new FrameLayout.LayoutParams(dp(16), dp(16),
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        bottomSlot.bottomMargin = -dp(8);
+        box.addView(bottom, bottomSlot);
+        box.setOnTouchListener((view, event) -> handleDraftTouch(view, event));
+        draft = box;
+        int boxWidth = Math.min(dp(132), Math.max(dp(72), column.getWidth()));
+        FrameLayout.LayoutParams slot = new FrameLayout.LayoutParams(boxWidth, draftHeight());
+        slot.leftMargin = Math.max(0, Math.min(Math.max(0, column.getWidth() - boxWidth),
+                Math.round(touchX - boxWidth / 2f)));
+        slot.topMargin = timelinePosition(draftStart);
+        column.addView(box, 0, slot);
+    }
+
+    private GradientDrawable draftBackground() {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0x1a2f6fed);
+        shape.setCornerRadius(dp(8));
+        shape.setStroke(dp(2), DRAFT_BLUE);
+        return shape;
+    }
+
+    private View draftHandle() {
+        View handle = new View(getContext());
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(DRAFT_BLUE);
+        circle.setStroke(dp(2), Color.WHITE);
+        handle.setBackground(circle);
+        handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return handle;
+    }
+
+    private int draftHeight() {
+        return Math.max(dp(20), timelinePosition(draftEnd) - timelinePosition(draftStart));
+    }
+
+    private String draftDescription() {
+        return draftDay + " " + formatTime(draftStart) + " 到 " + formatTime(draftEnd)
+                + "，拖动上下圆点调整时间，点按添加日程";
+    }
+
+    private boolean handleDraftTouch(View view, MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(true);
+                draftDownY = event.getRawY();
+                draftBaseStart = draftStart;
+                draftBaseEnd = draftEnd;
+                draftDragMode = draftZone(view, event.getX(), event.getY());
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (draftDragMode == 0) return true;
+                int delta = CalendarDraft.delta(Math.round((event.getRawY() - draftDownY) * 60f / dp(52)));
+                if (draftDragMode == 1)
+                    draftStart = CalendarDraft.moveStart(draftBaseStart, delta, draftEnd);
+                else
+                    draftEnd = CalendarDraft.moveEnd(draftBaseEnd, delta, draftStart);
+                updateDraftBox(view);
+                return true;
+            case MotionEvent.ACTION_UP:
+                if (draftDragMode == 0) {
+                    LocalDate day = draftDay;
+                    int start = draftStart, end = draftEnd;
+                    clearDraft();
+                    actions.createAt(day, start, end);
+                }
+                draftDragMode = 0;
+                if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(false);
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                draftDragMode = 0;
+                if (view.getParent() != null) view.getParent().requestDisallowInterceptTouchEvent(false);
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /** 0 = tap inside the box, 1 = top handle, 2 = bottom handle. */
+    private int draftZone(View view, float x, float y) {
+        int height = view.getHeight();
+        if (height <= 0) return 0;
+        float centerX = view.getWidth() / 2f;
+        float radius = dp(12);
+        if (Math.hypot(x - centerX, y) <= radius) return 1;
+        if (Math.hypot(x - centerX, y - height) <= radius) return 2;
+        return 0;
+    }
+
+    private void updateDraftBox(View box) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) box.getLayoutParams();
+        params.topMargin = timelinePosition(draftStart);
+        params.height = draftHeight();
+        box.setLayoutParams(params);
+        box.setContentDescription(draftDescription());
     }
 
     // ---- drag a timeline card ------------------------------------------------
@@ -1592,7 +1752,8 @@ final class NativeDashboard extends LinearLayout {
     private void movePeriod(int direction) {
         if (paging) return;
         LocalDate target = isMonth() ? selected.plusMonths(direction)
-                : mode == CalendarMode.WEEK ? selected.plusWeeks(direction) : selected.plusDays(direction);
+                : mode == CalendarMode.WEEK ? CalendarWindow.moveWeek(selected, direction)
+                : selected.plusDays(direction);
         paging = true;
         float travel = scroll.getWidth() * .4f;
         scroll.animate().translationX(-direction * travel)

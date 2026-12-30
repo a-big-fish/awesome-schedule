@@ -213,12 +213,12 @@ public final class MainActivity extends Activity {
             @Override public void toggleNavigation() {
                 setCalendarBars(navigation.getVisibility() != View.VISIBLE);
             }
-            @Override public void createAt(LocalDate day, int minute) {
+            @Override public void createAt(LocalDate day, int startMinute, int endMinute) {
                 if (dashboard.showingDemo()) { showNativeAuth("login"); return; }
                 activeTab = ADD_TAB;
                 failedEventOperation = null;
                 updateNavigation();
-                eventScreen.showNewAt(day, minute);
+                eventScreen.showNewAt(day, startMinute, endMinute);
                 showEventScreen();
             }
             @Override public void createTodo(LocalDate date) { promptCreateTodo(date); }

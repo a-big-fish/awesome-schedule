@@ -128,9 +128,14 @@ final class NativeEventScreen extends LinearLayout {
     }
 
     void showNewAt(java.time.LocalDate day, int minute) {
-        int slot = Math.max(0, Math.min(1439, minute));
+        showNewAt(day, minute, Math.min(1440, minute + 60));
+    }
+
+    void showNewAt(java.time.LocalDate day, int startMinute, int endMinute) {
+        int start = Math.max(0, Math.min(1439, startMinute));
+        int end = Math.max(start + 1, Math.min(1440, endMinute));
         ZonedDateTime midnight = day.atStartOfDay(ZONE);
-        showNew("", midnight.plusMinutes(slot), midnight.plusMinutes(Math.min(1440, slot + 60)));
+        showNew("", midnight.plusMinutes(start), midnight.plusMinutes(end));
     }
 
     private void showNew(String note, ZonedDateTime from, ZonedDateTime to) {

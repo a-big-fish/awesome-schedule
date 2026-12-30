@@ -2,6 +2,7 @@ package xyz.hunaochufang.awesomeinterview;
 
 import java.util.HashSet;
 import java.time.Instant;
+import java.time.LocalDate;
 import org.json.JSONObject;
 import org.json.JSONArray;
 import java.util.List;
@@ -13,7 +14,10 @@ public final class CalendarLayoutTest {
         autoPriority();
         overlapLanes();
         priorityColors();
-        System.out.println("PASS: deadline priority, auto priority, overlap lanes and OKLCH palette");
+        weekWindow();
+        draftSelection();
+        System.out.println("PASS: deadline priority, auto priority, overlap lanes, OKLCH palette, "
+                + "three-day window and drag-create selection");
     }
 
     private static void deadlinePriority() throws Exception {
@@ -152,6 +156,43 @@ public final class CalendarLayoutTest {
         var autoColors = CalendarPalette.forEvent(auto, false);
         assert autoColors.fill() == 0xfffbe1e5;
         assert autoColors.accent() == CalendarPalette.forPriority(7).accent();
+    }
+
+    private static void weekWindow() {
+        LocalDate selected = LocalDate.of(2026, 12, 30);
+        LocalDate[] days = CalendarWindow.week(selected);
+        assert days.length == 3;
+        assert days[0].equals(selected);
+        assert days[1].equals(LocalDate.of(2026, 12, 31));
+        assert days[2].equals(LocalDate.of(2027, 1, 1));
+        assert CalendarWindow.moveWeek(selected, 1).equals(LocalDate.of(2027, 1, 2));
+        assert CalendarWindow.moveWeek(selected, -1).equals(LocalDate.of(2026, 12, 27));
+        assert CalendarWindow.contains(selected, selected);
+        assert CalendarWindow.contains(selected, LocalDate.of(2027, 1, 1));
+        assert !CalendarWindow.contains(selected, LocalDate.of(2027, 1, 2));
+        assert !CalendarWindow.contains(selected, LocalDate.of(2026, 12, 29));
+    }
+
+    private static void draftSelection() {
+        assert CalendarDraft.snap(0, 15) == 0;
+        assert CalendarDraft.snap(7, 15) == 0;
+        assert CalendarDraft.snap(8, 15) == 15;
+        assert CalendarDraft.snap(1439, 15) == 1410;
+        assert CalendarDraft.snap(-20, 15) == 0;
+        assert CalendarDraft.snap(1420, 30) == 1410;
+        int[] initial = CalendarDraft.initial(14 * 60 + 30);
+        assert initial[0] == 870 && initial[1] == 930;
+        initial = CalendarDraft.initial(23 * 60 + 50);
+        assert initial[0] == 1410 && initial[1] == 1440;
+        assert CalendarDraft.moveStart(870, -30, 930) == 840;
+        assert CalendarDraft.moveStart(870, 120, 930) == 900;
+        assert CalendarDraft.moveStart(30, -60, 120) == 0;
+        assert CalendarDraft.moveEnd(930, 30, 870) == 960;
+        assert CalendarDraft.moveEnd(930, -120, 870) == 900;
+        assert CalendarDraft.moveEnd(1410, 60, 1380) == 1440;
+        assert CalendarDraft.delta(7) == 0;
+        assert CalendarDraft.delta(8) == 15;
+        assert CalendarDraft.delta(-8) == -15;
     }
 
     private static void assertGripContrast(CalendarPalette.Colors colors) {

@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-30",
+  "platform": "android",
+  "device": "Android 15 x86_64 emulator (AVD stats-acceptance)",
+  "screen": "1080x2400 override, 420 dpi",
+  "package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "variant": "usbFixture debug (-PusbFixture=true)",
+  "fixture": "android/tests/ui_refresh_fixture.py --port 8878 --many via adb reverse",
+  "synthetic": true,
+  "scenario": "Three-day week view; day-view first tap creates a draggable selection box, top handle drag changes 14:30-15:30 to 15:00-15:30, second tap inside opens the add-event form with 15:00-15:30.",
+  "screenshots": [
+    {"file": "01-three-day-week.png", "state": "three-day week view: 2026-12-30, 12-31, 2027-01-01 columns", "sha256": "599b741e14b40557c39650fec17c8e0ba3031d135709a08f00130b4ef49e8322"},
+    {"file": "02-draft-box.png", "state": "first tap on blank day timeline: blue selection box with top/bottom handles", "sha256": "c38146ba256bbff77aadc81dde32c5c0c3f3daa407744c474aa978f8ca72012b"},
+    {"file": "03-draft-resized.png", "state": "top handle dragged: selection 15:00-15:30", "sha256": "b960df825effb150c3d41ed3c6f5b8e73e67e433f44a1e6e077de09fbddf9583"},
+    {"file": "04-draft-create-form.png", "state": "second tap inside box: add-event form with start 15:00 and end 15:30", "sha256": "c55dc2f7d3b765ffc448457d7fb65500f026f4fcccfdabb68433f4d419ba57ff"}
+  ],
+  "checks": {
+    "three_day_week": "passed",
+    "draft_box_visible": true,
+    "draft_handle_drag": "passed",
+    "second_tap_opens_form_with_range": true,
+    "host_tests": "CalendarLayoutTest passed",
+    "gradle": "assembleDebug -PusbFixture=true BUILD SUCCESSFUL; lintDebug -PusbFixture=true BUILD SUCCESSFUL"
+  },
+  "published": false
+}
