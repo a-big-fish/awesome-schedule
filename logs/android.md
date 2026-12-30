@@ -4,6 +4,14 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-30 · 提醒渠道开关、星期开关与竖屏日视图多任务
+
+- 源码提交 `972d733`（main，基线 `a8318cb`），未发布、未改版本号。
+- 提醒：`NativeEventScreen` 新增「手机提醒」「WinApp 提醒」滑动开关（默认开启，保存时写入 `reminder_phone_enabled`/`reminder_windows_enabled`），并提示 Android 13 通知权限与精确闹钟权限；周一…周日由 CheckBox 改为滑动开关，`NativeEventScreen` 不再有 CheckBox。`ReminderPolicy` 统一默认值与渠道判断，`ReminderScheduler` 仅在手机渠道开启时安排本机提醒，`NativeOutbox.editBase` 保留两个字段。
+- 日视图：`NativeDashboard` 在日视图时间线横向溢出时，时间线区域内的横向滑动交给 `HorizontalScrollView`，不再被日期翻页手势拦截；显示横向滚动条与「左右滑动查看全部任务」提示。非溢出日视图与日期箭头翻页保持原行为。
+- 验证：主机测试 `NativeOutboxTest`、`ReminderPolicyTest`、`RepeatDeleteTest` 通过；`assembleDebug lintDebug -PusbFixture=true` 通过（lint 0 errors / 53 warnings / 1 hint）；Android 15 模拟器（1080×2400，420dpi）用 `ui_refresh_fixture.py --many` 追加 12 条 09:00–10:00 任务，实测横向滑动可查看全部任务且日期不变，提醒渠道与星期开关可见。证据见 [Android 验收](../app/acceptance/2026-12-30/android-reminder-switches-day-view/README.md)。
+- 未验证：真机 Xiaomi `23124RN87C` 本轮安装确认被用户取消，未绕过；关闭手机提醒后真实闹钟不响的端到端验证；真实账号/服务端。
+
 ## 2026-12-29 · 发布 1.4.10
 
 - 源码提交 `546d0ee`（main），Tag `android-v1.4.10-20261229-01`，版本 `1.4.10`、`versionCode 1340`。包含新建日程时间重叠自动保存并提示、旧失败项重试不再二次确认。

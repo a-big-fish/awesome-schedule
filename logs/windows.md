@@ -2,6 +2,14 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-30 · 时间带整体拖动、实时时间标签与提醒渠道开关
+
+- 源码提交 `2febc01`（main，基线 `a8318cb`），未发布、未改版本号。
+- 时间带：`ScheduleTimePickerView` 的蓝色时间带改为持久元素，拖动带体可整体上下移动并保持时长；`ScheduleAvailability.MoveBand` 负责 5 分钟吸附、范围钳制与抓取偏移；带体上方/下方右侧新增实时 `HH:mm` 标签，拖动边缘或带体时同步更新。上下边缘手柄仍优先于带体。
+- 提醒：`EventData`/`CalendarEventPayload` 新增 `ReminderPhoneEnabled`/`ReminderWindowsEnabled`（默认 true）；`ReminderPlanner.Due` 跳过 Windows 渠道关闭的事件；`ScheduleEditor` 新增「手机提醒」「WinApp 提醒」开关并随保存写入 payload；`IdeasPage` 草稿保留字段。
+- 开关：`App.xaml` 的 `ScheduleChoice` 由勾选芯片改为滑动开关（轨道+滑块+标签），并应用到跳过周末、仅工作时段、重复星期、提醒时间与提醒渠道；开关只改本地表单状态，保存时持久化。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **786 项通过**；WPF 合成验收 **88 项通过**（含带体拖动、实时标签、未保存确认）。未做真实鼠标带体拖动与真实 WPF 开关截图；未做真实服务端联调。
+
 ## 2026-12-29 · 发布 Windows 1.7.3
 
 - 源码提交 `546d0ee`（main），Tag `windows-v1.7.3-20261229-01`，版本 `1.7.3`。包含时间选择器按编辑所在显示器置顶、蓝色时间带置顶与上下边缘拖拽、新建日程时间重叠自动保存并提示。

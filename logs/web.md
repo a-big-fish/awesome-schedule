@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-30 · 时间带整体拖动与提醒渠道开关
+
+- 源码提交 `6187cf9`（main，基线 `a8318cb`），未发布、未改版本号。
+- 时间带：`personal_time_band.js` 新增 `moveBand`（5 分钟吸附、保持时长、范围钳制）；`personal_time_picker.js` 的带体可拖动整体上下移动，上下手柄仍优先；带体右上/右下新增实时 `HH:mm` 标签，拖动边缘或带体时同步更新。Edge headless 验收 9 张截图、24 项检查通过。
+- 提醒：事件模型与同步 payload 新增 `reminder_phone_enabled`/`reminder_windows_enabled`（默认 true，旧客户端省略时保持原请求指纹）；`personal_schedule_controller.py` 解析隐藏 false + 勾选 true，缺省默认 true；`personal_calendar_data.js` 的 `formValues` 与 `personal_calendar_outbox.js` 的 `editBase` 保留字段。
+- 开关：日程编辑器的提醒时间、重复任务、星期、仅上班时间显示、任务跳过周末改为滑动开关；新增「手机提醒」「WinApp 提醒」开关；开关只改本地表单状态，保存时持久化。`style.css` 增加共享 `.switch` 样式，`personal_event_workspace.css` 移除旧勾选样式。
+- 验证：`node --test tests/js/*.test.cjs` **289 passed**；`uv run pytest -q tests` **746 passed / 8 skipped**；Edge headless 编辑页截图确认开关渲染与默认开启。证据见 [Web 验收](../app/acceptance/2026-12-30/web-reminder-switches/README.md)。
+- 未验证：真实浏览器点击切换并保存的端到端流程；`mobile_api_controller.py` 的 `NativeEventInput` 未新增字段（Android 走 calendar-sync，不受影响）；真实账号/生产。
+
 ## 2026-12-29 · 发布 Web 时间带与三端重叠提示
 
 - 源码提交 `546d0ee`（main，含 Web `b2915e7`、Windows `841c8aa`、Android `546d0ee`），未改 Web 版本号。

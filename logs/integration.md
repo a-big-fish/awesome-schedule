@@ -2,6 +2,15 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-30 · 时间带整体拖动、提醒渠道开关与 Android 日视图多任务
+
+- 源码提交：Web `6187cf9`、Windows `2febc01`、Android `972d733`（main，基线 `a8318cb`），未发布、未改版本号。
+- 时间带：WinApp 与 Web 的蓝色时间带均可拖动带体整体移动并保持时长；带体右上/右下显示实时起止时间；上下边缘手柄仍优先。WinApp `MoveBand` 与 Web `moveBand` 语义对齐（5 分钟吸附、范围钳制）。
+- 提醒：三端事件模型/同步 payload 新增 `reminder_phone_enabled`/`reminder_windows_enabled`（默认 true）；Android 仅按手机渠道安排本机提醒，Windows 仅按 WinApp 渠道提醒；Web 存储两字段。日程编辑器新增「手机提醒」「WinApp 提醒」滑动开关，提醒时间、重复任务、星期、仅上班时间显示、任务跳过周末改为滑动开关，保存时持久化。
+- Android 日视图：时间线横向溢出时，时间线区域内的横向滑动改为滚动时间线，不再触发日期翻页；显示横向滚动条与「左右滑动查看全部任务」提示。
+- 验证：Web JS 289 passed、全量 pytest 746 passed / 8 skipped；Windows NativeChecks 786 passed、WPF 合成验收 88 passed；Android 主机测试通过、`assembleDebug lintDebug -PusbFixture=true` 通过；Android 15 模拟器 12 条重叠任务横向滚动全部可达，提醒渠道与星期开关可见。
+- 未验证：真机 Xiaomi `23124RN87C` 本轮安装确认被用户取消；真实鼠标带体拖动、真实 WPF 开关截图、真实浏览器点击保存、真实闹钟端到端。
+
 ## 2026-12-29 · Web 时间带、三端重叠提示与 Windows 1.7.3 / Android 1.4.10 发布
 
 - 源码提交 `546d0ee`（main，Web `b2915e7`、Windows `841c8aa`、Android `546d0ee`），已推送 `origin/main`。Tag：`windows-v1.7.3-20261229-01`、`android-v1.4.10-20261229-01`。
