@@ -4,10 +4,18 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-30 · 周视图默认三日并支持双指缩放
+
+- 源码提交 `59f92d0`（main，基线 `cdd71ba`），未发布、未改版本号。
+- 模式名称保持「周视图」，不再显示「三日视图」；进入周视图默认显示以选中日期为第一天的 3 天。
+- `CalendarWindow` 增加 3/7 天窗口：7 天保持原来的周日首列周视图；`NativeDashboard` 增加 `weekSpan` 与双指手势（`ScaleGestureDetector` + 手动双指距离检测），两指缩小切回 7 天，两指放大回到 3 天；双指期间不触发日期翻页或卡片长按。`changeMode` 进入周视图时重置为 3 天。
+- 验证：`CalendarLayoutTest` 通过（新增 7 天窗口/翻页/包含判断）；`assembleDebug -PusbFixture=true` 通过；Android 15 模拟器用 `sendevent` 注入真实双指序列：默认 3 天 → 两指缩小 → 7 天（周日 27 至周六 2）→ 两指放大 → 3 天，模式文案始终为「周视图」。证据见 [Android 验收](../app/acceptance/2026-12-30/android-week-pinch/README.md)。
+- 未验证：真机 Xiaomi `23124RN87C` 本轮安装确认被用户取消；其它厂商设备双指阈值；横屏/深色模式。
+
 ## 2026-12-30 · 三日视图与日视图拖拽选区新建
 
 - 源码提交 `42f4bad`（main，基线 `6e2c3fb`），未发布、未改版本号。
-- 三日视图：`CalendarWindow` 定义以选中日期为第一天的 3 天窗口与按 3 天翻页；`NativeDashboard.renderWeek` 从 7 列改为 3 列，保留全天行、当前时间线、日程卡片、长按拖动/改优先级与日期箭头；模式文案改为「三日视图」，`android/README.md` 同步。
+- 周视图：`CalendarWindow` 定义以选中日期为第一天的 3 天窗口与按 3 天翻页；`NativeDashboard.renderWeek` 从 7 列改为 3 列，保留全天行、当前时间线、日程卡片、长按拖动/改优先级与日期箭头；模式文案保持「周视图」，`android/README.md` 同步；后续提交 `59f92d0` 增加双指缩小切回 7 天。
 - 日视图拖拽选区：`CalendarDraft` 定义 15 分钟吸附、默认 1 小时、最小 30 分钟、上下手柄移动与范围钳制；`NativeDashboard` 第一次点按空白时间线显示蓝色描边选区框（居中「添加日程」、上下圆形手柄），拖动手柄调整起止，第二次点按框内打开新建表单并带入起止时间；选区框宽度限制在可见区域，触摸时禁止父滚动拦截。`Actions.createAt` 与 `NativeEventScreen.showNewAt` 扩展为同时接收开始/结束分钟。
 - 验证：`CalendarLayoutTest`、`NativeOutboxTest`、`ReminderPolicyTest`、`RepeatDeleteTest` 通过；`assembleDebug -PusbFixture=true` 与 `lintDebug -PusbFixture=true` 通过；Android 15 模拟器实测三日视图三列正常，日视图点按空白出现选区框，拖上边缘 14:30→15:00 后框体变为 15:00–15:30，点按框内打开表单并带入 15:00–15:30。证据见 [Android 验收](../app/acceptance/2026-12-30/android-three-day-drag-create/README.md)。
 - 未验证：真机 Xiaomi `23124RN87C` 本轮安装确认被用户取消；真实账号/服务端保存；横屏/深色模式。
