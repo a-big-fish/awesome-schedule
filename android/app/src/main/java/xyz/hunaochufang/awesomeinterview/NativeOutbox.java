@@ -28,6 +28,8 @@ final class NativeOutbox {
         payload.put("repeat_weekdays", repeat == null ? new JSONArray() : new JSONArray(repeat.toString()));
         JSONArray reminders = saved.optJSONArray("reminder_offsets_minutes");
         payload.put("reminder_offsets_minutes", reminders == null ? new JSONArray() : new JSONArray(reminders.toString()));
+        payload.put("reminder_phone_enabled", ReminderPolicy.phoneEnabled(saved));
+        payload.put("reminder_windows_enabled", ReminderPolicy.windowsEnabled(saved));
         JSONArray links = saved.optJSONArray("reference_links");
         payload.put("reference_links", links == null ? new JSONArray() : new JSONArray(links.toString()));
         for (String key : new String[]{"location_text", "location_url", "note", "position",

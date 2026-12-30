@@ -3,13 +3,14 @@ package xyz.hunaochufang.awesomeinterview;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Host regression test. Compile with NativeOutbox.java, CalendarProjection.java and the Android org.json implementation. */
+/** Host regression test. Compile with NativeOutbox.java, CalendarProjection.java, ReminderPolicy.java and the Android org.json implementation. */
 public final class NativeOutboxTest {
     public static void main(String[] args) throws Exception {
         JSONObject original = new JSONObject().put("id", "fixture").put("title", "旧标题")
                 .put("type", "personal").put("start_at", "2026-12-14T09:00:00+08:00")
                 .put("end_at", "2026-12-14T10:00:00+08:00")
-                .put("reminder_offsets_minutes", new JSONArray("[0,10,30,60,180,1440]"));
+                .put("reminder_offsets_minutes", new JSONArray("[0,10,30,60,180,1440]"))
+                .put("reminder_phone_enabled", false).put("reminder_windows_enabled", false);
         JSONObject edit = new JSONObject().put("action", "edit").put("event_id", "fixture")
                 .put("base_event", NativeOutbox.editBase(original))
                 .put("event", NativeOutbox.editBase(original).put("title", "新标题"));
@@ -22,6 +23,11 @@ public final class NativeOutboxTest {
         if (!base.has("note") || !base.isNull("note") || !"旧标题".equals(base.getString("title"))
                 || !"[0,10,30,60,180,1440]".equals(base.getJSONArray("reminder_offsets_minutes").toString()))
             throw new AssertionError("Original fields changed after reload");
+        if (base.optBoolean("reminder_phone_enabled", true) || base.optBoolean("reminder_windows_enabled", true))
+            throw new AssertionError("Reminder channel switches must be preserved");
+        JSONObject legacyBase = NativeOutbox.editBase(new JSONObject().put("title", "旧日程"));
+        if (!legacyBase.optBoolean("reminder_phone_enabled") || !legacyBase.optBoolean("reminder_windows_enabled"))
+            throw new AssertionError("Legacy events must default both reminder channels to on");
         JSONObject retry = new JSONObject(pending.toString());
         JSONArray conflicts = new JSONArray().put("会议");
         if (NativeOutbox.retryOverlappingSave(retry, 412, conflicts)

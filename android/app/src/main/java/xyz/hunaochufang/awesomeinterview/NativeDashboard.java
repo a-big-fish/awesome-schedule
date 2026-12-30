@@ -8,6 +8,7 @@ import android.content.res.ColorStateList;
 import android.annotation.SuppressLint;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
@@ -107,6 +108,8 @@ final class NativeDashboard extends LinearLayout {
     private ValueAnimator scrollAnimator;
     private float touchX, touchY;
     private boolean swiping, verticalDrag, resizing, resizeFromHeader, paging, draggingToday, pagingFromGrid;
+    private HorizontalScrollView dayTimelineScroll;
+    private boolean dayTimelineOverflow, timelineTouch;
     private View currentLine;
     private TextView currentTimeLabel;
     private int hiddenHour = -1;
@@ -668,6 +671,8 @@ final class NativeDashboard extends LinearLayout {
     }
 
     private void renderMonth(boolean full) {
+        dayTimelineScroll = null;
+        dayTimelineOverflow = false;
         LinearLayout month = vertical(CALENDAR_INSET, 2, CALENDAR_INSET, 4);
         month.setBackgroundColor(Color.WHITE);
         LinearLayout weekdays = new LinearLayout(getContext());
@@ -894,14 +899,28 @@ final class NativeDashboard extends LinearLayout {
         if (selected.equals(LocalDate.now(ZONE))) addCurrentTime(axes, false);
         HorizontalScrollView wideTimeline = new HorizontalScrollView(getContext());
         wideTimeline.setFillViewport(true);
+        wideTimeline.setHorizontalScrollBarEnabled(true);
+        wideTimeline.setScrollbarFadingEnabled(false);
         wideTimeline.addView(axes, new FrameLayout.LayoutParams(-2, -1));
+        dayTimelineScroll = wideTimeline;
+        dayTimelineOverflow = false;
+        TextView scrollHint = text("左右滑动查看全部任务", 12, MUTED, false);
+        scrollHint.setPadding(dp(12), dp(4), dp(12), dp(4));
+        scrollHint.setVisibility(GONE);
+        periodHeader.addView(scrollHint, new LayoutParams(-1, -2));
         body.addView(wideTimeline, new LayoutParams(-1, timelinePosition(1440) + dp(36)));
+        wideTimeline.post(() -> {
+            dayTimelineOverflow = axes.getWidth() > wideTimeline.getWidth();
+            scrollHint.setVisibility(dayTimelineOverflow ? VISIBLE : GONE);
+        });
         int firstTimed = day.isEmpty() ? 8 * 60 : day.get(0).startMinute;
         int initialMinute = selected.equals(LocalDate.now(ZONE)) ? minuteOfDay() : firstTimed;
         focusTimeline(previousOffset, initialMinute);
     }
 
     private void renderWeek(int previousOffset) {
+        dayTimelineScroll = null;
+        dayTimelineOverflow = false;
         LocalDate sunday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
         LinearLayout dates = new LinearLayout(getContext());
         dates.setPadding(weekTimeGutter, 0, 0, 0);
@@ -1750,7 +1769,13 @@ final class NativeDashboard extends LinearLayout {
                 touchX = event.getX();
                 touchY = event.getY();
                 swiping = false;
-                pagingFromGrid = touchY >= canvas.getTop() && touchY < canvas.getBottom();
+                timelineTouch = false;
+                if (dayTimelineScroll != null && dayTimelineOverflow) {
+                    Rect timelineBounds = new Rect();
+                    timelineTouch = dayTimelineScroll.getGlobalVisibleRect(timelineBounds)
+                            && timelineBounds.contains((int) event.getRawX(), (int) event.getRawY());
+                }
+                pagingFromGrid = touchY >= canvas.getTop() && touchY < canvas.getBottom() && !timelineTouch;
                 verticalDrag = false;
                 resizing = false;
                 resizeFromHeader = isMonth() ? scroll.getScrollY() <= dp(4)

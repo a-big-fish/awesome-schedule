@@ -8,7 +8,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -687,6 +686,15 @@ final class NativeEventScreen extends LinearLayout {
         JSONArray saved = initial == null ? null : initial.optJSONArray("reminder_offsets_minutes");
         if (saved == null && eventId == null) saved = new JSONArray().put(0);
         boolean[] reminders = addReminderChoices(saved);
+        android.widget.Switch phoneReminder = toggleRow(body, "手机提醒",
+                initial == null || ReminderPolicy.phoneEnabled(initial), true);
+        android.widget.Switch windowsReminder = toggleRow(body, "WinApp 提醒",
+                initial == null || ReminderPolicy.windowsEnabled(initial), true);
+        TextView reminderHint = text("Android 13 及以上需允许通知权限，精确提醒可能还需开启闹钟/提醒权限；可在「我的 → 提醒」查看通知权限状态。",
+                12, false);
+        reminderHint.setTextColor(Color.rgb(97, 115, 131));
+        reminderHint.setPadding(0, dp(4), 0, dp(8));
+        body.addView(reminderHint);
         LinearLayout essentials = optionalSection("地点与备注");
         EditText location = field(essentials, "地点", NativeWorkspace.value(initial, "location_text"));
         EditText note = field(essentials, "备注", NativeWorkspace.value(initial, "note"));
@@ -725,13 +733,12 @@ final class NativeEventScreen extends LinearLayout {
         repeatControl = repeatTask;
         LinearLayout repeatDays = new LinearLayout(getContext());
         repeatDays.setOrientation(LinearLayout.VERTICAL);
-        CheckBox[] weekdays = new CheckBox[7];
+        android.widget.Switch[] weekdays = new android.widget.Switch[7];
         for (int i = 0; i < weekdays.length; i++) {
-            weekdays[i] = new CheckBox(getContext());
-            weekdays[i].setText("周" + "一二三四五六日".charAt(i));
+            boolean checked = false;
             for (int j = 0; oldDays != null && j < oldDays.length(); j++)
-                if (oldDays.optInt(j) == i) weekdays[i].setChecked(true);
-            repeatDays.addView(weekdays[i]);
+                if (oldDays.optInt(j) == i) checked = true;
+            weekdays[i] = toggleRow(repeatDays, "周" + "一二三四五六日".charAt(i), checked, true);
         }
         repeatDays.setVisibility(repeatTask.isChecked() ? VISIBLE : GONE);
         repeatTask.setOnCheckedChangeListener((button, enabled) -> {
@@ -846,6 +853,8 @@ final class NativeEventScreen extends LinearLayout {
                 for (int i = 0; i < reminders.length; i++)
                     if (reminders[i]) choices.put(ReminderScheduler.OFFSETS_MINUTES[i]);
                 payload.put("reminder_offsets_minutes", choices);
+                payload.put("reminder_phone_enabled", phoneReminder.isChecked());
+                payload.put("reminder_windows_enabled", windowsReminder.isChecked());
                 actions.save(eventId, payload, event);
             } catch (Exception error) { title.setError("无法保存日程"); }
         });

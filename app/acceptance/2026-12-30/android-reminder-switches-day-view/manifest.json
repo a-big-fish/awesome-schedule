@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-30",
+  "platform": "android",
+  "device": "Android 15 x86_64 emulator (AVD stats-acceptance)",
+  "screen": "1080x2400 override, 420 dpi",
+  "package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "variant": "usbFixture debug (-PusbFixture=true)",
+  "version_code": 1614,
+  "version_name": "1.4.0-alpha4.614-a8318cb.20261230120926",
+  "fixture": "android/tests/ui_refresh_fixture.py --port 8878 --many via adb reverse",
+  "synthetic": true,
+  "scenario": "Portrait day view with 12 extra overlapping 09:00-10:00 tasks; horizontal scroll reveals all tasks without changing the date. Reminder channel switches and weekday switches are visible in the add-event form.",
+  "screenshots": [
+    {"file": "01-day-many-initial.png", "state": "initial day view: hint and first four 09:00 tasks", "sha256": "55f1721aed6a55c3c1411f93314162dffcf35e748d8083f31e5d9509c8c1be4a"},
+    {"file": "02-day-many-scrolled.png", "state": "scrolled right: date stays 30, remaining tasks and all-day event visible", "sha256": "5458a28708f3453903c2f33ff7e23dab3456e6aec9af93a4d0114ed6e47240d7"},
+    {"file": "03-reminder-switches.png", "state": "add-event form: 手机提醒 / WinApp 提醒 switches and permission hint", "sha256": "a05f83d68aeda23af2554f25457e067eab89f4db5cef89cb609ad0cd18c9e3f8"},
+    {"file": "04-weekday-switches.png", "state": "repeat task: Monday-Sunday switches", "sha256": "46ee2f6a3f899679ce2f0529bbe584de3e8294c481c4ed06c610c7c767504ec0"}
+  ],
+  "checks": {
+    "day_view_horizontal_scroll": "passed",
+    "date_not_changed_by_timeline_scroll": true,
+    "all_many_tasks_reachable": true,
+    "reminder_channel_switches_visible": true,
+    "weekday_switches_visible": true,
+    "host_tests": "NativeOutboxTest, ReminderPolicyTest, RepeatDeleteTest passed",
+    "gradle": "assembleDebug -PusbFixture=true BUILD SUCCESSFUL; assembleDebug lintDebug BUILD SUCCESSFUL"
+  },
+  "published": false
+}

@@ -219,6 +219,16 @@ def initial_state():
     }
 
 
+def add_many_tasks(state):
+    """Add a dense synthetic morning for the portrait day-view acceptance."""
+    today = datetime.now(ZONE).replace(hour=9, minute=0, second=0, microsecond=0)
+    for index in range(1, 13):
+        state["events"].append(event(
+            f"synthetic-many-{index:02d}", f"合成多任务 {index:02d}", "personal",
+            today, 60, 10 + index % 5,
+        ))
+
+
 class Fixture:
     def __init__(self):
         self.state = initial_state()
@@ -446,11 +456,15 @@ def main():
                         help="统计接口延迟秒数，用于截取加载中状态")
     parser.add_argument("--overlap", action="store_true",
                         help="首次 create/edit 返回 409 冲突，confirm_overlap=true 后保存")
+    parser.add_argument("--many", action="store_true",
+                        help="追加 12 条同一时段的合成任务，用于竖屏日视图多任务验收")
     arguments = parser.parse_args()
     BAGU_MODE = arguments.bagu
     STATS_MODE = arguments.stats
     STATS_DELAY = arguments.stats_delay
     OVERLAP_MODE = arguments.overlap
+    if arguments.many:
+        add_many_tasks(FIXTURE.state)
     with ThreadingHTTPServer(("127.0.0.1", arguments.port), Handler) as server:
         print(f"Android UI refresh fixture on 127.0.0.1:{arguments.port} "
               f"(bagu={BAGU_MODE}, stats={STATS_MODE})",
