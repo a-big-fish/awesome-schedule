@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-30",
+  "platform": "android",
+  "device": "Android 15 x86_64 emulator (AVD stats-acceptance)",
+  "screen": "1080x2400 override, 420 dpi",
+  "package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "variant": "usbFixture debug (-PusbFixture=true)",
+  "fixture": "android/tests/ui_refresh_fixture.py --port 8878 --many via adb reverse",
+  "synthetic": true,
+  "scenario": "Week view keeps the label 周视图; default is three days; pinch-in switches to the original seven-day week; pinch-out returns to three days.",
+  "screenshots": [
+    {"file": "01-week-default-three-days.png", "state": "default week view: 3 days, label 周视图", "sha256": "0273afe5c3770db7dcc1a8f67f94dc1e3d07081a0313b5d9f432f2e3c1335600"},
+    {"file": "02-week-pinch-in-seven-days.png", "state": "after pinch-in: 7-day week, Sunday 27 to Saturday 2", "sha256": "1a42aa85a05ef3c46dfc9a1f1eb3dedf2691a5a844979e14551179c5e083e8ea"},
+    {"file": "03-week-pinch-out-three-days.png", "state": "after pinch-out: back to default 3 days", "sha256": "6ce0e32297ffafca1b4ee3d000e3ae55ce3ce5af6bb62ecd71fe350a7ab3bb98"}
+  ],
+  "checks": {
+    "label_is_week_view": true,
+    "default_three_days": true,
+    "pinch_in_seven_days": true,
+    "pinch_out_three_days": true,
+    "host_tests": "CalendarLayoutTest passed",
+    "gradle": "assembleDebug -PusbFixture=true BUILD SUCCESSFUL"
+  },
+  "published": false
+}

@@ -171,6 +171,14 @@ public final class CalendarLayoutTest {
         assert CalendarWindow.contains(selected, LocalDate.of(2027, 1, 1));
         assert !CalendarWindow.contains(selected, LocalDate.of(2027, 1, 2));
         assert !CalendarWindow.contains(selected, LocalDate.of(2026, 12, 29));
+        LocalDate[] full = CalendarWindow.week(selected, CalendarWindow.FULL_WEEK_DAYS);
+        assert full.length == 7;
+        assert full[0].equals(LocalDate.of(2026, 12, 27));
+        assert full[6].equals(LocalDate.of(2027, 1, 2));
+        assert CalendarWindow.moveWeek(selected, 1, CalendarWindow.FULL_WEEK_DAYS)
+                .equals(LocalDate.of(2027, 1, 6));
+        assert CalendarWindow.contains(selected, LocalDate.of(2026, 12, 27), CalendarWindow.FULL_WEEK_DAYS);
+        assert !CalendarWindow.contains(selected, LocalDate.of(2027, 1, 3), CalendarWindow.FULL_WEEK_DAYS);
     }
 
     private static void draftSelection() {

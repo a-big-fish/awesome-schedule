@@ -14,6 +14,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.CheckBox;
@@ -70,6 +71,7 @@ final class NativeDashboard extends LinearLayout {
     private static final int WEEK_CURRENT_TIME_SP = 12;
     private static final Typeface CLOCK_FACE = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD);
     private static final String[] WEEKDAYS = {"一", "二", "三", "四", "五", "六", "日"};
+    private static final String[] WEEK_HEADER = {"日", "1", "2", "3", "4", "5", "六"};
     private static final ZoneId ZONE = CalendarProjection.DISPLAY_ZONE;
     private final Actions actions;
     private final NativeNoteImages noteImages;
@@ -110,6 +112,11 @@ final class NativeDashboard extends LinearLayout {
     private ValueAnimator scrollAnimator;
     private float touchX, touchY;
     private boolean swiping, verticalDrag, resizing, resizeFromHeader, paging, draggingToday, pagingFromGrid;
+    private int weekSpan = CalendarWindow.DEFAULT_WEEK_DAYS;
+    private final ScaleGestureDetector scaleDetector;
+    private boolean scaleActive;
+    private float pinchStartDistance;
+    private boolean pinchTracking;
     private HorizontalScrollView dayTimelineScroll;
     private boolean dayTimelineOverflow, timelineTouch;
     private View currentLine;
@@ -165,6 +172,22 @@ final class NativeDashboard extends LinearLayout {
         setOrientation(VERTICAL);
         setBackgroundColor(Color.rgb(248, 251, 252));
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(ScaleGestureDetector detector) {
+                if (mode != CalendarMode.WEEK) return false;
+                if (detector.getScaleFactor() < 0.92f && weekSpan != CalendarWindow.FULL_WEEK_DAYS) {
+                    weekSpan = CalendarWindow.FULL_WEEK_DAYS;
+                    render();
+                    return true;
+                }
+                if (detector.getScaleFactor() > 1.08f && weekSpan != CalendarWindow.DEFAULT_WEEK_DAYS) {
+                    weekSpan = CalendarWindow.DEFAULT_WEEK_DAYS;
+                    render();
+                    return true;
+                }
+                return false;
+            }
+        });
         Paint clock = new Paint();
         clock.setTypeface(CLOCK_FACE);
         clock.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CURRENT_TIME_SP,
@@ -569,7 +592,7 @@ final class NativeDashboard extends LinearLayout {
         LinearLayout switcher = new LinearLayout(getContext());
         switcher.setBackground(background(Color.rgb(236, 244, 245), 12, Color.TRANSPARENT));
         addViewOption(switcher, "日视图", CalendarMode.DAY);
-        addViewOption(switcher, "三日视图", CalendarMode.WEEK);
+        addViewOption(switcher, "周视图", CalendarMode.WEEK);
         if (landscape()) {
             dateHeading.setTextSize(16);
             dateRow.addView(switcher, new LayoutParams(dp(148), -2));
@@ -617,7 +640,7 @@ final class NativeDashboard extends LinearLayout {
         String datePattern = isMonth() ? "yyyy年M月" : "yyyy年M月d日";
         String heading = selected.format(DateTimeFormatter.ofPattern(datePattern));
         if (mode == CalendarMode.WEEK) {
-            LocalDate end = selected.plusDays(CalendarWindow.WEEK_DAYS - 1);
+            LocalDate end = selected.plusDays(weekSpan - 1);
             heading = selected.format(DateTimeFormatter.ofPattern("yyyy年M月d日")) + "–"
                     + end.format(DateTimeFormatter.ofPattern(
                     end.getYear() == selected.getYear() ? "M月d日" : "yyyy年M月d日"));
@@ -646,7 +669,9 @@ final class NativeDashboard extends LinearLayout {
         TextView arrow = NativeButtons.make(getContext(), direction < 0 ? "‹" : "›", NativeButtons.Role.TEXT);
         arrow.setTextSize(25);
         arrow.setContentDescription(isMonth() ? (direction < 0 ? "上个月" : "下个月")
-                : mode == CalendarMode.WEEK ? (direction < 0 ? "前三天" : "后三天")
+                : mode == CalendarMode.WEEK ? (weekSpan == CalendarWindow.FULL_WEEK_DAYS
+                    ? (direction < 0 ? "前一周" : "后一周")
+                    : (direction < 0 ? "前三天" : "后三天"))
                 : (direction < 0 ? "前一天" : "后一天"));
         arrow.setOnClickListener(view -> movePeriod(direction));
         row.addView(arrow, new LayoutParams(dp(48), dp(48)));
@@ -943,7 +968,7 @@ final class NativeDashboard extends LinearLayout {
     private void renderWeek(int previousOffset) {
         dayTimelineScroll = null;
         dayTimelineOverflow = false;
-        LocalDate[] days = CalendarWindow.week(selected);
+        LocalDate[] days = CalendarWindow.week(selected, weekSpan);
         LinearLayout dates = new LinearLayout(getContext());
         dates.setPadding(weekTimeGutter, 0, 0, 0);
         LinearLayout allDayRow = new LinearLayout(getContext());
@@ -963,8 +988,9 @@ final class NativeDashboard extends LinearLayout {
         for (int i = 0; i < days.length; i++) {
             LocalDate day = days[i];
             List<CalendarProjection.Segment> entries = segments(day);
-            View dateCell = calendarDay(day, false,
-                    "周" + WEEKDAYS[day.getDayOfWeek().getValue() - 1], true);
+            View dateCell = weekSpan == CalendarWindow.FULL_WEEK_DAYS
+                    ? calendarDay(day, false, WEEK_HEADER[i])
+                    : calendarDay(day, false, "周" + WEEKDAYS[day.getDayOfWeek().getValue() - 1], true);
             if (day.equals(selected) && !entries.isEmpty()) {
                 String heading = day.format(DateTimeFormatter.ofPattern("M月d日")) + "的日程";
                 dateCell.setContentDescription(dateCell.getContentDescription() + "，点按查看当天日程");
@@ -1010,7 +1036,7 @@ final class NativeDashboard extends LinearLayout {
             periodHeader.addView(separator, new LayoutParams(-1, dp(1)));
         }
         LocalDate today = LocalDate.now(ZONE);
-        boolean currentWindow = CalendarWindow.contains(selected, today);
+        boolean currentWindow = CalendarWindow.contains(selected, today, weekSpan);
         if (currentWindow) addCurrentTime(axes, true);
         LayoutParams grid = new LayoutParams(-1, timelinePosition(1440) + dp(36));
         grid.setMargins(dp(CALENDAR_INSET), 0, dp(CALENDAR_INSET), 0);
@@ -1752,7 +1778,7 @@ final class NativeDashboard extends LinearLayout {
     private void movePeriod(int direction) {
         if (paging) return;
         LocalDate target = isMonth() ? selected.plusMonths(direction)
-                : mode == CalendarMode.WEEK ? CalendarWindow.moveWeek(selected, direction)
+                : mode == CalendarMode.WEEK ? CalendarWindow.moveWeek(selected, direction, weekSpan)
                 : selected.plusDays(direction);
         paging = true;
         float travel = scroll.getWidth() * .4f;
@@ -1782,6 +1808,7 @@ final class NativeDashboard extends LinearLayout {
     private void changeMode(CalendarMode next) {
         if (next == mode) return;
         pendingScroll = null;
+        if (next == CalendarMode.WEEK && mode != CalendarMode.WEEK) weekSpan = CalendarWindow.DEFAULT_WEEK_DAYS;
         mode = next;
         render();
     }
@@ -1923,6 +1950,41 @@ final class NativeDashboard extends LinearLayout {
             return true;
         }
         if (!calendar) return super.dispatchTouchEvent(event);
+        int action = event.getActionMasked();
+        if (event.getPointerCount() >= 2 && action != MotionEvent.ACTION_POINTER_UP) {
+            float dx = event.getX(0) - event.getX(1);
+            float dy = event.getY(0) - event.getY(1);
+            float distance = (float) Math.hypot(dx, dy);
+            if (!pinchTracking) {
+                pinchStartDistance = distance;
+                pinchTracking = true;
+            }
+            if (pinchStartDistance > 0) {
+                float ratio = distance / pinchStartDistance;
+                if (ratio < 0.8f && weekSpan != CalendarWindow.FULL_WEEK_DAYS) {
+                    weekSpan = CalendarWindow.FULL_WEEK_DAYS;
+                    render();
+                } else if (ratio > 1.2f && weekSpan != CalendarWindow.DEFAULT_WEEK_DAYS) {
+                    weekSpan = CalendarWindow.DEFAULT_WEEK_DAYS;
+                    render();
+                }
+            }
+            scaleActive = true;
+        }
+        scaleDetector.onTouchEvent(event);
+        if (scaleDetector.isInProgress()) scaleActive = true;
+        if (scaleActive) {
+            swiping = false;
+            verticalDrag = false;
+            pagingFromGrid = false;
+            if (action == MotionEvent.ACTION_POINTER_DOWN) cancelChildGesture(event);
+            if (action == MotionEvent.ACTION_POINTER_UP) pinchTracking = false;
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                scaleActive = false;
+                pinchTracking = false;
+            }
+            return true;
+        }
         if (draggingToday && event.getActionMasked() != MotionEvent.ACTION_DOWN) return super.dispatchTouchEvent(event);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:

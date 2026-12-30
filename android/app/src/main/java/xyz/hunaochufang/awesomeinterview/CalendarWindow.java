@@ -1,25 +1,48 @@
 package xyz.hunaochufang.awesomeinterview;
 
 import java.time.LocalDate;
+import java.time.DayOfWeek;
+import java.time.temporal.TemporalAdjusters;
 
-/** Pure paging rules for the three-day week view. */
+/** Pure paging rules for the week view: three days by default, seven after pinch-out. */
 final class CalendarWindow {
-    static final int WEEK_DAYS = 3;
+    static final int DEFAULT_WEEK_DAYS = 3;
+    static final int FULL_WEEK_DAYS = 7;
 
     private CalendarWindow() { }
 
-    /** The three days shown for a selected date; the selected date is always first. */
+    /** The default three days shown for a selected date; the selected date is always first. */
     static LocalDate[] week(LocalDate selected) {
+        return week(selected, DEFAULT_WEEK_DAYS);
+    }
+
+    /** Three days start at the selected date; seven days keep the original Sunday-first week. */
+    static LocalDate[] week(LocalDate selected, int span) {
+        if (span == FULL_WEEK_DAYS) {
+            LocalDate sunday = selected.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+            LocalDate[] days = new LocalDate[FULL_WEEK_DAYS];
+            for (int i = 0; i < days.length; i++) days[i] = sunday.plusDays(i);
+            return days;
+        }
         return new LocalDate[]{selected, selected.plusDays(1), selected.plusDays(2)};
     }
 
-    /** Moves the three-day window by whole pages. */
+    /** Moves the window by whole pages: three days, or a full week. */
     static LocalDate moveWeek(LocalDate selected, int direction) {
-        return selected.plusDays((long) direction * WEEK_DAYS);
+        return moveWeek(selected, direction, DEFAULT_WEEK_DAYS);
     }
 
-    /** True when the date falls inside the three-day window. */
+    static LocalDate moveWeek(LocalDate selected, int direction, int span) {
+        return selected.plusDays((long) direction * (span == FULL_WEEK_DAYS ? FULL_WEEK_DAYS : DEFAULT_WEEK_DAYS));
+    }
+
+    /** True when the date falls inside the current three-day or seven-day window. */
     static boolean contains(LocalDate selected, LocalDate day) {
-        return !day.isBefore(selected) && day.isBefore(selected.plusDays(WEEK_DAYS));
+        return contains(selected, day, DEFAULT_WEEK_DAYS);
+    }
+
+    static boolean contains(LocalDate selected, LocalDate day, int span) {
+        LocalDate[] days = week(selected, span);
+        return !day.isBefore(days[0]) && day.isBefore(days[0].plusDays(days.length));
     }
 }
