@@ -6,6 +6,15 @@
 
 ---
 
+## 2026-12-30 · Web 浏览器系统提醒
+
+- 源码提交 `0f06331`（main，基线 `6e2c3fb`），未发布、未改版本号。
+- 新增 `app/static/js/personal_reminders.js`：日历工具栏「浏览器提醒」开关、点击后请求 Notification 权限、48 小时内提醒规划、`setTimeout` 调度、localStorage 启用/已送达去重、service worker 注册与 `registration.showNotification`（回退 `new Notification`）。
+- 新增 `app/static/js/personal_reminder_sw.js`：`notificationclick` 聚焦已有窗口并导航到 `notification.data.url`，否则打开新窗口；忽略跨域 URL。`app/main.py` 新增 `GET /personal-reminder-sw.js` 以根作用域提供 worker（`Service-Worker-Allowed: /`，`no-cache`）。
+- 提醒来自 `window.awesomeInterviewCalendarData.snapshot()`，用 `personal_calendar_model.project` 展开重复日程；跳过已完成/已废除/已删除/过期事件；使用 `reminder_offsets_minutes`。通知标题「日程提醒：{title}」，正文「{HH:mm} · {title}」，点击打开 `/my-schedule/events/{event.id}`；不同事件打开各自详情页。浏览器提醒独立于手机/WinApp 渠道开关，由全局浏览器开关 + Notification 权限控制。
+- 验证：`node --test tests/js/*.test.cjs` **311 passed**；`uv run pytest -q tests` **747 passed / 8 skipped**；Edge headless CDP 授予通知权限后点击开关，状态变为「已开启」、`aria-pressed=true`、localStorage 标记为 1，service worker 注册在根作用域，`registration.showNotification` 收到标题/正文/事件 URL；拒绝权限显示「权限已拒绝」，移除 Notification 显示「不支持」并禁用按钮。证据见 [Web 验收](../app/acceptance/2026-12-30/web-browser-reminders/README.md)。
+- 未验证：真实操作系统通知弹窗与真实点击通知（headless 不可观察；点击处理由 Node VM 测试覆盖）；浏览器关闭后的后台推送/周期同步（当前需页面打开）；真实账号/生产。
+
 ## 2026-12-30 · 时间带整体拖动与提醒渠道开关
 
 - 源码提交 `6187cf9`（main，基线 `a8318cb`），未发布、未改版本号。

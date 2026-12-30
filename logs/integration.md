@@ -2,6 +2,14 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-30 · Android 三日视图/拖拽选区与 Web 浏览器提醒
+
+- 源码提交：Web `0f06331`、Android `42f4bad`（main，基线 `6e2c3fb`），未发布、未改版本号。
+- Android：周视图改为以选中日期为第一天的三日视图（按 3 天翻页）；日视图第一次点按空白时间线出现可拖拽选区框（15 分钟吸附、默认 1 小时、最小 30 分钟），拖上下手柄调整起止，第二次点按框内打开新建表单并带入起止时间。
+- Web：日历工具栏新增「浏览器提醒」开关；点击后请求 Notification 权限，使用 service worker 显示系统通知，点击通知打开对应事件详情页；48 小时内提醒、重复日程展开、localStorage 去重；浏览器提醒独立于手机/WinApp 渠道开关。
+- 验证：Web JS 311 passed、全量 pytest 747 passed / 8 skipped；Android 主机测试通过、`assembleDebug lintDebug -PusbFixture=true` 通过；Android 15 模拟器实测三日视图与拖拽选区新建；Edge headless 验证权限/开关/service worker/通知 payload。
+- 未验证：真机 Xiaomi `23124RN87C` 本轮安装确认被用户取消；真实 OS 通知弹窗与点击；浏览器关闭后的后台推送；真实账号/生产。
+
 ## 2026-12-30 · 时间带整体拖动、提醒渠道开关与 Android 日视图多任务
 
 - 源码提交：Web `6187cf9`、Windows `2febc01`、Android `972d733`（main，基线 `a8318cb`），未发布、未改版本号。
