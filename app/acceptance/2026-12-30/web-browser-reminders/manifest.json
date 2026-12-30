@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-30",
+  "platform": "web",
+  "browser": "Microsoft Edge headless (CDP), 1440x1080",
+  "server": "isolated local memory backend on 127.0.0.1:8913",
+  "data": "synthetic responsive dataset",
+  "screenshots": [
+    {"file": "01-calendar-reminder-control.png", "state": "calendar toolbar: 浏览器提醒 button and 未开启 status", "sha256": "a461e299a4df081bcd6d548c9f9bf63388a8ecf8edf0315b7108fde8ab73ed02"}
+  ],
+  "checks": {
+    "toolbar_control_visible": true,
+    "permission_requested_only_on_click": true,
+    "service_worker_registered": true,
+    "notification_payload_verified": true,
+    "js_tests": "311 passed",
+    "targeted_pytest": "65 passed",
+    "full_pytest": "747 passed / 8 skipped"
+  },
+  "published": false
+}

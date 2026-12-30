@@ -1415,6 +1415,36 @@ def test_calendar_top_can_fold_without_hiding_key_actions():
         app.dependency_overrides.clear()
 
 
+def test_calendar_toolbar_offers_browser_reminders_and_serves_the_worker():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            page = client.get("/my-schedule?view=day&date_value=2026-12-22").text
+            worker = client.get("/personal-reminder-sw.js")
+    finally:
+        app.dependency_overrides.clear()
+    toolbar = re.search(
+        r'<div class="calendar-workspace-toolbar">.*?</div>\s*<div class="calendar-workspace-subtoolbar"',
+        page, re.S)
+    assert toolbar is not None
+    assert 'data-browser-reminders' in toolbar.group()
+    assert 'data-browser-reminders-toggle' in toolbar.group()
+    assert 'data-browser-reminders-status' in toolbar.group()
+    assert '浏览器提醒' in toolbar.group()
+    assert 'aria-pressed="false"' in toolbar.group()
+    assert '未开启' in toolbar.group()
+    # The server toolbar and the cached local template both carry the control.
+    assert page.count('data-browser-reminders-toggle') >= 2
+    assert 'personal_reminders.js' in page
+    assert page.index('personal_calendar_data.js') < page.index('personal_reminders.js')
+    assert worker.status_code == 200
+    assert worker.headers['content-type'].startswith('application/javascript')
+    assert worker.headers.get('service-worker-allowed') == '/'
+    assert 'notificationclick' in worker.text
+    assert 'clients.openWindow' in worker.text
+
+
 def test_same_effective_priority_breaks_ties_by_manual_priority():
     zone = ZoneInfo("Asia/Shanghai")
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())

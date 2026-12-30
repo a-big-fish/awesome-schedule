@@ -217,6 +217,15 @@ def create_app(settings: Settings | None = None, auth_service: AuthService | Non
         """Answer the browser's implicit favicon request instead of logging a 404."""
         return FileResponse(BASE_DIR / "static" / "img" / "logo2.png", media_type="image/png")
 
+    @application.get("/personal-reminder-sw.js", include_in_schema=False)
+    def personal_reminder_service_worker():
+        """Serve the reminder worker at the root so it can focus any schedule window."""
+        return FileResponse(
+            BASE_DIR / "static" / "js" / "personal_reminder_sw.js",
+            media_type="application/javascript",
+            headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+        )
+
     @application.middleware("http")
     async def log_http_requests(request: Request, call_next):
         request_id = uuid4().hex

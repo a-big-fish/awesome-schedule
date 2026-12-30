@@ -1393,6 +1393,12 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .personal-reminder-options legend { padding: 0 5px; font-weight: 700; }
 .personal-reminder-options label { display: inline-flex; align-items: center; gap: 6px; }
 .personal-reminder-options p { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 13px; }
+.calendar-reminder-control { display: inline-flex; align-items: center; gap: 6px; }
+.calendar-reminder-status { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.calendar-reminder-control[data-reminder-state="enabled"] .calendar-reminder-status { color: var(--success); }
+.calendar-reminder-control[data-reminder-state="denied"] .calendar-reminder-status,
+.calendar-reminder-control[data-reminder-state="unsupported"] .calendar-reminder-status { color: var(--warning); }
+.calendar-reminder-toggle[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .experience-edit-hint { width: min(420px, calc(100vw - 32px)); padding: 28px; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 70px rgb(23 32 51 / 22%); }
 .experience-edit-hint::backdrop { background: rgb(23 32 51 / 42%); }
 .experience-edit-hint h2 { margin: 10px 0; font-size: 22px; }
