@@ -401,7 +401,7 @@ function initTimePicker() {
   function onHandleKeydown(event, edge) {
     const api = timeBand();
     if (!api) return;
-    const stepSize = event.shiftKey ? 15 : 5;
+    const stepSize = event.shiftKey ? 5 : 1;
     let delta = 0;
     if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') delta = -stepSize;
     else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') delta = stepSize;
@@ -773,10 +773,10 @@ function initTimePicker() {
     const railHint = document.createElement('p');
     railHint.className = 'personal-time-rail-hint';
     railHint.textContent = singleField
-      ? '点小时和分钟选择时间；按 5 分钟取整。'
+      ? '点小时和分钟选择时间；分钟可选任意值。'
       : timeMode === 'clock'
-        ? '精确输入按 5 分钟取整；开始和结束至少间隔 15 分钟。'
-        : '拖动蓝色时段整体平移，拖动上、下边缘调整开始和结束时间；方向键每次 5 分钟，按住 Shift 每次 15 分钟。';
+        ? '精确输入按 1 分钟取整；开始和结束至少间隔 15 分钟。'
+        : '拖动蓝色时段整体平移，拖动上、下边缘调整开始和结束时间；方向键每次 1 分钟，按住 Shift 每次 5 分钟。';
     rail.append(dateCard, summary, modeSwitch, railHint);
 
     const main = document.createElement('div');
@@ -913,7 +913,7 @@ function initTimePicker() {
     const clockHint = document.createElement('p');
     clockHint.className = 'personal-clock-hint';
     clockHint.textContent = singleField
-      ? '点小时和分钟选择时间；按 5 分钟取整。'
+      ? '点小时和分钟选择时间；分钟可选任意值。'
       : '先选择要调整的开始或结束时间，再点小时和分钟。另一条边保持不变。';
     const columns = document.createElement('div');
     columns.className = 'personal-clock-columns';

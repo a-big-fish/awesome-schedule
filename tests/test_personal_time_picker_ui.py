@@ -14,6 +14,13 @@ def test_clock_step_shows_all_hours_and_minutes_without_inner_scroll():
     assert "is-clock" in script
 
 
+def test_clock_columns_expand_the_minute_grid_and_use_one_minute_snap():
+    css = Path("app/static/css/style.css").read_text(encoding="utf-8")
+    helper = Path("app/static/js/personal_time_band.js").read_text(encoding="utf-8")
+    assert "grid-template-columns: minmax(0, 4fr) minmax(0, 6fr)" in css
+    assert "const SNAP_MINUTES = 1;" in helper
+
+
 def test_timeline_band_sits_above_event_blocks_with_edge_handles():
     css = Path("app/static/css/style.css").read_text(encoding="utf-8")
     script = Path("app/static/js/personal_time_picker.js").read_text(encoding="utf-8")

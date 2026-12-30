@@ -621,20 +621,20 @@ test('the edge handles keep precedence over the band body drag', () => {
   assert.equal(bandEl.dataset.end, String(10 * 60));
 });
 
-test('keyboard arrows move an edge by five minutes and Shift by fifteen', () => {
+test('keyboard arrows move an edge by one minute and Shift by five', () => {
   const context = openTimeStep({startValue: '2026-11-18T09:00', endValue: '2026-11-18T10:00'});
   keyHandle(context, 'top', 'ArrowDown');
-  assert.equal(bandElement(context).dataset.start, String(9 * 60 + 5));
+  assert.equal(bandElement(context).dataset.start, String(9 * 60 + 1));
   keyHandle(context, 'top', 'ArrowDown', true);
-  assert.equal(bandElement(context).dataset.start, String(9 * 60 + 20));
+  assert.equal(bandElement(context).dataset.start, String(9 * 60 + 6));
   keyHandle(context, 'top', 'ArrowUp');
-  assert.equal(bandElement(context).dataset.start, String(9 * 60 + 15));
+  assert.equal(bandElement(context).dataset.start, String(9 * 60 + 5));
   keyHandle(context, 'bottom', 'ArrowDown');
-  assert.equal(bandElement(context).dataset.end, String(10 * 60 + 5));
+  assert.equal(bandElement(context).dataset.end, String(10 * 60 + 1));
   keyHandle(context, 'bottom', 'End');
   assert.equal(bandElement(context).dataset.end, String(18 * 60));
   confirmTime(context);
-  assert.equal(context.start.input.value, '2026-11-18T09:15');
+  assert.equal(context.start.input.value, '2026-11-18T09:05');
   assert.equal(context.end.input.value, '2026-11-18T18:00');
 });
 
@@ -683,6 +683,19 @@ test('the precise hour/minute mode stays available as a secondary input', () => 
   confirmTime(context);
   assert.equal(context.start.input.value, '2026-11-18T10:30');
   assert.equal(context.end.input.value, '2026-11-18T11:00');
+});
+
+test('the precise minute grid accepts non-five-minute values such as 21', () => {
+  const context = openTimeStep({startValue: '2026-11-18T09:00', endValue: '2026-11-18T11:00'});
+  const options = optionsOf(context);
+  options.querySelector('[data-time-mode-button="clock"]').click();
+  const hourGrid = options.querySelector('[data-kind="hour"]');
+  const minuteGrid = options.querySelector('[data-kind="minute"]');
+  hourGrid.children.find(node => node.textContent === '10').click();
+  minuteGrid.children.find(node => node.textContent === '21').click();
+  assert.equal(bandElement(context).dataset.start, String(10 * 60 + 21));
+  confirmTime(context);
+  assert.equal(context.start.input.value, '2026-11-18T10:21');
 });
 
 test('the precise mode can target the end edge', () => {

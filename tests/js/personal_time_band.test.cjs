@@ -4,9 +4,10 @@ const band = require('../../app/static/js/personal_time_band.js');
 
 const RANGE = {startMin: 8 * 60, endMin: 18 * 60};
 
-test('snapping rounds to five minutes and stays inside the day', () => {
-  assert.equal(band.snapMinutes(8 * 60 + 2), 8 * 60);
-  assert.equal(band.snapMinutes(8 * 60 + 3), 8 * 60 + 5);
+test('snapping keeps one-minute precision and stays inside the day', () => {
+  assert.equal(band.snapMinutes(8 * 60 + 2), 8 * 60 + 2);
+  assert.equal(band.snapMinutes(8 * 60 + 3), 8 * 60 + 3);
+  assert.equal(band.snapMinutes(8 * 60 + 21), 8 * 60 + 21);
   assert.equal(band.snapMinutes(-10), 0);
   assert.equal(band.snapMinutes(24 * 60), band.MAX_MINUTE);
 });
@@ -57,12 +58,13 @@ test('dragging the bottom edge changes only the end and clamps to the range', ()
   assert.deepEqual(ceiling, {start, end: RANGE.endMin});
 });
 
-test('moving the whole band keeps its duration and snaps the start to five minutes', () => {
+test('moving the whole band keeps its duration and snaps the start to one minute', () => {
   const start = 9 * 60, end = 10 * 60;
   assert.deepEqual(band.moveBand({start, end, delta: 60, range: RANGE}), {start: 10 * 60, end: 11 * 60});
+  assert.deepEqual(band.moveBand({start, end, delta: 61, range: RANGE}), {start: 10 * 60 + 1, end: 11 * 60 + 1});
   assert.deepEqual(band.moveBand({start, end, delta: -30, range: RANGE}), {start: 8 * 60 + 30, end: 9 * 60 + 30});
-  assert.deepEqual(band.moveBand({start, end, delta: 3, range: RANGE}), {start: 9 * 60 + 5, end: 10 * 60 + 5});
-  assert.deepEqual(band.moveBand({start, end, delta: -3, range: RANGE}), {start: 8 * 60 + 55, end: 9 * 60 + 55});
+  assert.deepEqual(band.moveBand({start, end, delta: 3, range: RANGE}), {start: 9 * 60 + 3, end: 10 * 60 + 3});
+  assert.deepEqual(band.moveBand({start, end, delta: -3, range: RANGE}), {start: 8 * 60 + 57, end: 9 * 60 + 57});
   assert.deepEqual(band.moveBand({start, end, delta: Number.NaN, range: RANGE}), {start, end});
 });
 

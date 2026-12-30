@@ -2,7 +2,7 @@
    No DOM, no storage: timeline range, five-minute snapping, edge drag math and
    the selected day's event projection stay testable in Node. */
 (() => {
-  const SNAP_MINUTES = 5;
+  const SNAP_MINUTES = 1;
   const MIN_BAND_MINUTES = 15;
   const DEFAULT_WORK_START = 8 * 60;
   const DEFAULT_WORK_END = 18 * 60;
