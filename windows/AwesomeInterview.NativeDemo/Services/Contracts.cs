@@ -70,6 +70,9 @@ public record EventData
     public string? LegacyEntryId { get; init; }
     public List<string> AttachmentRefs { get; init; } = new();
     public List<int> ReminderOffsetsMinutes { get; init; } = new();
+    // Per-device reminder channels. Older snapshots omit them; both default on for compatibility.
+    public bool ReminderPhoneEnabled { get; init; } = true;
+    public bool ReminderWindowsEnabled { get; init; } = true;
     public DateTimeOffset? CompletedAt { get; init; }
     public DateTimeOffset? CancelledAt { get; init; }
     // Repeat series are soft-deleted so completed occurrences stay readable as history.

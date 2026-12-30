@@ -1082,6 +1082,7 @@ public sealed partial class WorkspaceRepository : IDisposable
                 SkipWeekends = payload.SkipWeekends, WorkdayOnly = payload.WorkdayOnly,
                 RepeatWeekdays = payload.RepeatWeekdays ?? new(),
                 ReminderOffsetsMinutes = payload.ReminderOffsetsMinutes ?? new(),
+                ReminderPhoneEnabled = payload.ReminderPhoneEnabled, ReminderWindowsEnabled = payload.ReminderWindowsEnabled,
                 LocationText = payload.LocationText, LocationUrl = payload.LocationUrl, Note = payload.Note,
                 Position = payload.Position, ReferenceLinks = payload.ReferenceLinks ?? new(), Source = payload.Source,
                 Platform = payload.Platform, RoomNumber=payload.RoomNumber, MeetingUrl = payload.MeetingUrl,
@@ -1094,7 +1095,9 @@ public sealed partial class WorkspaceRepository : IDisposable
                 existing = existing with { Title = payload.Title, Type = payload.Type, StartAt = payload.StartAt,
                     EndAt = payload.EndAt, Timezone = payload.Timezone, SkipWeekends = payload.SkipWeekends,
                     WorkdayOnly = payload.WorkdayOnly, RepeatWeekdays = payload.RepeatWeekdays ?? new(),
-                    ReminderOffsetsMinutes = payload.ReminderOffsetsMinutes ?? new(), LocationText = payload.LocationText,
+                    ReminderOffsetsMinutes = payload.ReminderOffsetsMinutes ?? new(),
+                    ReminderPhoneEnabled = payload.ReminderPhoneEnabled, ReminderWindowsEnabled = payload.ReminderWindowsEnabled,
+                    LocationText = payload.LocationText,
                     LocationUrl = payload.LocationUrl, Note = payload.Note, Position = payload.Position,
                     ReferenceLinks = payload.ReferenceLinks ?? new(), Platform = payload.Platform, RoomNumber=payload.RoomNumber??existing.RoomNumber, MeetingUrl = payload.MeetingUrl,
                     Priority = payload.Priority, PriorityScale = 20 };

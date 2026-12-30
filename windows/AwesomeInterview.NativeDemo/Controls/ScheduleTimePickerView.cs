@@ -53,6 +53,8 @@ internal sealed class ScheduleTimePickerView
     bool timelineDragging;
     bool bandDragging;
     bool bandDragTop;
+    bool bandBodyDragging;
+    TimeSpan bandDragOffset;
 
     IReadOnlyList<ScheduleDaySlot> currentSlots = Array.Empty<ScheduleDaySlot>();
     DateTime windowStart;
@@ -102,7 +104,11 @@ internal sealed class ScheduleTimePickerView
     readonly Canvas bandHandles = new() { ClipToBounds = true };
     Border? bandTopHandle;
     Border? bandBottomHandle;
-    Border? bandBorder;
+    readonly Border bandBorder;
+    readonly Border bandStartLabel;
+    readonly Border bandEndLabel;
+    readonly TextBlock bandStartLabelText;
+    readonly TextBlock bandEndLabelText;
     readonly ScrollViewer listScroll;
     readonly StackPanel eventList = new();
     readonly TextBlock emptyEvents = Text("当天暂无日程", 12, "#8492A6");
@@ -314,8 +320,31 @@ internal sealed class ScheduleTimePickerView
         timelineLabels.Width = TimelineLabelWidth;
         timelineBlocks.ClipToBounds = true;
         bandHandles.ClipToBounds = true;
+        // The band is created once and only repositioned on rebuilds, so a body drag keeps
+        // its mouse capture while the timeline refreshes. The labels sit above the band and
+        // below the edge handles; the handles stay the topmost hit targets.
+        bandBorder = new Border
+        {
+            Background = Brush("#1F285DDD"), BorderBrush = Brush("#285DDD"), BorderThickness = new Thickness(1),
+            CornerRadius = new(4), IsHitTestVisible = true, Cursor = Cursors.SizeAll,
+            ToolTip = "拖动移动整个时间带"
+        };
+        AutomationProperties.SetName(bandBorder, "拖动移动整个时间带");
+        bandBorder.MouseLeftButtonDown += OnBandBodyDown;
+        bandBorder.MouseMove += OnBandBodyMove;
+        bandBorder.MouseLeftButtonUp += OnBandBodyUp;
+        bandBorder.LostMouseCapture += (_, _) => { bandDragging = false; bandBodyDragging = false; };
+        var startLabel = BandLabel();
+        bandStartLabel = startLabel.Pill;
+        bandStartLabelText = startLabel.Text;
+        var endLabel = BandLabel();
+        bandEndLabel = endLabel.Pill;
+        bandEndLabelText = endLabel.Text;
         bandTopHandle = BandHandle("拖动调整开始时间");
         bandBottomHandle = BandHandle("拖动调整结束时间");
+        bandHandles.Children.Add(bandBorder);
+        bandHandles.Children.Add(bandStartLabel);
+        bandHandles.Children.Add(bandEndLabel);
         bandHandles.Children.Add(bandTopHandle);
         bandHandles.Children.Add(bandBottomHandle);
         timelineSurface = new Border { Background = Brushes.Transparent, Cursor = Cursors.Hand };
@@ -334,8 +363,8 @@ internal sealed class ScheduleTimePickerView
         timelineGrid.Children.Add(timelineSurface);
         timelineGrid.Children.Add(timelineBlocks);
         // The band layer sits above the blocks and the transparent surface. It holds the
-        // selected band first and the two edge handles after it, so the band is always
-        // visible over overlapping events while its edges stay grabbable.
+        // selected band first, then its start/end labels, then the two edge handles, so the
+        // band is always visible over overlapping events while its edges stay grabbable.
         timelineGrid.Children.Add(bandHandles);
         timelineGrid.MouseMove += OnTimelineMove;
         timelineGrid.MouseLeave += OnTimelineLeave;
@@ -756,8 +785,6 @@ internal sealed class ScheduleTimePickerView
         timelineBlocks.Children.Clear();
         hoverLine = null;
         hoverPill = null;
-        if (bandBorder != null) bandHandles.Children.Remove(bandBorder);
-        bandBorder = null;
         var day = selectedDate.Date;
         (timelineStartHour, timelineEndHour) = ScheduleAvailability.TimelineRange(currentSlots, day,
             accountProfile.WorkTime(false), accountProfile.WorkTime(true));
@@ -801,22 +828,7 @@ internal sealed class ScheduleTimePickerView
         {
             bandTop = ScheduleAvailability.TimelineOffset(windowStart - day, height, timelineStartHour, timelineEndHour);
             bandBottom = ScheduleAvailability.TimelineOffset(windowEnd - day, height, timelineStartHour, timelineEndHour);
-            if (bandBottom > bandTop)
-            {
-                bandVisible = true;
-                var band = new Border
-                {
-                    Background = Brush("#1F285DDD"), BorderBrush = Brush("#285DDD"), BorderThickness = new Thickness(1),
-                    CornerRadius = new(4), Width = timelineWidth, Height = Math.Max(2, bandBottom - bandTop),
-                    IsHitTestVisible = false
-                };
-                Canvas.SetTop(band, bandTop);
-                // Keep the selected band above the event blocks so overlapping events
-                // cannot hide the range the user is adjusting. The handles are inserted
-                // after it and therefore remain the topmost hit targets.
-                bandHandles.Children.Insert(0, band);
-                bandBorder = band;
-            }
+            bandVisible = bandBottom > bandTop;
         }
 
         if (selectedDate == CalendarProjection.Now.Date)
@@ -891,6 +903,7 @@ internal sealed class ScheduleTimePickerView
             if (slot.Item.CompletedAt != null || slot.Item.CancelledAt != null) block.Opacity = .6;
             timelineBlocks.Children.Add(block);
         }
+        PositionBand(bandVisible, bandTop, bandBottom, height);
         PositionBandHandles(bandVisible, bandTop, bandBottom, height);
         if (bandDragging) hoverY = double.NaN;
         DrawTimelineHover();
@@ -916,8 +929,69 @@ internal sealed class ScheduleTimePickerView
         handle.MouseLeftButtonDown += OnBandHandleDown;
         handle.MouseMove += OnBandHandleMove;
         handle.MouseLeftButtonUp += OnBandHandleUp;
-        handle.LostMouseCapture += (_, _) => bandDragging = false;
+        handle.LostMouseCapture += (_, _) => { bandDragging = false; bandBodyDragging = false; };
         return handle;
+    }
+
+    // A small white pill with the band's clock time. It never takes pointer input, so the
+    // band body and the edge handles underneath stay grabbable.
+    static (Border Pill, TextBlock Text) BandLabel()
+    {
+        var text = new TextBlock
+        {
+            Text = "", FontSize = 10, Foreground = Brush("#2357CE"), TextAlignment = TextAlignment.Right
+        };
+        var pill = new Border
+        {
+            Background = Brushes.White, BorderBrush = Brush("#98B6F9"), BorderThickness = new Thickness(1),
+            CornerRadius = new(4), Padding = new Thickness(3, 0, 3, 0), IsHitTestVisible = false, Child = text
+        };
+        return (pill, text);
+    }
+
+    // The band is a persistent element, so only its geometry and labels change when the
+    // timeline rebuilds. The labels sit at the top-right and bottom-right of the band and
+    // move just outside it when the band is too short to hold both.
+    void PositionBand(bool visible, double bandTop, double bandBottom, double height)
+    {
+        bandBorder.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        bandStartLabel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        bandEndLabel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible) return;
+        bandBorder.Width = timelineWidth;
+        bandBorder.Height = Math.Max(2, bandBottom - bandTop);
+        Canvas.SetLeft(bandBorder, 0);
+        Canvas.SetTop(bandBorder, bandTop);
+        bandStartLabelText.Text = windowStart.ToString("HH:mm");
+        bandEndLabelText.Text = windowEnd.ToString("HH:mm");
+        PositionBandLabels(bandTop, bandBottom, height);
+    }
+
+    void PositionBandLabels(double bandTop, double bandBottom, double height)
+    {
+        bandStartLabel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        bandEndLabel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double labelWidth = Math.Max(bandStartLabel.DesiredSize.Width, bandEndLabel.DesiredSize.Width);
+        double labelHeight = Math.Max(bandStartLabel.DesiredSize.Height, bandEndLabel.DesiredSize.Height);
+        bandStartLabel.Width = labelWidth;
+        bandEndLabel.Width = labelWidth;
+        double left = Math.Max(0, timelineWidth - labelWidth - 4);
+        double startTop, endTop;
+        if (bandBottom - bandTop >= labelHeight * 2 + 2)
+        {
+            startTop = bandTop + 1;
+            endTop = bandBottom - labelHeight - 1;
+        }
+        else
+        {
+            startTop = bandTop - labelHeight - 2;
+            endTop = bandBottom + 2;
+        }
+        double maxTop = Math.Max(0, height - labelHeight);
+        Canvas.SetLeft(bandStartLabel, left);
+        Canvas.SetLeft(bandEndLabel, left);
+        Canvas.SetTop(bandStartLabel, Math.Clamp(startTop, 0, maxTop));
+        Canvas.SetTop(bandEndLabel, Math.Clamp(endTop, 0, maxTop));
     }
 
     void PositionBandHandles(bool visible, double bandTop, double bandBottom, double height)
@@ -947,6 +1021,7 @@ internal sealed class ScheduleTimePickerView
     {
         if (dateOnlyMode || sender is not Border handle) return;
         bandDragging = true;
+        bandBodyDragging = false;
         bandDragTop = ReferenceEquals(handle, bandTopHandle);
         handle.CaptureMouse();
         UpdateBandFromPointer(e.GetPosition(timelineBlocks).Y);
@@ -964,8 +1039,55 @@ internal sealed class ScheduleTimePickerView
     {
         if (!bandDragging) return;
         bandDragging = false;
+        bandBodyDragging = false;
         if (sender is UIElement handle && handle.IsMouseCaptured) handle.ReleaseMouseCapture();
         e.Handled = true;
+    }
+
+    // Dragging the band body moves the whole band. The pointer keeps the offset it grabbed
+    // inside the band, so the duration never changes while the band follows the pointer.
+    void OnBandBodyDown(object sender, MouseButtonEventArgs e)
+    {
+        if (dateOnlyMode || sender is not Border band) return;
+        double height = timelineBlocks.ActualHeight;
+        if (height <= 0) return;
+        bandDragging = true;
+        bandBodyDragging = true;
+        bandDragTop = false;
+        var pointer = ScheduleAvailability.TimelineTime(e.GetPosition(timelineBlocks).Y, height,
+            timelineStartHour, timelineEndHour, TimelineSnapMinutes);
+        bandDragOffset = pointer - (windowStart - selectedDate);
+        band.CaptureMouse();
+        e.Handled = true;
+    }
+
+    void OnBandBodyMove(object sender, MouseEventArgs e)
+    {
+        if (!bandDragging || !bandBodyDragging) return;
+        UpdateBandFromBodyPointer(e.GetPosition(timelineBlocks).Y);
+        e.Handled = true;
+    }
+
+    void OnBandBodyUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!bandDragging) return;
+        bandDragging = false;
+        bandBodyDragging = false;
+        if (sender is UIElement band && band.IsMouseCaptured) band.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    // The pointer position is mapped with the same five-minute timeline grid as a click
+    // pick, then MoveBand shifts the whole band and keeps its duration and range valid.
+    void UpdateBandFromBodyPointer(double y)
+    {
+        double height = timelineBlocks.ActualHeight;
+        if (height <= 0) return;
+        var pointer = ScheduleAvailability.TimelineTime(y, height, timelineStartHour, timelineEndHour, TimelineSnapMinutes);
+        var (from, to) = ScheduleAvailability.MoveBand(selectedDate, windowStart, windowEnd, pointer, bandDragOffset,
+            timelineStartHour, timelineEndHour, TimelineSnapMinutes);
+        if (from == windowStart && to == windowEnd) return;
+        ApplyBand(from, to);
     }
 
     // The pointer position is mapped with the same five-minute timeline grid as a click

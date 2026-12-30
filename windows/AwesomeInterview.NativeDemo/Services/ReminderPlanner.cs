@@ -18,7 +18,7 @@ public static class ReminderPlanner
         var result=new List<PlannedReminder>();
         var sources=events.ToList();
         foreach(var item in Enumerable.Range(0,2).SelectMany(index=>CalendarProjection.EventsForDay(sources,day.AddDays(index),TimeSpan.Zero,TimeSpan.FromHours(24))).DistinctBy(item=>item.Id)){
-                if(item.CompletedAt!=null||item.CancelledAt!=null||item.ReminderOffsetsMinutes.Count==0)continue;
+                if(item.CompletedAt!=null||item.CancelledAt!=null||!item.ReminderWindowsEnabled||item.ReminderOffsetsMinutes.Count==0)continue;
                 foreach(int offset in item.ReminderOffsetsMinutes.Where(Offsets.Contains).Distinct()){
                     var due=item.StartAt.AddMinutes(-offset);var key=$"{item.Id}:{item.StartAt.UtcTicks}:{offset}";
                     if(now>=due&&now-due<=TimeSpan.FromMinutes(3)&&(offset==0 ? now<item.EndAt : now<item.StartAt)&&!delivered.Contains(key))result.Add(new(key,item.Id,item.Title,item.StartAt,due));

@@ -61,6 +61,27 @@ var priorityPayload=Wire.Read<CalendarEventPayload>("""{"title":"p","type":"pers
 Check(priorityPayload.Priority==14,"event payload carries priority");
 var priorityCommand=JsonSerializer.Serialize(new CalendarSyncCommand("priority","p",Priority:16,PriorityOrder:"m2r"),Wire.Json);
 Check(priorityCommand.Contains("\"priority\":16")&&priorityCommand.Contains("\"priority_scale\":20")&&priorityCommand.Contains("\"priority_order\":\"m2r\""),"priority command serializes scale and order");
+var legacyReminderEvent=Wire.Read<EventData>("""{"id":"r","owner_id":"a","type":"personal","title":"r","start_at":"2026-11-05T09:00:00+08:00","end_at":"2026-11-05T10:00:00+08:00"}""");
+Check(legacyReminderEvent.ReminderPhoneEnabled&&legacyReminderEvent.ReminderWindowsEnabled,"legacy event defaults both reminder channels on");
+var channelEvent=Wire.Read<EventData>("""{"id":"r","owner_id":"a","type":"personal","title":"r","start_at":"2026-11-05T09:00:00+08:00","end_at":"2026-11-05T10:00:00+08:00","reminder_phone_enabled":false,"reminder_windows_enabled":false}""");
+Check(!channelEvent.ReminderPhoneEnabled&&!channelEvent.ReminderWindowsEnabled,"event reminder channels deserialize");
+var legacyReminderPayload=Wire.Read<CalendarEventPayload>("""{"title":"p","type":"personal","start_at":"2026-11-05T09:00:00+08:00","end_at":"2026-11-05T10:00:00+08:00"}""");
+Check(legacyReminderPayload.ReminderPhoneEnabled&&legacyReminderPayload.ReminderWindowsEnabled,"legacy event payload defaults both reminder channels on");
+var channelPayload=legacyReminderPayload with {ReminderPhoneEnabled=false,ReminderWindowsEnabled=false};
+var channelJson=JsonSerializer.Serialize(channelPayload,Wire.Json);
+Check(channelJson.Contains("\"reminder_phone_enabled\":false")&&channelJson.Contains("\"reminder_windows_enabled\":false"),"event payload serializes reminder channel switches");
+var channelRoundtrip=Wire.Read<CalendarEventPayload>(channelJson);
+Check(!channelRoundtrip.ReminderPhoneEnabled&&!channelRoundtrip.ReminderWindowsEnabled,"event payload roundtrips reminder channel switches");
+var channelFromEvent=CalendarEventPayload.FromEvent(channelEvent);
+Check(!channelFromEvent.ReminderPhoneEnabled&&!channelFromEvent.ReminderWindowsEnabled,"payload built from an event preserves reminder channels");
+var channelCommand=JsonSerializer.Deserialize<CalendarSyncCommand>(JsonSerializer.Serialize(new CalendarSyncCommand("create","e",Event:channelPayload),Wire.Json),Wire.Json)!;
+Check(channelCommand.Event?.ReminderPhoneEnabled==false&&channelCommand.Event?.ReminderWindowsEnabled==false,"calendar sync command carries reminder channel switches");
+var reminderNow=DateTimeOffset.UtcNow;
+var reminderSource=new EventData{Id="reminder",OwnerId="a",Type="personal",Title="提醒",
+    StartAt=reminderNow,EndAt=reminderNow.AddHours(1),ReminderOffsetsMinutes=new(){0}};
+Check(ReminderPlanner.Due(new[]{reminderSource},reminderNow,new HashSet<string>()).Count==1,"windows reminder is due when the windows channel is enabled");
+Check(ReminderPlanner.Due(new[]{reminderSource with{ReminderWindowsEnabled=false}},reminderNow,new HashSet<string>()).Count==0,"windows reminder is skipped when the windows channel is disabled");
+Check(ReminderPlanner.Due(new[]{reminderSource with{ReminderPhoneEnabled=false}},reminderNow,new HashSet<string>()).Count==1,"phone channel does not disable windows reminders");
 Check(snapshot.Events[0].OnDay(new(2026,11,6)) != null && snapshot.Events[0].OnDay(new(2026,11,7)) == null, "cross-day and weekend projection");
 try { snapshot.Validate("b"); throw new Exception("cross-account accepted"); } catch (InvalidDataException) { Check(true,"cross-account rejected"); }
 try { Wire.Read<Snapshot>("{\"schema_version\":1}"); throw new Exception("partial accepted"); } catch (JsonException) { Check(true,"partial snapshot rejected"); }
@@ -372,6 +393,8 @@ try {
     await eventCache.SaveConnectionAsync(new("https://example.test/","a","fixture-session"));
     await eventCache.SaveSnapshotAsync("https://example.test/",eventSnapshot);
     var eventCalls=new List<(string Id,string Body)>();var eventBehaviour="ack";
+    var holdChannel=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var holdEntered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     var eventTransport=new Routing(async request=>{
         var path=request.RequestUri!.AbsolutePath;
         if(path.EndsWith("/session"))return Json(new SessionInfo("a","fixture"));
@@ -381,6 +404,7 @@ try {
             var operation=path[(path.LastIndexOf('/')+1)..];
             var body=request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
             eventCalls.Add((operation,body));
+            if(eventBehaviour=="hold"){holdEntered.TrySetResult();await holdChannel.Task;}
             if(eventBehaviour=="invalid-id")return Status(422,"""{"detail":[{"loc":["body","event_id"],"type":"uuid_parsing","input":"private-draft"}]}""");
             if(eventBehaviour=="unnamed")return Status(409,"""{"detail":"other conflict"}""");
             var command=JsonSerializer.Deserialize<CalendarSyncCommand>(body,Wire.Json)!;
@@ -401,7 +425,8 @@ try {
                     reminder_offsets_minutes=Array.Empty<int>()}
                 :new{id=command.EventId,type=payload.Type,title=payload.Title,start_at=payload.StartAt,end_at=payload.EndAt,
                     timezone=payload.Timezone,repeat_weekdays=payload.RepeatWeekdays,repeat_completions=completions,
-                    reminder_offsets_minutes=payload.ReminderOffsetsMinutes};
+                    reminder_offsets_minutes=payload.ReminderOffsetsMinutes,
+                    reminder_phone_enabled=payload.ReminderPhoneEnabled,reminder_windows_enabled=payload.ReminderWindowsEnabled};
             return Status(200,JsonSerializer.Serialize(new{schema_version=1,user_id="a",operation_id=operation,server_time=stamp,@event=replyEvent},Wire.Json));
         }
         await Task.Yield();return new HttpResponseMessage(HttpStatusCode.NoContent);
@@ -530,6 +555,23 @@ try {
             "the manual overlap retry still saves a legacy failed create");
         Check(notices.Count==3 && notices[^1]=="新建的日程与「已有重叠日程」有所重叠。",
             "the manual legacy retry reports the overlapping titles");
+        // Reminder channel switches survive the optimistic projection, the queued command and the receipt.
+        eventBehaviour="hold";
+        var channelDraft=payload with {Title="渠道开关",ReminderPhoneEnabled=false,ReminderWindowsEnabled=false};
+        var channelEntity=await repo.SaveEventQueuedAsync(channelDraft,null);
+        await holdEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var projectedChannel=repo.Current!.Events.Single(item=>item.Id==channelEntity);
+        Check(!projectedChannel.ReminderPhoneEnabled&&!projectedChannel.ReminderWindowsEnabled,
+            "optimistic projection keeps reminder channel switches");
+        var queuedChannel=repo.EventCommandFor(repo.SyncItems.Single(item=>item.EntityId==channelEntity))!;
+        Check(queuedChannel.Event?.ReminderPhoneEnabled==false&&queuedChannel.Event?.ReminderWindowsEnabled==false,
+            "queued command keeps reminder channel switches");
+        eventBehaviour="ack";
+        holdChannel.SetResult();
+        await repo.FlushSyncAsync();
+        var confirmedChannel=repo.Current!.Events.Single(item=>item.Id==channelEntity);
+        Check(!confirmedChannel.ReminderPhoneEnabled&&!confirmedChannel.ReminderWindowsEnabled,
+            "server receipt keeps reminder channel switches");
         await repo.LogoutAsync();
     }
 } finally { foreach(var file in Directory.GetFiles(eventDir)) File.Delete(file); Directory.Delete(eventDir); }

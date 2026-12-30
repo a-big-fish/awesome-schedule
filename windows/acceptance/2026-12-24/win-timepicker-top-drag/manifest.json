@@ -1,47 +1,52 @@
 {
-  "date": "2026-12-29",
-  "baseline": "48b5003",
+  "date": "2026-12-30",
+  "baseline": "a8318cb",
   "synthetic": true,
-  "method": "WPF RenderTargetBitmap of real controls driven through ScheduleTimePickerView and SchedulePages with a mock transport; hit tests, production drag methods, a real modal ShowDialog and a real secondary-monitor owner verify the top placement, dual-screen ownership and the band handles",
+  "method": "WPF RenderTargetBitmap of real controls driven through ScheduleTimePickerView and SchedulePages with a mock transport; hit tests, production drag methods, a real modal ShowDialog and a real secondary-monitor owner verify the top placement, dual-screen ownership, the band handles, the draggable band body and its live start/end labels",
   "screenshots": [
     {
       "file": "01-picker-top.png",
-      "state": "default 1320x920 start-time picker at (300, 8) on a 1920x1080 work area: blue 14:00-15:00 band with top and bottom handles, summary 14:00-15:00",
-      "sha256": "4da78722fed8d688d39e0d7eb717daade4d38f7304b641063a09f7db5000a2c3"
+      "state": "default 1320x920 start-time picker at (300, 8) on a 1920x1080 work area: blue 14:00-15:00 band with top and bottom handles, 14:00/15:00 labels at its right corners, summary 14:00-15:00",
+      "sha256": "5d4ed8ea6c786706ca86269a24b3ae50d6564660b0d65933ff43a5c89160b369"
     },
     {
       "file": "02-picker-band-handles.png",
-      "state": "2x timeline crop: the selected band is drawn above overlapping event blocks, with blue grips and 8px transparent handles on its top and bottom edges",
-      "sha256": "152b51c65cddd10fff2743b6788f23637eaf61418d62999c56601c37bdbb2e1d"
+      "state": "2x timeline crop: the selected band is drawn above overlapping event blocks, with blue grips and 8px transparent handles on its top and bottom edges and 14:00/15:00 labels at its top-right and bottom-right",
+      "sha256": "584f3a6bde82bb17a5c0b677ec7c40f1488430c2e2013c627a1363fb20c353e4"
     },
     {
       "file": "03-picker-drag-top.png",
-      "state": "top edge dragged to 13:00: band 13:00-15:00, start time box 13:00, summary 13:00-15:00, conflict count 3",
-      "sha256": "b7e338667811f89b58819e9d1b790f340b0ca1fa9536a8d06c1035895d6d9718"
+      "state": "top edge dragged to 13:00: band 13:00-15:00, start time box 13:00, summary 13:00-15:00, conflict count 3, labels 13:00/15:00",
+      "sha256": "c870f59542a6a811299e24a7d9371fc60b419ef1aa85284e3c7ddd0e531605a7"
     },
     {
       "file": "04-picker-drag-bottom.png",
-      "state": "bottom edge dragged to 16:00: band 13:00-16:00, start picker time box stays 13:00, summary 13:00-16:00",
-      "sha256": "4fb2df4598ce3fe96ae3a52351b0468e900375393f8047b0eaa7604643e3eb0a"
+      "state": "bottom edge dragged to 16:00: band 13:00-16:00, start picker time box stays 13:00, summary 13:00-16:00, labels 13:00/16:00",
+      "sha256": "d5c5f62a8fadaf9aba385a66c6145d492d8e62554fe79bebabd9d834b7abecd4"
     },
     {
       "file": "05-picker-min-band.png",
-      "state": "top edge dragged past the end: clamped to 15:45-16:00 (15-minute minimum), time box 15:45, free pill refreshed",
-      "sha256": "3a4f24a898ea491f894268d99cb81f28e035e2890cca162a2b8343555e1453df"
+      "state": "top edge dragged past the end: clamped to 15:45-16:00 (15-minute minimum), time box 15:45, free pill refreshed, labels 15:45/16:00 just outside the short band",
+      "sha256": "48d871923aca2903ea6cff3ae6252316d0d315aba1c9f57403a2cbd4d7922963"
     },
     {
       "file": "06-picker-end-drag.png",
-      "state": "end-time picker: top edge dragged to 12:00 and bottom edge to 16:00, band 12:00-16:00, time box 16:00, summary 12:00-16:00",
-      "sha256": "86f1cdaef54e7934cff673c39d0eb3b1ee61478b339da34578453a04ad43e33e"
+      "state": "end-time picker: top edge dragged to 12:00 and bottom edge to 16:00, band 12:00-16:00, time box 16:00, summary 12:00-16:00, labels 12:00/16:00",
+      "sha256": "4e99f9497622de6b69df25235d4bc021ce4a2391b8ee45f4e8e6f4e5d90e211e"
     },
     {
       "file": "07-editor-range.png",
       "state": "schedule editor after ApplyTimeRange: start 2026-12-23 13:00 and end 2026-12-23 15:00 written from the dragged band",
-      "sha256": "1f076cee217978901495a5027f09f5b10d12eec458f1f14868a900c1acfa64db"
+      "sha256": "d12927406d470aaf80dc78a874fa344d7164f1533dd90db752df88f7861aee3c"
+    },
+    {
+      "file": "08-picker-body-drag.png",
+      "state": "band body dragged from 14:00-15:00 to 17:00-18:00: the whole band moved, its one-hour duration was preserved, the band was clamped to the timeline end and the labels read 17:00/18:00",
+      "sha256": "b16234f66fb949689f639c4ec29ffd5009cab44041a79c55f3ceda4a9eb265de"
     }
   ],
-  "native_checks": 759,
-  "synthetic_acceptance_checks": 68,
+  "native_checks": 786,
+  "synthetic_acceptance_checks": 88,
   "release_build": "passed",
   "published": false
 }

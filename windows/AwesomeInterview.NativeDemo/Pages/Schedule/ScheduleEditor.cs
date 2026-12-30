@@ -41,7 +41,8 @@ internal sealed partial class SchedulePages
         return icon;
     }
 
-    static Border ChoiceSection(string label, string glyph, CheckBox[] choices, string? hint)
+    static Border ChoiceSection(string label, string glyph, CheckBox[] choices, string? hint,
+        Func<CheckBox[], string>? summary = null)
     {
         var stack = new StackPanel();
         var header = new DockPanel();
@@ -69,8 +70,9 @@ internal sealed partial class SchedulePages
         toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         void Refresh()
         {
-            var selected = choices.Where(c => c.IsChecked == true).Select(c => c.Content.ToString()).ToArray();
-            status.Text = selected.Length switch { 0 => "未开启", 1 => selected[0], _ => $"已选 {selected.Length} 项" };
+            var selected = choices.Where(c => c.IsChecked == true).ToArray();
+            status.Text = summary != null ? summary(selected)
+                : selected.Length switch { 0 => "未开启", 1 => selected[0].Content.ToString(), _ => $"已选 {selected.Length} 项" };
             status.Foreground = Brush(selected.Length == 0 ? "#60728C" : "#2357CE");
             arrow.Text = expanded ? "\uE70E" : "\uE70D";
             options.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
@@ -366,13 +368,23 @@ internal sealed partial class SchedulePages
         }
         UpdateRepeatMode();
         start.LostFocus+=(_,_)=>{if(ValidTime(start.Text,out var from)){bool autoSuggested=existing==null&&start.Text!=previousStart;if(autoSuggested)end.Text=from.AddHours(1).ToString("yyyy-MM-dd HH:mm");SyncWeekend();if(Repeating())SyncRepeatDates();previousStart=start.Text;if(autoSuggested)UncheckOutsideWorkday();}};
-        var options = new WrapPanel { Margin = new(0, 4, 0, 8) };
-        skip.Margin = new(0, 0, 12, 0); workOnly.Margin = new(0);
+        var options = new WrapPanel { Margin = new(0, 4, 0, 2) };
+        skip.SetResourceReference(FrameworkElement.StyleProperty, "ScheduleChoice");
+        workOnly.SetResourceReference(FrameworkElement.StyleProperty, "ScheduleChoice");
+        skip.Margin = new(0, 0, 6, 6); workOnly.Margin = new(0, 0, 6, 6);
         options.Children.Add(skip); options.Children.Add(workOnly);
         scheduleFields.Children.Add(options);
         foreach (var day in weekdays) day.Click += (_, _) => { SyncWeekend(); UpdateRepeatMode(); MarkDirty(); };
         scheduleFields.Children.Add(ChoiceSection("重复任务", "\uE8EE", weekdays,
             existing?.RepeatWeekdays.Count > 0 ? "修改将应用到整个重复系列。" : null));
+        var channels = new[] {
+            new CheckBox { Content = "手机提醒", IsChecked = existing?.ReminderPhoneEnabled ?? true },
+            new CheckBox { Content = "WinApp 提醒", IsChecked = existing?.ReminderWindowsEnabled ?? true }
+        };
+        foreach (var channel in channels) channel.Click += (_, _) => MarkDirty();
+        scheduleFields.Children.Add(ChoiceSection("提醒渠道", "\uEA8F", channels,
+            "关闭后该设备不再提醒；保存后生效。",
+            selected => selected.Length switch { 0 => "未开启", 2 => "全部开启", _ => selected[0].Content?.ToString() ?? "" }));
         var offsets = ReminderPlanner.Offsets;
         var checks = offsets.Select(x => new CheckBox {
             Content = ReminderLabel(x), IsChecked = existing?.ReminderOffsetsMinutes.Contains(x) ?? (x == 0)
@@ -441,6 +453,7 @@ internal sealed partial class SchedulePages
                     Timezone=zone.Id,SkipWeekends=skip.IsChecked==true,WorkdayOnly=workOnly.IsChecked==true,
                     RepeatWeekdays=repeat.ToList(),
                     ReminderOffsetsMinutes=checks.Select((d,i)=>(d,i)).Where(p=>p.d.IsChecked==true).Select(p=>offsets[p.i]).ToList(),
+                    ReminderPhoneEnabled=channels[0].IsChecked==true,ReminderWindowsEnabled=channels[1].IsChecked==true,
                     ReferenceLinks=references,LocationText=location.Text,Priority=(int)Math.Round(priority.Value),
                     LocationUrl=string.IsNullOrWhiteSpace(map.Text)?null:map.Text.Trim(),Note=note.Text,
                     Position=type.SelectedIndex==1?position.Text:null,

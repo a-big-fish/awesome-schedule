@@ -130,7 +130,8 @@ static class Program
             SaveVisual((FrameworkElement)window.Content, Path.Combine(output, "01-picker-top.png"));
 
             // 2. Band handles: present, visible, 8-10px tall, vertical resize cursor, named,
-            // tooltipped, above the transparent surface and the event blocks.
+            // tooltipped, above the transparent surface and the event blocks. The band body
+            // itself is draggable and shows the start/end labels at its right corners.
             var timelineBlocks = (Canvas)Field(view, "timelineBlocks")!;
             var timelineSurface = (Border)Field(view, "timelineSurface")!;
             var timelineHost = (Border)Field(view, "timelineHost")!;
@@ -139,6 +140,10 @@ static class Program
             var topHandle = (Border)Field(view, "bandTopHandle")!;
             var bottomHandle = (Border)Field(view, "bandBottomHandle")!;
             var bandBorder = (Border)Field(view, "bandBorder")!;
+            var bandStartLabel = (Border)Field(view, "bandStartLabel")!;
+            var bandEndLabel = (Border)Field(view, "bandEndLabel")!;
+            var bandStartLabelText = (TextBlock)Field(view, "bandStartLabelText")!;
+            var bandEndLabelText = (TextBlock)Field(view, "bandEndLabelText")!;
             Check(topHandle != null && bottomHandle != null, "the selected band has a top and a bottom drag handle");
             Check(topHandle.IsHitTestVisible && bottomHandle.IsHitTestVisible, "band handles take pointer input");
             Check(topHandle.Cursor == Cursors.SizeNS && bottomHandle.Cursor == Cursors.SizeNS,
@@ -152,12 +157,33 @@ static class Program
                   bottomHandle.ToolTip?.ToString() == "拖动调整结束时间",
                 "band handles explain what they drag");
             Check(bandHandles.Visibility == Visibility.Visible, "band handles are visible for a time pick");
-            Check(bandBorder != null && !bandBorder.IsHitTestVisible, "the blue band itself stays click-through");
+            Check(bandBorder != null && bandBorder.IsHitTestVisible && bandBorder.Cursor == Cursors.SizeAll,
+                "the blue band body takes pointer input and shows the move cursor");
             Check(ReferenceEquals(bandBorder.Parent, bandHandles) && !timelineBlocks.Children.Contains(bandBorder),
                 "the selected band is rendered in the top band layer, not behind the event blocks");
-            Check(bandHandles.Children.IndexOf(bandBorder) < bandHandles.Children.IndexOf(topHandle) &&
+            Check(bandHandles.Children.IndexOf(bandBorder) < bandHandles.Children.IndexOf(bandStartLabel) &&
+                  bandHandles.Children.IndexOf(bandStartLabel) < bandHandles.Children.IndexOf(bandEndLabel) &&
+                  bandHandles.Children.IndexOf(bandEndLabel) < bandHandles.Children.IndexOf(topHandle) &&
                   bandHandles.Children.IndexOf(topHandle) < bandHandles.Children.IndexOf(bottomHandle),
-                "the selected band sits above the event blocks and below its two drag handles");
+                "the selected band sits above the event blocks, with its labels above it and the handles on top");
+            Check(bandStartLabel != null && bandEndLabel != null, "the band shows start and end time labels");
+            Check(!bandStartLabel.IsHitTestVisible && !bandEndLabel.IsHitTestVisible,
+                "band time labels never take pointer input");
+            Check(bandStartLabelText.Text == "14:00" && bandEndLabelText.Text == "15:00",
+                "band labels show the current band start and end");
+            Check(ReferenceEquals(bandStartLabel.Parent, bandHandles) && ReferenceEquals(bandEndLabel.Parent, bandHandles),
+                "band labels live in the band layer");
+            double bandTop = Canvas.GetTop(bandBorder);
+            double bandBottom = bandTop + bandBorder.ActualHeight;
+            Check(Canvas.GetTop(bandStartLabel) >= bandTop - bandStartLabel.ActualHeight - 3 &&
+                  Canvas.GetTop(bandStartLabel) <= bandTop + 3,
+                "the start label sits at the top-right of the band");
+            Check(Canvas.GetTop(bandEndLabel) >= bandBottom - bandEndLabel.ActualHeight - 3 &&
+                  Canvas.GetTop(bandEndLabel) <= bandBottom + 3,
+                "the end label sits at the bottom-right of the band");
+            Check(Canvas.GetLeft(bandStartLabel) + bandStartLabel.ActualWidth >= bandHandles.ActualWidth - 6 &&
+                  Canvas.GetLeft(bandEndLabel) + bandEndLabel.ActualWidth >= bandHandles.ActualWidth - 6,
+                "the band labels are right-aligned inside the band");
             int surfaceIndex = timelineGrid.Children.IndexOf(timelineSurface);
             int blocksIndex = timelineGrid.Children.IndexOf(timelineBlocks);
             int handlesIndex = timelineGrid.Children.IndexOf(bandHandles);
@@ -169,6 +195,11 @@ static class Program
             Check(ReferenceEquals(FindAncestor<Border>(bottomHit), bottomHandle), "the bottom band handle is the hit target under the pointer");
             Check(!ReferenceEquals(topHit, timelineSurface) && !ReferenceEquals(bottomHit, timelineSurface),
                 "band handles win over the transparent timeline surface");
+            var bandHit = Hit(window, bandBorder, new Point(bandBorder.ActualWidth / 2, bandBorder.ActualHeight / 2));
+            Check(ReferenceEquals(FindAncestor<Border>(bandHit), bandBorder),
+                "the band body is the hit target under the pointer");
+            Check(!ReferenceEquals(bandHit, timelineSurface),
+                "the band body wins over the transparent timeline surface");
             SaveVisual(timelineHost, Path.Combine(output, "02-picker-band-handles.png"), scale: 2);
 
             // 3. Drag the top edge: the band start moves, the end stays, the start time box
@@ -191,6 +222,8 @@ static class Program
             Check(WindowStart() == new DateTime(2026, 12, 23, 13, 0, 0) && WindowEnd() == new DateTime(2026, 12, 23, 15, 0, 0),
                 "dragging the top edge moves the band start");
             Check(Time() == "13:00", "dragging the top edge updates the start time boxes");
+            Check(bandStartLabelText.Text == "13:00" && bandEndLabelText.Text == "15:00",
+                "dragging the top edge updates the band labels live");
             Check(((TextBlock)Field(view, "selectionSummary")!).Text.Contains("13:00–15:00", StringComparison.Ordinal),
                 "dragging the top edge updates the selection summary");
             Check(((TextBlock)Field(view, "availabilityText")!).Text == "所选时段空闲" ||
@@ -217,6 +250,8 @@ static class Program
             Check(WindowStart() == new DateTime(2026, 12, 23, 13, 0, 0) && WindowEnd() == new DateTime(2026, 12, 23, 16, 0, 0),
                 "dragging the bottom edge moves the band end");
             Check(Time() == "13:00", "dragging the bottom edge keeps the start picker's time boxes on the start");
+            Check(bandStartLabelText.Text == "13:00" && bandEndLabelText.Text == "16:00",
+                "dragging the bottom edge updates the band labels live");
             Check(((TextBlock)Field(view, "selectionSummary")!).Text.Contains("13:00–16:00", StringComparison.Ordinal),
                 "dragging the bottom edge updates the selection summary");
             SaveVisual((FrameworkElement)window.Content, Path.Combine(output, "04-picker-drag-bottom.png"));
@@ -250,6 +285,59 @@ static class Program
                 "confirm returns the dragged band's start and end");
             Check(choice?.Value == new DateTime(2026, 12, 23, 8, 0, 0) && choice?.DateOnly == false,
                 "confirm keeps the start picker's value on the band start");
+
+            // 8b. Dragging the band body moves the whole band, preserves its duration and
+            // keeps the start/end labels live.
+            var bodyView = CreateView(picker, "开始时间", new DateTime(2026, 12, 23, 14, 0, 0), false, "Asia/Shanghai", true, false, null);
+            var bodyWindow = ViewWindow(bodyView);
+            bodyWindow.ShowActivated = false;
+            bodyWindow.Show();
+            Flush();
+            var bodyBlocks = (Canvas)Field(bodyView, "timelineBlocks")!;
+            var bodyBand = (Border)Field(bodyView, "bandBorder")!;
+            var bodyStartLabel = (Border)Field(bodyView, "bandStartLabel")!;
+            var bodyEndLabel = (Border)Field(bodyView, "bandEndLabel")!;
+            var bodyStartText = (TextBlock)Field(bodyView, "bandStartLabelText")!;
+            var bodyEndText = (TextBlock)Field(bodyView, "bandEndLabelText")!;
+            double bodyStartHour = (double)Field(bodyView, "timelineStartHour")!;
+            double bodyEndHour = (double)Field(bodyView, "timelineEndHour")!;
+            double bodyHeight = bodyBlocks.ActualHeight;
+            double BodyY(double hour) => (hour - bodyStartHour) / (bodyEndHour - bodyStartHour) * bodyHeight;
+            Check((DateTime)Field(bodyView, "windowStart")! == new DateTime(2026, 12, 23, 14, 0, 0) &&
+                  (DateTime)Field(bodyView, "windowEnd")! == new DateTime(2026, 12, 23, 15, 0, 0),
+                "the body drag view opens with a one-hour band");
+            // Grab the band 20 minutes below its start and move the pointer to 15:20: the
+            // band moves to 15:00-16:00 and keeps its one-hour duration.
+            SetField(bodyView, "bandDragOffset", TimeSpan.FromMinutes(20));
+            Call(bodyView, "UpdateBandFromBodyPointer", BodyY(15.0 + 20.0 / 60.0));
+            Flush();
+            Check((DateTime)Field(bodyView, "windowStart")! == new DateTime(2026, 12, 23, 15, 0, 0) &&
+                  (DateTime)Field(bodyView, "windowEnd")! == new DateTime(2026, 12, 23, 16, 0, 0),
+                "dragging the band body moves the whole band and preserves its duration");
+            Check(bodyStartText.Text == "15:00" && bodyEndText.Text == "16:00",
+                "the band labels follow the moved band live");
+            Check(((TextBlock)Field(bodyView, "selectionSummary")!).Text.Contains("15:00–16:00", StringComparison.Ordinal),
+                "the selection summary follows the moved band");
+            Check(Math.Abs(Canvas.GetTop(bodyBand) - BodyY(15.0)) <= 1, "the blue band follows the body drag");
+            double bodyBandTop = Canvas.GetTop(bodyBand);
+            double bodyBandBottom = bodyBandTop + bodyBand.ActualHeight;
+            Check(Canvas.GetTop(bodyStartLabel) >= bodyBandTop - bodyStartLabel.ActualHeight - 3 &&
+                  Canvas.GetTop(bodyStartLabel) <= bodyBandTop + 3,
+                "the start label stays at the top-right of the moved band");
+            Check(Canvas.GetTop(bodyEndLabel) >= bodyBandBottom - bodyEndLabel.ActualHeight - 3 &&
+                  Canvas.GetTop(bodyEndLabel) <= bodyBandBottom + 3,
+                "the end label stays at the bottom-right of the moved band");
+            // Clamp: dragging the body past the timeline end keeps the band inside the range.
+            SetField(bodyView, "bandDragOffset", TimeSpan.FromMinutes(20));
+            Call(bodyView, "UpdateBandFromBodyPointer", BodyY(23.0));
+            Flush();
+            Check((DateTime)Field(bodyView, "windowStart")! == new DateTime(2026, 12, 23, 17, 0, 0) &&
+                  (DateTime)Field(bodyView, "windowEnd")! == new DateTime(2026, 12, 23, 18, 0, 0),
+                "dragging the band body past the timeline end clamps the band to the range");
+            Check(bodyStartText.Text == "17:00" && bodyEndText.Text == "18:00",
+                "the band labels follow the clamped band");
+            SaveVisual((FrameworkElement)bodyWindow.Content, Path.Combine(output, "08-picker-body-drag.png"));
+            bodyWindow.Close();
 
             // 9. End picker: the time boxes follow the end edge, the top edge still moves the
             // start, and confirm returns both edges.

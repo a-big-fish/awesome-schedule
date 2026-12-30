@@ -128,6 +128,30 @@ public static class ScheduleAvailability
         return (start, newEnd);
     }
 
+    // Moves the whole selected band by dragging its body. The pointer keeps the offset it
+    // grabbed inside the band, the new start snaps to five minutes, the duration is
+    // preserved and the band is clamped inside the timeline range. A band that is already
+    // invalid is left alone; a band longer than the range keeps its duration and starts at
+    // the range start.
+    public static (DateTime Start, DateTime End) MoveBand(DateTime day, DateTime start, DateTime end,
+        TimeSpan pointerTime, TimeSpan grabOffset, double startHour, double endHour,
+        int snapMinutes = TimelineSnapMinutes)
+    {
+        day = day.Date;
+        var rangeStart = day + TimeSpan.FromHours(Math.Clamp(startHour, 0, 24));
+        var rangeEnd = day + TimeSpan.FromHours(Math.Clamp(endHour, 0, 24));
+        if (rangeEnd <= rangeStart) rangeEnd = rangeStart.AddHours(1);
+        if (end <= start) return (start, end);
+        var duration = end - start;
+        if (grabOffset < TimeSpan.Zero) grabOffset = TimeSpan.Zero;
+        if (grabOffset > duration) grabOffset = duration;
+        var newStart = day + SnapTime(pointerTime - grabOffset, snapMinutes);
+        var latest = rangeEnd - duration;
+        if (newStart > latest) newStart = latest;
+        if (newStart < rangeStart) newStart = rangeStart;
+        return (newStart, newStart + duration);
+    }
+
     // Inverse of TimelineTime: where a clock time sits inside the timeline.
     public static double TimelineOffset(TimeSpan time, double height, double startHour, double endHour)
     {

@@ -5,11 +5,16 @@
     <Setter Property="Template">
         <Setter.Value>
             <ControlTemplate TargetType="CheckBox">
-                <Border x:Name="Chip" CornerRadius="6" Padding="9,6" Background="White"
+                <Border x:Name="Chip" CornerRadius="8" Padding="9,6" Background="White"
                         BorderBrush="#DBE3EF" BorderThickness="1" TextElement.Foreground="#415571">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="Segoe MDL2 Assets"
-                                   VerticalAlignment="Center" Margin="0,0,5,0" Visibility="Collapsed"/>
+                        <Border x:Name="Track" Width="34" Height="18" CornerRadius="9" Background="#D7DFEC"
+                                VerticalAlignment="Center" Margin="0,0,8,0">
+                            <Grid>
+                                <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="White"
+                                         HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0"/>
+                            </Grid>
+                        </Border>
                         <ContentPresenter VerticalAlignment="Center"/>
                     </StackPanel>
                 </Border>
@@ -18,13 +23,18 @@
                         <Setter TargetName="Chip" Property="Background" Value="#EAF1FF"/>
                         <Setter TargetName="Chip" Property="BorderBrush" Value="#98B6F9"/>
                         <Setter TargetName="Chip" Property="TextElement.Foreground" Value="#1D50C6"/>
-                        <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                        <Setter TargetName="Track" Property="Background" Value="#285DDD"/>
+                        <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                        <Setter TargetName="Thumb" Property="Margin" Value="0,0,2,0"/>
                     </Trigger>
                     <Trigger Property="IsMouseOver" Value="True">
                         <Setter TargetName="Chip" Property="BorderBrush" Value="#285DDD"/>
                     </Trigger>
                     <Trigger Property="IsKeyboardFocused" Value="True">
                         <Setter TargetName="Chip" Property="BorderBrush" Value="#163B91"/>
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter TargetName="Chip" Property="Opacity" Value="0.45"/>
                     </Trigger>
                 </ControlTemplate.Triggers>
             </ControlTemplate>

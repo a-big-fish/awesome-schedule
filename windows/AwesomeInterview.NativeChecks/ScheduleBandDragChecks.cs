@@ -2,7 +2,8 @@ using System;
 using AwesomeInterview.NativeDemo.Data;
 
 // Pure logic behind dragging the selected time band in the picker: the five-minute snap,
-// the minimum band length, the timeline/day bounds and the range the editor applies.
+// the minimum band length, the timeline/day bounds, moving the whole band and the range
+// the editor applies.
 internal static class ScheduleBandDragChecks
 {
     public static void Run(Action<bool, string> check)
@@ -106,5 +107,36 @@ internal static class ScheduleBandDragChecks
         var collapsedRange = ScheduleAvailability.DragBand(day, start, end, topEdge: true, new TimeSpan(13, 0, 0), 18, 18);
         check(collapsedRange == (start, end),
             "a collapsed timeline range leaves an off-range band unchanged");
+
+        // Body drag: the whole band moves, keeps its duration, snaps and clamps to the range.
+        var moved = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(15, 20, 0), TimeSpan.FromMinutes(20), 8, 18);
+        check(moved == (new DateTime(2026, 12, 23, 15, 0, 0), new DateTime(2026, 12, 23, 16, 0, 0)),
+            "dragging the band body moves the whole band and preserves its duration");
+        var movedSnap = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(15, 27, 0), TimeSpan.FromMinutes(20), 8, 18);
+        check(movedSnap == (new DateTime(2026, 12, 23, 15, 5, 0), new DateTime(2026, 12, 23, 16, 5, 0)),
+            "a body drag snaps the moved band to five minutes");
+        var movedBeforeRange = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(8, 20, 0), TimeSpan.FromMinutes(20), 8, 18);
+        check(movedBeforeRange == (new DateTime(2026, 12, 23, 8, 0, 0), new DateTime(2026, 12, 23, 9, 0, 0)),
+            "a body drag cannot move the band before the timeline range");
+        var movedAfterRange = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(18, 20, 0), TimeSpan.FromMinutes(20), 8, 18);
+        check(movedAfterRange == (new DateTime(2026, 12, 23, 17, 0, 0), new DateTime(2026, 12, 23, 18, 0, 0)),
+            "a body drag cannot move the band past the timeline range");
+        var movedGrabOutside = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(15, 0, 0), TimeSpan.FromMinutes(90), 8, 18);
+        check(movedGrabOutside == (new DateTime(2026, 12, 23, 14, 0, 0), new DateTime(2026, 12, 23, 15, 0, 0)),
+            "a grab offset outside the band is clamped to the band");
+        var movedNegativeGrab = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(15, 0, 0), TimeSpan.FromMinutes(-30), 8, 18);
+        check(movedNegativeGrab == (new DateTime(2026, 12, 23, 15, 0, 0), new DateTime(2026, 12, 23, 16, 0, 0)),
+            "a negative grab offset is clamped to the band start");
+        var movedInvalid = ScheduleAvailability.MoveBand(day, end, start, new TimeSpan(15, 0, 0), TimeSpan.Zero, 8, 18);
+        check(movedInvalid == (end, start), "an invalid band is left unchanged by a body drag");
+        var movedLongerThanRange = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(15, 0, 0), TimeSpan.Zero, 14, 15);
+        check(movedLongerThanRange == (new DateTime(2026, 12, 23, 14, 0, 0), new DateTime(2026, 12, 23, 15, 0, 0)),
+            "a band longer than the range keeps its duration and starts at the range start");
+        var movedFullDay = ScheduleAvailability.MoveBand(day, lateStart, lateEnd, new TimeSpan(23, 30, 0), TimeSpan.FromMinutes(30), 0, 24);
+        check(movedFullDay == (new DateTime(2026, 12, 23, 23, 0, 0), new DateTime(2026, 12, 24, 0, 0, 0)),
+            "a full-day timeline keeps a moved band inside the day");
+        var movedCollapsed = ScheduleAvailability.MoveBand(day, start, end, new TimeSpan(15, 0, 0), TimeSpan.Zero, 18, 18);
+        check(movedCollapsed == (new DateTime(2026, 12, 23, 18, 0, 0), new DateTime(2026, 12, 23, 19, 0, 0)),
+            "a collapsed timeline range falls back to a one-hour range for a body drag");
     }
 }

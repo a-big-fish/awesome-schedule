@@ -76,7 +76,9 @@ internal sealed partial class SchedulePages
             Id=operation.EntityId,OwnerId=Repository.Current?.UserId??"",Type=payload.Type,Title=payload.Title,
             StartAt=payload.StartAt,EndAt=payload.EndAt,Timezone=payload.Timezone,SkipWeekends=payload.SkipWeekends,
             WorkdayOnly=payload.WorkdayOnly,RepeatWeekdays=payload.RepeatWeekdays??new(),
-            ReminderOffsetsMinutes=payload.ReminderOffsetsMinutes??new(),ReferenceLinks=payload.ReferenceLinks??new(),
+            ReminderOffsetsMinutes=payload.ReminderOffsetsMinutes??new(),
+            ReminderPhoneEnabled=payload.ReminderPhoneEnabled,ReminderWindowsEnabled=payload.ReminderWindowsEnabled,
+            ReferenceLinks=payload.ReferenceLinks??new(),
             LocationText=payload.LocationText,LocationUrl=payload.LocationUrl,Note=payload.Note,Position=payload.Position,
             Source=payload.Source,Platform=payload.Platform,RoomNumber=payload.RoomNumber,MeetingUrl=payload.MeetingUrl,
             Priority=payload.Priority,CreatedAt=stamp,UpdatedAt=stamp};

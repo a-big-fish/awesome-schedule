@@ -69,7 +69,9 @@ public sealed record CalendarEventPayload
     {
         Title=item.Title, Type=item.Type, StartAt=item.StartAt, EndAt=item.EndAt, Timezone=item.Timezone,
         SkipWeekends=item.SkipWeekends, WorkdayOnly=item.WorkdayOnly, RepeatWeekdays=new(item.RepeatWeekdays),
-        ReminderOffsetsMinutes=new(item.ReminderOffsetsMinutes), ReferenceLinks=new(item.ReferenceLinks),
+        ReminderOffsetsMinutes=new(item.ReminderOffsetsMinutes),
+        ReminderPhoneEnabled=item.ReminderPhoneEnabled, ReminderWindowsEnabled=item.ReminderWindowsEnabled,
+        ReferenceLinks=new(item.ReferenceLinks),
         LocationText=item.LocationText, LocationUrl=item.LocationUrl, Note=item.Note, Position=item.Position,
         Platform=item.Platform, MeetingUrl=item.MeetingUrl, RoomNumber=item.RoomNumber??"", Priority=item.Priority
     };
@@ -83,6 +85,8 @@ public sealed record CalendarEventPayload
     public bool WorkdayOnly { get; init; }
     public List<int> RepeatWeekdays { get; init; } = new();
     public List<int> ReminderOffsetsMinutes { get; init; } = new();
+    public bool ReminderPhoneEnabled { get; init; } = true;
+    public bool ReminderWindowsEnabled { get; init; } = true;
     public string? LocationText { get; init; }
     public string? LocationUrl { get; init; }
     public string? Note { get; init; }
