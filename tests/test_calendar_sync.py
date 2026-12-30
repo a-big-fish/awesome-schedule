@@ -94,6 +94,50 @@ def test_sync_preserves_mobile_reminder_choices_and_legacy_offset(tmp_path):
             assert client.post(f"/my-schedule/calendar-sync/{uuid4()}", json=command, headers=headers).status_code == 422
 
 
+def test_sync_reminder_channel_switches_default_on_and_persist(tmp_path):
+    app, users, _, events, *_ = _public_fixture(tmp_path)
+    user = AuthUser(email="channels@example.com", password_hash=hash_password("password"), email_verified=True)
+    users.create_user(user)
+    operation = str(uuid4())
+    event_id = str(uuid5(NAMESPACE_URL, f"calendar:{user.id}:{operation}"))
+    event = {"title": "渠道提醒", "type": "personal",
+             "start_at": "2026-12-08T15:00:00+08:00", "end_at": "2026-12-08T16:00:00+08:00"}
+    with TestClient(app, base_url="https://testserver") as client:
+        headers = {"X-CSRF-Token": _login(client, user.email, "password")}
+        command = {"action": "create", "event_id": event_id, "event": event}
+        created = client.post(f"/my-schedule/calendar-sync/{operation}", json=command, headers=headers)
+        assert created.status_code == 200, created.text
+        assert created.json()["event"]["reminder_phone_enabled"] is True
+        assert created.json()["event"]["reminder_windows_enabled"] is True
+        # Old clients that omit the switches keep their request fingerprint on retry.
+        assert client.post(f"/my-schedule/calendar-sync/{operation}", json=command,
+                           headers=headers).json() == created.json()
+        muted = {**event, "reminder_phone_enabled": False, "reminder_windows_enabled": False}
+        edited = client.post(f"/my-schedule/calendar-sync/{uuid4()}", headers=headers,
+                             json={"action": "edit", "event_id": event_id, "event": muted})
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["event"]["reminder_phone_enabled"] is False
+        assert edited.json()["event"]["reminder_windows_enabled"] is False
+        snapshot = client.get("/api/mobile/v1/snapshot").json()["events"][0]
+        assert snapshot["reminder_phone_enabled"] is False
+        assert snapshot["reminder_windows_enabled"] is False
+        # An old client edit that omits the switches leaves the stored values untouched.
+        legacy = client.post(f"/my-schedule/calendar-sync/{uuid4()}", headers=headers,
+                             json={"action": "edit", "event_id": event_id,
+                                   "event": {**event, "title": "旧客户端改名"}})
+        assert legacy.status_code == 200, legacy.text
+        assert legacy.json()["event"]["title"] == "旧客户端改名"
+        assert legacy.json()["event"]["reminder_phone_enabled"] is False
+        assert legacy.json()["event"]["reminder_windows_enabled"] is False
+        restored = client.post(f"/my-schedule/calendar-sync/{uuid4()}", headers=headers,
+                               json={"action": "edit", "event_id": event_id,
+                                     "event": {**event, "reminder_phone_enabled": True,
+                                               "reminder_windows_enabled": True}})
+        assert restored.status_code == 200, restored.text
+        assert restored.json()["event"]["reminder_phone_enabled"] is True
+        assert restored.json()["event"]["reminder_windows_enabled"] is True
+
+
 def test_stale_forms_merge_only_edited_fields_and_reject_divergent_writes(tmp_path):
     app, users, *_ = _public_fixture(tmp_path)
     user = AuthUser(email="merge@example.com", password_hash=hash_password("password"), email_verified=True)

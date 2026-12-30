@@ -23,6 +23,8 @@ class CalendarEventInput(BaseModel):
     workday_only: bool = False
     repeat_weekdays: list[int] = Field(default_factory=list, max_length=7)
     reminder_offsets_minutes: list[int] = Field(default_factory=list, max_length=len(REMINDER_OFFSETS_MINUTES))
+    reminder_phone_enabled: bool = True
+    reminder_windows_enabled: bool = True
     location_text: str | None = None
     location_url: str | None = None
     note: str | None = Field(default=None, max_length=100000)

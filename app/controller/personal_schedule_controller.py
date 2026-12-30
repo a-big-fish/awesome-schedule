@@ -119,6 +119,12 @@ def _reference_form(form) -> list[dict[str, str]]:
             if str(title).strip() or str(url).strip()]
 
 
+def _form_switch(form, name: str) -> bool:
+    """Hidden false + checkbox true; an old form that omits the field keeps reminders on."""
+    values = form.getlist(name)
+    return True if not values else "true" in values
+
+
 def _event_form_values(form) -> dict[str, Any]:
     """Normalize a submitted event form so a retry page can keep every field."""
     values = {key: str(value) for key, value in form.items()}
@@ -132,6 +138,8 @@ def _event_form_values(form) -> dict[str, Any]:
     values["workday_only"] = form.get("workday_only") == "true"
     values["reference_links"] = _reference_form(form)
     values["reminder_offsets_minutes"] = form.getlist("reminder_offsets_minutes")
+    values["reminder_phone_enabled"] = _form_switch(form, "reminder_phone_enabled")
+    values["reminder_windows_enabled"] = _form_switch(form, "reminder_windows_enabled")
     return values
 
 
@@ -531,6 +539,8 @@ def _new_page(request: Request, *, error: str | None = None,
               values: dict[str, Any] | None = None, preview: bool = False, status_code: int = 200):
     form_values = dict(values or {})
     form_values.setdefault("reminder_offsets_minutes", [0])
+    form_values.setdefault("reminder_phone_enabled", True)
+    form_values.setdefault("reminder_windows_enabled", True)
     if not values:
         form_values["workday_only"] = True
     now = datetime.now(DISPLAY_ZONE).replace(second=0, microsecond=0)
@@ -823,6 +833,8 @@ async def parse_personal_invitation(
                             headers={"Cache-Control": "no-store"})
     if "title" in form:
         parsed["reminder_offsets_minutes"] = form.getlist("reminder_offsets_minutes")
+        parsed["reminder_phone_enabled"] = _form_switch(form, "reminder_phone_enabled")
+        parsed["reminder_windows_enabled"] = _form_switch(form, "reminder_windows_enabled")
     return _new_page(request, preview=True, values=parsed)
 
 
@@ -858,6 +870,8 @@ async def create_personal_event(
             "position": values.get("position") or None,
             "note": values.get("note") or None,
             "reminder_offsets_minutes": [int(value) for value in values["reminder_offsets_minutes"]],
+            "reminder_phone_enabled": values["reminder_phone_enabled"],
+            "reminder_windows_enabled": values["reminder_windows_enabled"],
         }
         confirmed = values.get("confirm_overlap") == "true"
 
@@ -869,6 +883,8 @@ async def create_personal_event(
                     title=common["title"], event_type=common["event_type"], skip_weekends=common["skip_weekends"], workday_only=common["workday_only"], repeat_weekdays=common["repeat_weekdays"], priority=common["priority"],
                     timezone=common["timezone"], position=common["position"], note=common["note"],
                     reminder_offsets_minutes=common["reminder_offsets_minutes"],
+                    reminder_phone_enabled=common["reminder_phone_enabled"],
+                    reminder_windows_enabled=common["reminder_windows_enabled"],
                     start_at=start, end_at=end,
                     platform=values.get("platform") or None,
                     meeting_url=values.get("meeting_url") or None,
@@ -884,6 +900,8 @@ async def create_personal_event(
                 note=common["note"], position=common["position"],
                 source_idea_id=source_idea_id,
                 reminder_offsets_minutes=common["reminder_offsets_minutes"],
+                reminder_phone_enabled=common["reminder_phone_enabled"],
+                reminder_windows_enabled=common["reminder_windows_enabled"],
                 confirm_overlap=confirm,
             )
 
@@ -999,14 +1017,7 @@ async def edit_personal_event(
     service: PersonalScheduleService = Depends(get_personal_schedule_service),
 ):
     form = await request.form()
-    values = {key: str(value) for key, value in form.items()}
-    values["repeat_weekdays"] = [int(day) for day in form.getlist("repeat_weekdays") if str(day).isdigit()] if form.get("repeat_enabled") == "true" else []
-    if form.get("repeat_enabled") == "true" and not values["repeat_weekdays"]:
-        values["repeat_weekdays"] = [-1]
-    values["skip_weekends"] = form.get("skip_weekends") == "true"
-    values["workday_only"] = form.get("workday_only") == "true"
-    values["reference_links"] = _reference_form(form)
-    values["reminder_offsets_minutes"] = form.getlist("reminder_offsets_minutes")
+    values = _event_form_values(form)
     overlap_titles: list[str] = []
     try:
         changes = {
@@ -1024,6 +1035,8 @@ async def edit_personal_event(
             "note": values.get("note") or None,
             "position": values.get("position") or None,
             "reminder_offsets_minutes": [int(value) for value in values["reminder_offsets_minutes"]],
+            "reminder_phone_enabled": values["reminder_phone_enabled"],
+            "reminder_windows_enabled": values["reminder_windows_enabled"],
         }
         if "priority" in values:
             changes["priority"] = _form_priority(values["priority"])

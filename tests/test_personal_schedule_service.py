@@ -130,6 +130,41 @@ def test_update_and_delete_are_owner_scoped():
     assert service.get_event(event.id) is None
 
 
+def test_reminder_channel_switches_default_on_and_persist():
+    service = _service()
+    start = datetime(2026, 10, 2, 9, tzinfo=ZoneInfo("Asia/Shanghai"))
+    default = service.create_manual(
+        title="默认提醒渠道", event_type="personal",
+        start_at=start, end_at=start + timedelta(hours=1),
+    )
+    assert default.reminder_phone_enabled is True
+    assert default.reminder_windows_enabled is True
+    muted = service.create_manual(
+        title="关闭提醒渠道", event_type="personal", confirm_overlap=True,
+        start_at=start, end_at=start + timedelta(hours=1),
+        reminder_phone_enabled=False, reminder_windows_enabled=False,
+    )
+    stored = service.get_event(muted.id)
+    assert stored.reminder_phone_enabled is False
+    assert stored.reminder_windows_enabled is False
+    updated = service.update_event(muted.id, confirm_overlap=True, reminder_phone_enabled=True)
+    assert updated.reminder_phone_enabled is True
+    assert updated.reminder_windows_enabled is False
+
+
+def test_invitation_reminder_channel_switches_pass_through():
+    service = _service()
+    muted = service.from_invitation(
+        "会议主题：渠道会议\n会议时间：2026/10/02 13:00-14:00\n",
+        reminder_phone_enabled=False, reminder_windows_enabled=False,
+    )
+    assert muted.reminder_phone_enabled is False
+    assert muted.reminder_windows_enabled is False
+    default = service.from_invitation("会议主题：默认会议\n会议时间：2026/10/02 13:00-14:00\n")
+    assert default.reminder_phone_enabled is True
+    assert default.reminder_windows_enabled is True
+
+
 def test_deleting_repeat_event_soft_deletes_and_keeps_completed_occurrences():
     service = _service()
     zone = ZoneInfo("Asia/Shanghai")

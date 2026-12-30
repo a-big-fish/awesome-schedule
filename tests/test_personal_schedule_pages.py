@@ -1466,6 +1466,111 @@ def test_form_default_reminder_preserves_explicit_disabled_on_edit():
         app.dependency_overrides.clear()
 
 
+def test_reminder_channel_switches_parse_hidden_false_and_checkbox_true():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    base = {"source": "manual", "title": "渠道任务", "event_type": "personal",
+            "start_at": "2026-10-02T09:00", "end_at": "2026-10-02T10:00",
+            "timezone": "Asia/Shanghai"}
+    try:
+        with TestClient(app) as client:
+            # Hidden false + checkbox true means enabled.
+            enabled = client.post("/my-schedule/events", data={
+                **base, "reminder_phone_enabled": ["false", "true"],
+                "reminder_windows_enabled": ["false", "true"],
+            }, follow_redirects=False)
+            assert enabled.status_code == 303
+            first = service.list_events()[0]
+            assert first.reminder_phone_enabled is True
+            assert first.reminder_windows_enabled is True
+            # Only the hidden false means disabled.
+            disabled = client.post("/my-schedule/events", data={
+                **base, "title": "关闭渠道", "confirm_overlap": "true",
+                "reminder_phone_enabled": "false", "reminder_windows_enabled": "false",
+            }, follow_redirects=False)
+            assert disabled.status_code == 303
+            second = next(item for item in service.list_events() if item.title == "关闭渠道")
+            assert second.reminder_phone_enabled is False
+            assert second.reminder_windows_enabled is False
+            # An old form that omits the fields keeps reminders on.
+            legacy = client.post("/my-schedule/events", data={
+                **base, "title": "旧表单", "confirm_overlap": "true",
+            }, follow_redirects=False)
+            assert legacy.status_code == 303
+            third = next(item for item in service.list_events() if item.title == "旧表单")
+            assert third.reminder_phone_enabled is True
+            assert third.reminder_windows_enabled is True
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_reminder_channel_switches_edit_and_retry_page():
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())
+    now = datetime.now(ZoneInfo("Asia/Shanghai")).replace(second=0, microsecond=0)
+    event = service.create_manual(
+        title="渠道编辑", event_type="personal",
+        start_at=now, end_at=now + timedelta(hours=1),
+        reminder_phone_enabled=False, reminder_windows_enabled=False,
+    )
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    try:
+        with TestClient(app) as client:
+            edit_page = client.get(f"/my-schedule/events/{event.id}/edit").text.split(
+                '<template id="local-event-form-template">')[0]
+            assert "手机提醒" in edit_page and "WinApp 提醒" in edit_page
+            phone = re.search(r'<input type="checkbox" name="reminder_phone_enabled" value="true"[^>]*>', edit_page)
+            assert phone is not None and "checked" not in phone.group(0)
+            windows = re.search(r'<input type="checkbox" name="reminder_windows_enabled" value="true"[^>]*>', edit_page)
+            assert windows is not None and "checked" not in windows.group(0)
+            saved = client.post(f"/my-schedule/events/{event.id}/edit", data={
+                "title": "渠道编辑", "event_type": "personal",
+                "start_at": now.strftime("%Y-%m-%dT%H:%M"),
+                "end_at": (now + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"),
+                "timezone": "Asia/Shanghai",
+                "reminder_phone_enabled": ["false", "true"],
+                "reminder_windows_enabled": "false",
+            }, follow_redirects=False)
+            assert saved.status_code == 303
+            stored = service.get_event(event.id)
+            assert stored.reminder_phone_enabled is True
+            assert stored.reminder_windows_enabled is False
+            # A validation failure keeps the submitted switch state on the retry page.
+            retry = client.post(f"/my-schedule/events/{event.id}/edit", data={
+                "title": "渠道编辑", "event_type": "personal",
+                "start_at": "invalid", "end_at": "invalid",
+                "timezone": "Asia/Shanghai",
+                "reminder_phone_enabled": "false",
+                "reminder_windows_enabled": ["false", "true"],
+            })
+            assert retry.status_code == 422
+            page = retry.text.split('<template id="local-event-form-template">')[0]
+            phone = re.search(r'<input type="checkbox" name="reminder_phone_enabled" value="true"[^>]*>', page)
+            assert phone is not None and "checked" not in phone.group(0)
+            windows = re.search(r'<input type="checkbox" name="reminder_windows_enabled" value="true"[^>]*>', page)
+            assert windows is not None and "checked" in windows.group(0)
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_schedule_editor_uses_switches_for_reminder_and_repeat_options():
+    with TestClient(app) as client:
+        page = client.get("/my-schedule/new").text.split('<template id="local-event-form-template">')[0]
+    for label in ("手机提醒", "WinApp 提醒", "开始时", "提前 10 分钟",
+                  "添加为重复任务", "仅上班时间显示", "任务跳过周末"):
+        assert label in page
+    assert 'class="switch"' in page
+    assert 'class="switch-track"' in page and 'class="switch-thumb"' in page
+    assert 'name="reminder_phone_enabled" value="false"' in page
+    assert 'name="reminder_windows_enabled" value="false"' in page
+    assert re.search(r'name="reminder_phone_enabled" value="true"[^>]*checked', page)
+    assert re.search(r'name="reminder_windows_enabled" value="true"[^>]*checked', page)
+    css = Path("app/static/css/style.css").read_text(encoding="utf-8")
+    for rule in (".switch {", ".switch-track {", ".switch-thumb {",
+                 ".switch input:checked + .switch-track {",
+                 ".switch input:focus-visible + .switch-track {"):
+        assert rule in css
+
+
 def test_detail_and_edit_hide_priority_controls_for_deadline_events():
     zone = ZoneInfo("Asia/Shanghai")
     service = PersonalScheduleService(MemoryPersonalEventMapper(), MemoryMyResumeMapper())

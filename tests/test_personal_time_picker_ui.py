@@ -29,6 +29,23 @@ def test_timeline_band_sits_above_event_blocks_with_edge_handles():
     assert "awesomeInterviewCalendarData" in script
 
 
+def test_band_body_drag_moves_the_band_and_shows_live_edge_times():
+    css = Path("app/static/css/style.css").read_text(encoding="utf-8")
+    script = Path("app/static/js/personal_time_picker.js").read_text(encoding="utf-8")
+    helper = Path("app/static/js/personal_time_band.js").read_text(encoding="utf-8")
+    # The band body is a drag handle with a move cursor; the edge handles stay on top.
+    assert "cursor: move; pointer-events: auto" in css
+    assert ".personal-timeline-band-time" in css
+    assert "startBandDrag" in script
+    assert "type: 'band'" in script
+    assert "moveBand" in script
+    # Start and end times sit at the band's top-right and bottom-right corners.
+    assert "dataset.bandStartTime" in script
+    assert "dataset.bandEndTime" in script
+    assert "function moveBand" in helper
+    assert "moveBand," in helper
+
+
 def test_time_step_keeps_the_clock_grids_as_a_secondary_mode():
     script = Path("app/static/js/personal_time_picker.js").read_text(encoding="utf-8")
     assert "dataset.timeModeButton" in script

@@ -3493,6 +3493,17 @@ body:not(.personal-dashboard-page) .is-repeating:not(.is-completed) { background
 
 .personal-repeat-days[hidden], .personal-event-form .personal-weekend-option[hidden] { display: none; }
 
+/* Shared sliding switch for schedule editor options. */
+.switch { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.switch input { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.switch-track { position: relative; flex: 0 0 auto; width: 36px; height: 20px; border-radius: 999px; background: #cbd5e1; transition: background .18s ease; }
+.switch-thumb { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(23 32 51 / 25%); transition: transform .18s ease; }
+.switch input:checked + .switch-track { background: var(--primary); }
+.switch input:checked + .switch-track .switch-thumb { transform: translateX(16px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--primary-dark); outline-offset: 2px; }
+.switch-label { color: inherit; }
+.personal-reminder-channels { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 8px; }
+
 /* Personal day cards fill their repacked lanes; keep their text in view while scrolling. */
 .personal-time-table .event-card {
   width: calc(100% / var(--columns) - 12px);
@@ -3569,9 +3580,10 @@ body:not(.personal-dashboard-page) .is-repeating:not(.is-completed) { background
 .personal-timeline-event-time { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .personal-timeline-event strong { overflow: hidden; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .personal-timeline-event.is-short .personal-timeline-event-time { display: none; }
-.personal-timeline-band { position: absolute; left: 0; right: 0; z-index: 3; border: 1px solid var(--primary); border-radius: 6px; background: rgb(36 88 255 / 16%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 35%); pointer-events: none; }
-.personal-timeline-band-label { position: absolute; top: 4px; left: 8px; padding: 1px 6px; border-radius: 4px; background: rgb(255 255 255 / 88%); color: var(--primary-dark); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
-.personal-timeline-band-label[hidden] { display: none; }
+.personal-timeline-band { position: absolute; left: 0; right: 0; z-index: 3; border: 1px solid var(--primary); border-radius: 6px; background: rgb(36 88 255 / 16%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 35%); cursor: move; pointer-events: auto; touch-action: none; }
+.personal-timeline-band-time { position: absolute; right: 4px; padding: 1px 6px; border-radius: 4px; background: rgb(255 255 255 / 92%); color: var(--primary-dark); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 2px rgb(15 23 42 / 12%); }
+.personal-timeline-band-time.is-start { top: -18px; }
+.personal-timeline-band-time.is-end { bottom: -18px; }
 .personal-band-handle { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; height: 16px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: ns-resize; pointer-events: auto; touch-action: none; }
 .personal-band-handle.is-top { top: -16px; align-items: flex-end; }
 .personal-band-handle.is-bottom { bottom: -16px; align-items: flex-start; }

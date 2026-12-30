@@ -59,7 +59,9 @@
     return state;
   }
   function editBase(event) {
-    return Object.fromEntries(['title', 'type', 'start_at', 'end_at', 'timezone', 'priority', 'workday_only', 'skip_weekends', 'repeat_weekdays', 'reminder_offsets_minutes', 'position', 'location_text', 'location_url', 'note', 'reference_links'].map(key => [key, event[key] ?? null]));
+    // Old cached events predate the reminder channel switches; keep their default on.
+    const defaults = {reminder_phone_enabled: true, reminder_windows_enabled: true};
+    return Object.fromEntries(['title', 'type', 'start_at', 'end_at', 'timezone', 'priority', 'workday_only', 'skip_weekends', 'repeat_weekdays', 'reminder_offsets_minutes', 'reminder_phone_enabled', 'reminder_windows_enabled', 'position', 'location_text', 'location_url', 'note', 'reference_links'].map(key => [key, event[key] ?? defaults[key] ?? null]));
   }
   function failedDraft(state, id) {
     const group = state.outbox?.filter(op => op.state === 'failed' && op.command.event_id === id) || [];

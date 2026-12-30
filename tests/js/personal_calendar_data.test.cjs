@@ -226,6 +226,34 @@ test('the editor round-trips all reminder options and allows clearing them',()=>
   assert.equal(api.formValues({}).reminder_offsets_minutes.length,0);
 });
 
+test('form values include both reminder channel switches with a legacy default', () => {
+  const {api, values} = harness();
+  const base = {
+    title: '渠道任务', event_type: 'personal', timezone: 'Asia/Shanghai',
+    start_at: '2026-12-14T09:00', end_at: '2026-12-14T10:00',
+    repeat_enabled: 'false', source: 'manual', raw_text: '',
+  };
+  const fill = extra => {
+    values.clear();
+    for (const [key, value] of Object.entries({...base, ...extra})) values.set(key, value);
+  };
+  // Old cached forms omit the switches: keep reminders on.
+  fill({});
+  let event = api.formValues({});
+  assert.equal(event.reminder_phone_enabled, true);
+  assert.equal(event.reminder_windows_enabled, true);
+  // Hidden false + checkbox true means enabled.
+  fill({reminder_phone_enabled: ['false', 'true'], reminder_windows_enabled: ['false', 'true']});
+  event = api.formValues({});
+  assert.equal(event.reminder_phone_enabled, true);
+  assert.equal(event.reminder_windows_enabled, true);
+  // Only the hidden false means disabled.
+  fill({reminder_phone_enabled: 'false', reminder_windows_enabled: 'false'});
+  event = api.formValues({});
+  assert.equal(event.reminder_phone_enabled, false);
+  assert.equal(event.reminder_windows_enabled, false);
+});
+
 test('completion dialog waits for image upload before queuing', async () => {
   const error = Error('正在上传');
   const app = harness(async () => { throw error; });

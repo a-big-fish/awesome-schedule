@@ -259,6 +259,8 @@ class PersonalScheduleService:
         all_day: bool = False,
         priority: PersonalEventPriority = DEFAULT_EVENT_PRIORITY,
         reminder_offsets_minutes: list[int] | None = None,
+        reminder_phone_enabled: bool = True,
+        reminder_windows_enabled: bool = True,
         confirm_overlap: bool = False,
         source_idea_id: str | None = None,
         event_id: str | None = None,
@@ -290,6 +292,8 @@ class PersonalScheduleService:
             meeting_url=meeting_url,
             resume_id=profile.resume_id if profile else None,
             reminder_offsets_minutes=[0] if reminder_offsets_minutes is None else reminder_offsets_minutes,
+            reminder_phone_enabled=reminder_phone_enabled,
+            reminder_windows_enabled=reminder_windows_enabled,
         )
         if idea_event_id:
             event.id = idea_event_id
@@ -320,6 +324,8 @@ class PersonalScheduleService:
         all_day: bool = False,
         priority: PersonalEventPriority = DEFAULT_EVENT_PRIORITY,
         reminder_offsets_minutes: list[int] | None = None,
+        reminder_phone_enabled: bool = True,
+        reminder_windows_enabled: bool = True,
     ) -> PersonalEvent:
         """Preview a shared parser result as a personal event without persisting it."""
         facts = self.parser.parse_facts(raw_text)
@@ -351,6 +357,8 @@ class PersonalScheduleService:
             note=note or None,
             resume_id=profile.resume_id if profile and resolved_type == "interview" else None,
             reminder_offsets_minutes=[0] if reminder_offsets_minutes is None else reminder_offsets_minutes,
+            reminder_phone_enabled=reminder_phone_enabled,
+            reminder_windows_enabled=reminder_windows_enabled,
         )
 
     def create_from_invitation(self, raw_text: str, confirm_overlap: bool = False, **kwargs) -> PersonalEvent:

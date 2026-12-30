@@ -1,6 +1,7 @@
 {
   "task": "web-time-band",
   "date": "2026-12-29",
+  "verifiedAt": "2026-12-30T04:02:53.950Z",
   "url": "http://127.0.0.1:8913/my-schedule/events/synthetic-responsive-02/edit",
   "environment": {
     "browser": "Microsoft Edge headless (CDP)",
@@ -63,7 +64,7 @@
     },
     {
       "file": "timeline-1440x1080.png",
-      "note": "时间线步骤：选中时段、当天日程块、上下拖动手柄",
+      "note": "时间线步骤：选中时段、当天日程块、上下拖动手柄，以及时间带右上/右下的实时开始/结束标签",
       "viewport": {
         "width": 1440,
         "height": 1080
@@ -99,8 +100,33 @@
           "bottom": 549
         },
         "zIndex": "3",
-        "pointerEvents": "none",
-        "label": "10:00–11:00"
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "10:00",
+        "endLabel": "11:00",
+        "startLabelRect": {
+          "x": 1121,
+          "y": 484,
+          "width": 39,
+          "height": 17,
+          "top": 484,
+          "left": 1121,
+          "right": 1160,
+          "bottom": 501
+        },
+        "endLabelRect": {
+          "x": 1121,
+          "y": 548,
+          "width": 39,
+          "height": 17,
+          "top": 548,
+          "left": 1121,
+          "right": 1160,
+          "bottom": 566
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
       },
       "handles": {
         "top": {
@@ -188,7 +214,7 @@
     },
     {
       "file": "timeline-dragged-1440x1080.png",
-      "note": "拖动上边缘后：开始时间变为 10:30，结束保持 11:00",
+      "note": "拖动上边缘后：开始时间变为 10:30，结束保持 11:00，右上/右下标签同步",
       "viewport": {
         "width": 1440,
         "height": 1080
@@ -224,8 +250,33 @@
           "bottom": 549
         },
         "zIndex": "3",
-        "pointerEvents": "none",
-        "label": "10:30–11:00"
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "10:30",
+        "endLabel": "11:00",
+        "startLabelRect": {
+          "x": 1121,
+          "y": 508,
+          "width": 39,
+          "height": 17,
+          "top": 508,
+          "left": 1121,
+          "right": 1160,
+          "bottom": 525
+        },
+        "endLabelRect": {
+          "x": 1121,
+          "y": 548,
+          "width": 39,
+          "height": 17,
+          "top": 548,
+          "left": 1121,
+          "right": 1160,
+          "bottom": 566
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
       },
       "handles": {
         "top": {
@@ -312,8 +363,158 @@
       "horizontalOverflow": false
     },
     {
+      "file": "timeline-moved-1440x1080.png",
+      "note": "拖动时间带本体后：整体下移 30 分钟，开始 11:00、结束 11:30，时长仍为 30 分钟",
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 230,
+          "y": 108,
+          "width": 980,
+          "height": 865,
+          "top": 108,
+          "left": 230,
+          "right": 1210,
+          "bottom": 973
+        },
+        "classes": "personal-time-dialog is-clock is-timeline",
+        "scrollTop": 0,
+        "scrollHeight": 863,
+        "clientHeight": 863
+      },
+      "band": {
+        "start": "660",
+        "end": "690",
+        "rect": {
+          "x": 601,
+          "y": 549,
+          "width": 564,
+          "height": 24,
+          "top": 549,
+          "left": 601,
+          "right": 1165,
+          "bottom": 573
+        },
+        "zIndex": "3",
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "11:00",
+        "endLabel": "11:30",
+        "startLabelRect": {
+          "x": 1121,
+          "y": 532,
+          "width": 39,
+          "height": 17,
+          "top": 532,
+          "left": 1121,
+          "right": 1160,
+          "bottom": 549
+        },
+        "endLabelRect": {
+          "x": 1121,
+          "y": 572,
+          "width": 39,
+          "height": 17,
+          "top": 572,
+          "left": 1121,
+          "right": 1160,
+          "bottom": 590
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 602,
+            "y": 534,
+            "width": 562,
+            "height": 16,
+            "top": 534,
+            "left": 602,
+            "right": 1164,
+            "bottom": 550
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 602,
+            "y": 572,
+            "width": 562,
+            "height": 16,
+            "top": 572,
+            "left": 602,
+            "right": 1164,
+            "bottom": 588
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "690",
+          "text": "11:30",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "11:00 – 11:30",
+        "duration": "30 分钟",
+        "conflict": "与 2 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 601,
+          "y": 21,
+          "width": 564,
+          "height": 1152,
+          "top": 21,
+          "left": 601,
+          "right": 1165,
+          "bottom": 1173
+        },
+        "scrollTop": 263,
+        "scrollHeight": 1188,
+        "clientHeight": 518
+      },
+      "cards": {
+        "timelineHidden": false,
+        "clockHidden": true,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    },
+    {
       "file": "clock-1440x1080.png",
-      "note": "精确输入模式：保留小时/分钟网格，可切换调整开始或结束",
+      "note": "精确输入模式：保留小时/分钟网格，可切换调整开始或结束（当前 11:00–11:30）",
       "viewport": {
         "width": 1440,
         "height": 1080
@@ -336,8 +537,8 @@
         "clientHeight": 895
       },
       "band": {
-        "start": "630",
-        "end": "660",
+        "start": "660",
+        "end": "690",
         "rect": {
           "x": 0,
           "y": 0,
@@ -349,8 +550,33 @@
           "bottom": 0
         },
         "zIndex": "3",
-        "pointerEvents": "none",
-        "label": "10:30–11:00"
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "11:00",
+        "endLabel": "11:30",
+        "startLabelRect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "endLabelRect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
       },
       "handles": {
         "top": {
@@ -367,8 +593,8 @@
           "role": "slider",
           "label": "开始时间",
           "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
-          "now": "630",
-          "text": "10:30",
+          "now": "660",
+          "text": "11:00",
           "cursor": "ns-resize",
           "touchAction": "none"
         },
@@ -386,8 +612,8 @@
           "role": "slider",
           "label": "结束时间",
           "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
-          "now": "660",
-          "text": "11:00",
+          "now": "690",
+          "text": "11:30",
           "cursor": "ns-resize",
           "touchAction": "none"
         }
@@ -405,9 +631,9 @@
         ]
       },
       "summary": {
-        "range": "10:30 – 11:00",
+        "range": "11:00 – 11:30",
         "duration": "30 分钟",
-        "conflict": "与 3 项日程重叠"
+        "conflict": "与 2 项日程重叠"
       },
       "track": {
         "rangeStart": "0",
@@ -474,8 +700,33 @@
           "bottom": 788
         },
         "zIndex": "3",
-        "pointerEvents": "none",
-        "label": "10:00–11:00"
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "10:00",
+        "endLabel": "11:00",
+        "startLabelRect": {
+          "x": 379,
+          "y": 723,
+          "width": 39,
+          "height": 17,
+          "top": 723,
+          "left": 379,
+          "right": 418,
+          "bottom": 740
+        },
+        "endLabelRect": {
+          "x": 379,
+          "y": 787,
+          "width": 39,
+          "height": 17,
+          "top": 787,
+          "left": 379,
+          "right": 418,
+          "bottom": 805
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
       },
       "handles": {
         "top": {
@@ -563,7 +814,7 @@
     },
     {
       "file": "timeline-mobile-band-480x900.png",
-      "note": "移动端：滚动到时间线，拖动手柄仍可用",
+      "note": "移动端：滚动到时间线，拖动手柄仍可用，时间带右上/右下显示实时标签",
       "viewport": {
         "width": 480,
         "height": 900
@@ -599,8 +850,33 @@
           "bottom": 492
         },
         "zIndex": "3",
-        "pointerEvents": "none",
-        "label": "10:00–11:00"
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "10:00",
+        "endLabel": "11:00",
+        "startLabelRect": {
+          "x": 379,
+          "y": 427,
+          "width": 39,
+          "height": 17,
+          "top": 427,
+          "left": 379,
+          "right": 418,
+          "bottom": 444
+        },
+        "endLabelRect": {
+          "x": 379,
+          "y": 491,
+          "width": 39,
+          "height": 17,
+          "top": 491,
+          "left": 379,
+          "right": 418,
+          "bottom": 509
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
       },
       "handles": {
         "top": {
@@ -687,6 +963,156 @@
       "horizontalOverflow": false
     },
     {
+      "file": "timeline-mobile-moved-480x900.png",
+      "note": "移动端拖动时间带本体：整体下移 1 小时到 11:00–12:00，时长保持 1 小时，标签同步",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 18,
+          "y": 12,
+          "width": 444,
+          "height": 876,
+          "top": 12,
+          "left": 18,
+          "right": 462,
+          "bottom": 888
+        },
+        "classes": "personal-time-dialog is-clock is-timeline",
+        "scrollTop": 296,
+        "scrollHeight": 1170,
+        "clientHeight": 874
+      },
+      "band": {
+        "start": "660",
+        "end": "720",
+        "rect": {
+          "x": 105,
+          "y": 492,
+          "width": 318,
+          "height": 48,
+          "top": 492,
+          "left": 105,
+          "right": 423,
+          "bottom": 540
+        },
+        "zIndex": "3",
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "11:00",
+        "endLabel": "12:00",
+        "startLabelRect": {
+          "x": 379,
+          "y": 475,
+          "width": 39,
+          "height": 17,
+          "top": 475,
+          "left": 379,
+          "right": 418,
+          "bottom": 492
+        },
+        "endLabelRect": {
+          "x": 379,
+          "y": 539,
+          "width": 39,
+          "height": 17,
+          "top": 539,
+          "left": 379,
+          "right": 418,
+          "bottom": 557
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 106,
+            "y": 477,
+            "width": 316,
+            "height": 16,
+            "top": 477,
+            "left": 106,
+            "right": 422,
+            "bottom": 493
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 106,
+            "y": 539,
+            "width": 316,
+            "height": 16,
+            "top": 539,
+            "left": 106,
+            "right": 422,
+            "bottom": 555
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "720",
+          "text": "12:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "11:00 – 12:00",
+        "duration": "1 小时",
+        "conflict": "与 2 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 105,
+          "y": -36,
+          "width": 318,
+          "height": 1152,
+          "top": -36,
+          "left": 105,
+          "right": 423,
+          "bottom": 1116
+        },
+        "scrollTop": 303,
+        "scrollHeight": 1188,
+        "clientHeight": 438
+      },
+      "cards": {
+        "timelineHidden": false,
+        "clockHidden": true,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    },
+    {
       "file": "clock-mobile-480x900.png",
       "note": "移动端精确输入：小时/分钟网格",
       "viewport": {
@@ -711,8 +1137,8 @@
         "clientHeight": 874
       },
       "band": {
-        "start": "600",
-        "end": "660",
+        "start": "660",
+        "end": "720",
         "rect": {
           "x": 0,
           "y": 0,
@@ -724,8 +1150,33 @@
           "bottom": 0
         },
         "zIndex": "3",
-        "pointerEvents": "none",
-        "label": "10:00–11:00"
+        "pointerEvents": "auto",
+        "cursor": "move",
+        "touchAction": "none",
+        "startLabel": "11:00",
+        "endLabel": "12:00",
+        "startLabelRect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "endLabelRect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "startLabelFont": "11px",
+        "endLabelFont": "11px"
       },
       "handles": {
         "top": {
@@ -742,8 +1193,8 @@
           "role": "slider",
           "label": "开始时间",
           "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
-          "now": "600",
-          "text": "10:00",
+          "now": "660",
+          "text": "11:00",
           "cursor": "ns-resize",
           "touchAction": "none"
         },
@@ -761,8 +1212,8 @@
           "role": "slider",
           "label": "结束时间",
           "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
-          "now": "660",
-          "text": "11:00",
+          "now": "720",
+          "text": "12:00",
           "cursor": "ns-resize",
           "touchAction": "none"
         }
@@ -780,9 +1231,9 @@
         ]
       },
       "summary": {
-        "range": "10:00 – 11:00",
+        "range": "11:00 – 12:00",
         "duration": "1 小时",
-        "conflict": "与 3 项日程重叠"
+        "conflict": "与 2 项日程重叠"
       },
       "track": {
         "rangeStart": "0",
@@ -821,7 +1272,7 @@
     {
       "name": "timeline step renders the band",
       "pass": true,
-      "detail": "{\"start\":\"600\",\"end\":\"660\",\"rect\":{\"x\":601,\"y\":501,\"width\":564,\"height\":48,\"top\":501,\"left\":601,\"right\":1165,\"bottom\":549},\"zIndex\":\"3\",\"pointerEvents\":\"none\",\"label\":\"10:00–11:00\"}"
+      "detail": "{\"start\":\"600\",\"end\":\"660\",\"rect\":{\"x\":601,\"y\":501,\"width\":564,\"height\":48,\"top\":501,\"left\":601,\"right\":1165,\"bottom\":549},\"zIndex\":\"3\",\"pointerEvents\":\"auto\",\"cursor\":\"move\",\"touchAction\":\"none\",\"startLabel\":\"10:00\",\"endLabel\":\"11:00\",\"startLabelRect\":{\"x\":1121,\"y\":484,\"width\":39,\"height\":17,\"top\":484,\"left\":1121,\"right\":1160,\"bottom\":501},\"endLabelRect\":{\"x\":1121,\"y\":548,\"width\":39,\"height\":17,\"top\":548,\"left\":1121,\"right\":1160,\"bottom\":566},\"startLabelFont\":\"11px\",\"endLabelFont\":\"11px\"}"
     },
     {
       "name": "timeline shows the selected day events",
@@ -844,6 +1295,16 @@
       "detail": ""
     },
     {
+      "name": "band body is draggable with a move cursor",
+      "pass": true,
+      "detail": "auto / move"
+    },
+    {
+      "name": "band shows the start and end times at its top-right and bottom-right",
+      "pass": true,
+      "detail": "{\"start\":\"10:00\",\"end\":\"11:00\",\"startRect\":{\"x\":1121,\"y\":484,\"width\":39,\"height\":17,\"top\":484,\"left\":1121,\"right\":1160,\"bottom\":501},\"endRect\":{\"x\":1121,\"y\":548,\"width\":39,\"height\":17,\"top\":548,\"left\":1121,\"right\":1160,\"bottom\":566},\"bandRect\":{\"x\":601,\"y\":501,\"width\":564,\"height\":48,\"top\":501,\"left\":601,\"right\":1165,\"bottom\":549}}"
+    },
+    {
       "name": "desktop has no horizontal overflow",
       "pass": true,
       "detail": ""
@@ -851,12 +1312,47 @@
     {
       "name": "dragging the top edge changes only the start",
       "pass": true,
-      "detail": "{\"start\":\"630\",\"end\":\"660\",\"rect\":{\"x\":601,\"y\":525,\"width\":564,\"height\":24,\"top\":525,\"left\":601,\"right\":1165,\"bottom\":549},\"zIndex\":\"3\",\"pointerEvents\":\"none\",\"label\":\"10:30–11:00\"}"
+      "detail": "{\"start\":\"630\",\"end\":\"660\",\"rect\":{\"x\":601,\"y\":525,\"width\":564,\"height\":24,\"top\":525,\"left\":601,\"right\":1165,\"bottom\":549},\"zIndex\":\"3\",\"pointerEvents\":\"auto\",\"cursor\":\"move\",\"touchAction\":\"none\",\"startLabel\":\"10:30\",\"endLabel\":\"11:00\",\"startLabelRect\":{\"x\":1121,\"y\":508,\"width\":39,\"height\":17,\"top\":508,\"left\":1121,\"right\":1160,\"bottom\":525},\"endLabelRect\":{\"x\":1121,\"y\":548,\"width\":39,\"height\":17,\"top\":548,\"left\":1121,\"right\":1160,\"bottom\":566},\"startLabelFont\":\"11px\",\"endLabelFont\":\"11px\"}"
     },
     {
       "name": "dragged summary updates live",
       "pass": true,
       "detail": "10:30 – 11:00"
+    },
+    {
+      "name": "edge labels follow the dragged edge",
+      "pass": true,
+      "detail": "10:30 / 11:00"
+    },
+    {
+      "name": "dragging the band body moves it without changing its length",
+      "pass": true,
+      "detail": "{\"start\":\"660\",\"end\":\"690\"}"
+    },
+    {
+      "name": "moved band keeps the 30 minute duration",
+      "pass": true,
+      "detail": "30 分钟"
+    },
+    {
+      "name": "moved band labels and summary update live",
+      "pass": true,
+      "detail": "11:00 / 11:30 / 11:00 – 11:30"
+    },
+    {
+      "name": "band body drag clamps to the timeline range and keeps its length",
+      "pass": true,
+      "detail": "{\"start\":\"1409\",\"end\":\"1439\",\"duration\":\"30 分钟\"}"
+    },
+    {
+      "name": "clamped band labels stay in sync",
+      "pass": true,
+      "detail": "23:29 / 23:59"
+    },
+    {
+      "name": "band body drag clamps at the start of the range",
+      "pass": true,
+      "detail": "{\"start\":\"0\",\"end\":\"30\",\"duration\":\"30 分钟\"}"
     },
     {
       "name": "precise clock mode remains available",
@@ -874,11 +1370,21 @@
       "detail": "events=6"
     },
     {
+      "name": "mobile band shows its live labels at the corners",
+      "pass": true,
+      "detail": "{\"start\":\"10:00\",\"end\":\"11:00\",\"startRect\":{\"x\":379,\"y\":427,\"width\":39,\"height\":17,\"top\":427,\"left\":379,\"right\":418,\"bottom\":444},\"endRect\":{\"x\":379,\"y\":491,\"width\":39,\"height\":17,\"top\":491,\"left\":379,\"right\":418,\"bottom\":509},\"bandRect\":{\"x\":105,\"y\":444,\"width\":318,\"height\":48,\"top\":444,\"left\":105,\"right\":423,\"bottom\":492}}"
+    },
+    {
+      "name": "mobile band body drag moves the band and keeps its length",
+      "pass": true,
+      "detail": "{\"start\":\"660\",\"end\":\"720\",\"duration\":\"1 小时\"}"
+    },
+    {
       "name": "mobile precise clock mode remains usable",
       "pass": true,
       "detail": ""
     }
   ],
-  "passed": 13,
+  "passed": 24,
   "failed": 0
 }

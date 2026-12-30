@@ -99,6 +99,15 @@ test('a corrected draft replays V2 while retaining the pre-V1 base', () => {
   assert.ok(state.outbox.every(item => item.state==='failed'));
 });
 
+test('edit base includes both reminder channel switches and defaults old events on', () => {
+  const legacy = editBase({title: '旧任务', reminder_offsets_minutes: [0]});
+  assert.equal(legacy.reminder_phone_enabled, true);
+  assert.equal(legacy.reminder_windows_enabled, true);
+  const muted = editBase({title: '新任务', reminder_phone_enabled: false, reminder_windows_enabled: false});
+  assert.equal(muted.reminder_phone_enabled, false);
+  assert.equal(muted.reminder_windows_enabled, false);
+});
+
 test('412 is an actionable edit conflict, not a network retry or overlap',async()=>{
   const app=harness(async()=>({status:412,body:{detail:{code:'edit_conflict',message:'备注已变更'}}}));
   await app.engine.flush();app.engine.stop();

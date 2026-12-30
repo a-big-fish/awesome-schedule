@@ -138,6 +138,21 @@
     return {start, end: nextEnd};
   }
 
+  // Drags the whole band by a pointer delta while keeping its duration, matching WinApp
+  // ScheduleAvailability.MoveBand. The moved start snaps to five minutes and is clamped
+  // inside the timeline range; a band longer than the range keeps its duration and starts
+  // at the range start, and a band outside the range is pulled back into it.
+  function moveBand({start, end, delta = 0, range, snap = SNAP_MINUTES}) {
+    const rangeStart = clamp(range.startMin, 0, MAX_MINUTE);
+    const rangeEnd = clamp(range.endMin, 0, MAX_MINUTE);
+    if (end <= start) return {start, end};
+    const duration = end - start;
+    const shift = Number.isFinite(delta) ? delta : 0;
+    const moved = snapMinutes(start + shift, snap);
+    const nextStart = clamp(moved, rangeStart, Math.max(rangeStart, rangeEnd - duration));
+    return {start: nextStart, end: nextStart + duration};
+  }
+
   // A background click or drag picks a fresh one-hour window around the pointer. A start
   // picker puts the pointer on the start edge, an end picker on the end edge.
   function pickWindow(pointer, edge, range, duration = 60, minMinutes = MIN_BAND_MINUTES) {
@@ -290,7 +305,7 @@
     MIN_RANGE_MINUTES, DAY_MINUTES, MAX_MINUTE,
     hm, dayLabel, weekday, weekdayName, shiftDay, parts, wallMs,
     parseTime, parseValue, formatValue, snapMinutes,
-    timelineRange, fractionOf, timeFromPointer, dragBand, pickWindow,
+    timelineRange, fractionOf, timeFromPointer, dragBand, moveBand, pickWindow,
     clampBand, initialBand, formatDuration, conflictCount, assignLanes,
     repeatsOn, projectDay,
   };

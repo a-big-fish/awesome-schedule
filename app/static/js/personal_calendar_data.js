@@ -297,6 +297,7 @@
   }
   function formValues(form) {
     const values=new FormData(form),get=name=>String(values.get(name)||''),nullable=name=>get(name)||null;
+    const flag=name=>values.has(name)?values.getAll(name).includes('true'):true;
     const zone=get('timezone')||'Asia/Shanghai';
     const instant=value=>{
       if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value))throw Error('请选择有效日期和时间');
@@ -307,6 +308,7 @@
       skip_weekends:get('skip_weekends')==='true',workday_only:get('workday_only')==='true',
       repeat_weekdays:get('repeat_enabled')==='true'?values.getAll('repeat_weekdays').map(Number):[],
       reminder_offsets_minutes:values.getAll('reminder_offsets_minutes').map(Number),
+      reminder_phone_enabled:flag('reminder_phone_enabled'),reminder_windows_enabled:flag('reminder_windows_enabled'),
       note:nullable('note'),position:nullable('position'),location_text:nullable('location_text'),location_url:nullable('location_url'),
       source:get('source')==='invitation'?'invitation':'manual',raw_text:get('raw_text'),
       platform:nullable('platform'),meeting_url:nullable('meeting_url'),source_idea_id:nullable('source_idea_id'),
@@ -495,8 +497,16 @@
         else if(node.tagName==='SELECT'){[...node.options].forEach(option=>{if(option.value===String(value??''))option.setAttribute('selected','');else option.removeAttribute('selected')})}
         else{node.value=value??'';node.setAttribute('value',value??'');if(node.tagName==='TEXTAREA')node.textContent=value??'';}
       });
+      const setSwitch=(name,value)=>{
+        const enabled=value!==false;
+        form.querySelectorAll(`input[type="checkbox"][name="${name}"]`).forEach(node=>{
+          node.checked=enabled;
+          if(enabled)node.setAttribute('checked','');else node.removeAttribute('checked');
+        });
+      };
       for(const name of ['title','timezone','note','position','location_text','location_url','source','raw_text','platform','meeting_url','source_idea_id'])set(name,e[name]);
       set('event_type',e.type);set('skip_weekends',e.skip_weekends);set('workday_only',e.workday_only);set('repeat_enabled',!!e.repeat_weekdays?.length);set('repeat_weekdays',e.repeat_weekdays||[]);set('reminder_offsets_minutes',e.reminder_offsets_minutes||[]);
+      setSwitch('reminder_phone_enabled',e.reminder_phone_enabled);setSwitch('reminder_windows_enabled',e.reminder_windows_enabled);
       const auto = model.autoPriority(e, Date.now());
       if (auto) lockPriority(form.querySelector('[data-priority-field]') || form.querySelector('[data-priority-control]'), auto);
       else showPriority(form.querySelector('[data-priority-control]'), model.priorityNumber(e.priority,e.priority_scale??100));

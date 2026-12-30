@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-30",
+  "platform": "web",
+  "browser": "Microsoft Edge headless (CDP), 1440x1080, deviceScaleFactor=1",
+  "server": "isolated local memory backend on 127.0.0.1:8913",
+  "data": "synthetic responsive dataset, event synthetic-responsive-02",
+  "screenshots": [
+    {"file": "01-editor-switches.png", "state": "edit schedule: workday-only, skip-weekends, repeat, reminder offsets, phone reminder and WinApp reminder are switches; phone/WinApp default on", "sha256": "a2e4e8d4d1a24a5403aec9767d7b4b34cd38be35900383f591499b436f211a0d"}
+  ],
+  "checks": {
+    "switch_rendering": "passed",
+    "phone_and_windows_reminder_switches_default_on": true,
+    "js_tests": "289 passed",
+    "targeted_pytest": "93 passed",
+    "full_pytest": "746 passed / 8 skipped"
+  },
+  "published": false
+}

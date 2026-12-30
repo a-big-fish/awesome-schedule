@@ -317,6 +317,15 @@ function dragHandle(context, edge, toMinutes) {
   context.dialog.listeners.pointerup(pointerEvent('pointerup', target, yFor(context, toMinutes)));
 }
 
+// Grabs the middle of the band body and drags the pointer to a clock time.
+function dragBandBody(context, toMinutes) {
+  const bandEl = bandElement(context);
+  const grab = (Number(bandEl.dataset.start) + Number(bandEl.dataset.end)) / 2;
+  bandEl.listeners.pointerdown(pointerEvent('pointerdown', bandEl, yFor(context, grab)));
+  context.dialog.listeners.pointermove(pointerEvent('pointermove', bandEl, yFor(context, toMinutes)));
+  context.dialog.listeners.pointerup(pointerEvent('pointerup', bandEl, yFor(context, toMinutes)));
+}
+
 function keyHandle(context, edge, key, shiftKey = false) {
   const target = handle(context, edge);
   target.listeners.keydown({key, shiftKey, preventDefault() {}});
@@ -481,7 +490,8 @@ test('the time step renders the selected day events and puts the band above them
   ]);
   const bandEl = bandElement(context);
   assert.deepEqual(bandEl.children.map(node => node.className), [
-    'personal-timeline-band-label', 'personal-band-handle is-top', 'personal-band-handle is-bottom',
+    'personal-timeline-band-time is-start', 'personal-timeline-band-time is-end',
+    'personal-band-handle is-top', 'personal-band-handle is-bottom',
   ]);
   assert.equal(bandEl.dataset.start, String(9 * 60));
   assert.equal(bandEl.dataset.end, String(10 * 60));
@@ -543,6 +553,72 @@ test('dragging clamps to the visible timeline range', () => {
   assert.equal(bandElement(context).dataset.end, String(18 * 60));
   dragHandle(context, 'top', 0);
   assert.equal(bandElement(context).dataset.start, String(8 * 60));
+});
+
+test('the band shows live start and end labels at its top-right and bottom-right', () => {
+  const context = openTimeStep({startValue: '2026-11-18T09:00', endValue: '2026-11-18T10:00'});
+  const bandEl = bandElement(context);
+  const startLabel = bandEl.querySelector('[data-band-start-time]');
+  const endLabel = bandEl.querySelector('[data-band-end-time]');
+  assert.equal(startLabel.textContent, '09:00');
+  assert.equal(endLabel.textContent, '10:00');
+  dragHandle(context, 'top', 9 * 60 + 30);
+  assert.equal(startLabel.textContent, '09:30');
+  assert.equal(endLabel.textContent, '10:00');
+  dragHandle(context, 'bottom', 11 * 60);
+  assert.equal(endLabel.textContent, '11:00');
+  dragBandBody(context, 10 * 60 + 45);
+  assert.equal(startLabel.textContent, '10:00');
+  assert.equal(endLabel.textContent, '11:30');
+});
+
+test('dragging the band body moves the whole band and keeps its duration', () => {
+  const context = openTimeStep({startValue: '2026-11-18T09:00', endValue: '2026-11-18T10:00'});
+  const bandEl = bandElement(context);
+  const summary = optionsOf(context).querySelector('[data-time-range]');
+  dragBandBody(context, 10 * 60 + 30);
+  assert.equal(bandEl.dataset.start, String(10 * 60));
+  assert.equal(bandEl.dataset.end, String(11 * 60));
+  assert.equal(summary.textContent, '10:00 – 11:00');
+  assert.equal(optionsOf(context).querySelector('[data-time-duration]').textContent, '1 小时');
+  // The band stops at the bottom of the timeline instead of shrinking.
+  dragBandBody(context, 23 * 60);
+  assert.equal(bandEl.dataset.start, String(17 * 60));
+  assert.equal(bandEl.dataset.end, String(18 * 60));
+  assert.equal(optionsOf(context).querySelector('[data-time-duration]').textContent, '1 小时');
+  // ...and at the top of the timeline too.
+  dragBandBody(context, 0);
+  assert.equal(bandEl.dataset.start, String(8 * 60));
+  assert.equal(bandEl.dataset.end, String(9 * 60));
+  confirmTime(context);
+  assert.equal(context.start.input.value, '2026-11-18T08:00');
+  assert.equal(context.end.input.value, '2026-11-18T09:00');
+});
+
+test('pressing the band body without moving leaves the band alone', () => {
+  const context = openTimeStep({startValue: '2026-11-18T09:00', endValue: '2026-11-18T10:00'});
+  const bandEl = bandElement(context);
+  const y = yFor(context, 9 * 60 + 30);
+  bandEl.listeners.pointerdown(pointerEvent('pointerdown', bandEl, y));
+  context.dialog.listeners.pointerup(pointerEvent('pointerup', bandEl, y));
+  assert.equal(bandEl.dataset.start, String(9 * 60));
+  assert.equal(bandEl.dataset.end, String(10 * 60));
+});
+
+test('the edge handles keep precedence over the band body drag', () => {
+  const context = openTimeStep({startValue: '2026-11-18T09:00', endValue: '2026-11-18T10:00'});
+  const bandEl = bandElement(context);
+  const topHandle = handle(context, 'top');
+  // A pointerdown that reaches the band with a handle as its target is not a body drag.
+  bandEl.listeners.pointerdown(pointerEvent('pointerdown', topHandle, yFor(context, 9 * 60)));
+  context.dialog.listeners.pointermove(pointerEvent('pointermove', topHandle, yFor(context, 12 * 60)));
+  context.dialog.listeners.pointerup(pointerEvent('pointerup', topHandle, yFor(context, 12 * 60)));
+  assert.equal(bandEl.dataset.start, String(9 * 60));
+  assert.equal(bandEl.dataset.end, String(10 * 60));
+  // The handle itself still moves only its own edge.
+  dragHandle(context, 'top', 9 * 60 + 30);
+  assert.equal(bandEl.dataset.start, String(9 * 60 + 30));
+  assert.equal(bandEl.dataset.end, String(10 * 60));
 });
 
 test('keyboard arrows move an edge by five minutes and Shift by fifteen', () => {

@@ -60,7 +60,8 @@ class CalendarSyncService:
     def apply(service: PersonalScheduleService, ideas: PersonalIdeaService, operation_id: str,
               command: CalendarSyncInput) -> SyncResult:
         # Keep the fingerprints of requests queued or acknowledged by older clients.
-        optional_fields = {"room_number", "priority", "all_day"}
+        optional_fields = {"room_number", "priority", "all_day",
+                           "reminder_phone_enabled", "reminder_windows_enabled"}
         supplied = command.event.model_fields_set if command.event else set()
         omitted = optional_fields - supplied
         room_supplied = "room_number" in supplied

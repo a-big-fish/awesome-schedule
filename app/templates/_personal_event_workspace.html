@@ -5,6 +5,7 @@
   'end_at': event.end_at.strftime('%Y-%m-%dT%H:%M'),
   'priority': event.priority, 'workday_only': event.workday_only, 'skip_weekends': event.skip_weekends,
   'repeat_weekdays': event.repeat_weekdays, 'reminder_offsets_minutes': event.reminder_offsets_minutes,
+  'reminder_phone_enabled': event.reminder_phone_enabled, 'reminder_windows_enabled': event.reminder_windows_enabled,
   'position': event.position, 'location_text': event.location_text, 'location_url': event.location_url,
   'note': event.note, 'reference_links': event.reference_links
 } %}
@@ -12,7 +13,7 @@
 <section class="card personal-form-page personal-workspace{% if editing %} personal-edit-workspace{% endif %}">
   {% if error %}<div class="parse-tip error">{{ error }}</div>{% endif %}
   <form id="personal-event-form"
-        {% if editing %}data-base-event="{{ event.model_dump(mode='json', include=dict.fromkeys(['title', 'type', 'start_at', 'end_at', 'timezone', 'priority', 'workday_only', 'skip_weekends', 'repeat_weekdays', 'reminder_offsets_minutes', 'position', 'location_text', 'location_url', 'note', 'reference_links'], true))|tojson|forceescape }}"{% endif %}
+        {% if editing %}data-base-event="{{ event.model_dump(mode='json', include=dict.fromkeys(['title', 'type', 'start_at', 'end_at', 'timezone', 'priority', 'workday_only', 'skip_weekends', 'repeat_weekdays', 'reminder_offsets_minutes', 'reminder_phone_enabled', 'reminder_windows_enabled', 'position', 'location_text', 'location_url', 'note', 'reference_links'], true))|tojson|forceescape }}"{% endif %}
         action="{{ '/my-schedule/events/' ~ event.id ~ '/edit' if editing else '/my-schedule/events' }}" method="post" class="personal-event-form personal-workspace-form">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
     {% if not editing %}<input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">{% endif %}
@@ -99,12 +100,20 @@
           <fieldset class="personal-reminder-options">
             <legend>系统提醒</legend>
             {% set selected_reminders = values.reminder_offsets_minutes or [] %}
-            <label><input type="checkbox" name="reminder_offsets_minutes" value="0" {% if '0' in selected_reminders or 0 in selected_reminders %}checked{% endif %}> 开始时</label>
-            <label><input type="checkbox" name="reminder_offsets_minutes" value="10" {% if '10' in selected_reminders or 10 in selected_reminders %}checked{% endif %}> 提前 10 分钟</label>
-            <label><input type="checkbox" name="reminder_offsets_minutes" value="30" {% if '30' in selected_reminders or 30 in selected_reminders %}checked{% endif %}> 提前 30 分钟</label>
-            <label><input type="checkbox" name="reminder_offsets_minutes" value="60" {% if '60' in selected_reminders or 60 in selected_reminders %}checked{% endif %}> 提前 1 小时</label>
-            <label><input type="checkbox" name="reminder_offsets_minutes" value="180" {% if '180' in selected_reminders or 180 in selected_reminders %}checked{% endif %}> 提前 3 小时</label>
-            <label><input type="checkbox" name="reminder_offsets_minutes" value="1440" {% if '1440' in selected_reminders or 1440 in selected_reminders %}checked{% endif %}> 提前 1 天</label>
+            <label class="switch"><input type="checkbox" name="reminder_offsets_minutes" value="0" {% if '0' in selected_reminders or 0 in selected_reminders %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">开始时</span></label>
+            <label class="switch"><input type="checkbox" name="reminder_offsets_minutes" value="10" {% if '10' in selected_reminders or 10 in selected_reminders %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">提前 10 分钟</span></label>
+            <label class="switch"><input type="checkbox" name="reminder_offsets_minutes" value="30" {% if '30' in selected_reminders or 30 in selected_reminders %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">提前 30 分钟</span></label>
+            <label class="switch"><input type="checkbox" name="reminder_offsets_minutes" value="60" {% if '60' in selected_reminders or 60 in selected_reminders %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">提前 1 小时</span></label>
+            <label class="switch"><input type="checkbox" name="reminder_offsets_minutes" value="180" {% if '180' in selected_reminders or 180 in selected_reminders %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">提前 3 小时</span></label>
+            <label class="switch"><input type="checkbox" name="reminder_offsets_minutes" value="1440" {% if '1440' in selected_reminders or 1440 in selected_reminders %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">提前 1 天</span></label>
+            {% set phone_enabled = values.reminder_phone_enabled if values and values.reminder_phone_enabled is defined else (event.reminder_phone_enabled if event else true) %}
+            {% set windows_enabled = values.reminder_windows_enabled if values and values.reminder_windows_enabled is defined else (event.reminder_windows_enabled if event else true) %}
+            <div class="personal-reminder-channels">
+              <input type="hidden" name="reminder_phone_enabled" value="false">
+              <label class="switch"><input type="checkbox" name="reminder_phone_enabled" value="true" {% if phone_enabled %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">手机提醒</span></label>
+              <input type="hidden" name="reminder_windows_enabled" value="false">
+              <label class="switch"><input type="checkbox" name="reminder_windows_enabled" value="true" {% if windows_enabled %}checked{% endif %}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span class="switch-label">WinApp 提醒</span></label>
+            </div>
             <p>提醒会同步到手机；能否收到取决于设备系统权限。</p>
           </fieldset>
 

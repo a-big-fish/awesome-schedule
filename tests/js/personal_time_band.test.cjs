@@ -57,6 +57,28 @@ test('dragging the bottom edge changes only the end and clamps to the range', ()
   assert.deepEqual(ceiling, {start, end: RANGE.endMin});
 });
 
+test('moving the whole band keeps its duration and snaps the start to five minutes', () => {
+  const start = 9 * 60, end = 10 * 60;
+  assert.deepEqual(band.moveBand({start, end, delta: 60, range: RANGE}), {start: 10 * 60, end: 11 * 60});
+  assert.deepEqual(band.moveBand({start, end, delta: -30, range: RANGE}), {start: 8 * 60 + 30, end: 9 * 60 + 30});
+  assert.deepEqual(band.moveBand({start, end, delta: 3, range: RANGE}), {start: 9 * 60 + 5, end: 10 * 60 + 5});
+  assert.deepEqual(band.moveBand({start, end, delta: -3, range: RANGE}), {start: 8 * 60 + 55, end: 9 * 60 + 55});
+  assert.deepEqual(band.moveBand({start, end, delta: Number.NaN, range: RANGE}), {start, end});
+});
+
+test('moving the band stops at the range edges without changing its length', () => {
+  const start = 9 * 60, end = 10 * 60;
+  assert.deepEqual(band.moveBand({start, end, delta: -1000, range: RANGE}), {start: RANGE.startMin, end: RANGE.startMin + 60});
+  assert.deepEqual(band.moveBand({start, end, delta: 1000, range: RANGE}), {start: RANGE.endMin - 60, end: RANGE.endMin});
+  // A band taller than the timeline keeps its duration and starts at the range start.
+  const tall = band.moveBand({start: 0, end: 24 * 60, delta: 0, range: RANGE});
+  assert.equal(tall.start, RANGE.startMin);
+  assert.equal(tall.end - tall.start, 24 * 60);
+  // A band outside the timeline is pulled back into it, and an invalid band is left alone.
+  assert.deepEqual(band.moveBand({start: 20 * 60, end: 21 * 60, delta: 30, range: RANGE}), {start: RANGE.endMin - 60, end: RANGE.endMin});
+  assert.deepEqual(band.moveBand({start: 10 * 60, end: 9 * 60, delta: 30, range: RANGE}), {start: 10 * 60, end: 9 * 60});
+});
+
 test('an invalid band is left alone by the drag math', () => {
   assert.deepEqual(band.dragBand({start: 10 * 60, end: 9 * 60, edge: 'top', pointer: 9 * 60, range: RANGE}), {start: 10 * 60, end: 9 * 60});
   assert.deepEqual(band.dragBand({start: 20 * 60, end: 21 * 60, edge: 'top', pointer: 9 * 60, range: RANGE}), {start: 20 * 60, end: 21 * 60});

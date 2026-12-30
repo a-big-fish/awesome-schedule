@@ -295,15 +295,16 @@ function initTimePicker() {
       timelineView.bandEl.style.height = `${Math.max(0, bottom - top) * 100}%`;
       timelineView.bandEl.dataset.start = String(band.start);
       timelineView.bandEl.dataset.end = String(band.end);
-      timelineView.bandLabel.textContent = `${api.hm(band.start)}–${api.hm(band.end)}`;
+      // The two edge labels sit at the band's top-right and bottom-right corners, so the
+      // current start and end stay readable while the band or either edge is dragged.
+      timelineView.bandStartTime.textContent = api.hm(band.start);
+      timelineView.bandEndTime.textContent = api.hm(band.end);
       for (const [handle, value] of [[timelineView.topHandle, band.start], [timelineView.bottomHandle, band.end]]) {
         handle.setAttribute('aria-valuemin', String(range.startMin));
         handle.setAttribute('aria-valuemax', String(range.endMin));
         handle.setAttribute('aria-valuenow', String(value));
         handle.setAttribute('aria-valuetext', api.hm(value));
       }
-      const trackHeight = timelineView.track.clientHeight || 0;
-      timelineView.bandLabel.hidden = trackHeight > 0 && (bottom - top) * trackHeight < 24;
       for (const entry of timelineView.events) {
         entry.element.classList.toggle('is-conflict',
           !entry.block.cancelled && entry.block.startMin < band.end && entry.block.endMin > band.start);
@@ -337,6 +338,13 @@ function initTimePicker() {
     const pointer = pointerMinutes(event.clientY);
     applyBand(timeBand().dragBand({start: band.start, end: band.end, edge: dragState.edge, pointer, range}));
   }
+  function updateBandDrag(event) {
+    if (!dragState || dragState.type !== 'band' || !timelineView) return;
+    const pointer = pointerMinutes(event.clientY);
+    applyBand(timeBand().moveBand({
+      start: dragState.start, end: dragState.end, delta: pointer - dragState.pointerStart, range,
+    }));
+  }
   function updateBackgroundDrag(event) {
     if (!dragState || dragState.type !== 'background' || !timelineView) return;
     const pointer = pointerMinutes(event.clientY);
@@ -351,9 +359,22 @@ function initTimePicker() {
     try { handle.setPointerCapture?.(event.pointerId); } catch { /* pointer capture is optional */ }
     updateEdgeDrag(event);
   }
+  // Dragging the band body moves the whole band without changing its length. The edge
+  // handles are children of the band and stop propagation, so they keep precedence.
+  function startBandDrag(event) {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (event.target?.closest?.('[data-band-handle]')) return;
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    dragState = {
+      type: 'band', pointerId: event.pointerId,
+      start: band.start, end: band.end, pointerStart: pointerMinutes(event.clientY),
+    };
+    try { timelineView?.bandEl.setPointerCapture?.(event.pointerId); } catch { /* pointer capture is optional */ }
+  }
   function startBackgroundDrag(event) {
     if (event.button !== undefined && event.button !== 0) return;
-    if (event.target?.closest?.('[data-band-handle], .personal-timeline-event')) return;
+    if (event.target?.closest?.('[data-band-handle], .personal-timeline-band, .personal-timeline-event')) return;
     event.preventDefault?.();
     dragState = {type: 'background', pointerId: event.pointerId};
     try { timelineView?.track.setPointerCapture?.(event.pointerId); } catch { /* pointer capture is optional */ }
@@ -363,6 +384,7 @@ function initTimePicker() {
     if (!dragState) return;
     if (dragState.pointerId !== undefined && event.pointerId !== undefined && dragState.pointerId !== event.pointerId) return;
     if (dragState.type === 'edge') updateEdgeDrag(event);
+    else if (dragState.type === 'band') updateBandDrag(event);
     else updateBackgroundDrag(event);
     event.preventDefault?.();
   }
@@ -371,6 +393,7 @@ function initTimePicker() {
     if (dragState.pointerId !== undefined && event.pointerId !== undefined && dragState.pointerId !== event.pointerId) return;
     try {
       if (dragState.type === 'edge') dragState.handle?.releasePointerCapture?.(dragState.pointerId);
+      else if (dragState.type === 'band') timelineView?.bandEl.releasePointerCapture?.(dragState.pointerId);
       else timelineView?.track.releasePointerCapture?.(dragState.pointerId);
     } catch { /* pointer capture is optional */ }
     dragState = null;
@@ -753,7 +776,7 @@ function initTimePicker() {
       ? '点小时和分钟选择时间；按 5 分钟取整。'
       : timeMode === 'clock'
         ? '精确输入按 5 分钟取整；开始和结束至少间隔 15 分钟。'
-        : '拖动蓝色时段的上、下边缘调整开始和结束时间；方向键每次 5 分钟，按住 Shift 每次 15 分钟。';
+        : '拖动蓝色时段整体平移，拖动上、下边缘调整开始和结束时间；方向键每次 5 分钟，按住 Shift 每次 15 分钟。';
     rail.append(dateCard, summary, modeSwitch, railHint);
 
     const main = document.createElement('div');
@@ -848,18 +871,25 @@ function initTimePicker() {
     const bandEl = document.createElement('div');
     bandEl.className = 'personal-timeline-band';
     bandEl.dataset.timeBand = '';
-    const bandLabel = document.createElement('span');
-    bandLabel.className = 'personal-timeline-band-label';
-    bandLabel.dataset.bandLabel = '';
+    bandEl.title = '拖动蓝色时段整体平移，不改变时长';
+    const bandStartTime = document.createElement('span');
+    bandStartTime.className = 'personal-timeline-band-time is-start';
+    bandStartTime.dataset.bandStartTime = '';
+    bandStartTime.setAttribute('aria-hidden', 'true');
+    const bandEndTime = document.createElement('span');
+    bandEndTime.className = 'personal-timeline-band-time is-end';
+    bandEndTime.dataset.bandEndTime = '';
+    bandEndTime.setAttribute('aria-hidden', 'true');
     const topHandle = makeBandHandle('top');
     const bottomHandle = makeBandHandle('bottom');
-    bandEl.append(bandLabel, topHandle, bottomHandle);
+    bandEl.append(bandStartTime, bandEndTime, topHandle, bottomHandle);
+    bandEl.addEventListener('pointerdown', startBandDrag);
     track.append(grid, eventsLayer, bandEl);
     timeline.append(labels, track);
     scroll.append(timeline);
     const timelineHint = document.createElement('p');
     timelineHint.className = 'personal-timeline-hint';
-    timelineHint.textContent = '拖动蓝色时段的上、下边缘调整开始和结束时间；点击空白处可快速选时，点击日程可套用它的时段。';
+    timelineHint.textContent = '拖动蓝色时段整体平移，拖动上、下边缘调整开始和结束时间；点击空白处可快速选时，点击日程可套用它的时段。';
     timelineCard.append(timelineHead, scroll, timelineHint);
 
     const clockCard = document.createElement('div');
@@ -927,7 +957,7 @@ function initTimePicker() {
     stepEl.append(rail, main);
     options.append(stepEl);
 
-    timelineView = {track, bandEl, bandLabel, topHandle, bottomHandle, events: eventEntries};
+    timelineView = {track, bandEl, bandStartTime, bandEndTime, topHandle, bottomHandle, events: eventEntries};
     clockView = {targets, hourButtons, minuteButtons};
     paintBand();
     requestAnimationFrame(() => {

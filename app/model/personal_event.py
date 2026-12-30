@@ -92,6 +92,8 @@ class PersonalEvent(BaseModel):
     legacy_entry_id: str | None = None
     attachment_refs: list[str] = Field(default_factory=list)
     reminder_offsets_minutes: list[int] = Field(default_factory=list)
+    reminder_phone_enabled: bool = True
+    reminder_windows_enabled: bool = True
     completed_at: datetime | None = None
     cancelled_at: datetime | None = None
     expired_unfinished_at: datetime | None = None
