@@ -6,6 +6,12 @@
 
 ---
 
+## 2026-12-29 · 发布 Web 时间带与三端重叠提示
+
+- 源码提交 `546d0ee`（main，含 Web `b2915e7`、Windows `841c8aa`、Android `546d0ee`），未改 Web 版本号。
+- 发布：Web 服务从仓库 `uv run awesome-schedule --reload` 运行；发布过程中服务曾被外部任务停止，已重启并确认 `http://127.0.0.1:8291/download/windows` 200、公网 `https://schedule.hunaochufang.xyz/download/windows` 200 且显示 Windows 1.7.3；公网 `personal_time_band.js`、`personal_time_picker.js` 均 200 且包含时间线/时间带实现。
+- 验证：`node --test tests/js/*.test.cjs` 281 passed；`uv run pytest -q tests` 739 passed / 8 skipped；Edge headless 时间带验收 7 张截图、13 项检查通过。证据见 [Web 时间带验收](../app/acceptance/2026-12-29/web-time-band/README.md)。
+
 ## 2026-12-29 · Web 时间选择器新增可拖拽时间带
 
 - 需求：用户认可 WinApp 的拖拽时间框设计，希望 Web 新增日程/编辑日程也提供同样的时间带交互，并保持当前 Web 样式。

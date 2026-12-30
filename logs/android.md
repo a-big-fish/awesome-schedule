@@ -4,6 +4,12 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-29 · 发布 1.4.10
+
+- 源码提交 `546d0ee`（main），Tag `android-v1.4.10-20261229-01`，版本 `1.4.10`、`versionCode 1340`。包含新建日程时间重叠自动保存并提示、旧失败项重试不再二次确认。
+- 验证：`assembleRelease`（`-PserverOrigin=https://schedule.hunaochufang.xyz`、`-PversionCode=1340`、`-PversionName=1.4.10`）成功；zipalign + apksigner（渠道 debug 证书 `f31fe672…50e9`）；R2 上传 APK 与 `latest-arm64-v8a.json`，公网清单显示 1.4.10 / 1340，APK SHA-256 `dbd98b76…68180` 与签名指纹核对通过；真机 Xiaomi `23124RN87C` 已验收新建冲突自动保存与 Toast。
+- 清理：R2/本地移除 1338 APK，保留 1339/1340。
+
 ## 2026-12-29 · 新建日程时间重叠改为自动保存并提示
 
 - 问题：首次创建日程遇到时间重叠时，Android 仍把 409 留作失败项并弹出「确认重叠并保存」二次确认；用户要求三端统一去掉该确认，直接保存后用弹窗/Toast 告知重叠。

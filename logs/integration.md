@@ -2,6 +2,15 @@
 
 集成记录包含源分支、提交、冲突处理、回归结果和主线同步状态。历史治理版本 1 的记录见 [GOV-001](../governance/GOV-001.md)。
 
+## 2026-12-29 · Web 时间带、三端重叠提示与 Windows 1.7.3 / Android 1.4.10 发布
+
+- 源码提交 `546d0ee`（main，Web `b2915e7`、Windows `841c8aa`、Android `546d0ee`），已推送 `origin/main`。Tag：`windows-v1.7.3-20261229-01`、`android-v1.4.10-20261229-01`。
+- Web：`uv run awesome-schedule --reload` 服务已重启并验证公网 `https://schedule.hunaochufang.xyz/download/windows` 200、显示 Windows 1.7.3；公网 `personal_time_band.js` / `personal_time_picker.js` 200 且包含时间线/时间带实现。发布过程中服务曾被外部任务停止，已恢复。
+- Windows 1.7.3：Velopack 打包成功；R2 上传 EXE/MSI/完整包/清单/签名并校验；GitHub Release `windows-v1.7.3-20261229-01` 上传 EXE/ZIP；下载页显示 1.7.3，`/download/windows/installer` 302 指向 R2；更新清单 RSA 验签通过，安装程序未做 Authenticode 签名（`signing.status=pending`）。清理 1.7.0/1.7.1 安装资产，保留 1.7.2/1.7.3。
+- Android 1.4.10：`assembleRelease` 成功，zipalign + apksigner（渠道 debug 证书 `f31fe672…50e9`）；R2 上传 APK 与 `latest-arm64-v8a.json`，公网清单显示 1.4.10 / 1340，APK SHA-256 `dbd98b76…68180` 与签名指纹核对通过；清理 1338 APK，保留 1339/1340。
+- 验证：Web `node --test tests/js/*.test.cjs` 281 passed、`uv run pytest -q tests` 739 passed / 8 skipped；Windows NativeChecks 763 passed、WPF 合成验收 68 passed；Android 主机测试通过、真机新建冲突自动保存与 Toast 验收通过。
+- 校验值：Windows EXE `8A25B7CC…A1B5D`、MSI `8A6EAC2A…32B68`、完整包 `E056754D…52E1C`；Android APK `dbd98b76…68180`。
+
 ## 2026-12-24 · Windows 1.7.1 发布
 
 - 源码提交 `d1da09c`（main），Tag `windows-v1.7.1-20261224-02`。包含液态玻璃“玻璃色调”横排三按钮、液态玻璃保持默认关闭文字自适应（回退 `fd02e8e`）、日视图重叠日程按优先级排列列。
