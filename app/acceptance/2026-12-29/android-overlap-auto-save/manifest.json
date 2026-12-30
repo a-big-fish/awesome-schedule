@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-29",
+  "platform": "android",
+  "device": "Xiaomi 23124RN87C (USB real device)",
+  "android_api": 33,
+  "screen": "720x1600 @ 320dpi (about 360dp wide)",
+  "package": "xyz.hunaochufang.awesomeinterview.acceptance",
+  "variant": "usbFixture debug (-PusbFixture=true)",
+  "version_code": 1610,
+  "version_name": "1.4.0-alpha4.610-157c007.20261229190131",
+  "apk_sha256": "6f255297f081a48739e972b2bfb80c03bce6ebcfa85d488fbb57da5820c2a871",
+  "fixture": "android/tests/ui_refresh_fixture.py --port 8878 --overlap via adb reverse tcp:8878 tcp:8878",
+  "synthetic": true,
+  "account": "fixture@example.com (synthetic)",
+  "scenario": "Create OverlapTest 2026-12-29 09:15-10:15 overlapping synthetic 合成晨会 09:00-09:30; save directly; no confirmation dialog; Toast reports the overlap",
+  "fixture_evidence": {
+    "operation_id": "27db4278-db91-4255-85d3-06e2851b7ef2",
+    "event_id": "d60d0af9-029d-5561-84ad-cf0e45db6c68",
+    "first_status": 409,
+    "retry_status": 200,
+    "retry_confirm_overlap": true
+  },
+  "screenshots": [
+    {"file": "01-launch.png", "state": "fresh install, signed-out demo state", "sha256": "698e135c4e54c9950fc506868b26a7d2fba0e86fb148f4c16b6f3760c7ba9570"},
+    {"file": "02-login.png", "state": "synthetic login page", "sha256": "e8efa8a4bfdf6420c2c8051894c4825fe2ecb8331c0da936b640dfe7be598ba2"},
+    {"file": "03-logged-in.png", "state": "synthetic calendar loaded after login", "sha256": "50a8b42eaebe8205f55606c49bd0a9fa2e0a62385480a2283ec7c0fa136c8e22"},
+    {"file": "04-add.png", "state": "add-event form", "sha256": "9a9b43f4a38fc3ba645e19e54245c042de2aba33aa77aa994ad186aa15f74ccb"},
+    {"file": "05-start-picker.png", "state": "start-time wheel", "sha256": "8f02f00e36da2e1fda8a70d846745b571d72f4c822bafa21e9b1bed3c77eebfd"},
+    {"file": "06-filled-form.png", "state": "OverlapTest filled with 09:15-10:15", "sha256": "732b72fc04c5cac295dd0c545b09161fc4bc07de795354ace11c6eb4faf62992"},
+    {"file": "07-toast-a.png", "state": "after save: queued notice before server response", "sha256": "0b2c09848e9d3cee19434e9e77bd2c1e49c08d1bc2b1ee40563ae6492e578dc2"},
+    {"file": "07-toast-c.png", "state": "after automatic 409 retry: event saved and Toast 新建的日程与合成晨会有所重叠", "sha256": "38379026fdcfb3f0d206349d0d6ee1d8689a8893f6d680c8e309b56d98ab4463"}
+  ],
+  "checks": {
+    "real_device_ui": "passed",
+    "no_confirmation_dialog": true,
+    "toast_text": "新建的日程与合成晨会有所重叠",
+    "event_saved_once": true,
+    "crash_log": "empty",
+    "host_tests": "NativeOutboxTest and RepeatDeleteTest passed",
+    "gradle": "assembleDebug -PusbFixture=true BUILD SUCCESSFUL; assembleDebug lintDebug BUILD SUCCESSFUL (0 errors / 54 warnings / 1 hint)"
+  },
+  "published": false
+}

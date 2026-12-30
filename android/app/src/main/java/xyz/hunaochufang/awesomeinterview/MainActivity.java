@@ -2586,11 +2586,12 @@ public final class MainActivity extends Activity {
                         JSONObject detail = failure.optJSONObject("detail");
                         reason = detail == null ? failure.optString("detail") : detail.optString("message");
                         JSONArray conflicts = failure.optJSONArray("conflicts");
-                        if (NativeOutbox.retryOverlappingEdit(sent, status, conflicts)) {
+                        if (NativeOutbox.retryOverlappingSave(sent, status, conflicts)) {
                             persistNative(next);
                             java.util.List<String> titles = new java.util.ArrayList<>();
                             for (int i = 0; i < Math.min(3, conflicts.length()); i++) titles.add(conflicts.optString(i));
-                            String notice = "修改后的日程与" + String.join("、", titles)
+                            boolean creating = "create".equals(sent.getJSONObject("command").optString("action"));
+                            String notice = (creating ? "新建的日程与" : "修改后的日程与") + String.join("、", titles)
                                     + (conflicts.length() > 3 ? "等" : "") + "有所重叠";
                             runOnUiThread(() -> {
                                 if (currentSnapshot != null && owner.equals(currentSnapshot.optString("user_id")))
@@ -2806,7 +2807,7 @@ public final class MainActivity extends Activity {
                 .setMessage(selected.optString("error", "修改已保存在本机"))
                 .setNegativeButton("返回", (view, button) -> showPendingChanges());
         boolean conflict = selected.optInt("status") == 409 && selected.optJSONObject("command").has("event");
-        dialog.setPositiveButton(conflict ? "确认重叠并重试" : "重试", (view, button) ->
+        dialog.setPositiveButton("重试", (view, button) ->
                 changePending(selected.optString("id"), false, conflict));
         if (failed) {
             JSONObject command = selected.optJSONObject("command");
@@ -2839,7 +2840,7 @@ public final class MainActivity extends Activity {
         boolean stale = operation.optInt("status") == 412;
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle(conflict ? "日程时间重叠" : stale ? "日程修改冲突" : "日程未能同步")
-                .setMessage(draft.optString("title") + "\n" + (conflict ? "该时段已有日程。可以调整时间，或确认重叠后保存。"
+                .setMessage(draft.optString("title") + "\n" + (conflict ? "该时段已有日程，服务端仍拒绝保存。草稿已保留，可以修改时间后重试。"
                         : stale ? operation.optString("error") + "\n草稿已保留，请核对最新日程后再修改。"
                         : "修改已保留在「待同步修改」中，可以打开草稿修改后重试。"))
                 .setNegativeButton("稍后", null)
@@ -2849,7 +2850,6 @@ public final class MainActivity extends Activity {
                             ? null : command.optString("event_id"), command.optJSONObject("base_event"));
                     showEventScreen();
                 });
-        if (conflict) dialog.setPositiveButton("确认重叠并保存", (view, which) -> changePending(id, false, true));
         dialog.show();
     }
 

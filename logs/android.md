@@ -4,6 +4,16 @@
 
 主线整合前的发布记录：Android 1.4.0 原生客户端；最近安装验收版本 `1.4.0-alpha7.1330`。构建/测试：`assembleDebug`、`lintDebug` 通过，服务端全量测试 588 passed / 1 skipped。
 
+## 2026-12-29 · 新建日程时间重叠改为自动保存并提示
+
+- 问题：首次创建日程遇到时间重叠时，Android 仍把 409 留作失败项并弹出「确认重叠并保存」二次确认；用户要求三端统一去掉该确认，直接保存后用弹窗/Toast 告知重叠。
+- 方法：
+  - `NativeOutbox.retryOverlappingEdit` 改为 `retryOverlappingSave`，对 `create` 与 `edit` 的 409 冲突都只自动补一次 `confirm_overlap=true`；非事件、非创建/编辑、空冲突标题或已确认过的情况不重试。
+  - `MainActivity` 的 409 处理对新建也自动重试并持久化，继续同步循环；Toast 按动作区分「新建的日程与…有所重叠」/「修改后的日程与…有所重叠」，最多列 3 个标题，超过加「等」。
+  - `managePending` 的冲突失败项按钮统一为「重试」，重试时自动确认重叠；`showCalendarSaveFailure` 移除「确认重叠并保存」按钮，冲突分支只保留「稍后 / 修改草稿」的告知与草稿入口。
+  - 服务端契约不变：仍以 `confirm_overlap=false` 返回 409 与冲突标题，客户端用同一操作 ID 自动重放 `confirm_overlap=true`。
+- 验证：主机测试 `NativeOutboxTest`、`RepeatDeleteTest` 通过（JDK 21 + android-json）；`gradlew.bat --offline assembleDebug lintDebug` BUILD SUCCESSFUL，lint 0 errors / 54 warnings / 1 hint（既有告警）。真机 Xiaomi `23124RN87C`（Android 13，720×1600）安装 `-PusbFixture=true` 验收包（versionCode 1610，SHA-256 `6f255297…`），配合 `ui_refresh_fixture.py --port 8878 --overlap` 与 `adb reverse` 实测：新建 `OverlapTest` 09:15–10:15 与合成「合成晨会」重叠，保存后无二次确认对话框，事件直接出现在日历，Toast 显示「新建的日程与合成晨会有所重叠」；夹具日志确认同一操作先 409、再以 `confirm_overlap=true` 200，事件只保存一次；`adb logcat -b crash -d` 为空。证据见 [真机验收](../app/acceptance/2026-12-29/android-overlap-auto-save/README.md)。未在真机复验编辑冲突 Toast 与旧失败项重试对话框；未发布、未改版本号。
+
 ## 2026-12-28 · 统计看板平滑曲线与置顶
 
 - 解决的问题：用户反馈统计看板折线角度太尖锐，要求用平滑曲线连接；统计看板位于设置靠后位置，要求移到「我的」页顶部。

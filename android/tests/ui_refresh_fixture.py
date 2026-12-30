@@ -18,6 +18,10 @@ state can be checked.
 (``GET /api/mobile/v1/stats/daily``); ``--stats-delay`` delays that endpoint so the
 loading state can be captured, and ``/__control?stats=...`` switches the mode without
 restarting the fixture.
+
+``--overlap`` makes the first create/edit calendar-sync request return 409 with a
+synthetic conflict title; the client's automatic ``confirm_overlap=true`` retry then
+saves normally. ``/__control?overlap=1|0`` switches it at runtime.
 """
 
 import argparse
@@ -147,6 +151,7 @@ BAGU_CARDS = [
 BAGU_MODE = "cards"
 STATS_MODE = "normal"
 STATS_DELAY = 0.0
+OVERLAP_MODE = False
 
 
 def stats_payload(mode):
@@ -327,13 +332,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def control(self):
         """Switch synthetic modes without restarting the fixture (acceptance only)."""
-        global STATS_MODE, BAGU_MODE
+        global STATS_MODE, BAGU_MODE, OVERLAP_MODE
         query = parse_qs(urlsplit(self.path).query)
         if "stats" in query and query["stats"][0] in {"normal", "empty", "zero", "error"}:
             STATS_MODE = query["stats"][0]
         if "bagu" in query and query["bagu"][0] in {"cards", "empty", "error"}:
             BAGU_MODE = query["bagu"][0]
-        self.send(200, {"stats": STATS_MODE, "bagu": BAGU_MODE})
+        if "overlap" in query and query["overlap"][0] in {"0", "1"}:
+            OVERLAP_MODE = query["overlap"][0] == "1"
+        self.send(200, {"stats": STATS_MODE, "bagu": BAGU_MODE, "overlap": OVERLAP_MODE})
 
     def send_stats(self):
         if STATS_DELAY:
@@ -401,8 +408,14 @@ class Handler(BaseHTTPRequestHandler):
         elif "/calendar-sync/" in path:
             command = json.loads(body or b"{}")
             command["operation_id"] = path.rsplit("/", 1)[-1]
-            print("calendar-sync", command.get("action"), command.get("event_id"), flush=True)
-            self.send(200, FIXTURE.apply(command))
+            action = command.get("action")
+            confirmed = bool(command.get("confirm_overlap"))
+            if OVERLAP_MODE and action in {"create", "edit"} and not confirmed:
+                print("calendar-sync overlap 409", action, command.get("event_id"), flush=True)
+                self.send(409, {"detail": "日程时间有重叠", "conflicts": ["合成晨会"]})
+            else:
+                print("calendar-sync", action, command.get("event_id"), "confirmed=" + str(confirmed), flush=True)
+                self.send(200, FIXTURE.apply(command))
         elif "/todo-sync/" in path:
             command = json.loads(body or b"{}")
             todo = next((item for item in FIXTURE.state["todos"]
@@ -422,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global BAGU_MODE, STATS_MODE, STATS_DELAY
+    global BAGU_MODE, STATS_MODE, STATS_DELAY, OVERLAP_MODE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8879)
     parser.add_argument("--bagu", choices=("cards", "empty", "error"), default="cards",
@@ -431,10 +444,13 @@ def main():
                         help="统计看板数据：normal 正常、empty 空列表、zero 全 0、error 返回 503")
     parser.add_argument("--stats-delay", type=float, default=0.0,
                         help="统计接口延迟秒数，用于截取加载中状态")
+    parser.add_argument("--overlap", action="store_true",
+                        help="首次 create/edit 返回 409 冲突，confirm_overlap=true 后保存")
     arguments = parser.parse_args()
     BAGU_MODE = arguments.bagu
     STATS_MODE = arguments.stats
     STATS_DELAY = arguments.stats_delay
+    OVERLAP_MODE = arguments.overlap
     with ThreadingHTTPServer(("127.0.0.1", arguments.port), Handler) as server:
         print(f"Android UI refresh fixture on 127.0.0.1:{arguments.port} "
               f"(bagu={BAGU_MODE}, stats={STATS_MODE})",
