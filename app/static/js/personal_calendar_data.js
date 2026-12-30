@@ -265,37 +265,35 @@
       if(!left)section.querySelector('.personal-side-list')?.replaceChildren();
     }
   }
-  function notifyEditOverlap(titles) {
+  function notifyOverlap(titles, action) {
     document.querySelector('.calendar-overlap-notice')?.remove();
-    if (!titles.length) return;
+    const unique = [...new Set(titles)];
+    if (!unique.length) return;
     const notice = document.createElement('div');
     notice.className = 'calendar-overlap-notice';
     notice.setAttribute('role', 'status');
-    notice.textContent = '修改后的日程与' + [...new Set(titles)].slice(0, 3).map(t => '「' + t + '」').join('、')
-      + (titles.length > 3 ? '等安排' : '') + '有所重叠。';
+    notice.textContent = (action === 'edit' ? '修改后的日程与' : '新建的日程与')
+      + unique.slice(0, 3).map(t => '「' + t + '」').join('、')
+      + (unique.length > 3 ? '等安排' : '') + '有所重叠。';
     document.body.append(notice);
     setTimeout(() => notice.remove(), 4500);
   }
-
-  async function acceptOverlap(command, titles, confirmed) {
-    const editing = command.action === 'edit';
-    if (!editing && !confirmed && !await confirmOverlap(titles)) return false;
-    command.confirm_overlap = editing || confirmed || titles.length > 0;
-    return true;
+  // The server-rendered fallback redirects with the conflicting titles; show them once and clean the URL.
+  function showServerOverlapNotice() {
+    if (!location.search) return;
+    const url = new URL(location.href);
+    const titles = url.searchParams.getAll('overlap');
+    if (!titles.length) return;
+    notifyOverlap(titles, url.searchParams.get('overlap_action') === 'edit' ? 'edit' : 'create');
+    url.searchParams.delete('overlap');
+    url.searchParams.delete('overlap_action');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
   }
 
-  async function confirmOverlap(titles) {
-    if(!titles.length)return true;
-    return new Promise(resolve=>{
-      const dialog=document.createElement('dialog');dialog.className='personal-overlap-dialog';
-      dialog.setAttribute('aria-label','日程时间有重叠');
-      dialog.innerHTML='<h2>日程时间有重叠</h2><p>以下安排与当前日程重叠：</p><ul></ul><p>确认后仍可保存。</p><div class="settings-actions"><button type="button" class="btn secondary">返回调整</button><button type="button" class="btn">仍要保存</button></div>';
-      titles.forEach(title=>{const li=document.createElement('li');li.textContent=title;dialog.querySelector('ul').append(li)});
-      const done=value=>{dialog.close();dialog.remove();resolve(value)};
-      const buttons=dialog.querySelectorAll('button');buttons[0].onclick=()=>done(false);buttons[1].onclick=()=>done(true);
-      dialog.addEventListener('cancel',event=>{event.preventDefault();done(false)});
-      document.body.append(dialog);dialog.showModal();
-    });
+  async function acceptOverlap(command, titles, confirmed) {
+    // Overlaps are saved directly; the notice explains what was overlapped.
+    command.confirm_overlap = command.action === 'edit' || confirmed || titles.length > 0;
+    return true;
   }
   function formValues(form) {
     const values=new FormData(form),get=name=>String(values.get(name)||''),nullable=name=>get(name)||null;
@@ -377,7 +375,7 @@
       if(Date.parse(command.end_at)<Date.now()||Date.parse(command.end_at)<Date.parse(old?.end_at))throw Error('新结束时间不可早于原结束时间或当前时间');
     }
     const result = await enqueue(command,id,old,recoveredEventId,draftIds);
-    if (command.action === 'edit') notifyEditOverlap(overlapTitles);
+    if (overlapTitles?.length) notifyOverlap(overlapTitles, command.action);
     return result;
   }
   async function queuePriority(eventId, priority, order) {
@@ -612,6 +610,7 @@
     read:async()=>{const saved=await stored('get');return saved?.user_id===scope?saved:snapshot},
     update:updateState,notify:synced,online:()=>navigator.onLine!==false,
     lock:fn=>navigator.locks?navigator.locks.request('calendar-sync:'+scope,fn):fn(),
+    notice:({action,titles})=>notifyOverlap(titles,action),
     send:async op=>{
       const session = await database?.session();
       if (session?.status) return session;
@@ -667,7 +666,7 @@
       displayed.add(op.command.event_id);
       const row=document.createElement('div'),text=document.createElement('span');text.textContent=`${op.title}：${op.error}，已恢复同步前状态。`;row.append(text);
       const button=(label,fn)=>{const b=document.createElement('button');b.className='btn secondary';b.type='button';b.textContent=label;b.onclick=async()=>{try{await fn()}catch(error){localError=error.message||'本地保存失败';statusUI()}};row.append(b)};
-      if (op.status !== 412) button(op.status===409?'确认重叠并重试':'重试',async()=>{
+      if (op.status !== 412) button('重试',async()=>{
         const retry = op.status === 409
           ? await outbox.retryPlan(op, scope, crypto.randomUUID())
           : s => {
@@ -687,6 +686,7 @@
   }
   let initialProjection=false,initialLoadDone=false;
   function init() {
+    showServerOverlapNotice();
     const toolbar=document.querySelector('.calendar-toolbar-end');
     if(toolbar&&!toolbar.querySelector('[data-calendar-sync]')){
       const button=document.createElement('button');button.type='button';button.className='btn secondary';button.dataset.calendarSync='';button.textContent='同步';button.title='从服务器同步最新日程';

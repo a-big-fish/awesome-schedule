@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 import json
 import re
+from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
@@ -742,7 +743,7 @@ def test_personal_interview_resume_keeps_full_page_view_but_loads_pdf_independen
         app.dependency_overrides.pop(get_resume_parser_service, None)
 
 
-def test_personal_overlap_can_be_confirmed_from_form():
+def test_personal_overlap_saves_and_reports_conflicts_from_form():
     profile = MemoryMyResumeMapper()
     service = PersonalScheduleService(MemoryPersonalEventMapper(), profile)
     service.create_manual(
@@ -758,14 +759,50 @@ def test_personal_overlap_can_be_confirmed_from_form():
     }
     try:
         with TestClient(app) as client:
-            warning = client.post("/my-schedule/events", data=form)
-            assert warning.status_code == 409
-            assert "课程" in warning.text
-            assert 'data-overlap-dialog' in warning.text
-            assert len(service.list_events()) == 1
-            accepted = client.post("/my-schedule/events", data={**form, "confirm_overlap": "true"}, follow_redirects=False)
-            assert accepted.status_code == 303
+            saved = client.post("/my-schedule/events", data=form, follow_redirects=False)
+            assert saved.status_code == 303
+            query = parse_qs(urlparse(saved.headers["location"]).query)
+            assert query["overlap"] == ["课程"]
+            assert query["overlap_action"] == ["create"]
             assert len(service.list_events()) == 2
+            page = client.get("/my-schedule/new")
+            assert "data-overlap-dialog" not in page.text
+            assert 'name="confirm_overlap"' not in page.text
+    finally:
+        app.dependency_overrides.pop(get_personal_schedule_service, None)
+
+
+def test_personal_overlap_edit_saves_and_reports_conflicts_from_form():
+    profile = MemoryMyResumeMapper()
+    service = PersonalScheduleService(MemoryPersonalEventMapper(), profile)
+    zone = ZoneInfo("Asia/Shanghai")
+    service.create_manual(
+        title="课程", event_type="course",
+        start_at=datetime(2026, 10, 2, 9, tzinfo=zone),
+        end_at=datetime(2026, 10, 2, 10, tzinfo=zone),
+    )
+    event = service.create_manual(
+        title="笔试", event_type="exam",
+        start_at=datetime(2026, 10, 2, 11, tzinfo=zone),
+        end_at=datetime(2026, 10, 2, 12, tzinfo=zone),
+    )
+    app.dependency_overrides[get_personal_schedule_service] = lambda: service
+    form = {
+        "title": "笔试", "event_type": "exam",
+        "start_at": "2026-10-02T09:30", "end_at": "2026-10-02T10:30",
+        "timezone": "Asia/Shanghai",
+    }
+    try:
+        with TestClient(app) as client:
+            saved = client.post(f"/my-schedule/events/{event.id}/edit", data=form, follow_redirects=False)
+            assert saved.status_code == 303
+            query = parse_qs(urlparse(saved.headers["location"]).query)
+            assert query["overlap"] == ["课程"]
+            assert query["overlap_action"] == ["edit"]
+            assert service.get_event(event.id).start_at == datetime(2026, 10, 2, 9, 30, tzinfo=zone)
+            edit_page = client.get(f"/my-schedule/events/{event.id}/edit")
+            assert "data-overlap-dialog" not in edit_page.text
+            assert 'name="confirm_overlap"' not in edit_page.text
     finally:
         app.dependency_overrides.pop(get_personal_schedule_service, None)
 

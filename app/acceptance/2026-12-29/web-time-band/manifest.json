@@ -1,0 +1,884 @@
+{
+  "task": "web-time-band",
+  "date": "2026-12-29",
+  "url": "http://127.0.0.1:8913/my-schedule/events/synthetic-responsive-02/edit",
+  "environment": {
+    "browser": "Microsoft Edge headless (CDP)",
+    "viewports": [
+      "1440x1080",
+      "480x900"
+    ],
+    "server": "isolated local memory backend on 127.0.0.1:8913",
+    "data": "synthetic responsive dataset, event synthetic-responsive-02 (周二 项目周会)"
+  },
+  "captures": [
+    {
+      "file": "calendar-step-1440x1080.png",
+      "note": "日期步骤：编辑日程时先选日期，下一步进入时间线",
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 520,
+          "y": 199,
+          "width": 400,
+          "height": 683,
+          "top": 199,
+          "left": 520,
+          "right": 920,
+          "bottom": 881
+        },
+        "classes": "personal-time-dialog is-calendar",
+        "scrollTop": 0,
+        "scrollHeight": 681,
+        "clientHeight": 681
+      },
+      "band": null,
+      "handles": {
+        "top": null,
+        "bottom": null
+      },
+      "events": {
+        "count": 0,
+        "zIndex": null,
+        "titles": []
+      },
+      "summary": {
+        "range": null,
+        "duration": null,
+        "conflict": null
+      },
+      "track": null,
+      "cards": {
+        "timelineHidden": null,
+        "clockHidden": null,
+        "clockColumns": false,
+        "hourChoices": 0,
+        "minuteChoices": 0
+      },
+      "horizontalOverflow": false
+    },
+    {
+      "file": "timeline-1440x1080.png",
+      "note": "时间线步骤：选中时段、当天日程块、上下拖动手柄",
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 230,
+          "y": 108,
+          "width": 980,
+          "height": 865,
+          "top": 108,
+          "left": 230,
+          "right": 1210,
+          "bottom": 973
+        },
+        "classes": "personal-time-dialog is-clock is-timeline",
+        "scrollTop": 0,
+        "scrollHeight": 863,
+        "clientHeight": 863
+      },
+      "band": {
+        "start": "600",
+        "end": "660",
+        "rect": {
+          "x": 601,
+          "y": 501,
+          "width": 564,
+          "height": 48,
+          "top": 501,
+          "left": 601,
+          "right": 1165,
+          "bottom": 549
+        },
+        "zIndex": "3",
+        "pointerEvents": "none",
+        "label": "10:00–11:00"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 602,
+            "y": 486,
+            "width": 562,
+            "height": 16,
+            "top": 486,
+            "left": 602,
+            "right": 1164,
+            "bottom": 502
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "600",
+          "text": "10:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 602,
+            "y": 548,
+            "width": 562,
+            "height": 16,
+            "top": 548,
+            "left": 602,
+            "right": 1164,
+            "bottom": 564
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "10:00 – 11:00",
+        "duration": "1 小时",
+        "conflict": "与 3 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 601,
+          "y": 21,
+          "width": 564,
+          "height": 1152,
+          "top": 21,
+          "left": 601,
+          "right": 1165,
+          "bottom": 1173
+        },
+        "scrollTop": 263,
+        "scrollHeight": 1188,
+        "clientHeight": 518
+      },
+      "cards": {
+        "timelineHidden": false,
+        "clockHidden": true,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    },
+    {
+      "file": "timeline-dragged-1440x1080.png",
+      "note": "拖动上边缘后：开始时间变为 10:30，结束保持 11:00",
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 230,
+          "y": 108,
+          "width": 980,
+          "height": 865,
+          "top": 108,
+          "left": 230,
+          "right": 1210,
+          "bottom": 973
+        },
+        "classes": "personal-time-dialog is-clock is-timeline",
+        "scrollTop": 0,
+        "scrollHeight": 863,
+        "clientHeight": 863
+      },
+      "band": {
+        "start": "630",
+        "end": "660",
+        "rect": {
+          "x": 601,
+          "y": 525,
+          "width": 564,
+          "height": 24,
+          "top": 525,
+          "left": 601,
+          "right": 1165,
+          "bottom": 549
+        },
+        "zIndex": "3",
+        "pointerEvents": "none",
+        "label": "10:30–11:00"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 602,
+            "y": 510,
+            "width": 562,
+            "height": 16,
+            "top": 510,
+            "left": 602,
+            "right": 1164,
+            "bottom": 526
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "630",
+          "text": "10:30",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 602,
+            "y": 548,
+            "width": 562,
+            "height": 16,
+            "top": 548,
+            "left": 602,
+            "right": 1164,
+            "bottom": 564
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "10:30 – 11:00",
+        "duration": "30 分钟",
+        "conflict": "与 3 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 601,
+          "y": 21,
+          "width": 564,
+          "height": 1152,
+          "top": 21,
+          "left": 601,
+          "right": 1165,
+          "bottom": 1173
+        },
+        "scrollTop": 263,
+        "scrollHeight": 1188,
+        "clientHeight": 518
+      },
+      "cards": {
+        "timelineHidden": false,
+        "clockHidden": true,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    },
+    {
+      "file": "clock-1440x1080.png",
+      "note": "精确输入模式：保留小时/分钟网格，可切换调整开始或结束",
+      "viewport": {
+        "width": 1440,
+        "height": 1080
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 370,
+          "y": 92,
+          "width": 700,
+          "height": 897,
+          "top": 92,
+          "left": 370,
+          "right": 1070,
+          "bottom": 989
+        },
+        "classes": "personal-time-dialog is-clock",
+        "scrollTop": 0,
+        "scrollHeight": 895,
+        "clientHeight": 895
+      },
+      "band": {
+        "start": "630",
+        "end": "660",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "zIndex": "3",
+        "pointerEvents": "none",
+        "label": "10:30–11:00"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "top": 0,
+            "left": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "630",
+          "text": "10:30",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "top": 0,
+            "left": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "10:30 – 11:00",
+        "duration": "30 分钟",
+        "conflict": "与 3 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "scrollTop": 0,
+        "scrollHeight": 0,
+        "clientHeight": 0
+      },
+      "cards": {
+        "timelineHidden": true,
+        "clockHidden": false,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    },
+    {
+      "file": "timeline-mobile-top-480x900.png",
+      "note": "移动端：日期摘要与时间线纵向堆叠",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 18,
+          "y": 12,
+          "width": 444,
+          "height": 876,
+          "top": 12,
+          "left": 18,
+          "right": 462,
+          "bottom": 888
+        },
+        "classes": "personal-time-dialog is-clock is-timeline",
+        "scrollTop": 0,
+        "scrollHeight": 1170,
+        "clientHeight": 874
+      },
+      "band": {
+        "start": "600",
+        "end": "660",
+        "rect": {
+          "x": 105,
+          "y": 740,
+          "width": 318,
+          "height": 48,
+          "top": 740,
+          "left": 105,
+          "right": 423,
+          "bottom": 788
+        },
+        "zIndex": "3",
+        "pointerEvents": "none",
+        "label": "10:00–11:00"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 106,
+            "y": 725,
+            "width": 316,
+            "height": 16,
+            "top": 725,
+            "left": 106,
+            "right": 422,
+            "bottom": 741
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "600",
+          "text": "10:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 106,
+            "y": 787,
+            "width": 316,
+            "height": 16,
+            "top": 787,
+            "left": 106,
+            "right": 422,
+            "bottom": 803
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "10:00 – 11:00",
+        "duration": "1 小时",
+        "conflict": "与 3 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 105,
+          "y": 260,
+          "width": 318,
+          "height": 1152,
+          "top": 260,
+          "left": 105,
+          "right": 423,
+          "bottom": 1412
+        },
+        "scrollTop": 303,
+        "scrollHeight": 1188,
+        "clientHeight": 438
+      },
+      "cards": {
+        "timelineHidden": false,
+        "clockHidden": true,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    },
+    {
+      "file": "timeline-mobile-band-480x900.png",
+      "note": "移动端：滚动到时间线，拖动手柄仍可用",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 18,
+          "y": 12,
+          "width": 444,
+          "height": 876,
+          "top": 12,
+          "left": 18,
+          "right": 462,
+          "bottom": 888
+        },
+        "classes": "personal-time-dialog is-clock is-timeline",
+        "scrollTop": 296,
+        "scrollHeight": 1170,
+        "clientHeight": 874
+      },
+      "band": {
+        "start": "600",
+        "end": "660",
+        "rect": {
+          "x": 105,
+          "y": 444,
+          "width": 318,
+          "height": 48,
+          "top": 444,
+          "left": 105,
+          "right": 423,
+          "bottom": 492
+        },
+        "zIndex": "3",
+        "pointerEvents": "none",
+        "label": "10:00–11:00"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 106,
+            "y": 429,
+            "width": 316,
+            "height": 16,
+            "top": 429,
+            "left": 106,
+            "right": 422,
+            "bottom": 445
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "600",
+          "text": "10:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 106,
+            "y": 491,
+            "width": 316,
+            "height": 16,
+            "top": 491,
+            "left": 106,
+            "right": 422,
+            "bottom": 507
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "10:00 – 11:00",
+        "duration": "1 小时",
+        "conflict": "与 3 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 105,
+          "y": -36,
+          "width": 318,
+          "height": 1152,
+          "top": -36,
+          "left": 105,
+          "right": 423,
+          "bottom": 1116
+        },
+        "scrollTop": 303,
+        "scrollHeight": 1188,
+        "clientHeight": 438
+      },
+      "cards": {
+        "timelineHidden": false,
+        "clockHidden": true,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    },
+    {
+      "file": "clock-mobile-480x900.png",
+      "note": "移动端精确输入：小时/分钟网格",
+      "viewport": {
+        "width": 480,
+        "height": 900
+      },
+      "dialog": {
+        "open": true,
+        "rect": {
+          "x": 18,
+          "y": 12,
+          "width": 444,
+          "height": 876,
+          "top": 12,
+          "left": 18,
+          "right": 462,
+          "bottom": 888
+        },
+        "classes": "personal-time-dialog is-clock",
+        "scrollTop": 404,
+        "scrollHeight": 1278,
+        "clientHeight": 874
+      },
+      "band": {
+        "start": "600",
+        "end": "660",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "zIndex": "3",
+        "pointerEvents": "none",
+        "label": "10:00–11:00"
+      },
+      "handles": {
+        "top": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "top": 0,
+            "left": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "role": "slider",
+          "label": "开始时间",
+          "title": "拖动调整开始时间；方向键微调（Shift 加大步长）",
+          "now": "600",
+          "text": "10:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        },
+        "bottom": {
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "width": 0,
+            "height": 0,
+            "top": 0,
+            "left": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "role": "slider",
+          "label": "结束时间",
+          "title": "拖动调整结束时间；方向键微调（Shift 加大步长）",
+          "now": "660",
+          "text": "11:00",
+          "cursor": "ns-resize",
+          "touchAction": "none"
+        }
+      },
+      "events": {
+        "count": 6,
+        "zIndex": "1",
+        "titles": [
+          "跨天 项目冲刺",
+          "临期 今晚截止",
+          "重复 每日背单词",
+          "已废除 旧计划",
+          "周二 项目周会",
+          "周二 算法练习"
+        ]
+      },
+      "summary": {
+        "range": "10:00 – 11:00",
+        "duration": "1 小时",
+        "conflict": "与 3 项日程重叠"
+      },
+      "track": {
+        "rangeStart": "0",
+        "rangeEnd": "1440",
+        "height": "1152px",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "left": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "scrollTop": 0,
+        "scrollHeight": 0,
+        "clientHeight": 0
+      },
+      "cards": {
+        "timelineHidden": true,
+        "clockHidden": false,
+        "clockColumns": true,
+        "hourChoices": 24,
+        "minuteChoices": 60
+      },
+      "horizontalOverflow": false
+    }
+  ],
+  "checks": [
+    {
+      "name": "calendar step opens from the start field",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "timeline step renders the band",
+      "pass": true,
+      "detail": "{\"start\":\"600\",\"end\":\"660\",\"rect\":{\"x\":601,\"y\":501,\"width\":564,\"height\":48,\"top\":501,\"left\":601,\"right\":1165,\"bottom\":549},\"zIndex\":\"3\",\"pointerEvents\":\"none\",\"label\":\"10:00–11:00\"}"
+    },
+    {
+      "name": "timeline shows the selected day events",
+      "pass": true,
+      "detail": "count=6"
+    },
+    {
+      "name": "band sits above event blocks",
+      "pass": true,
+      "detail": "band=3 events=1"
+    },
+    {
+      "name": "both edge handles are present and named",
+      "pass": true,
+      "detail": "{\"top\":{\"rect\":{\"x\":602,\"y\":486,\"width\":562,\"height\":16,\"top\":486,\"left\":602,\"right\":1164,\"bottom\":502},\"role\":\"slider\",\"label\":\"开始时间\",\"title\":\"拖动调整开始时间；方向键微调（Shift 加大步长）\",\"now\":\"600\",\"text\":\"10:00\",\"cursor\":\"ns-resize\",\"touchAction\":\"none\"},\"bottom\":{\"rect\":{\"x\":602,\"y\":548,\"width\":562,\"height\":16,\"top\":548,\"left\":602,\"right\":1164,\"bottom\":564},\"role\":\"slider\",\"label\":\"结束时间\",\"title\":\"拖动调整结束时间；方向键微调（Shift 加大步长）\",\"now\":\"660\",\"text\":\"11:00\",\"cursor\":\"ns-resize\",\"touchAction\":\"none\"}}"
+    },
+    {
+      "name": "handles are keyboard-focusable sliders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "desktop has no horizontal overflow",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dragging the top edge changes only the start",
+      "pass": true,
+      "detail": "{\"start\":\"630\",\"end\":\"660\",\"rect\":{\"x\":601,\"y\":525,\"width\":564,\"height\":24,\"top\":525,\"left\":601,\"right\":1165,\"bottom\":549},\"zIndex\":\"3\",\"pointerEvents\":\"none\",\"label\":\"10:30–11:00\"}"
+    },
+    {
+      "name": "dragged summary updates live",
+      "pass": true,
+      "detail": "10:30 – 11:00"
+    },
+    {
+      "name": "precise clock mode remains available",
+      "pass": true,
+      "detail": "{\"timelineHidden\":true,\"clockHidden\":false,\"clockColumns\":true,\"hourChoices\":24,\"minuteChoices\":60}"
+    },
+    {
+      "name": "mobile layout has no horizontal overflow",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile timeline keeps the band and events",
+      "pass": true,
+      "detail": "events=6"
+    },
+    {
+      "name": "mobile precise clock mode remains usable",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "passed": 13,
+  "failed": 0
+}

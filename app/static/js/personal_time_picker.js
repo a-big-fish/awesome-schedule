@@ -1,4 +1,6 @@
 (() => {
+const timeBand = () => (typeof window !== 'undefined' ? window.awesomeInterviewTimeBand : null);
+const isEndName = name => ['end_at', 'reviewed_end'].includes(name);
 // Bind once; resolve the current dialog after navigation or cached-shell replacement.
 document.addEventListener('click', event => {
   const trigger = event.target.closest?.('[data-time-trigger]');
@@ -111,6 +113,9 @@ function initTimePicker() {
       const input = field.querySelector('[data-time-value]');
       const trigger = field.querySelector('[data-time-trigger]');
       if (!input || !trigger) return;
+      // Server-rendered fields carry their date-only intent in data-time-mode; cached shells
+      // can arrive before any commit has set the JS property, so adopt it once here.
+      if (!field.__timeMode) field.__timeMode = field.dataset?.timeMode === 'date' ? 'date' : 'time';
       const paint = () => {
         const current = input.value;
         trigger.textContent = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(current)
@@ -150,26 +155,272 @@ function initTimePicker() {
   const progress = dialog.querySelector('[data-time-progress]');
   const options = dialog.querySelector('[data-time-options]');
   const back = dialog.querySelector('[data-time-back]');
+  const nowButton = dialog.querySelector('[data-time-now]');
   let activeField = null;
   let step = 0;
   let selectedDate = '';
-  let selectedHour = '';
-  let selectedMinute = '';
   let onlyDate = false;
   let repeatMode = false;
   let viewYear = 0;
   let viewMonth = 0;
   let calendarMode = 'days';
   let yearPageStart = 0;
+  let timeMode = 'timeline';
+  let clockEdge = 'top';
+  let band = {start: 8 * 60, end: 9 * 60};
+  let range = {startMin: 8 * 60, endMin: 18 * 60};
+  let dayBlocks = [];
+  let bandDate = '';
+  let timelineView = null;
+  let clockView = null;
+  let summaryView = null;
+  let dragState = null;
+  let errorElement = null;
 
   const pad = number => String(number).padStart(2, '0');
   const validValue = value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value);
   const formatValue = value => validValue(value)
     ? `${value.slice(0, 4)}/${value.slice(5, 7)}/${value.slice(8, 10)} ${value.slice(11)}`
     : value || '请选择日期和时间';
+  const todayDay = () => {
+    const today = new Date();
+    return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  };
+  const formOf = () => activeField?.closest?.('form') || null;
+  const isEndField = field => isEndName(field?.querySelector?.('[data-time-value]')?.name);
+  const currentEdge = () => (isEndField(activeField) ? 'bottom' : 'top');
+  const startEndInputs = form => ({
+    startInput: form?.querySelector?.('[name="start_at"], [name="reviewed_start"]') || null,
+    endInput: form?.querySelector?.('[name="end_at"], [name="reviewed_end"]') || null,
+  });
+  // The two-edge band only makes sense when the form has both a start and an end field.
+  // Single datetime fields (interview time, defer end time) keep the old clock-grid picker.
+  const hasStartAndEnd = () => {
+    const {startInput, endInput} = startEndInputs(formOf());
+    return Boolean(startInput && endInput);
+  };
+
+  function workTime(end = false) {
+    return document.querySelector(`meta[name="workday-${end ? 'end' : 'start'}"]`)?.content || (end ? '18:00' : '08:00');
+  }
+  function workStartMinutes() {
+    return timeBand()?.parseTime(workTime(false)) ?? 8 * 60;
+  }
+  function workEndMinutes() {
+    return timeBand()?.parseTime(workTime(true)) ?? 18 * 60;
+  }
+  function formZone() {
+    return formOf()?.querySelector?.('[name="timezone"]')?.value || 'Asia/Shanghai';
+  }
+  function eventsForDay(day) {
+    const api = timeBand();
+    if (!api) return [];
+    const snapshot = typeof window !== 'undefined' ? window.awesomeInterviewCalendarData?.snapshot?.() : null;
+    const events = snapshot?.events || snapshot?.confirmed_events || [];
+    return api.projectDay(events, day, {
+      zone: formZone(), workStart: workStartMinutes(), workEnd: workEndMinutes(),
+    });
+  }
+  function ensureBandForDate(day, {reset = false} = {}) {
+    const api = timeBand();
+    if (!api) return;
+    const blocks = eventsForDay(day);
+    const singleField = !hasStartAndEnd();
+    const fullDay = {startMin: 0, endMin: api.DAY_MINUTES};
+    if (reset || bandDate !== day) {
+      const {startInput, endInput} = startEndInputs(formOf());
+      let startValue = startInput?.value || '';
+      let endValue = endInput?.value || '';
+      if (!startInput && !endInput) {
+        const activeValue = activeField?.querySelector?.('[data-time-value]')?.value || '';
+        if (currentEdge() === 'bottom') endValue = activeValue;
+        else startValue = activeValue;
+      }
+      const initial = api.initialBand({
+        startValue, endValue,
+        openedEdge: currentEdge(), workStart: workStartMinutes(), workEnd: workEndMinutes(),
+      });
+      const initialRange = singleField
+        ? fullDay
+        : api.timelineRange(blocks, workStartMinutes(), workEndMinutes(), initial);
+      band = api.clampBand(initial, initialRange);
+      range = initialRange;
+      dayBlocks = blocks;
+      bandDate = day;
+      return;
+    }
+    dayBlocks = blocks;
+    range = singleField
+      ? fullDay
+      : api.timelineRange(blocks, workStartMinutes(), workEndMinutes(), band);
+    band = api.clampBand(band, range);
+  }
+  function applyBand(next) {
+    if (!next) return;
+    band = timeBand().clampBand(next, range);
+    paintBand();
+  }
+  function paintClockSelection() {
+    if (!clockView) return;
+    const api = timeBand();
+    if (!api) return;
+    const current = clockEdge === 'top' ? band.start : band.end;
+    const hour = Math.floor(current / 60);
+    const minute = current % 60;
+    for (const target of clockView.targets) {
+      const value = target.edge === 'top' ? band.start : band.end;
+      target.button.textContent = `${target.edge === 'top' ? '开始' : '结束'} ${api.hm(value)}`;
+      const selected = target.edge === clockEdge;
+      target.button.classList.toggle('selected', selected);
+      target.button.setAttribute('aria-pressed', String(selected));
+    }
+    clockView.hourButtons.forEach((button, index) => {
+      const selected = index === hour;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+    clockView.minuteButtons.forEach((button, index) => {
+      const selected = index === minute;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+  }
+  function paintBand() {
+    const api = timeBand();
+    if (!api) return;
+    if (timelineView) {
+      const top = api.fractionOf(band.start, range);
+      const bottom = api.fractionOf(band.end, range);
+      timelineView.bandEl.style.top = `${top * 100}%`;
+      timelineView.bandEl.style.height = `${Math.max(0, bottom - top) * 100}%`;
+      timelineView.bandEl.dataset.start = String(band.start);
+      timelineView.bandEl.dataset.end = String(band.end);
+      timelineView.bandLabel.textContent = `${api.hm(band.start)}–${api.hm(band.end)}`;
+      for (const [handle, value] of [[timelineView.topHandle, band.start], [timelineView.bottomHandle, band.end]]) {
+        handle.setAttribute('aria-valuemin', String(range.startMin));
+        handle.setAttribute('aria-valuemax', String(range.endMin));
+        handle.setAttribute('aria-valuenow', String(value));
+        handle.setAttribute('aria-valuetext', api.hm(value));
+      }
+      const trackHeight = timelineView.track.clientHeight || 0;
+      timelineView.bandLabel.hidden = trackHeight > 0 && (bottom - top) * trackHeight < 24;
+      for (const entry of timelineView.events) {
+        entry.element.classList.toggle('is-conflict',
+          !entry.block.cancelled && entry.block.startMin < band.end && entry.block.endMin > band.start);
+      }
+    }
+    if (summaryView) {
+      if (summaryView.singleField) {
+        const chosen = clockEdge === 'top' ? band.start : band.end;
+        summaryView.rangeLabel.textContent = api.hm(chosen);
+        summaryView.durationLabel.hidden = true;
+        summaryView.conflictLabel.hidden = true;
+      } else {
+        summaryView.rangeLabel.textContent = `${api.hm(band.start)} – ${api.hm(band.end)}`;
+        summaryView.durationLabel.hidden = false;
+        summaryView.conflictLabel.hidden = false;
+        summaryView.durationLabel.textContent = api.formatDuration(band.end - band.start);
+        const conflicts = api.conflictCount(dayBlocks, band.start, band.end);
+        summaryView.conflictLabel.textContent = conflicts ? `与 ${conflicts} 项日程重叠` : '所选时段空闲';
+        summaryView.conflictLabel.classList.toggle('is-conflict', conflicts > 0);
+      }
+    }
+    paintClockSelection();
+  }
+  function pointerMinutes(clientY) {
+    if (!timelineView) return band.start;
+    const rect = timelineView.track.getBoundingClientRect();
+    return timeBand().timeFromPointer(clientY - rect.top, rect.height, range);
+  }
+  function updateEdgeDrag(event) {
+    if (!dragState || dragState.type !== 'edge' || !timelineView) return;
+    const pointer = pointerMinutes(event.clientY);
+    applyBand(timeBand().dragBand({start: band.start, end: band.end, edge: dragState.edge, pointer, range}));
+  }
+  function updateBackgroundDrag(event) {
+    if (!dragState || dragState.type !== 'background' || !timelineView) return;
+    const pointer = pointerMinutes(event.clientY);
+    applyBand(timeBand().pickWindow(pointer, currentEdge(), range));
+  }
+  function startEdgeDrag(event, edge, handle) {
+    if (event.button !== undefined && event.button !== 0) return;
+    event.preventDefault?.();
+    event.stopPropagation?.();
+    dragState = {type: 'edge', edge, pointerId: event.pointerId, handle};
+    handle.focus?.();
+    try { handle.setPointerCapture?.(event.pointerId); } catch { /* pointer capture is optional */ }
+    updateEdgeDrag(event);
+  }
+  function startBackgroundDrag(event) {
+    if (event.button !== undefined && event.button !== 0) return;
+    if (event.target?.closest?.('[data-band-handle], .personal-timeline-event')) return;
+    event.preventDefault?.();
+    dragState = {type: 'background', pointerId: event.pointerId};
+    try { timelineView?.track.setPointerCapture?.(event.pointerId); } catch { /* pointer capture is optional */ }
+    updateBackgroundDrag(event);
+  }
+  function onPointerMove(event) {
+    if (!dragState) return;
+    if (dragState.pointerId !== undefined && event.pointerId !== undefined && dragState.pointerId !== event.pointerId) return;
+    if (dragState.type === 'edge') updateEdgeDrag(event);
+    else updateBackgroundDrag(event);
+    event.preventDefault?.();
+  }
+  function onPointerEnd(event) {
+    if (!dragState) return;
+    if (dragState.pointerId !== undefined && event.pointerId !== undefined && dragState.pointerId !== event.pointerId) return;
+    try {
+      if (dragState.type === 'edge') dragState.handle?.releasePointerCapture?.(dragState.pointerId);
+      else timelineView?.track.releasePointerCapture?.(dragState.pointerId);
+    } catch { /* pointer capture is optional */ }
+    dragState = null;
+  }
+  function onHandleKeydown(event, edge) {
+    const api = timeBand();
+    if (!api) return;
+    const stepSize = event.shiftKey ? 15 : 5;
+    let delta = 0;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') delta = -stepSize;
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') delta = stepSize;
+    else if (event.key === 'PageUp') delta = -30;
+    else if (event.key === 'PageDown') delta = 30;
+    else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault?.();
+      const pointer = event.key === 'Home' ? range.startMin : range.endMin;
+      applyBand(api.dragBand({start: band.start, end: band.end, edge, pointer, range}));
+      return;
+    }
+    if (!delta) return;
+    event.preventDefault?.();
+    const pointer = (edge === 'top' ? band.start : band.end) + delta;
+    applyBand(api.dragBand({start: band.start, end: band.end, edge, pointer, range}));
+  }
+  function makeBandHandle(edge) {
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = `personal-band-handle is-${edge === 'top' ? 'top' : 'bottom'}`;
+    handle.dataset.bandHandle = edge;
+    handle.setAttribute('role', 'slider');
+    handle.setAttribute('aria-orientation', 'vertical');
+    handle.setAttribute('aria-label', edge === 'top' ? '开始时间' : '结束时间');
+    handle.setAttribute('title', edge === 'top'
+      ? '拖动调整开始时间；方向键微调（Shift 加大步长）'
+      : '拖动调整结束时间；方向键微调（Shift 加大步长）');
+    handle.setAttribute('aria-valuemin', String(range.startMin));
+    handle.setAttribute('aria-valuemax', String(range.endMin));
+    const grip = document.createElement('span');
+    grip.className = 'personal-band-grip';
+    grip.setAttribute('aria-hidden', 'true');
+    handle.append(grip);
+    handle.addEventListener('pointerdown', event => startEdgeDrag(event, edge, handle));
+    handle.addEventListener('keydown', event => onHandleKeydown(event, edge));
+    return handle;
+  }
+
   function updateEndFromStart(startValue, sameDay = false) {
-    const endField = activeField.closest('form')?.querySelector('[name="end_at"], [name="reviewed_end"]')?.closest('.personal-time-field');
-    if (!validValue(startValue) || !endField) return;
+    const {endInput} = startEndInputs(formOf());
+    const endField = endInput?.closest?.('.personal-time-field');
+    if (!validValue(startValue) || !endInput) return;
     const year = Number(startValue.slice(0, 4));
     const month = Number(startValue.slice(5, 7)) - 1;
     const day = Number(startValue.slice(8, 10));
@@ -180,31 +431,98 @@ function initTimePicker() {
       end = new Date(Date.UTC(year, month, day, 23, 59));
     }
     const endValue = `${end.getUTCFullYear()}-${pad(end.getUTCMonth() + 1)}-${pad(end.getUTCDate())}T${pad(end.getUTCHours())}:${pad(end.getUTCMinutes())}`;
-    endField.querySelector('[data-time-value]').value = endValue;
-    endField.querySelector('[data-time-trigger]').textContent = formatValue(endValue);
+    endInput.value = endValue;
+    const trigger = endField?.querySelector?.('[data-time-trigger]');
+    if (trigger) trigger.textContent = formatValue(endValue);
+  }
+  const withinBounds = (input, value) =>
+    (!input?.min || value >= input.min) && (!input?.max || value <= input.max);
+  function showError(input) {
+    let error = errorElement || options.querySelector?.('[data-time-error]');
+    if (!error) {
+      error = document.createElement('p');
+      error.dataset.timeError = '';
+      error.setAttribute('role', 'alert');
+      options.append(error);
+      errorElement = error;
+    }
+    const limits = [];
+    if (input?.min) limits.push(`最早 ${input.min.replace('T', ' ')}`);
+    if (input?.max) limits.push(`最晚 ${input.max.replace('T', ' ')}`);
+    error.textContent = `请选择允许范围内的时间${limits.length ? `（${limits.join('，')}）` : ''}`;
+  }
+  function writeValue(input, value) {
+    input.value = value;
+    const trigger = input.closest?.('.personal-time-field')?.querySelector?.('[data-time-trigger]');
+    if (trigger) trigger.textContent = formatValue(value);
+  }
+  function dispatchInput(input) {
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+  }
+  function closeAndFocus() {
+    dialog.close();
+    activeField.querySelector('[data-time-trigger]')?.focus?.();
   }
 
-  dialog.addEventListener('time:open', event => {
-      activeField = event.detail;
-      const value = activeField.querySelector('[data-time-value]');
-      const form = activeField.closest('form');
-      repeatMode = repeatEnabled(form);
-      step = repeatMode ? 1 : 0;
-      onlyDate = !repeatMode && activeField.__timeMode === 'date';
-      const today = new Date();
-      const todayDay = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
-      selectedDate = repeatMode
-        ? (seriesDay(form) || todayDay)
-        : (validValue(value.value) ? value.value.slice(0, 10) : '');
-      selectedHour = validValue(value.value) ? value.value.slice(11, 13) : '';
-      selectedMinute = validValue(value.value) ? value.value.slice(14, 16) : '';
-      const shownDate = selectedDate || todayDay;
-      viewYear = Number(shownDate.slice(0, 4));
-      viewMonth = Number(shownDate.slice(5, 7));
-      calendarMode = 'days';
-      render();
-      dialog.showModal();
-  });
+  function enterTimeStep() {
+    if (!selectedDate) return;
+    ensureBandForDate(selectedDate, {reset: bandDate !== selectedDate});
+    step = 1;
+    render();
+  }
+
+  function commitSelection(dateOnly) {
+    const activeInput = activeField.querySelector('[data-time-value]');
+    if (!activeInput) return;
+    if (dateOnly) {
+      const isEnd = isEndName(activeInput.name);
+      const next = `${selectedDate}T${workTime(isEnd)}`;
+      if (!withinBounds(activeInput, next)) { showError(activeInput); return; }
+      activeInput.value = next;
+      activeField.__timeMode = 'date';
+      activeField.querySelector('[data-time-trigger]').textContent = formatValue(next);
+      if (!isEnd) {
+        const {endInput} = startEndInputs(formOf());
+        const endField = endInput?.closest?.('.personal-time-field');
+        if (endInput) {
+          // A date-only start moves the whole event: pull the end onto the same day when it
+          // would otherwise stay behind (previously this compared a wrapper element and threw).
+          if (!validValue(endInput.value) || endInput.value <= next) updateEndFromStart(next);
+          else if (endField) endField.__timeMode = 'date';
+        }
+      }
+      dispatchInput(activeInput);
+      closeAndFocus();
+      return;
+    }
+    const api = timeBand();
+    if (!api) return;
+    const {startInput, endInput} = startEndInputs(formOf());
+    const startValue = api.formatValue(selectedDate, band.start);
+    const endValue = api.formatValue(selectedDate, band.end);
+    if (!startInput || !endInput) {
+      const value = isEndName(activeInput.name) ? endValue : startValue;
+      if (!withinBounds(activeInput, value)) { showError(activeInput); return; }
+      writeValue(activeInput, value);
+      activeField.__timeMode = 'time';
+      dispatchInput(activeInput);
+      closeAndFocus();
+      return;
+    }
+    if (!withinBounds(startInput, startValue)) { showError(startInput); return; }
+    if (!withinBounds(endInput, endValue)) { showError(endInput); return; }
+    if (endValue <= startValue) { showError(endInput); return; }
+    writeValue(startInput, startValue);
+    writeValue(endInput, endValue);
+    const startField = startInput.closest?.('.personal-time-field');
+    const endField = endInput.closest?.('.personal-time-field');
+    if (startField) startField.__timeMode = 'time';
+    if (endField) endField.__timeMode = 'time';
+    dispatchInput(startInput);
+    if (endInput !== startInput) dispatchInput(endInput);
+    closeAndFocus();
+  }
 
   function calendarButton(label, className, onClick, ariaLabel = label) {
     const button = document.createElement('button');
@@ -216,56 +534,11 @@ function initTimePicker() {
     return button;
   }
 
-  function workTime(end = false) {
-    return document.querySelector(`meta[name="workday-${end ? 'end' : 'start'}"]`)?.content || (end ? '18:00' : '08:00');
-  }
-
-  function commitSelection(dateOnly) {
-    const value = activeField.querySelector('[data-time-value]');
-    const isEnd = ['end_at', 'reviewed_end'].includes(value.name);
-    const next = `${selectedDate}T${dateOnly ? workTime(isEnd) : selectedHour + ':' + selectedMinute}`;
-    if ((value.min && next < value.min) || (value.max && next > value.max)) {
-      let error = options.querySelector('[data-time-error]');
-      if (!error) {
-        error = document.createElement('p');
-        error.dataset.timeError = '';
-        error.setAttribute('role', 'alert');
-        options.append(error);
-      }
-      error.textContent = `请选择允许范围内的时间${value.min ? '（最早 ' + value.min.replace('T', ' ') + '）' : ''}`;
-      return;
-    }
-    value.value = next;
-    activeField.__timeMode = dateOnly ? 'date' : 'time';
-    activeField.querySelector('[data-time-trigger]').textContent = formatValue(next);
-    if (['start_at', 'reviewed_start'].includes(value.name)) {
-      const endField = activeField.closest('form')?.querySelector('[name="end_at"], [name="reviewed_end"]')?.closest('.personal-time-field');
-      const endValue = endField?.querySelector('[data-time-value]');
-      if (!endValue) {
-        /* the form has no end field */
-      } else if (dateOnly) {
-        // A date-only start moves the whole event: pull the end onto the same day when it
-        // would otherwise stay behind (previously this compared a wrapper element and threw).
-        if (!validValue(endValue.value) || endValue.value <= next) updateEndFromStart(next);
-        else endField.__timeMode = 'date';
-      } else {
-        // Keep an end that still follows the new start; only repair an empty, invalid or
-        // no-longer-later end. Repeat tasks must stay on the series day.
-        const keepEnd = validValue(endValue.value) && endValue.value > next
-          && (!repeatMode || endValue.value.slice(0, 10) === next.slice(0, 10));
-        if (!keepEnd) updateEndFromStart(next, repeatMode);
-      }
-    }
-    value.dispatchEvent(new Event('input', {bubbles: true}));
-    value.dispatchEvent(new Event('change', {bubbles: true}));
-    dialog.close();
-    activeField.querySelector('[data-time-trigger]').focus();
-  }
-
   function renderCalendar() {
     if (repeatMode) return;
-    progress.textContent = onlyDate ? '选择日期 · 使用默认工作时间' : '选择日期 → 选择时间';
+    progress.textContent = onlyDate ? '选择日期 · 使用默认工作时间' : '选择日期 → 在时间线上拖动选择时段';
     options.replaceChildren();
+    errorElement = null;
     const calendar = document.createElement('div');
     calendar.className = 'personal-calendar-picker';
     const header = document.createElement('div');
@@ -377,7 +650,7 @@ function initTimePicker() {
           viewMonth = month;
         }
         if (onlyDate) commitSelection(true);
-        else { step = 1; render(); }
+        else enterTimeStep();
       }, cell.aria);
       if (cell.date === selectedDate) choice.classList.add('selected');
       grid.append(choice);
@@ -392,101 +665,364 @@ function initTimePicker() {
     }
     const hint = document.createElement('p');
     hint.className = 'personal-date-hint';
-    hint.textContent = onlyDate ? `使用默认工作时间 ${workTime()}–${workTime(true)}，可在个人设置中修改` : '先选择日期，再选择小时和分钟';
+    hint.textContent = onlyDate ? `使用默认工作时间 ${workTime()}–${workTime(true)}，可在个人设置中修改` : '先选择日期，再在时间线上拖动选择时段';
     const error = document.createElement('p');
     error.dataset.timeError = '';
     error.setAttribute('role', 'alert');
+    errorElement = error;
     calendar.append(header, grid);
     options.append(modes, hint, calendar, error);
 
     if (selectedDate.startsWith(`${viewYear}-${pad(viewMonth)}-`)) {
       const next = calendarButton(onlyDate ? '确认日期' : '下一步：选择时间', 'btn personal-time-next', () => {
         if (onlyDate) commitSelection(true);
-        else { step = 1; render(); }
+        else enterTimeStep();
       });
       options.append(next);
     }
+  }
+
+  function renderTimeStep() {
+    const api = timeBand();
+    if (!api) return;
+    if (!selectedDate) selectedDate = todayDay();
+    ensureBandForDate(selectedDate, {reset: bandDate !== selectedDate});
+    const singleField = !hasStartAndEnd();
+    if (singleField) timeMode = 'clock';
+    const stepEl = document.createElement('div');
+    stepEl.className = 'personal-time-step';
+
+    const rail = document.createElement('aside');
+    rail.className = 'personal-time-rail';
+    const dateCard = document.createElement('div');
+    dateCard.className = 'personal-time-date-card';
+    const dateLabel = document.createElement('span');
+    dateLabel.className = 'personal-time-date-label';
+    dateLabel.textContent = '已选日期';
+    const dateValue = document.createElement('strong');
+    dateValue.textContent = api.dayLabel(selectedDate);
+    dateCard.append(dateLabel, dateValue);
+    if (!repeatMode) {
+      dateCard.append(calendarButton('更改日期', 'personal-time-change-date', () => {
+        step = 0;
+        render();
+      }, '返回选择日期'));
+    } else {
+      const repeatHint = document.createElement('p');
+      repeatHint.className = 'personal-time-repeat-hint';
+      repeatHint.textContent = '重复任务只在系列开始日选择时间，开始与结束日期固定为同一天。';
+      dateCard.append(repeatHint);
+    }
+
+    const summary = document.createElement('div');
+    summary.className = 'personal-time-summary';
+    const summaryLabel = document.createElement('span');
+    summaryLabel.textContent = singleField ? '已选时间' : '已选时段';
+    const rangeLabel = document.createElement('strong');
+    rangeLabel.dataset.timeRange = '';
+    rangeLabel.setAttribute('aria-live', 'polite');
+    const durationLabel = document.createElement('span');
+    durationLabel.dataset.timeDuration = '';
+    const conflictLabel = document.createElement('span');
+    conflictLabel.className = 'personal-time-conflict';
+    conflictLabel.dataset.timeConflict = '';
+    summary.append(summaryLabel, rangeLabel, durationLabel, conflictLabel);
+    summaryView = {rangeLabel, durationLabel, conflictLabel, singleField};
+
+    const modeSwitch = document.createElement('div');
+    modeSwitch.className = 'personal-time-mode-switch';
+    modeSwitch.hidden = singleField;
+    modeSwitch.setAttribute('role', 'group');
+    modeSwitch.setAttribute('aria-label', '时间选择方式');
+    for (const [mode, label] of [['timeline', '时间线'], ['clock', '精确输入']]) {
+      const button = calendarButton(label, 'personal-time-mode-button', () => {
+        if (timeMode === mode) return;
+        timeMode = mode;
+        render();
+      }, mode === 'timeline' ? '在时间线上拖动选择时段' : '用小时和分钟精确输入');
+      button.dataset.timeModeButton = mode;
+      const selected = timeMode === mode;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      modeSwitch.append(button);
+    }
+
+    const railHint = document.createElement('p');
+    railHint.className = 'personal-time-rail-hint';
+    railHint.textContent = singleField
+      ? '点小时和分钟选择时间；按 5 分钟取整。'
+      : timeMode === 'clock'
+        ? '精确输入按 5 分钟取整；开始和结束至少间隔 15 分钟。'
+        : '拖动蓝色时段的上、下边缘调整开始和结束时间；方向键每次 5 分钟，按住 Shift 每次 15 分钟。';
+    rail.append(dateCard, summary, modeSwitch, railHint);
+
+    const main = document.createElement('div');
+    main.className = 'personal-time-main';
+
+    const timelineCard = document.createElement('div');
+    timelineCard.className = 'personal-timeline-card';
+    timelineCard.hidden = singleField || timeMode !== 'timeline';
+    const timelineHead = document.createElement('div');
+    timelineHead.className = 'personal-timeline-head';
+    const timelineTitle = document.createElement('strong');
+    timelineTitle.textContent = '当天日程与空闲';
+    const timelineCount = document.createElement('span');
+    timelineCount.textContent = dayBlocks.length ? `当天 ${dayBlocks.length} 项日程` : '当天暂无日程';
+    timelineHead.append(timelineTitle, timelineCount);
+
+    const scroll = document.createElement('div');
+    scroll.className = 'personal-timeline-scroll';
+    const timeline = document.createElement('div');
+    timeline.className = 'personal-timeline';
+    const labels = document.createElement('div');
+    labels.className = 'personal-timeline-labels';
+    labels.setAttribute('aria-hidden', 'true');
+    const track = document.createElement('div');
+    track.className = 'personal-timeline-track';
+    track.dataset.timeTrack = '';
+    track.dataset.rangeStart = String(range.startMin);
+    track.dataset.rangeEnd = String(range.endMin);
+    track.style.height = `${((range.endMin - range.startMin) / 60) * 48}px`;
+    track.addEventListener('pointerdown', startBackgroundDrag);
+    const grid = document.createElement('div');
+    grid.className = 'personal-timeline-grid';
+    grid.setAttribute('aria-hidden', 'true');
+    const rangeHours = (range.endMin - range.startMin) / 60;
+    const labelStep = rangeHours <= 10 ? 1 : rangeHours <= 16 ? 2 : 3;
+    const firstHour = Math.ceil(range.startMin / 60);
+    const lastHour = Math.floor(range.endMin / 60);
+    for (let hour = firstHour; hour <= lastHour; hour += 1) {
+      const fraction = api.fractionOf(hour * 60, range);
+      if ((hour - firstHour) % labelStep === 0) {
+        const label = document.createElement('span');
+        label.className = 'personal-timeline-label';
+        label.textContent = `${pad(hour)}:00`;
+        label.style.top = `${fraction * 100}%`;
+        labels.append(label);
+      }
+      const line = document.createElement('span');
+      line.className = 'personal-timeline-hour-line';
+      line.style.top = `${fraction * 100}%`;
+      grid.append(line);
+      if (hour < lastHour) {
+        const half = document.createElement('span');
+        half.className = 'personal-timeline-half-line';
+        half.style.top = `${api.fractionOf(hour * 60 + 30, range) * 100}%`;
+        grid.append(half);
+      }
+    }
+
+    const eventsLayer = document.createElement('div');
+    eventsLayer.className = 'personal-timeline-events';
+    const placed = api.assignLanes(dayBlocks);
+    const eventEntries = [];
+    for (const block of placed.blocks) {
+      const blockTop = api.fractionOf(block.startMin, range);
+      const blockBottom = api.fractionOf(block.endMin, range);
+      const duration = block.endMin - block.startMin;
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = `personal-timeline-event type-${block.type}${duration < 30 ? ' is-short' : ''}${block.completed ? ' is-completed' : ''}${block.cancelled ? ' is-cancelled' : ''}${block.expired ? ' is-expired' : ''}`;
+      element.dataset.timeEvent = '';
+      element.style.top = `${blockTop * 100}%`;
+      element.style.height = `${Math.max(0, blockBottom - blockTop) * 100}%`;
+      element.style.left = `${(block.lane / placed.laneCount) * 100}%`;
+      element.style.width = `${100 / placed.laneCount}%`;
+      const time = document.createElement('span');
+      time.className = 'personal-timeline-event-time';
+      time.textContent = `${api.hm(block.startMin)}–${api.hm(block.endMin)}`;
+      const title = document.createElement('strong');
+      title.textContent = block.title;
+      element.append(time, title);
+      element.setAttribute('aria-label', `${block.title}，${api.hm(block.startMin)}–${api.hm(block.endMin)}，点击使用该时间`);
+      element.setAttribute('title', `${api.hm(block.startMin)}–${api.hm(block.endMin)}  ${block.title}（点击使用该时间）`);
+      element.addEventListener('click', () => {
+        const start = Math.min(block.startMin, Math.max(range.startMin, range.endMin - 15));
+        const end = Math.max(block.endMin, start + 15);
+        applyBand({start, end});
+      });
+      eventsLayer.append(element);
+      eventEntries.push({block, element});
+    }
+
+    const bandEl = document.createElement('div');
+    bandEl.className = 'personal-timeline-band';
+    bandEl.dataset.timeBand = '';
+    const bandLabel = document.createElement('span');
+    bandLabel.className = 'personal-timeline-band-label';
+    bandLabel.dataset.bandLabel = '';
+    const topHandle = makeBandHandle('top');
+    const bottomHandle = makeBandHandle('bottom');
+    bandEl.append(bandLabel, topHandle, bottomHandle);
+    track.append(grid, eventsLayer, bandEl);
+    timeline.append(labels, track);
+    scroll.append(timeline);
+    const timelineHint = document.createElement('p');
+    timelineHint.className = 'personal-timeline-hint';
+    timelineHint.textContent = '拖动蓝色时段的上、下边缘调整开始和结束时间；点击空白处可快速选时，点击日程可套用它的时段。';
+    timelineCard.append(timelineHead, scroll, timelineHint);
+
+    const clockCard = document.createElement('div');
+    clockCard.className = 'personal-clock-card';
+    clockCard.hidden = timeMode !== 'clock';
+    const clockTarget = document.createElement('div');
+    clockTarget.className = 'personal-clock-target';
+    clockTarget.hidden = singleField;
+    clockTarget.setAttribute('role', 'group');
+    clockTarget.setAttribute('aria-label', '选择要调整的时间');
+    const targets = [];
+    for (const [edge, label] of [['top', '开始'], ['bottom', '结束']]) {
+      const button = calendarButton(`${label} ${api.hm(edge === 'top' ? band.start : band.end)}`, 'personal-clock-target-button', () => {
+        clockEdge = edge;
+        paintClockSelection();
+      }, `调整${label}时间`);
+      button.dataset.clockEdge = edge;
+      clockTarget.append(button);
+      targets.push({edge, button});
+    }
+    const clockHint = document.createElement('p');
+    clockHint.className = 'personal-clock-hint';
+    clockHint.textContent = singleField
+      ? '点小时和分钟选择时间；按 5 分钟取整。'
+      : '先选择要调整的开始或结束时间，再点小时和分钟。另一条边保持不变。';
+    const columns = document.createElement('div');
+    columns.className = 'personal-clock-columns';
+    const hourButtons = [];
+    const minuteButtons = [];
+    for (const [kind, count, titleText] of [['hour', 24, '小时'], ['minute', 60, '分钟']]) {
+      const column = document.createElement('section');
+      const caption = document.createElement('h3');
+      caption.textContent = titleText;
+      const grid = document.createElement('div');
+      grid.className = 'personal-time-grid';
+      grid.dataset.kind = kind;
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', titleText);
+      for (let index = 0; index < count; index += 1) {
+        const number = pad(index);
+        const choice = calendarButton(number, 'personal-time-choice', () => {
+          const edge = clockEdge;
+          const current = edge === 'top' ? band.start : band.end;
+          const hour = kind === 'hour' ? index : Math.floor(current / 60);
+          const minute = kind === 'minute' ? index : current % 60;
+          const pointer = hour * 60 + minute;
+          if (singleField) applyBand(api.pickWindow(pointer, edge, range));
+          else applyBand(api.dragBand({start: band.start, end: band.end, edge, pointer, range}));
+        }, `${number}${kind === 'hour' ? '时' : '分'}`);
+        if (kind === 'hour') hourButtons.push(choice); else minuteButtons.push(choice);
+        grid.append(choice);
+      }
+      column.append(caption, grid);
+      columns.append(column);
+    }
+    clockCard.append(clockTarget, clockHint, columns);
+
+    main.append(timelineCard, clockCard);
+    const error = document.createElement('p');
+    error.dataset.timeError = '';
+    error.setAttribute('role', 'alert');
+    errorElement = error;
+    const confirm = calendarButton('确认时间', 'btn personal-time-next', () => commitSelection(false));
+    main.append(error, confirm);
+    stepEl.append(rail, main);
+    options.append(stepEl);
+
+    timelineView = {track, bandEl, bandLabel, topHandle, bottomHandle, events: eventEntries};
+    clockView = {targets, hourButtons, minuteButtons};
+    paintBand();
+    requestAnimationFrame(() => {
+      if (step !== 1) return;
+      if (timeMode === 'clock') {
+        const current = clockEdge === 'top' ? band.start : band.end;
+        (hourButtons[Math.floor(current / 60)] || hourButtons[0] || confirm)?.focus?.();
+      } else {
+        (currentEdge() === 'bottom' ? bottomHandle : topHandle).focus?.();
+      }
+    });
   }
 
   function render() {
     if (repeatMode) step = 1;
     const labels = ['选择日期', '选择时间'];
     heading.textContent = `${activeField.querySelector('span').textContent} · ${labels[step]}`;
-    progress.textContent = repeatMode ? labels[1] : labels.map((label, index) => index === step ? `● ${label}` : label).join('  →  ');
+    progress.textContent = repeatMode ? '拖动时间线选择时段' : labels.map((label, index) => index === step ? `● ${label}` : label).join('  →  ');
     back.hidden = repeatMode || step === 0;
     dialog.classList.toggle('is-calendar', step === 0);
     dialog.classList.toggle('is-clock', step === 1);
+    dialog.classList.toggle('is-timeline', step === 1 && timeMode === 'timeline');
     options.replaceChildren();
-
+    timelineView = null;
+    clockView = null;
+    summaryView = null;
+    errorElement = null;
+    dragState = null;
     if (step === 0) {
       renderCalendar();
+      requestAnimationFrame(() => {
+        if (step !== 0) return;
+        const selected = options.querySelector?.('.personal-calendar-day.selected');
+        const next = options.querySelector?.('.personal-time-next');
+        (selected || next || dialog.querySelector('[data-time-close]'))?.focus?.();
+      });
       return;
     }
-
-    const columns = document.createElement('div');
-    columns.className = 'personal-clock-columns';
-    for (const [kind, count, title] of [['hour', 24, '小时'], ['minute', 60, '分钟']]) {
-      const column = document.createElement('section');
-      const caption = document.createElement('h3');
-      caption.textContent = title;
-      const grid = document.createElement('div');
-      grid.className = 'personal-time-grid';
-      grid.dataset.kind = kind;
-      grid.setAttribute('role', 'group');
-      grid.setAttribute('aria-label', title);
-      for (let index = 0; index < count; index += 1) {
-        const number = pad(index);
-        const choice = calendarButton(number, 'personal-time-choice', () => {
-          if (kind === 'hour') selectedHour = number;
-          else selectedMinute = number;
-          grid.querySelectorAll('button').forEach(button => {
-            const selected = button === choice;
-            button.classList.toggle('selected', selected);
-            button.setAttribute('aria-pressed', String(selected));
-          });
-          confirm.disabled = !selectedHour || !selectedMinute;
-        }, `${number}${title === '小时' ? '时' : '分'}`);
-        const selected = number === (kind === 'hour' ? selectedHour : selectedMinute);
-        choice.classList.toggle('selected', selected);
-        choice.setAttribute('aria-pressed', String(selected));
-        grid.append(choice);
-      }
-      column.append(caption, grid);
-      columns.append(column);
-    }
-    const error = document.createElement('p');
-    error.dataset.timeError = '';
-    error.setAttribute('role', 'alert');
-    const confirm = calendarButton('确认时间', 'btn personal-time-next', () => commitSelection(false));
-    confirm.disabled = !selectedHour || !selectedMinute;
-    options.append(columns, error, confirm);
-    requestAnimationFrame(() => {
-      columns.querySelectorAll('.selected').forEach(choice => choice.scrollIntoView({block: 'nearest'}));
-      (columns.querySelector('.personal-time-grid .selected') || columns.querySelector('button'))?.focus();
-    });
+    renderTimeStep();
   }
 
-  dialog.querySelector('[data-time-now]').addEventListener('click', () => {
-    const requestedZone = activeField.closest('form')?.querySelector('[name="timezone"]')?.value || 'Asia/Shanghai';
-    const settings = {year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'};
-    let formatter;
-    try { formatter = new Intl.DateTimeFormat('en-GB', {...settings, timeZone: requestedZone}); }
-    catch { formatter = new Intl.DateTimeFormat('en-GB', {...settings, timeZone: 'Asia/Shanghai'}); }
-    const parts = Object.fromEntries(formatter.formatToParts(new Date()).map(part => [part.type, part.value]));
-    if (!repeatMode) selectedDate = `${parts.year}-${parts.month}-${parts.day}`;
-    selectedHour = parts.hour;
-    selectedMinute = parts.minute;
+  dialog.addEventListener('time:open', event => {
+    activeField = event.detail;
+    const value = activeField.querySelector('[data-time-value]');
+    const form = activeField.closest('form');
+    repeatMode = repeatEnabled(form);
+    step = repeatMode ? 1 : 0;
+    onlyDate = !repeatMode && activeField.__timeMode === 'date';
+    timeMode = hasStartAndEnd() ? 'timeline' : 'clock';
+    clockEdge = currentEdge();
+    const today = todayDay();
+    selectedDate = repeatMode
+      ? (seriesDay(form) || today)
+      : (validValue(value.value) ? value.value.slice(0, 10) : '');
+    const shownDate = selectedDate || today;
+    viewYear = Number(shownDate.slice(0, 4));
+    viewMonth = Number(shownDate.slice(5, 7));
+    calendarMode = 'days';
+    ensureBandForDate(selectedDate || today, {reset: true});
+    render();
+    dialog.showModal();
+  });
+
+  nowButton.addEventListener('click', () => {
+    const api = timeBand();
+    if (!api) return;
+    const now = api.parts(Date.now(), formZone());
+    if (!repeatMode) selectedDate = now.day;
+    const day = selectedDate || now.day;
+    const blocks = eventsForDay(day);
+    const fullDay = {startMin: 0, endMin: api.DAY_MINUTES};
+    const proposed = api.pickWindow(now.minutes, currentEdge(), fullDay, 60, api.MIN_BAND_MINUTES);
+    const nextRange = hasStartAndEnd()
+      ? api.timelineRange(blocks, workStartMinutes(), workEndMinutes(), proposed)
+      : fullDay;
+    band = api.clampBand(api.pickWindow(now.minutes, currentEdge(), nextRange, 60, api.MIN_BAND_MINUTES), nextRange);
+    range = nextRange;
+    dayBlocks = blocks;
+    bandDate = day;
     commitSelection(false);
   });
   back.addEventListener('click', () => {
     if (repeatMode) return;
     if (step > 0) {
-      step -= 1;
+      step = 0;
       render();
     }
   });
   dialog.querySelector('[data-time-close]').addEventListener('click', () => dialog.close());
   dialog.querySelector('[data-time-cancel]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('pointermove', onPointerMove);
+  dialog.addEventListener('pointerup', onPointerEnd);
+  dialog.addEventListener('pointercancel', onPointerEnd);
+  dialog.addEventListener('close', () => { dragState = null; });
+  dialog.addEventListener('cancel', () => { dragState = null; });
 }
 document.addEventListener('DOMContentLoaded', initTimePicker);
 document.addEventListener('personal:navigated', initTimePicker);

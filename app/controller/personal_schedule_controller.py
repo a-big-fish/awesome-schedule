@@ -4,6 +4,7 @@ import re
 from typing import Any
 from itertools import zip_longest
 from hashlib import sha256
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from boto3.exceptions import S3UploadFailedError
@@ -179,6 +180,16 @@ def _calendar_mutation(request: Request, service: PersonalScheduleService,
                          "event": _calendar_event_data(event) if event else None,
                          "deleted_id": deleted_id.split("~", 1)[0] if deleted_id else None},
                         headers={"Cache-Control": "no-store"})
+
+
+def _calendar_redirect(event: PersonalEvent, overlap_titles: list[str], action: str) -> str:
+    """Return to the event day, carrying overlap titles for the client toast."""
+    event_day = event.start_at.astimezone(DISPLAY_ZONE).date().isoformat()
+    params: list[tuple[str, str]] = [("view", "day"), ("date_value", event_day)]
+    if overlap_titles:
+        params.append(("overlap_action", action))
+        params.extend(("overlap", title) for title in overlap_titles)
+    return "/my-schedule?" + urlencode(params)
 
 
 def _deadline_tone(seconds_remaining: float) -> str:
@@ -516,7 +527,7 @@ def _dashboard_context(service: PersonalScheduleService, selected_date: date,
     }
 
 
-def _new_page(request: Request, *, error: str | None = None, warnings: list[str] | None = None,
+def _new_page(request: Request, *, error: str | None = None,
               values: dict[str, Any] | None = None, preview: bool = False, status_code: int = 200):
     form_values = dict(values or {})
     form_values.setdefault("reminder_offsets_minutes", [0])
@@ -536,7 +547,6 @@ def _new_page(request: Request, *, error: str | None = None, warnings: list[str]
             form_values["skip_weekends"] = False
     return templates.TemplateResponse(request, "personal_new.html", {
         "error": error,
-        "warnings": warnings or [],
         "values": form_values,
         "preview": preview,
         "date_only": date_only,
@@ -833,6 +843,7 @@ async def create_personal_event(
             raise HTTPException(404, str(exc)) from exc
         if idea.status != "pending" or preview:
             raise HTTPException(409, "该事项不能安排")
+    overlap_titles: list[str] = []
     try:
         start = datetime.fromisoformat(values["start_at"])
         end = datetime.fromisoformat(values["end_at"])
@@ -849,21 +860,22 @@ async def create_personal_event(
             "reminder_offsets_minutes": [int(value) for value in values["reminder_offsets_minutes"]],
         }
         confirmed = values.get("confirm_overlap") == "true"
-        if preview:
-            event = service.create_from_invitation(
-                values.get("raw_text", ""),
-                confirm_overlap=confirmed,
-                title=common["title"], event_type=common["event_type"], skip_weekends=common["skip_weekends"], workday_only=common["workday_only"], repeat_weekdays=common["repeat_weekdays"], priority=common["priority"],
-                timezone=common["timezone"], position=common["position"], note=common["note"],
-                reminder_offsets_minutes=common["reminder_offsets_minutes"],
-                start_at=start, end_at=end,
-                platform=values.get("platform") or None,
-                meeting_url=values.get("meeting_url") or None,
-                location_text=values.get("location_text") or None,
-                reference_links=values["reference_links"],
-            )
-        else:
-            event = service.create_manual(
+
+        def create(confirm: bool) -> PersonalEvent:
+            if preview:
+                return service.create_from_invitation(
+                    values.get("raw_text", ""),
+                    confirm_overlap=confirm,
+                    title=common["title"], event_type=common["event_type"], skip_weekends=common["skip_weekends"], workday_only=common["workday_only"], repeat_weekdays=common["repeat_weekdays"], priority=common["priority"],
+                    timezone=common["timezone"], position=common["position"], note=common["note"],
+                    reminder_offsets_minutes=common["reminder_offsets_minutes"],
+                    start_at=start, end_at=end,
+                    platform=values.get("platform") or None,
+                    meeting_url=values.get("meeting_url") or None,
+                    location_text=values.get("location_text") or None,
+                    reference_links=values["reference_links"],
+                )
+            return service.create_manual(
                 title=common["title"], event_type=common["event_type"], skip_weekends=common["skip_weekends"], workday_only=common["workday_only"], repeat_weekdays=common["repeat_weekdays"], priority=common["priority"],
                 start_at=start, end_at=end, timezone=common["timezone"],
                 location_text=values.get("location_text") or None,
@@ -872,19 +884,21 @@ async def create_personal_event(
                 note=common["note"], position=common["position"],
                 source_idea_id=source_idea_id,
                 reminder_offsets_minutes=common["reminder_offsets_minutes"],
-                confirm_overlap=confirmed,
+                confirm_overlap=confirm,
             )
-    except PersonalEventConflictWarning as exc:
-        return _new_page(request, warnings=exc.event_titles, values=values,
-                         preview=preview, status_code=409)
+
+        try:
+            event = create(confirmed)
+        except PersonalEventConflictWarning as exc:
+            overlap_titles = exc.event_titles
+            event = create(True)
     except (KeyError, ValueError, ValidationError, MeetingParseError) as exc:
         return _new_page(request, error=str(exc), values=values,
                          preview=preview, status_code=422)
     request.app.state.reference_titles.enrich_event(service, event)
     if result := _calendar_mutation(request, service, event):
         return result
-    event_day = event.start_at.astimezone(DISPLAY_ZONE).date().isoformat()
-    return RedirectResponse(url=f"/my-schedule?view=day&date_value={event_day}", status_code=303)
+    return RedirectResponse(url=_calendar_redirect(event, overlap_titles, "create"), status_code=303)
 
 
 def _event_page_context(event: PersonalEvent, *, editing: bool, **extra: Any) -> dict[str, Any]:
@@ -896,7 +910,6 @@ def _event_page_context(event: PersonalEvent, *, editing: bool, **extra: Any) ->
         "auto_priority": view["auto_priority"],
         "effective_priority": view["effective_priority"],
         "error": None,
-        "warnings": [],
         "editing": editing,
         **extra,
     }
@@ -994,32 +1007,33 @@ async def edit_personal_event(
     values["workday_only"] = form.get("workday_only") == "true"
     values["reference_links"] = _reference_form(form)
     values["reminder_offsets_minutes"] = form.getlist("reminder_offsets_minutes")
+    overlap_titles: list[str] = []
     try:
-        event = service.update_event(
-            event_id,
-            confirm_overlap=values.get("confirm_overlap") == "true",
-            title=values["title"].strip(),
-            type=values["event_type"],
-            skip_weekends=values["skip_weekends"],
-            workday_only=values["workday_only"],
-            **({"priority": _form_priority(values["priority"])} if "priority" in values else {}),
-            repeat_weekdays=values["repeat_weekdays"],
-            start_at=datetime.fromisoformat(values["start_at"]),
-            end_at=datetime.fromisoformat(values["end_at"]),
-            timezone=values.get("timezone") or "Asia/Shanghai",
-            location_text=values.get("location_text") or None,
-            location_url=values.get("location_url") or None,
-            reference_links=values["reference_links"],
-            note=values.get("note") or None,
-            position=values.get("position") or None,
-            reminder_offsets_minutes=[int(value) for value in values["reminder_offsets_minutes"]],
-        )
-    except PersonalEventConflictWarning as exc:
-        current = service.get_event(event_id)
-        return templates.TemplateResponse(request, "personal_detail.html",
-                                          _event_page_context(current, editing=True,
-                                                              warnings=exc.event_titles, values=values),
-                                          status_code=409)
+        changes = {
+            "title": values["title"].strip(),
+            "type": values["event_type"],
+            "skip_weekends": values["skip_weekends"],
+            "workday_only": values["workday_only"],
+            "repeat_weekdays": values["repeat_weekdays"],
+            "start_at": datetime.fromisoformat(values["start_at"]),
+            "end_at": datetime.fromisoformat(values["end_at"]),
+            "timezone": values.get("timezone") or "Asia/Shanghai",
+            "location_text": values.get("location_text") or None,
+            "location_url": values.get("location_url") or None,
+            "reference_links": values["reference_links"],
+            "note": values.get("note") or None,
+            "position": values.get("position") or None,
+            "reminder_offsets_minutes": [int(value) for value in values["reminder_offsets_minutes"]],
+        }
+        if "priority" in values:
+            changes["priority"] = _form_priority(values["priority"])
+        try:
+            event = service.update_event(
+                event_id, confirm_overlap=values.get("confirm_overlap") == "true", **changes,
+            )
+        except PersonalEventConflictWarning as exc:
+            overlap_titles = exc.event_titles
+            event = service.update_event(event_id, confirm_overlap=True, **changes)
     except LookupError as exc:
         if request.app.state.settings.app_mode == "public_personal":
             raise HTTPException(status_code=404, detail="日程不存在") from exc
@@ -1034,9 +1048,13 @@ async def edit_personal_event(
     if result := _calendar_mutation(request, service, event):
         return result
     if request.headers.get("x-event-dialog") == "1":
-        return JSONResponse({"saved": True})
-    event_day = event.start_at.astimezone(DISPLAY_ZONE).date().isoformat()
-    return RedirectResponse(url=f"/my-schedule?view=day&date_value={event_day}", status_code=303)
+        payload: dict[str, Any] = {"saved": True}
+        if overlap_titles:
+            payload["overlap"] = overlap_titles
+            payload["overlap_action"] = "edit"
+            payload["redirect"] = _calendar_redirect(event, overlap_titles, "edit")
+        return JSONResponse(payload)
+    return RedirectResponse(url=_calendar_redirect(event, overlap_titles, "edit"), status_code=303)
 
 
 @router.post("/events/{event_id}/delete")

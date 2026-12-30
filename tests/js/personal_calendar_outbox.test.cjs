@@ -50,9 +50,9 @@ test('confirming a rejected overlap sends a new command and keeps the arranged i
   assert.equal(state.events[0].id, 'one');
 });
 
-function harness(send){
-  let state=base(),updates=0;state.outbox=[operation('completion',{completed:true})];rebase(state);
-  const engine=new SyncEngine({read:async()=>structuredClone(state),update:async fn=>{state=fn(structuredClone(state));updates++;return state},send});
+function harness(send, {outbox, notice} = {}){
+  let state=base(),updates=0;state.outbox=outbox||[operation('completion',{completed:true})];rebase(state);
+  const engine=new SyncEngine({read:async()=>structuredClone(state),update:async fn=>{state=fn(structuredClone(state));updates++;return state},send,notice});
   return {engine,get:()=>state,updates:()=>updates};
 }
 
@@ -106,6 +106,33 @@ test('412 is an actionable edit conflict, not a network retry or overlap',async(
   assert.equal(item.state,'failed');
   assert.equal(item.status,412);
   assert.equal(item.error,'备注已变更');
+});
+
+test('a 409 overlap auto-confirms and retries the same operation with a notice',async()=>{
+  let calls=0;const notices=[];
+  const app=harness(async op=>{
+    calls++;
+    if(calls===1)return {status:409,body:{detail:'日程时间有重叠',conflicts:['已有任务']}};
+    return {status:200,body:{operation_id:op.id,user_id:'owner',event:{id:'one',title:'新任务'}}};
+  },{outbox:[operation('create',{event:{title:'新任务'}})],notice:info=>notices.push(info)});
+  await app.engine.flush();app.engine.stop();
+  assert.equal(calls,2);
+  assert.deepEqual(notices,[{action:'create',titles:['已有任务']}]);
+  assert.equal(app.get().outbox.length,0);
+});
+
+test('a repeated 409 after auto-confirm keeps the existing failure handling',async()=>{
+  let calls=0;
+  const app=harness(async()=>{
+    calls++;
+    return {status:409,body:{detail:'日程时间有重叠',conflicts:['已有任务']}};
+  },{outbox:[operation('create',{event:{title:'新任务'}})]});
+  await app.engine.flush();app.engine.stop();
+  assert.equal(calls,2);
+  const [item]=app.get().outbox;
+  assert.equal(item.state,'failed');
+  assert.equal(item.status,409);
+  assert.equal(item.command.confirm_overlap,true);
 });
 
 test('completion remarks preserve the original note, restore clears only the selected occurrence',()=>{

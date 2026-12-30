@@ -6,6 +6,29 @@
 
 ---
 
+## 2026-12-29 · Web 时间选择器新增可拖拽时间带
+
+- 需求：用户认可 WinApp 的拖拽时间框设计，希望 Web 新增日程/编辑日程也提供同样的时间带交互，并保持当前 Web 样式。
+- 方法：
+  - 新增 `app/static/js/personal_time_band.js` 纯函数模块：时间线范围（覆盖工作时段、当天日程与当前时间带，至少 6 小时）、5 分钟吸附、上/下边缘拖动、背景点选 1 小时窗口、15 分钟最小间隔、范围钳制、事件投影/重复展开/分栏/冲突计数。
+  - `app/static/js/personal_time_picker.js` 的时间步骤改为时间线优先：左侧日期/时段摘要与「时间线 / 精确输入」切换，右侧当天日程块与蓝色选中时间带；时间带 `z-index:3` 盖在日程块层之上，上下手柄独立可抓取；支持鼠标/触摸拖动、方向键 5 分钟、Shift 15 分钟、PageUp/PageDown 30 分钟、Home/End 到边界；确认时同时写入 `start_at`/`end_at`，重复任务固定系列开始日，单字段表单保留原小时/分钟网格。
+  - `app/templates/base.html` 在 picker 前加载 helper；`app/static/css/style.css` 增加时间线、时间带、手柄、摘要卡、模式切换与 760px 以下单列布局，沿用现有 Web 白卡/蓝色主色/圆角样式。
+  - 修复服务端渲染字段 `data-time-mode="date"` 初始化未同步到 `__timeMode` 的问题，只选日期的新建日程打开时保持日期模式。
+- 验证：`node --test tests/js/*.test.cjs` **281 passed**；`uv run pytest -q tests/test_personal_time_picker_ui.py tests/test_personal_schedule_pages.py` **66 passed**；`uv run pytest -q tests` **739 passed / 8 skipped**。Edge headless CDP 本地隔离验收 7 张截图、13 项检查全部通过：真实鼠标拖动上边缘 10:00→10:30、结束保持 11:00，摘要/时长/冲突提示/ARIA 同步；桌面 1440×1080 与移动 480×900 无横向溢出。证据见 [Web 验收](../app/acceptance/2026-12-29/web-time-band/README.md)。
+- 未验证：真实触屏手机/平板、Safari/Firefox、屏幕阅读器、系统缩放/字体放大、深色模式、生产数据；多天日程按选中日期显示当天片段并在确认时收拢到该日期（与 WinApp 时间带语义一致，跨天保留需另行约定）；未发布、未改版本号。
+
+## 2026-12-29 · 新建日程时间重叠改为自动保存并提示
+
+- 问题：首次创建日程遇到时间重叠时，Web 仍弹出「日程时间有重叠 / 仍要保存 / 返回调整」二次确认；用户要求三端统一去掉该确认，直接保存后用弹窗/提示告知重叠。
+- 方法：
+  - `app/static/js/personal_calendar_data.js`：`acceptOverlap` 不再弹确认框，新建/修改都直接设置 `confirm_overlap`；`notifyOverlap(titles, action)` 按动作显示「新建的日程与…有所重叠。」/「修改后的日程与…有所重叠。」，最多列 3 个标题，超过加「等安排」；本地优先新建检测到冲突时直接入队并提示。
+  - `app/static/js/personal_calendar_outbox.js`：`SyncEngine` 新增 `notice` 回调；`create`/`edit` 收到 409 且带 `conflicts`、尚未确认时，自动把同一操作改为 `confirm_overlap=true` 并立即重试，成功后提示；重复 409 仍走原失败处理。
+  - 服务端渲染表单回退：`personal_schedule_controller.py` 的创建/编辑处理捕获 `PersonalEventConflictWarning` 后自动以 `confirm_overlap=True` 重试，重定向携带 `overlap`/`overlap_action` 查询参数；`personal_calendar_data.js` 的 `showServerOverlapNotice` 读取并显示一次提示后清理 URL。`personal_event_dialog.js` 的无本地缓存回退也显示同一 Toast，编辑 JSON 响应携带 `overlap`/`overlap_action`/`redirect`，创建按重定向 URL 显示提示。
+  - 移除 `personal_overlap_dialog.js`、模板中的 `data-overlap-dialog`/隐藏 `confirm_overlap` 与 `.personal-overlap-dialog` 样式；旧失败 409 项按钮改为「重试」，重试时自动确认重叠。
+  - 服务端 `/my-schedule/calendar-sync/{op}` 契约不变：`confirm_overlap=false` 仍返回 409 与 `conflicts`，客户端自动重放 `confirm_overlap=true`。
+- 验证：`node --test tests/js/*.test.cjs` **256 passed**；`uv run pytest -q tests/test_personal_schedule_pages.py tests/test_calendar_sync.py tests/test_calendar_workspace.py` **75 passed**；`uv run pytest -q tests` **735 passed / 8 skipped**。根目录 `uv run pytest -q` 仍因既有 `data/test-runtime/**` 快照与 `docs/tasks/2026-12-18-performance/sse_test.py` 收集失败，与本次改动无关。
+- 未验证：真实浏览器点击验证 Toast 时序与重定向后的 URL 清理（JS 单测覆盖文案、去重、URL 清理与重定向路径）；真实账号/生产/PostgreSQL/对象存储；未发布、未改版本号。
+
 ## 2026-12-28 · 统计看板悬停高亮与数据提示
 
 - 个人设置统计看板新增鼠标悬停交互：指针在 SVG 内移动时高亮当前曲线（加粗 3.5px、保持原色），其余曲线变灰（`#cbd5e1`、透明度 0.55），显示垂直虚线参考线、当前数据点圆点标记与 tooltip（日期 + 4 条序列数值，当前序列行加粗）；离开 SVG 清除全部激活态。7/30/90 天、窄屏响应式、全 0 数据与 SPA 导航后均可用。

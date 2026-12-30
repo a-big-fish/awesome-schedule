@@ -10,6 +10,7 @@ function harness(prepareNote, overrides = {}, options = {}) {
     constructor(form) {this.form = form;}
     get(name) {return values.get(name) || null;}
     getAll(name) {return values.get(name) ? [].concat(values.get(name)) : [];}
+    has(name) {return values.has(name);}
   }
   const document = {
     readyState: 'complete',
@@ -21,11 +22,15 @@ function harness(prepareNote, overrides = {}, options = {}) {
     querySelectorAll: () => [],
     addEventListener: (name, callback, capture) => {document.listeners[capture ? 'capture:'+name : name] = callback;},
     listeners: {},
-    createElement: options.createElement || (() => ({dataset: {}, style: {}, setAttribute() {}, append() {}, replaceChildren() {}})),
+    createElement: options.createElement || (() => ({dataset: {}, style: {}, setAttribute() {}, append() {}, replaceChildren() {}, remove() {}})),
+    body: {append(node) {document.appended.push(node);}},
+    appended: [],
     dispatchEvent() {},
   };
   const context = {
     document, FormData: FormDataStub, Date, URL, AbortController, console, structuredClone,
+    crypto: {randomUUID: () => 'uuid-1'},
+    history: {state: null, replaceState() {}},
     CustomEvent: class {constructor(type, init) {this.type = type; this.detail = init?.detail;}},
     location: {pathname: '/my-schedule/events/abc', href: 'https://test.local/my-schedule/events/abc'},
     navigator: {onLine: true},
@@ -229,18 +234,105 @@ test('completion dialog waits for image upload before queuing', async () => {
   }), reason=>reason===error);
 });
 
-test('only an unconfirmed new event asks before accepting an overlap', async () => {
-  let prompts = 0;
-  const policy = source.slice(source.indexOf('  async function acceptOverlap'), source.indexOf('  async function confirmOverlap'));
-  const accept = vm.runInNewContext(policy + 'acceptOverlap', {
-    confirmOverlap: async () => {prompts++; return true;},
-  });
-  for (const [action, confirmed, count] of [['edit', false, 0], ['create', true, 0], ['create', false, 1]]) {
+test('create and edit auto-confirm overlaps without a secondary dialog', async () => {
+  const policy = source.slice(source.indexOf('  async function acceptOverlap'), source.indexOf('  function formValues'));
+  const accept = vm.runInNewContext(policy + 'acceptOverlap', {});
+  for (const [action, confirmed, titles, expected] of [
+    ['edit', false, ['会议'], true],
+    ['create', true, ['会议'], true],
+    ['create', false, ['会议'], true],
+    ['create', false, [], false],
+  ]) {
     const command = {action};
-    assert.equal(await accept(command, ['会议'], confirmed), true);
-    assert.equal(command.confirm_overlap, true);
-    assert.equal(prompts, count);
+    assert.equal(await accept(command, titles, confirmed), true);
+    assert.equal(command.confirm_overlap, expected);
   }
+  assert.doesNotMatch(source, /confirmOverlap|personal-overlap-dialog/);
+});
+
+test('overlap notices distinguish create and edit and cap the title list', () => {
+  const appended = [];
+  const document = {
+    querySelector: () => null,
+    createElement: () => ({setAttribute() {}, remove() {}}),
+    body: {append(node) {appended.push(node);}},
+  };
+  const run = vm.runInNewContext(
+    source.slice(source.indexOf('  function notifyOverlap'), source.indexOf('  // The server-rendered fallback'))
+      + 'notifyOverlap',
+    {document, setTimeout: fn => fn()},
+  );
+  run(['课程'], 'create');
+  assert.equal(appended.at(-1).textContent, '新建的日程与「课程」有所重叠。');
+  run(['课程', '会议'], 'edit');
+  assert.equal(appended.at(-1).textContent, '修改后的日程与「课程」、「会议」有所重叠。');
+  run(['一', '二', '三', '四'], 'create');
+  assert.equal(appended.at(-1).textContent, '新建的日程与「一」、「二」、「三」等安排有所重叠。');
+});
+
+test('the server-rendered fallback shows the overlap notice once and cleans the URL', () => {
+  const appended = [], replaced = [];
+  const document = {
+    querySelector: () => null,
+    createElement: () => ({setAttribute() {}, remove() {}}),
+    body: {append(node) {appended.push(node);}},
+  };
+  const location = {
+    href: 'https://test.local/my-schedule?view=day&date_value=2026-10-02&overlap_action=edit&overlap=%E8%AF%BE%E7%A8%8B',
+    search: '?view=day&date_value=2026-10-02&overlap_action=edit&overlap=%E8%AF%BE%E7%A8%8B',
+  };
+  const history = {state: null, replaceState(state, title, url) {
+    replaced.push(url);
+    location.href = 'https://test.local' + url;
+    location.search = new URL(location.href).search;
+  }};
+  const run = vm.runInNewContext(
+    source.slice(source.indexOf('  function notifyOverlap'), source.indexOf('  async function acceptOverlap'))
+      + 'showServerOverlapNotice',
+    {document, location, history, URL, setTimeout: fn => fn()},
+  );
+  run();
+  assert.equal(appended.at(-1).textContent, '修改后的日程与「课程」有所重叠。');
+  assert.equal(replaced[0], '/my-schedule?view=day&date_value=2026-10-02');
+  run();
+  assert.equal(appended.length, 1);
+});
+
+test('a local-first create with a detected overlap saves directly and shows the notice', async () => {
+  const existing = {
+    id: 'existing', title: '课程', type: 'personal', timezone: 'Asia/Shanghai',
+    start_at: '2026-10-02T09:00:00+08:00', end_at: '2026-10-02T10:00:00+08:00',
+    repeat_weekdays: [], reminder_offsets_minutes: [], reference_links: [],
+  };
+  const created = [];
+  const app = harness(null, {
+    indexedDB: memoryIndexedDB(), setTimeout, clearTimeout,
+  }, {
+    model: calendarModel,
+    createElement: tag => {
+      created.push(tag);
+      return {dataset: {}, style: {}, setAttribute() {}, append() {}, replaceChildren() {}, remove() {}};
+    },
+    querySelector(selector) {
+      if (selector === '[data-calendar-initial]') {
+        return {textContent: JSON.stringify({user_id: 'user-1', events: [existing]})};
+      }
+      return null;
+    },
+  });
+  app.context.window.awesomeInterviewCalendarOutbox.eventId = async () => 'generated-id';
+  app.values.clear();
+  for (const [key, value] of Object.entries({
+    title: '新任务', event_type: 'personal', timezone: 'Asia/Shanghai',
+    start_at: '2026-10-02T09:30', end_at: '2026-10-02T10:30',
+    repeat_enabled: 'false', source: 'manual', raw_text: '',
+  })) app.values.set(key, value);
+  await app.api.queueForm({action: '/my-schedule/events', dataset: {}});
+  const [op] = app.api.snapshot().outbox;
+  assert.equal(op.command.confirm_overlap, true);
+  assert.equal(op.state, 'pending');
+  assert.equal(app.context.document.appended.at(-1).textContent, '新建的日程与「课程」有所重叠。');
+  assert.deepEqual(created, ['div']);
 });
 
 test('preview uses the submit button action and never queues a new event', async () => {

@@ -11,15 +11,12 @@
 {% endif %}
 <section class="card personal-form-page personal-workspace{% if editing %} personal-edit-workspace{% endif %}">
   {% if error %}<div class="parse-tip error">{{ error }}</div>{% endif %}
-  {% if warnings %}<dialog class="personal-overlap-dialog" data-overlap-dialog aria-labelledby="overlap-title"><h2 id="overlap-title">日程时间有重叠</h2><p>以下安排与当前日程重叠：</p><ul>{% for title in warnings %}<li>{{ title }}</li>{% endfor %}</ul><p>确认后仍可保存。</p><div class="settings-actions"><button type="button" class="btn secondary" data-overlap-close>返回调整</button><button type="button" class="btn" data-overlap-confirm>仍要保存</button></div></dialog>{% endif %}
   <form id="personal-event-form"
         {% if editing %}data-base-event="{{ event.model_dump(mode='json', include=dict.fromkeys(['title', 'type', 'start_at', 'end_at', 'timezone', 'priority', 'workday_only', 'skip_weekends', 'repeat_weekdays', 'reminder_offsets_minutes', 'position', 'location_text', 'location_url', 'note', 'reference_links'], true))|tojson|forceescape }}"{% endif %}
         action="{{ '/my-schedule/events/' ~ event.id ~ '/edit' if editing else '/my-schedule/events' }}" method="post" class="personal-event-form personal-workspace-form">
     {% if request.app.state.settings.app_mode == 'public_personal' %}<input type="hidden" name="csrf_token" value="{{ '' if local_template else request.state.csrf_token }}">{% endif %}
     {% if not editing %}<input type="hidden" name="source" value="{{ 'invitation' if preview else 'manual' }}">{% endif %}
     {% if values.source_idea_id %}<input type="hidden" name="source_idea_id" value="{{ values.source_idea_id }}"><p class="parse-tip" data-source-idea-note>保存日程后，原点子仍会保留。<a href="/my-schedule/ideas">返回新点子</a></p>{% endif %}
-    {% if editing or warnings %}<input type="hidden" name="confirm_overlap" value="true">{% endif %}
-
     <header class="personal-workspace-head">
       <div class="personal-workspace-heading">
         <h1 class="section-title">{{ '编辑日程' if editing else '添加日程' }}</h1>
@@ -29,7 +26,7 @@
       </div>
       <div class="personal-workspace-actions">
         <a class="btn secondary" data-workspace-cancel href="{{ '/my-schedule/events/' ~ event.id if editing else ('/my-schedule/ideas' if values.source_idea_id else '/my-schedule') }}">取消</a>
-        <button class="btn" type="submit" data-workspace-save>{{ '仍保存日程' if warnings else ('保存修改' if editing else '保存日程') }}</button>
+        <button class="btn" type="submit" data-workspace-save>{{ '保存修改' if editing else '保存日程' }}</button>
       </div>
     </header>
 

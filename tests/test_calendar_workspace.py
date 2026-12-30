@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
@@ -35,7 +36,7 @@ def test_week_board_keeps_task_rows_and_does_not_connect_skipped_weekends(tmp_pa
     assert 'calendar-week-board' in page.text and 'personal-week-timeline' not in page.text
 
 
-def test_dialog_save_uses_existing_owner_csrf_conflict_and_field_validation(tmp_path):
+def test_dialog_save_uses_existing_owner_csrf_overlap_and_field_validation(tmp_path):
     app, auth, _, mapper, *_ = _public_fixture(tmp_path)
     owner = AuthUser(email='dialog@example.com', password_hash=hash_password('password'), email_verified=True)
     stranger = AuthUser(email='other-dialog@example.com', password_hash=hash_password('password'), email_verified=True)
@@ -53,12 +54,17 @@ def test_dialog_save_uses_existing_owner_csrf_conflict_and_field_validation(tmp_
                 'note': '第一行\n第二行', 'reference_title': '文档', 'reference_url': 'https://example.com/docs'}
         assert client.post(path, headers=headers, data=data).status_code == 403
         data['csrf_token'] = csrf
-        assert client.post(path, headers=headers, data=data).status_code == 409
-        assert mapper.find_by_id(event.id, owner.id).title == '原任务'
-        data['confirm_overlap'] = 'true'
         saved = client.post(path, headers=headers, data=data)
-        assert saved.status_code == 200 and saved.json() == {'saved': True}
+        assert saved.status_code == 200
+        payload = saved.json()
+        assert payload['saved'] is True
+        assert payload['overlap'] == ['重叠任务']
+        assert payload['overlap_action'] == 'edit'
+        query = parse_qs(urlparse(payload['redirect']).query)
+        assert query['overlap'] == ['重叠任务']
+        assert query['overlap_action'] == ['edit']
         stored = mapper.find_by_id(event.id, owner.id)
+        assert stored.title == '修改任务'
         assert stored.note == data['note'] and stored.reference_links[0].title == '文档'
         data['end_at'] = '2026-11-13T07:00'
         assert client.post(path, headers=headers, data=data).status_code == 422

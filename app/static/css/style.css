@@ -1221,10 +1221,6 @@ body.personal-navigation-loading .page-header::after { content: ''; position: ab
 .personal-reference-list { margin: 0; padding-left: 22px; }
 .personal-reference-list li { padding: 4px 0 10px; overflow-wrap: anywhere; }
 .personal-reference-list li span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
-.personal-overlap-dialog { width: min(520px, calc(100vw - 28px)); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 24px 70px rgb(16 30 60 / 22%); }
-.personal-overlap-dialog::backdrop { background: rgb(16 30 60 / 45%); }
-.personal-overlap-dialog h2 { margin-top: 0; }
-.personal-overlap-dialog ul { max-height: 180px; overflow: auto; }
 .personal-invitation-form, .personal-event-form { display: grid; gap: 14px; margin-top: 20px; }
 .personal-type-selection { display: grid; gap: 6px; margin-top: 20px; }
 .personal-invitation-form[hidden], .personal-form-divider[hidden] { display: none; }
@@ -3525,3 +3521,74 @@ body:not(.personal-dashboard-page) .is-repeating:not(.is-completed) { background
 }
 
 .personal-time-dialog.is-clock { overflow: auto; max-height: calc(100dvh - 24px); }
+
+/* Time step: the selected day's events and a draggable start–end band. */
+.personal-time-dialog.is-timeline { width: min(980px, calc(100vw - 28px)); overflow: auto; max-height: calc(100dvh - 24px); }
+.personal-time-step { display: grid; grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.personal-time-rail { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.personal-time-date-card, .personal-time-summary { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fbfcff; }
+.personal-time-date-card strong { font-size: 16px; line-height: 1.4; }
+.personal-time-date-label, .personal-time-summary > span { color: var(--muted); font-size: 12px; }
+.personal-time-summary strong { font-size: 21px; line-height: 1.25; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.personal-time-change-date { justify-self: start; margin-top: 4px; padding: 4px 0; border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; }
+.personal-time-change-date:hover, .personal-time-change-date:focus-visible { color: var(--primary-dark); text-decoration: underline; }
+.personal-time-repeat-hint { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.personal-time-conflict { color: var(--success); font-weight: 600; }
+.personal-time-conflict.is-conflict { color: var(--warning); }
+.personal-time-mode-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 10px; background: #eef2f8; }
+.personal-time-mode-switch[hidden], .personal-clock-target[hidden] { display: none; }
+.personal-time-mode-button { min-height: 36px; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.personal-time-mode-button:hover { color: var(--text); }
+.personal-time-mode-button.selected { background: #fff; color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 10%); }
+.personal-time-rail-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.personal-time-main { display: grid; gap: 12px; min-width: 0; }
+.personal-timeline-card, .personal-clock-card { padding: 12px; border: 1px solid var(--border); border-radius: 14px; background: #fbfcff; }
+.personal-timeline-card[hidden], .personal-clock-card[hidden] { display: none; }
+.personal-timeline-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.personal-timeline-head strong { font-size: 15px; }
+.personal-timeline-head span { color: var(--muted); font-size: 12px; }
+.personal-timeline-scroll { max-height: min(520px, 58dvh); overflow-y: auto; padding: 18px 0; border: 1px solid #e9eef6; border-radius: 10px; background: #fff; }
+.personal-timeline { display: grid; grid-template-columns: 56px minmax(0, 1fr); }
+.personal-timeline-labels { position: relative; min-height: 0; }
+.personal-timeline-label { position: absolute; right: 8px; transform: translateY(-50%); color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.personal-timeline-track { position: relative; margin-right: 8px; border-radius: 8px; background: #fff; isolation: isolate; touch-action: pan-y; cursor: crosshair; user-select: none; }
+.personal-timeline-grid { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.personal-timeline-hour-line { position: absolute; left: 0; right: 0; height: 1px; background: #e9eef6; }
+.personal-timeline-half-line { position: absolute; left: 0; right: 0; height: 1px; background: #f3f6fb; }
+.personal-timeline-events { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.personal-timeline-event { position: absolute; display: flex; flex-direction: column; gap: 1px; min-height: 18px; overflow: hidden; padding: 3px 6px; border: 1px solid #c9d6f8; border-left: 3px solid var(--primary); border-radius: 6px; background: #f4f8ff; color: var(--text); font: inherit; text-align: left; cursor: pointer; pointer-events: auto; }
+.personal-timeline-event:hover, .personal-timeline-event:focus-visible { border-color: var(--primary); background: #eaf1ff; }
+.personal-timeline-event.type-interview { border-left-color: #3467db; background: #edf3ff; }
+.personal-timeline-event.type-exam { border-left-color: #9556c5; background: #f7efff; }
+.personal-timeline-event.type-course { border-left-color: #21a179; background: #eafaf5; }
+.personal-timeline-event.type-recruiting { border-left-color: #dc8b27; background: #fff5e9; }
+.personal-timeline-event.type-meeting { border-left-color: #5b86a7; background: #edf6fb; }
+.personal-timeline-event.type-personal { border-left-color: #a45f75; background: #fff0f4; }
+.personal-timeline-event.is-conflict { border-color: #f0b35b; box-shadow: 0 0 0 1px rgb(240 179 91 / 35%); }
+.personal-timeline-event.is-completed, .personal-timeline-event.is-cancelled, .personal-timeline-event.is-expired { opacity: .55; }
+.personal-timeline-event-time { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.personal-timeline-event strong { overflow: hidden; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.personal-timeline-event.is-short .personal-timeline-event-time { display: none; }
+.personal-timeline-band { position: absolute; left: 0; right: 0; z-index: 3; border: 1px solid var(--primary); border-radius: 6px; background: rgb(36 88 255 / 16%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 35%); pointer-events: none; }
+.personal-timeline-band-label { position: absolute; top: 4px; left: 8px; padding: 1px 6px; border-radius: 4px; background: rgb(255 255 255 / 88%); color: var(--primary-dark); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.personal-timeline-band-label[hidden] { display: none; }
+.personal-band-handle { position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; height: 16px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: ns-resize; pointer-events: auto; touch-action: none; }
+.personal-band-handle.is-top { top: -16px; align-items: flex-end; }
+.personal-band-handle.is-bottom { bottom: -16px; align-items: flex-start; }
+.personal-band-grip { display: block; width: 40px; height: 4px; border-radius: 999px; background: var(--primary); box-shadow: 0 1px 2px rgb(36 88 255 / 35%); }
+.personal-band-handle:hover .personal-band-grip, .personal-band-handle:focus-visible .personal-band-grip { width: 52px; height: 5px; background: var(--primary-dark); }
+.personal-band-handle:focus-visible { outline: none; }
+.personal-band-handle:focus-visible .personal-band-grip { box-shadow: 0 0 0 3px rgb(36 88 255 / 24%); }
+.personal-timeline-hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.personal-clock-target { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; padding: 4px; border-radius: 10px; background: #eef2f8; }
+.personal-clock-target-button { min-height: 36px; padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.personal-clock-target-button.selected { background: #fff; color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / 10%); }
+.personal-clock-hint { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.personal-time-step .personal-time-next { width: 100%; margin-top: 0; }
+.personal-time-step [data-time-error] { margin: 0; }
+@media (max-width: 760px) {
+  .personal-time-step { grid-template-columns: 1fr; }
+  .personal-time-rail { grid-template-columns: 1fr; }
+  .personal-timeline-scroll { max-height: min(440px, 50dvh); }
+  .personal-timeline-head { align-items: flex-start; flex-direction: column; gap: 2px; }
+}

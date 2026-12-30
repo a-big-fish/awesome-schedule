@@ -130,8 +130,8 @@
     };
   }
   class SyncEngine {
-    constructor({read, update, send, notify=()=>{}, lock=fn=>fn(), online=()=>true, now=()=>Date.now(), ack=acknowledge, fail=reject}) {
-      Object.assign(this,{read,update,send,notify,lock,online,now,ack,fail});
+    constructor({read, update, send, notify=()=>{}, notice=()=>{}, lock=fn=>fn(), online=()=>true, now=()=>Date.now(), ack=acknowledge, fail=reject}) {
+      Object.assign(this,{read,update,send,notify,notice,lock,online,now,ack,fail});
       this.running = false; this.stopped = false; this.timer = null;
     }
     wake(delay=200) {
@@ -158,6 +158,17 @@
           if ([401,403].includes(reply.status)) {
             await this.update(s=>{const item=s.outbox.find(x=>x.id===op.id);if(item){item.state='auth';item.error='登录已过期，请重新登录后同步。'}return s});
             this.notify(); break;
+          }
+          // A create/edit rejected only for overlap is saved directly on the next attempt.
+          if (reply.status === 409 && ['create','edit'].includes(op.command.action)
+              && op.command.confirm_overlap !== true && Array.isArray(reply.body?.conflicts)) {
+            await this.update(s=>{
+              const item=s.outbox.find(x=>x.id===op.id);
+              if(item){item.command={...item.command,confirm_overlap:true};Object.assign(item,{state:'pending',next_attempt:0,attempts:0,error:'',status:undefined});}
+              return s;
+            });
+            this.notice({action:op.command.action,titles:reply.body.conflicts});
+            this.notify(); continue;
           }
           if ([400,404,409,412,422].includes(reply.status)) {
             const reason = reply.status === 412

@@ -44,6 +44,31 @@
   });
   const dialog = document.querySelector('[data-event-dialog]');
   if (!dialog) return; // Guests retain the existing login gate.
+  function showOverlapNotice(titles, action) {
+    document.querySelector('.calendar-overlap-notice')?.remove();
+    const unique = [...new Set(titles)];
+    if (!unique.length) return;
+    const notice = document.createElement('div');
+    notice.className = 'calendar-overlap-notice';
+    notice.setAttribute('role', 'status');
+    notice.textContent = (action === 'edit' ? '修改后的日程与' : '新建的日程与')
+      + unique.slice(0, 3).map(t => '「' + t + '」').join('、')
+      + (unique.length > 3 ? '等安排' : '') + '有所重叠。';
+    document.body.append(notice);
+    setTimeout(() => notice.remove(), 4500);
+  }
+  // The server-rendered fallback redirects with the conflicting titles; show them once and clean the URL.
+  function showRedirectOverlapNotice() {
+    if (!location.search) return;
+    const url = new URL(location.href);
+    const titles = url.searchParams.getAll('overlap');
+    if (!titles.length) return;
+    showOverlapNotice(titles, url.searchParams.get('overlap_action') === 'edit' ? 'edit' : 'create');
+    url.searchParams.delete('overlap');
+    url.searchParams.delete('overlap_action');
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
+  showRedirectOverlapNotice();
   const content = dialog.querySelector('[data-event-dialog-content]');
   const status = dialog.querySelector('[data-event-dialog-status]');
   let activeUrl = '', generation = 0, controller = null, opener = null, dirty = false, busy = false;
@@ -139,14 +164,19 @@
       }
       if (response.status === 409 || response.status === 422) {
         paint(await response.text()); dirty = true;
-        message(response.status === 409 ? '存在重叠安排，请确认是否仍要保存。' : '请检查并修改表单中的错误。', true); return;
+        message(response.status === 409 ? '保存失败，请检查表单内容。' : '请检查并修改表单中的错误。', true); return;
       }
       if (!response.ok) throw new Error('保存失败，已保留输入内容，请稍后重试。');
+      let redirect = null;
       if (response.headers.get('content-type')?.includes('json')) {
         const result = await response.json();
         if (window.awesomeInterviewCalendarData) await window.awesomeInterviewCalendarData.applyMutation(result);
+        if (result.redirect) redirect = result.redirect;
+      } else if (response.redirected && response.url) {
+        redirect = response.url;
       }
       dirty = false; busy = false; close();
+      if (redirect) { location.href = redirect; return; }
       if (window.awesomeInterviewCalendarChanged) await window.awesomeInterviewCalendarChanged();
       else location.reload();
     } catch (error) { message(error.message || '网络异常，已保留输入内容。', true); }
