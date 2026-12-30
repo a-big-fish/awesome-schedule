@@ -6,6 +6,13 @@
 
 ---
 
+## 2026-12-30 · 精确输入分钟网格撑开与 1 分钟粒度
+
+- 源码提交 `018c54c`（main，基线 `60ee0b8`），未发布、未改版本号。
+- 精确输入：`.personal-clock-columns` 从等宽两列改为 `4fr / 6fr`，分钟网格撑满右侧列，60 个分钟按钮与小时按钮宽度接近；`clock-1440x1080.png` 已重拍。
+- 粒度：`personal_time_band.js` 的 `SNAP_MINUTES` 从 5 改为 1；边缘拖动、带体整体平移、背景点选、精确输入分钟按钮均按 1 分钟；最小间隔仍为 15 分钟。键盘方向键改为 1 分钟、Shift 5 分钟；提示文案同步。
+- 验证：`node --test tests/js/*.test.cjs` **312 passed**；`uv run pytest -q tests` **748 passed / 8 skipped**；Edge headless 时间带验收 9 张截图、24 项检查通过；新增测试覆盖分钟 21 可选与 1 分钟吸附。
+
 ## 2026-12-30 · Web 浏览器系统提醒
 
 - 源码提交 `0f06331`（main，基线 `6e2c3fb`），未发布、未改版本号。
