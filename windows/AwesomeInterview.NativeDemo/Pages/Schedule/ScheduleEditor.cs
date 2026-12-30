@@ -23,6 +23,16 @@ internal sealed partial class SchedulePages
         _ => $"提前 {minutes} 分钟"
     };
 
+    // The picker's selected band carries both edges. Repeat tasks stay on the series start
+    // day; the editor writes both fields from the band so a dragged range is applied at once.
+    internal static bool ApplyTimeRange(TextBox start,TextBox end,ScheduleTimeChoice picked,bool repeating,DateTime seriesDate)
+    {
+        if(ScheduleTime.Range(picked,repeating,seriesDate) is not { } range)return false;
+        start.Text=range.Start.ToString("yyyy-MM-dd HH:mm");
+        end.Text=range.End.ToString("yyyy-MM-dd HH:mm");
+        return true;
+    }
+
     static TextBlock ScheduleIcon(string glyph)
     {
         var icon = Text(glyph, 16, "#5473A7");
@@ -327,9 +337,10 @@ internal sealed partial class SchedulePages
                 var choice=timePicker.Pick(isEnd?"结束时间":"开始时间",initial,isEnd,existing?.Timezone??"Asia/Shanghai",existing!=null,dialog,repeating,repeating?SeriesStartDate():null);
                 if(choice is not ScheduleTimeChoice picked)return;
                 var beforeStart=start.Text;var beforeEnd=end.Text;
-                if(repeating)picked=new ScheduleTimeChoice(SeriesStartDate()+picked.Value.TimeOfDay,false);
+                if(repeating)picked=new ScheduleTimeChoice(SeriesStartDate()+picked.Value.TimeOfDay,false,picked.RangeStart,picked.RangeEnd);
                 input.Text=picked.Value.ToString("yyyy-MM-dd HH:mm");
-                if(!isEnd){if(existing==null){var suggested=ScheduleTime.SuggestedEnd(picked,WorkTime(true));if(repeating&&suggested.Date!=picked.Value.Date)suggested=picked.Value.Date.AddHours(23).AddMinutes(59);end.Text=suggested.ToString("yyyy-MM-dd HH:mm");}previousStart=start.Text;SyncWeekend();}
+                if(ApplyTimeRange(start,end,picked,repeating,SeriesStartDate())){previousStart=start.Text;SyncWeekend();}
+                else if(!isEnd){if(existing==null){var suggested=ScheduleTime.SuggestedEnd(picked,WorkTime(true));if(repeating&&suggested.Date!=picked.Value.Date)suggested=picked.Value.Date.AddHours(23).AddMinutes(59);end.Text=suggested.ToString("yyyy-MM-dd HH:mm");}previousStart=start.Text;SyncWeekend();}
                 if(repeating)SyncRepeatDates();
                 if(start.Text!=beforeStart||end.Text!=beforeEnd)UncheckOutsideWorkday();
                 MarkDirty();
@@ -439,7 +450,6 @@ internal sealed partial class SchedulePages
                 await Repository.FlushSyncAsync();
                 var rejected=Repository.FailedSyncItem(entity);
                 if(rejected != null && Repository.CanConfirmOverlap(rejected)){
-                    if(!Confirm("时间冲突","这段时间与已有日程重叠：\n"+string.Join("\n",rejected.ConflictTitles),"仍然保存","返回修改",dialog))return;
                     await Repository.ConfirmOverlapAsync(rejected);
                     rejected=Repository.FailedSyncItem(entity);
                 }

@@ -408,22 +408,25 @@ try {
     });
     using(var repo=new WorkspaceRepository(eventCache,address=>new NativeApi(address,eventTransport))){
         await repo.RestoreAsync();
-        eventBehaviour="conflict";
+        eventBehaviour="overlap-once";
         var notices = new List<string>();
         repo.EditOverlapSaved += notices.Add;
         var payload=new CalendarEventPayload{Title="冲突日程",Type="personal",
             StartAt=DateTimeOffset.Parse("2026-11-11T09:00:00+08:00"),EndAt=DateTimeOffset.Parse("2026-11-11T10:00:00+08:00")};
+        var beforeCreate=eventCalls.Count;
         var conflictEntity=await repo.SaveEventQueuedAsync(payload,null);
         await repo.FlushSyncAsync();
-        var conflict=repo.FailedSyncItem(conflictEntity);
-        Check(eventCalls.Count==1 && conflict!=null && repo.CanConfirmOverlap(conflict) && conflict.ConflictTitles.Single()=="已有重叠日程","an overlap is queued as a failed command carrying the server conflict titles");
-        eventBehaviour="ack";
-        await repo.ConfirmOverlapAsync(conflict!);
-        var attempts=eventCalls.Where(call=>call.Id==conflict!.Id).ToList();
-        var firstAttempt=JsonSerializer.Deserialize<CalendarSyncCommand>(attempts[0].Body,Wire.Json)!;
-        var secondAttempt=JsonSerializer.Deserialize<CalendarSyncCommand>(attempts[^1].Body,Wire.Json)!;
-        Check(attempts.Count==2&&!firstAttempt.ConfirmOverlap&&secondAttempt.ConfirmOverlap,"confirming the overlap replays the same operation id with confirm_overlap");
-        Check(repo.FailedSyncCount==0&&repo.Current!.Events.Count(item=>item.Id==conflictEntity)==1,"the confirmed event exists exactly once");
+        var createAttempts=eventCalls.Skip(beforeCreate).ToList();
+        var firstCreate=JsonSerializer.Deserialize<CalendarSyncCommand>(createAttempts[0].Body,Wire.Json)!;
+        var secondCreate=JsonSerializer.Deserialize<CalendarSyncCommand>(createAttempts[^1].Body,Wire.Json)!;
+        Check(createAttempts.Count==2 && createAttempts[0].Id==createAttempts[1].Id &&
+            !firstCreate.ConfirmOverlap && secondCreate.ConfirmOverlap,
+            "a queued create overlap auto-confirms through the background flush with the same operation id");
+        Check(repo.FailedSyncItem(conflictEntity)==null && repo.FailedSyncCount==0 &&
+            repo.Current!.Events.Count(item=>item.Id==conflictEntity)==1,
+            "the background-confirmed event exists exactly once");
+        Check(notices.Count==1 && notices[0]=="新建的日程与「已有重叠日程」有所重叠。",
+            "the background-confirmed new schedule reports the overlapping titles");
         var opened=repo.Current!.Events.Single(item=>item.Id==conflictEntity) with {ReminderOffsetsMinutes=new(){0,30,180}, Note="old"};
         var baseline=CalendarEventPayload.FromEvent(opened);
         var edited=baseline with {Title="新标题"};
@@ -432,7 +435,7 @@ try {
         await repo.SaveEventQueuedAsync(edited,conflictEntity,baseline);
         await repo.FlushSyncAsync();
         Check(eventCalls.Count==beforeEdit+2 && eventCalls[^2].Id==eventCalls[^1].Id && repo.FailedSyncCount==0 &&
-            notices.Single().Contains("已有重叠日程"), "an overlapping edit retries once automatically and notifies after acknowledgement");
+            notices.Count==2 && notices[^1]=="修改后的日程与「已有重叠日程」有所重叠。", "an overlapping edit retries once automatically and notifies after acknowledgement");
         var confirmed=JsonSerializer.Deserialize<CalendarSyncCommand>(eventCalls[^1].Body,Wire.Json)!;
         Check(confirmed.ConfirmOverlap && confirmed.BaseEvent?.Title==opened.Title && confirmed.BaseEvent.Note=="old" &&
             confirmed.Event?.Title=="新标题" && confirmed.Event.ReminderOffsetsMinutes.SequenceEqual(new[]{0,30,180}),
@@ -445,7 +448,7 @@ try {
             var rejectedEdit=repo.FailedSyncItem(conflictEntity)!;
             await repo.ConfirmOverlapAsync(rejectedEdit);
             Check(rejectedEdit.Status==(behaviour=="overlap-stale"?412:409) && !repo.CanConfirmOverlap(rejectedEdit) &&
-                eventCalls.Count==beforeConflict+(behaviour=="unnamed"?1:2) && notices.Count==1,
+                eventCalls.Count==beforeConflict+(behaviour=="unnamed"?1:2) && notices.Count==2,
                 $"{behaviour} stops without prompting again or reporting success");
             await repo.DiscardSyncAsync(rejectedEdit);
         }
@@ -510,6 +513,23 @@ try {
         Check(repo.Current!.Events.All(item=>item.Id!=arranged),"a queued delete removes the event before the server confirms");
         await repo.FlushSyncAsync();
         Check(repo.Current!.Events.All(item=>item.Id!=arranged)&&repo.PendingSyncCount==0,"the delete receipt keeps the event removed");
+        // A legacy failed create persisted with confirm_overlap=false stays manually confirmable.
+        eventBehaviour="conflict";
+        var legacyPayload=payload with {Title="旧版失败日程"};
+        var legacyEntity=await repo.SaveEventQueuedAsync(legacyPayload,null);
+        await repo.FlushSyncAsync();
+        var legacy=repo.FailedSyncItem(legacyEntity);
+        Check(legacy!=null && !repo.CanConfirmOverlap(legacy!),
+            "a persistent create conflict stops after one automatic retry");
+        var legacyCommand=repo.EventCommandFor(legacy!)!;
+        legacy!.Command=JsonSerializer.SerializeToElement(legacyCommand with {ConfirmOverlap=false},Wire.Json);
+        Check(repo.CanConfirmOverlap(legacy!), "a legacy failed create remains manually confirmable");
+        eventBehaviour="ack";
+        await repo.ConfirmOverlapAsync(legacy!);
+        Check(repo.FailedSyncItem(legacyEntity)==null && repo.FailedSyncCount==0,
+            "the manual overlap retry still saves a legacy failed create");
+        Check(notices.Count==3 && notices[^1]=="新建的日程与「已有重叠日程」有所重叠。",
+            "the manual legacy retry reports the overlapping titles");
         await repo.LogoutAsync();
     }
 } finally { foreach(var file in Directory.GetFiles(eventDir)) File.Delete(file); Directory.Delete(eventDir); }
@@ -576,6 +596,7 @@ await CalendarWorkspaceChecks.RunAsync(Check);
 await BaguDeckChecks.RunAsync(Check);
 await ScheduleSoftDeleteChecks.Run(Check);
 SchedulePickerChecks.Run(Check);
+ScheduleBandDragChecks.Run(Check);
 InterviewListChecks.Run(Check);
 NoteImageViewportChecks.Run(Check);
 NoteImageLoadTriggerChecks.Run(Check);

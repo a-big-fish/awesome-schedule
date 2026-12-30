@@ -806,12 +806,13 @@ public sealed partial class WorkspaceRepository : IDisposable
                     anySuccess = true;
                 }
                 catch(ApiFailure failure) when(SyncQueueRules.IsPermanentRejection(failure.Status)) {
-                    // Persist the exact retry before sending, including edits replayed after going offline.
+                    // Persist the exact retry before sending, including creates and edits replayed after going offline.
                     if (failure is { Status: 409, ConflictTitles.Count: > 0 } &&
                         item.Endpoint == SyncQueueRules.EventEndpoint &&
-                        ReadEventCommand(item) is { Action: "edit", ConfirmOverlap: false } edit) {
+                        ReadEventCommand(item) is { ConfirmOverlap: false } command &&
+                        command.Action is "create" or "edit") {
                         item.ConflictTitles = failure.ConflictTitles.ToList();
-                        QueueOverlapRetry(item, edit);
+                        QueueOverlapRetry(item, command);
                         QueuePersist();
                         await FlushCacheAsync();
                         if (queuePersistenceError != null) {
@@ -846,8 +847,10 @@ public sealed partial class WorkspaceRepository : IDisposable
                 if (!AcknowledgeSync(item, reply))
                     flushError ??= new InvalidDataException("Invalid sync receipt.");
                 else if (item.Endpoint == SyncQueueRules.EventEndpoint && item.ConflictTitles.Count > 0 &&
-                    ReadEventCommand(item) is { Action: "edit", ConfirmOverlap: true })
-                    EditOverlapSaved?.Invoke("修改后的日程与「" + string.Join("」、「", item.ConflictTitles) + "」有所重叠。");
+                    ReadEventCommand(item) is { ConfirmOverlap: true } confirmed &&
+                    confirmed.Action is "create" or "edit")
+                    EditOverlapSaved?.Invoke((confirmed.Action == "create" ? "新建的日程与「" : "修改后的日程与「") +
+                        string.Join("」、「", item.ConflictTitles) + "」有所重叠。");
             }
             if(anySuccess && !RequiresSignIn) { Online = true; Message = outbox.Items.Count == 0 ? "本机修改已全部同步。" : $"已同步 · 仍有 {outbox.Items.Count} 项待处理"; }
         }
@@ -888,7 +891,7 @@ public sealed partial class WorkspaceRepository : IDisposable
         if(item.Endpoint==SyncQueueRules.IdeaEndpoint)foreach(var entry in outbox.Items.Where(entry=>entry.Endpoint==SyncQueueRules.EventEndpoint&&ReadEventCommand(entry)?.Event?.SourceIdeaId==item.EntityId)){
             entry.State=SyncStates.Failed;entry.Error="来源事项尚未被服务器接受，请先修正来源事项后重试排期。";entry.Status=422;
         }
-        Message = $"有 {FailedSyncCount} 项修改被服务器拒绝，可在日历、新点子或待办页重试、确认重叠或放弃。";
+        Message = $"有 {FailedSyncCount} 项修改被服务器拒绝，可在日历、新点子或待办页重试或放弃。";
         RebuildProjection(); QueuePersist();
     }
     bool AcknowledgeSync(SyncQueueItem item,JsonElement reply)

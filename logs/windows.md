@@ -2,6 +2,34 @@
 
 记录 Windows 原生客户端每次功能、修复和验收所解决的问题、采用的方法与验证方式。按时间倒序维护，新记录追加在最上方；只维护本端，不替 Web/Android 补写。
 
+## 2026-12-29 · 新建日程时间重叠改为自动保存并提示
+
+- 基线 `157c007`（工作树含时间选择器与随身日程的未提交改动，未触碰无关文件），未提交、未推送。
+- 问题：首次创建日程遇到时间重叠时，`ScheduleEditor` 仍弹出「时间冲突 / 仍然保存 / 返回修改」二次确认；用户要求三端统一去掉该确认，直接保存后用弹窗/提示告知重叠。
+- 方法：
+  - `Pages/Schedule/ScheduleEditor.cs` 保存流程在 `Repository.CanConfirmOverlap(rejected)` 时不再调用 `Confirm`，直接 `await Repository.ConfirmOverlapAsync(rejected)` 并重新读取 `FailedSyncItem(entity)`；确认成功继续关闭编辑器，失败仍保留错误提示。
+  - `Services/WorkspaceRepository.cs` 的 `EditOverlapSaved` 通知扩展到 `create` 与 `edit`：新建文案「新建的日程与「…」有所重叠。」，修改文案保持「修改后的日程与「…」有所重叠。」；失败状态文案去掉「确认重叠」。后台 `FlushSyncAsync` 的 409 自动确认分支也从仅 `edit` 扩展到 `create`/`edit`，离线或排队的新建日程在同步时自动用同一操作 ID 重放 `confirm_overlap=true`，成功后发通知，不再留下需手动确认的失败项。
+  - `Pages/Schedule/IdeasPage.cs` 移除单独的「确认重叠并重试」按钮，统一为「重试」；遇到可确认重叠的失败项时自动调用 `ConfirmOverlapAsync`，不再二次确认。
+  - 服务端契约不变：仍以 `confirm_overlap=false` 返回 409 与冲突标题，客户端用同一操作 ID 自动重放 `confirm_overlap=true`。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **763 项通过**（新增检查覆盖：后台 flush 自动确认新建重叠、同一操作 ID 重放、事件只保存一次、新建/修改通知文案、持续 409 停止重试、旧失败项仍可手动重试）；时间选择器真实 WPF 合成验收 **68 项通过**。未做真实桌面点击验证 Toast 时序；未发布、未改版本号。
+
+## 2026-12-29 · 时间选择器弹窗置顶与拖拽时间带上下边缘
+
+- 基线 `48b5003`（实际工作树在 `157c007` 上，含无关的随身日程改动，未触碰），未提交、未推送。
+- 问题：添加日程的「开始时间」弹窗用 `CenterOwner` 定位，顶部可能超出屏幕或被裁切；双屏时选择器按主屏工作区定位，编辑弹窗在副屏时会跑到主屏；右侧蓝色选中时间带被重叠日程块盖住、不可拖拽，无法直接调整日程起止；选择器只返回单个时间，编辑器每次只能写开始或结束一个字段。
+- 方法：
+  - `Controls/ScheduleTimePickerView.cs` 窗口改为 `WindowStartupLocation = Manual`，按实际 `dialogOwner`（编辑弹窗，缺省为主窗口）所在显示器的物理工作区定位：`Top = workArea.Top + 8`、水平居中；`SourceInitialized` 时用 `SetWindowPos` 按物理像素落到该显示器，避免混合 DPI 下 WPF `Left/Top` 的坐标歧义。`Desktop/NativeWindowPlacement.cs` 新增 `WorkAreaForWindow`、`DpiScaleForWindow`、`PlaceWindow`，`Desktop/DesktopWindowBounds.cs` 新增 `TopCentered`。保留默认 1320×920（按工作区裁剪）、最小 900×600（重复任务 780×600）、`CanResizeWithGrip`、最大化/还原与 `ShowDialog`/`Pick` 行为。
+  - 时间线新增独立 `bandHandles` 画布，位于事件块与透明命中面之上；蓝色时间带先加入该画布，上下手柄后加入，因此时间带始终盖在重叠日程块之上，手柄又位于时间带之上。蓝色时间带上下边缘各加 8px 透明手柄（36×4 蓝色握把），`Cursor = Cursors.SizeNS`、`IsHitTestVisible = true`、`AutomationProperties.Name` 与 tooltip 为「拖动调整开始时间」「拖动调整结束时间」。手柄在 `RefreshTimeline` 重建时只重新定位、不重建元素，拖拽中的鼠标捕获不丢失。
+  - `Services/ScheduleAvailability.cs` 新增 `MinBandMinutes = 15`、`SnapTime` 与 `DragBand`：上边缘只改开始、下边缘只改结束，5 分钟吸附，两条边至少间隔 15 分钟，被拖动的边限制在当天与当前时间线范围内，另一条边不变；`TimelineTime` 复用 `SnapTime`。
+  - 拖拽时 `ApplyBand` 更新 `bandStart`/`bandEnd` 与 `windowStart`/`windowEnd`，主时间框跟随当前选择器对应的边（开始选择器跟开始、结束选择器跟结束），并实时刷新蓝色带、选中摘要（改为 `HH:mm–HH:mm` 范围）、冲突/空闲胶囊、冲突筛选计数与日程列表；`RefreshAvailability`/`RefreshTimeline` 重建时优先使用 `bandStart`/`bandEnd`，改时间框、改日期、切模式、点时间线/日程块、点「当前时间」会清空拖拽范围。
+  - `Services/ScheduleTime.cs` 扩展 `ScheduleTimeChoice(DateTime Value, bool DateOnly, DateTime? RangeStart = null, DateTime? RangeEnd = null)`，旧构造与 `Value`/`DateOnly` 兼容；新增 `ScheduleTime.Range` 纯投影（普通日程保留时间带日期，重复任务映射到系列开始日）。`Confirm` 在时间模式返回当前时间带起止，只选日期模式返回空范围。
+  - `Pages/Schedule/ScheduleEditor.cs` 新增 `ApplyTimeRange`，`TimeInput` 在范围存在时同时写入 `start.Text`/`end.Text`（`yyyy-MM-dd HH:mm`），覆盖 `existing == null` 的自动结束时间；重复任务仍走 `SyncRepeatDates` 同日约束，`SyncWeekend`/`UncheckOutsideWorkday`/`MarkDirty` 继续执行；`NoteEditor`/`AgendaPage` 忽略范围、继续使用 `Value`。
+  - `AwesomeInterview.NativeChecks/ScheduleBandDragChecks.cs` 新增 25 项纯逻辑检查（`ScheduleTimeChoice` 范围、`ScheduleTime.Range`、5 分钟吸附、15 分钟最小间隔、时间线/当天边界、非法/越界/折叠防御），`Program.cs` 注册。
+  - `windows/acceptance/2026-12-24/win-timepicker-top-drag/` 新增真实 WPF 控件离屏合成验收与 7 张截图，README 记录环境、合成数据、截图、验证结论与未验证项。
+- 验证：Release 构建 0 错误（3 个既有警告）；NativeChecks **759 项通过**（基线 734，新增 25 项）；真实 WPF 控件离屏合成验收 **68 项通过**，覆盖窗口位于主屏工作区顶部 `(300, 8)`、双屏时选择器按副屏编辑弹窗 owner 完整落在副屏工作区（2560×1440 @150%）顶部并水平居中、蓝色时间带位于事件块之上且在手柄之下、上下手柄存在/命中/位于透明表面之上、拖拽上/下边缘后 `windowStart`/`windowEnd`/时间框/摘要/空闲胶囊/蓝色带同步、重建后范围保留、5 分钟吸附、15 分钟最小间隔、时间线边界、开始/结束选择器 `Confirm` 范围、只选日期隐藏手柄且无范围、重复任务固定系列日期、真实模态 `ShowDialog` 返回拖拽范围、`ApplyTimeRange` 写回编辑器起止字段（含编辑已有日程）、关闭脏编辑器时真实「未保存的日程」确认由验收点击「放弃修改」后关闭。截图与复现命令见 [验收记录](../windows/acceptance/2026-12-24/win-timepicker-top-drag/README.md)。
+- 未验证：真实桌面抓屏与真实鼠标按下/移动/松开（用命中测试 + 直接调用生产 `UpdateBandFromPointer` 验证目标与逻辑，`ShowDialog` 用真实模态循环验证）、真实键盘 Tab 顺序/焦点环、窗口拖拽边框与真实最大化任务栏行为、真实账号与服务端保存链路；双屏只在当前 1920×1080 @100% + 2560×1440 @150% 布局上实测，未覆盖副屏在右侧/上方、三屏或其它缩放组合；工作区小于最小窗口尺寸时最小尺寸优先，可能超出工作区；未发布、未改版本号。
+- 已知行为：时间模式下 `Confirm` 总是返回当前时间带，因此编辑已有日程时通过选择器选新的开始/结束时间也会按时间带同时写入另一条边（时间带默认围绕所选时间 1 小时）；拖拽上下边缘可显式调整两条边。若需保留非拖拽选时的另一条边，需后续单独调整。
+
 ## 2026-12-28 · 统计看板平滑曲线与置顶
 
 - 基线 `efb58f3`，关联提交：`2ef341b`。

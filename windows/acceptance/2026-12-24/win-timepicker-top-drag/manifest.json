@@ -1,0 +1,47 @@
+{
+  "date": "2026-12-29",
+  "baseline": "48b5003",
+  "synthetic": true,
+  "method": "WPF RenderTargetBitmap of real controls driven through ScheduleTimePickerView and SchedulePages with a mock transport; hit tests, production drag methods, a real modal ShowDialog and a real secondary-monitor owner verify the top placement, dual-screen ownership and the band handles",
+  "screenshots": [
+    {
+      "file": "01-picker-top.png",
+      "state": "default 1320x920 start-time picker at (300, 8) on a 1920x1080 work area: blue 14:00-15:00 band with top and bottom handles, summary 14:00-15:00",
+      "sha256": "4da78722fed8d688d39e0d7eb717daade4d38f7304b641063a09f7db5000a2c3"
+    },
+    {
+      "file": "02-picker-band-handles.png",
+      "state": "2x timeline crop: the selected band is drawn above overlapping event blocks, with blue grips and 8px transparent handles on its top and bottom edges",
+      "sha256": "152b51c65cddd10fff2743b6788f23637eaf61418d62999c56601c37bdbb2e1d"
+    },
+    {
+      "file": "03-picker-drag-top.png",
+      "state": "top edge dragged to 13:00: band 13:00-15:00, start time box 13:00, summary 13:00-15:00, conflict count 3",
+      "sha256": "b7e338667811f89b58819e9d1b790f340b0ca1fa9536a8d06c1035895d6d9718"
+    },
+    {
+      "file": "04-picker-drag-bottom.png",
+      "state": "bottom edge dragged to 16:00: band 13:00-16:00, start picker time box stays 13:00, summary 13:00-16:00",
+      "sha256": "4fb2df4598ce3fe96ae3a52351b0468e900375393f8047b0eaa7604643e3eb0a"
+    },
+    {
+      "file": "05-picker-min-band.png",
+      "state": "top edge dragged past the end: clamped to 15:45-16:00 (15-minute minimum), time box 15:45, free pill refreshed",
+      "sha256": "3a4f24a898ea491f894268d99cb81f28e035e2890cca162a2b8343555e1453df"
+    },
+    {
+      "file": "06-picker-end-drag.png",
+      "state": "end-time picker: top edge dragged to 12:00 and bottom edge to 16:00, band 12:00-16:00, time box 16:00, summary 12:00-16:00",
+      "sha256": "86f1cdaef54e7934cff673c39d0eb3b1ee61478b339da34578453a04ad43e33e"
+    },
+    {
+      "file": "07-editor-range.png",
+      "state": "schedule editor after ApplyTimeRange: start 2026-12-23 13:00 and end 2026-12-23 15:00 written from the dragged band",
+      "sha256": "1f076cee217978901495a5027f09f5b10d12eec458f1f14868a900c1acfa64db"
+    }
+  ],
+  "native_checks": 759,
+  "synthetic_acceptance_checks": 68,
+  "release_build": "passed",
+  "published": false
+}

@@ -13,6 +13,9 @@ public static class ScheduleAvailability
 {
     // The timeline snaps pointer picks to five minutes, matching the picker's time boxes.
     public const int TimelineSnapMinutes = 5;
+    // Dragging a band edge keeps at least this much between the start and the end, so a
+    // dragged range never collapses into an unreadable sliver.
+    public const int MinBandMinutes = 15;
 
     public static IReadOnlyList<ScheduleDaySlot> Slots(IEnumerable<EventData> events, DateTime day,
         TimeSpan workStart, TimeSpan workEnd)
@@ -78,10 +81,51 @@ public static class ScheduleAvailability
         if (height <= 0 || endHour <= startHour) return TimeSpan.Zero;
         double fraction = Math.Clamp(y / height, 0, 1);
         double minutes = (startHour + fraction * (endHour - startHour)) * 60;
+        return SnapTime(TimeSpan.FromMinutes(minutes), snapMinutes);
+    }
+
+    // Snaps a clock time to the same five-minute grid the timeline uses and keeps it
+    // inside the day, so a dragged edge and a pointer pick cannot disagree.
+    public static TimeSpan SnapTime(TimeSpan time, int snapMinutes = TimelineSnapMinutes)
+    {
         int snap = Math.Max(1, snapMinutes);
-        int snapped = (int)Math.Round(minutes / snap, MidpointRounding.AwayFromZero) * snap;
+        int snapped = (int)Math.Round(time.TotalMinutes / snap, MidpointRounding.AwayFromZero) * snap;
         snapped = Math.Clamp(snapped, 0, 24 * 60 - 1);
         return new TimeSpan(snapped / 60, snapped % 60, 0);
+    }
+
+    // Drags one edge of the selected band. The top edge moves the start, the bottom edge
+    // moves the end; the pointer snaps to five minutes, the two edges stay at least
+    // MinBandMinutes apart and the moved edge stays inside the timeline range. The other
+    // edge is left alone, so dragging the top never changes the end and vice versa.
+    public static (DateTime Start, DateTime End) DragBand(DateTime day, DateTime start, DateTime end,
+        bool topEdge, TimeSpan pointerTime, double startHour, double endHour,
+        int snapMinutes = TimelineSnapMinutes, int minMinutes = MinBandMinutes)
+    {
+        day = day.Date;
+        var rangeStart = day + TimeSpan.FromHours(Math.Clamp(startHour, 0, 24));
+        var rangeEnd = day + TimeSpan.FromHours(Math.Clamp(endHour, 0, 24));
+        if (rangeEnd <= rangeStart) rangeEnd = rangeStart.AddHours(1);
+        // A band that is already invalid or completely outside the timeline is left alone;
+        // the view only shows handles for a visible band, so this is a defensive guard.
+        if (end <= start || end <= rangeStart || start >= rangeEnd) return (start, end);
+        var min = TimeSpan.FromMinutes(Math.Max(1, minMinutes));
+        var candidate = day + SnapTime(pointerTime, snapMinutes);
+        if (candidate < rangeStart) candidate = rangeStart;
+        if (candidate > rangeEnd) candidate = rangeEnd;
+        if (topEdge)
+        {
+            var latest = end - min;
+            var newStart = candidate > latest ? latest : candidate;
+            if (newStart < rangeStart) newStart = rangeStart;
+            if (newStart >= end) newStart = rangeStart;
+            return (newStart, end);
+        }
+        var earliest = start + min;
+        var newEnd = candidate < earliest ? earliest : candidate;
+        if (newEnd > rangeEnd) newEnd = rangeEnd;
+        if (newEnd <= start) newEnd = rangeEnd;
+        return (start, newEnd);
     }
 
     // Inverse of TimelineTime: where a clock time sits inside the timeline.

@@ -96,8 +96,7 @@ internal sealed partial class SchedulePages
             feedback.TextWrapping = TextWrapping.Wrap;
             feedback.MaxWidth = 540;
             row.Children.Add(feedback);
-            if(Repository.CanConfirmOverlap(operation))row.Children.Add(Button("确认重叠并重试",()=>Run(()=>Repository.ConfirmOverlapAsync(operation))));
-            row.Children.Add(Button(occurrence ? "按整个系列重试" : "重试",()=>Run(()=>Repository.RetrySyncAsync(operation))));
+            row.Children.Add(Button(occurrence ? "按整个系列重试" : "重试",()=>Run(()=>Repository.CanConfirmOverlap(operation)?Repository.ConfirmOverlapAsync(operation):Repository.RetrySyncAsync(operation))));
             if(operation.Endpoint==SyncQueueRules.IdeaEndpoint)row.Children.Add(Button("修改草稿",()=>EditIdea(DraftIdea(operation))));
             if(operation.Endpoint==SyncQueueRules.EventEndpoint){
                 var command=Repository.EventCommandFor(operation);

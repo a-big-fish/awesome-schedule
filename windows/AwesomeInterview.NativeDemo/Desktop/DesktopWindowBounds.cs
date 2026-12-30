@@ -36,6 +36,16 @@ internal static class DesktopWindowBounds
         return new(x, y, x + width, y + height);
     }
 
+    // A dialog anchored to the top of the monitor that owns it, horizontally centred.
+    // Keeping this in physical pixels lets a secondary monitor with a different DPI use
+    // the same placement as the primary one.
+    internal static DesktopRect TopCentered(DesktopRect area, int width, int height, int topInset)
+    {
+        int x = area.Left + Math.Max(0, (area.Width - width) / 2);
+        int y = area.Top + topInset;
+        return new(x, y, x + width, y + height);
+    }
+
     internal static double MinimumDip(double preferred, int workPixels, double dpiScale) =>
         Math.Min(preferred, Math.Max(1, Math.Floor(workPixels / dpiScale * .8)));
 

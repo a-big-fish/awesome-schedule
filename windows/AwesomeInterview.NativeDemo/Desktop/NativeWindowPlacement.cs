@@ -177,6 +177,33 @@ internal sealed class NativeWindowPlacement
         return true;
     }
 
+    // The picker is owned by the editor (or the main window), so it must open on the
+    // monitor that currently contains that owner rather than always on the primary one.
+    internal static DesktopRect? WorkAreaForWindow(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == 0) return null;
+        var monitor = MonitorFromWindow(handle, 2); // MONITOR_DEFAULTTONEAREST
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == 0 || !GetMonitorInfo(monitor, ref info) || !info.Work.HasArea) return null;
+        return info.Work;
+    }
+
+    internal static double DpiScaleForWindow(Window window)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        uint dpi = handle != 0 ? GetDpiForWindow(handle) : 0;
+        return dpi == 0 ? 1 : dpi / 96d;
+    }
+
+    internal static void PlaceWindow(Window window, DesktopRect bounds)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == 0) return;
+        const uint NoZOrder = 0x0004, NoActivate = 0x0010;
+        SetWindowPos(handle, 0, bounds.Left, bounds.Top, bounds.Width, bounds.Height, NoZOrder | NoActivate);
+    }
+
     double DpiScale
     {
         get

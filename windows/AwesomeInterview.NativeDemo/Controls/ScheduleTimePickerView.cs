@@ -33,6 +33,7 @@ internal sealed class ScheduleTimePickerView
 
     readonly WorkspaceProfile accountProfile;
     readonly IReadOnlyList<EventData> events;
+    readonly Window owner;
     readonly bool end;
     readonly string timezone;
     readonly bool timeOnly;
@@ -50,10 +51,14 @@ internal sealed class ScheduleTimePickerView
     bool dateOnlyMode;
     bool suppressing;
     bool timelineDragging;
+    bool bandDragging;
+    bool bandDragTop;
 
     IReadOnlyList<ScheduleDaySlot> currentSlots = Array.Empty<ScheduleDaySlot>();
     DateTime windowStart;
     DateTime windowEnd;
+    DateTime? bandStart;
+    DateTime? bandEnd;
     double timelineStartHour;
     double timelineEndHour;
     double timelineHourHeight;
@@ -64,6 +69,7 @@ internal sealed class ScheduleTimePickerView
     Border? hoverPill;
 
     readonly Window window;
+    Window placementOwner;
     readonly TextBlock subtitle;
     readonly TextBlock dateLabel;
     readonly TextBlock rightDate;
@@ -93,6 +99,10 @@ internal sealed class ScheduleTimePickerView
     readonly Border timelineSurface;
     readonly Canvas timelineLabels = new();
     readonly Canvas timelineBlocks = new();
+    readonly Canvas bandHandles = new() { ClipToBounds = true };
+    Border? bandTopHandle;
+    Border? bandBottomHandle;
+    Border? bandBorder;
     readonly ScrollViewer listScroll;
     readonly StackPanel eventList = new();
     readonly TextBlock emptyEvents = Text("当天暂无日程", 12, "#8492A6");
@@ -107,6 +117,7 @@ internal sealed class ScheduleTimePickerView
     {
         this.accountProfile = accountProfile;
         this.events = events;
+        this.owner = owner;
         this.end = end;
         this.timezone = timezone;
         this.timeOnly = timeOnly;
@@ -122,21 +133,16 @@ internal sealed class ScheduleTimePickerView
 
         // The dialog opens larger than before and can be resized or maximized, so the
         // preview is never squeezed into a narrow column. The default is capped to the
-        // work area so it still fits smaller or scaled displays.
-        var workArea = SystemParameters.WorkArea;
-        double minWidth = timeOnly ? 780 : MinWindowWidth;
-        double minHeight = MinWindowHeight;
-        double width = Math.Min(DefaultWindowWidth, Math.Max(minWidth, workArea.Width - 80));
-        double height = Math.Min(DefaultWindowHeight, Math.Max(minHeight, workArea.Height - 60));
+        // work area of the monitor that owns the editor, not always the primary monitor,
+        // so a dual-screen setup opens the picker on the same screen as the form. It is
+        // anchored to the top of that work area instead of the owner's centre, so the
+        // title bar and the top of the dialog are never pushed off-screen or hidden.
+        placementOwner = owner;
         window = new Window
         {
             Title = caption,
             Owner = owner,
-            Width = width,
-            Height = height,
-            MinWidth = minWidth,
-            MinHeight = minHeight,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStartupLocation = WindowStartupLocation.Manual,
             ResizeMode = ResizeMode.CanResizeWithGrip,
             ShowInTaskbar = false,
             Background = Brush("#F6F8FC"),
@@ -144,6 +150,11 @@ internal sealed class ScheduleTimePickerView
             UseLayoutRounding = true,
             SnapsToDevicePixels = true
         };
+        FitToOwner(owner);
+        // WPF's Left/Top are DIPs relative to the primary monitor, which is ambiguous on
+        // mixed-DPI dual screens. Once the handle exists, place the window in physical
+        // pixels on the owner's monitor so the title bar is always fully visible there.
+        window.SourceInitialized += (_, _) => PlaceOnOwnerMonitor();
 
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         var title = Text(caption, 20);
@@ -302,6 +313,11 @@ internal sealed class ScheduleTimePickerView
         timelineLabels.IsHitTestVisible = false;
         timelineLabels.Width = TimelineLabelWidth;
         timelineBlocks.ClipToBounds = true;
+        bandHandles.ClipToBounds = true;
+        bandTopHandle = BandHandle("拖动调整开始时间");
+        bandBottomHandle = BandHandle("拖动调整结束时间");
+        bandHandles.Children.Add(bandTopHandle);
+        bandHandles.Children.Add(bandBottomHandle);
         timelineSurface = new Border { Background = Brushes.Transparent, Cursor = Cursors.Hand };
         AutomationProperties.SetName(timelineSurface, "日程时间线");
         timelineSurface.MouseLeftButtonDown += OnTimelineDown;
@@ -313,9 +329,14 @@ internal sealed class ScheduleTimePickerView
         Grid.SetColumn(timelineLabels, 0);
         Grid.SetColumn(timelineSurface, 1);
         Grid.SetColumn(timelineBlocks, 1);
+        Grid.SetColumn(bandHandles, 1);
         timelineGrid.Children.Add(timelineLabels);
         timelineGrid.Children.Add(timelineSurface);
         timelineGrid.Children.Add(timelineBlocks);
+        // The band layer sits above the blocks and the transparent surface. It holds the
+        // selected band first and the two edge handles after it, so the band is always
+        // visible over overlapping events while its edges stay grabbable.
+        timelineGrid.Children.Add(bandHandles);
         timelineGrid.MouseMove += OnTimelineMove;
         timelineGrid.MouseLeave += OnTimelineLeave;
         timelineScroll = new ScrollViewer
@@ -402,8 +423,8 @@ internal sealed class ScheduleTimePickerView
         root.Children.Add(body);
         window.Content = new Border { Background = Brush("#F6F8FC"), Child = root };
 
-        hours.SelectionChanged += (_, _) => { if (ready && !suppressing) RefreshAvailability(); };
-        minutes.SelectionChanged += (_, _) => { if (ready && !suppressing) RefreshAvailability(); };
+        hours.SelectionChanged += (_, _) => { if (ready && !suppressing) { ResetBand(); RefreshAvailability(); } };
+        minutes.SelectionChanged += (_, _) => { if (ready && !suppressing) { ResetBand(); RefreshAvailability(); } };
         window.Loaded += (_, _) =>
         {
             if (timeOnly || precise) hours.Focus();
@@ -415,9 +436,43 @@ internal sealed class ScheduleTimePickerView
         RefreshState();
     }
 
+    // The picker is created by the main window but shown for the editor dialog. Size and
+    // place it against the actual dialog owner so a dual-screen editor opens the picker
+    // on the same monitor as the form, not on the main window's monitor.
+    void FitToOwner(Window target)
+    {
+        placementOwner = target;
+        var ownerWork = NativeWindowPlacement.WorkAreaForWindow(target);
+        double ownerDpi = NativeWindowPlacement.DpiScaleForWindow(target);
+        Rect workArea = ownerWork is { } pixels
+            ? new Rect(pixels.Left / ownerDpi, pixels.Top / ownerDpi, pixels.Width / ownerDpi, pixels.Height / ownerDpi)
+            : SystemParameters.WorkArea;
+        double minWidth = timeOnly ? 780 : MinWindowWidth;
+        double minHeight = MinWindowHeight;
+        double width = Math.Min(DefaultWindowWidth, Math.Max(minWidth, workArea.Width - 80));
+        double height = Math.Min(DefaultWindowHeight, Math.Max(minHeight, workArea.Height - 60));
+        window.MinWidth = minWidth;
+        window.MinHeight = minHeight;
+        window.Width = width;
+        window.Height = height;
+        window.Left = workArea.Left + Math.Max(0, (workArea.Width - width) / 2);
+        window.Top = workArea.Top + 8;
+    }
+
+    void PlaceOnOwnerMonitor()
+    {
+        if (NativeWindowPlacement.WorkAreaForWindow(placementOwner) is not { } work) return;
+        double scale = NativeWindowPlacement.DpiScaleForWindow(placementOwner);
+        int width = (int)Math.Round(window.Width * scale);
+        int height = (int)Math.Round(window.Height * scale);
+        int topInset = (int)Math.Round(8 * scale);
+        NativeWindowPlacement.PlaceWindow(window, DesktopWindowBounds.TopCentered(work, width, height, topInset));
+    }
+
     internal ScheduleTimeChoice? ShowDialog(Window? dialogOwner)
     {
         if (dialogOwner != null) window.Owner = dialogOwner;
+        FitToOwner(dialogOwner ?? owner);
         Modal = true;
         window.ShowDialog();
         return Result;
@@ -427,6 +482,7 @@ internal sealed class ScheduleTimePickerView
     {
         selectedDate = day.Date;
         month = new DateTime(selectedDate.Year, selectedDate.Month, 1);
+        ResetBand();
         RefreshCalendar();
         RefreshState();
         cells.Children.OfType<Button>().FirstOrDefault(cell => Equals(cell.Tag, selectedDate))?.Focus();
@@ -436,10 +492,13 @@ internal sealed class ScheduleTimePickerView
     {
         if (timeOnly) return;
         precise = value;
+        ResetBand();
         RefreshState();
     }
 
-    internal void SetTime(int hour, int minute)
+    internal void SetTime(int hour, int minute) => SetTime(hour, minute, resetBand: true);
+
+    void SetTime(int hour, int minute, bool resetBand)
     {
         suppressing = true;
         try
@@ -448,6 +507,7 @@ internal sealed class ScheduleTimePickerView
             minutes.SelectedIndex = Math.Clamp(minute, 0, 59);
         }
         finally { suppressing = false; }
+        if (resetBand) ResetBand();
         RefreshAvailability();
     }
 
@@ -462,7 +522,11 @@ internal sealed class ScheduleTimePickerView
     {
         bool dateOnly = !timeOnly && !precise;
         var time = new TimeSpan(hours.SelectedIndex, minutes.SelectedIndex, 0);
-        Result = new(ScheduleTime.Select(selectedDate, dateOnly, time, accountProfile.WorkTime(end)), dateOnly);
+        // In time mode the selected band is the result: both edges are returned so the
+        // editor can write the start and end together. A date-only pick keeps the old
+        // contract and leaves the range empty.
+        Result = new(ScheduleTime.Select(selectedDate, dateOnly, time, accountProfile.WorkTime(end)), dateOnly,
+            dateOnly ? null : windowStart, dateOnly ? null : windowEnd);
         if (Modal) window.DialogResult = true;
         return Result;
     }
@@ -478,6 +542,7 @@ internal sealed class ScheduleTimePickerView
         selectedDate = now.Date;
         month = new DateTime(now.Year, now.Month, 1);
         precise = true;
+        ResetBand();
         SetTime(now.Hour, now.Minute);
         RefreshCalendar();
         RefreshState();
@@ -490,6 +555,7 @@ internal sealed class ScheduleTimePickerView
     {
         bool modeChanged = switchToPrecise && !timeOnly && !precise;
         if (modeChanged) precise = true;
+        ResetBand();
         SetTime(time.Hours, time.Minutes);
         if (modeChanged) RefreshState();
     }
@@ -577,12 +643,24 @@ internal sealed class ScheduleTimePickerView
         currentSlots = ScheduleAvailability.Slots(events, selectedDate, workStart, workEnd);
         var time = new TimeSpan(hours.SelectedIndex, minutes.SelectedIndex, 0);
         dateOnlyMode = !timeOnly && !precise;
-        (windowStart, windowEnd) = ScheduleAvailability.Window(selectedDate, time, end, dateOnlyMode, workStart, workEnd);
+        var (defaultStart, defaultEnd) = ScheduleAvailability.Window(selectedDate, time, end, dateOnlyMode, workStart, workEnd);
+        // A dragged band survives the availability/timeline rebuilds; changing the time
+        // boxes, the date or the mode clears it so the band follows the new pick again.
+        if (dateOnlyMode || bandStart == null || bandEnd == null)
+        {
+            windowStart = defaultStart;
+            windowEnd = defaultEnd;
+        }
+        else
+        {
+            windowStart = bandStart.Value;
+            windowEnd = bandEnd.Value;
+        }
         int conflicts = dateOnlyMode ? 0 : currentSlots.Count(slot => ScheduleAvailability.Conflicts(slot, windowStart, windowEnd));
         int workdayFree = ScheduleAvailability.FreeMinutes(currentSlots, selectedDate + workStart, selectedDate + workEnd);
         selectionSummary.Text = dateOnlyMode
             ? $"已选 {selectedDate:yyyy年M月d日}（只选日期）"
-            : $"已选 {selectedDate:yyyy年M月d日} {hours.SelectedIndex:00}:{minutes.SelectedIndex:00}";
+            : $"已选 {selectedDate:yyyy年M月d日} {windowStart:HH:mm}–{windowEnd:HH:mm}";
         selectionHint.Text = $"确认后写入「{window.Title}」";
         if (dateOnlyMode)
         {
@@ -678,6 +756,8 @@ internal sealed class ScheduleTimePickerView
         timelineBlocks.Children.Clear();
         hoverLine = null;
         hoverPill = null;
+        if (bandBorder != null) bandHandles.Children.Remove(bandBorder);
+        bandBorder = null;
         var day = selectedDate.Date;
         (timelineStartHour, timelineEndHour) = ScheduleAvailability.TimelineRange(currentSlots, day,
             accountProfile.WorkTime(false), accountProfile.WorkTime(true));
@@ -692,6 +772,7 @@ internal sealed class ScheduleTimePickerView
         timelineGrid.Height = height;
         timelineLabels.Width = TimelineLabelWidth;
         timelineBlocks.Width = timelineWidth;
+        bandHandles.Width = timelineWidth;
 
         int step = range <= 10 ? 1 : range <= 16 ? 2 : 3;
         for (int hour = (int)Math.Ceiling(timelineStartHour); hour <= (int)timelineEndHour; hour++)
@@ -714,12 +795,15 @@ internal sealed class ScheduleTimePickerView
             }
         }
 
+        double bandTop = 0, bandBottom = 0;
+        bool bandVisible = false;
         if (!dateOnlyMode)
         {
-            double bandTop = ScheduleAvailability.TimelineOffset(windowStart - day, height, timelineStartHour, timelineEndHour);
-            double bandBottom = ScheduleAvailability.TimelineOffset(windowEnd - day, height, timelineStartHour, timelineEndHour);
+            bandTop = ScheduleAvailability.TimelineOffset(windowStart - day, height, timelineStartHour, timelineEndHour);
+            bandBottom = ScheduleAvailability.TimelineOffset(windowEnd - day, height, timelineStartHour, timelineEndHour);
             if (bandBottom > bandTop)
             {
+                bandVisible = true;
                 var band = new Border
                 {
                     Background = Brush("#1F285DDD"), BorderBrush = Brush("#285DDD"), BorderThickness = new Thickness(1),
@@ -727,7 +811,11 @@ internal sealed class ScheduleTimePickerView
                     IsHitTestVisible = false
                 };
                 Canvas.SetTop(band, bandTop);
-                timelineBlocks.Children.Add(band);
+                // Keep the selected band above the event blocks so overlapping events
+                // cannot hide the range the user is adjusting. The handles are inserted
+                // after it and therefore remain the topmost hit targets.
+                bandHandles.Children.Insert(0, band);
+                bandBorder = band;
             }
         }
 
@@ -803,7 +891,112 @@ internal sealed class ScheduleTimePickerView
             if (slot.Item.CompletedAt != null || slot.Item.CancelledAt != null) block.Opacity = .6;
             timelineBlocks.Children.Add(block);
         }
+        PositionBandHandles(bandVisible, bandTop, bandBottom, height);
+        if (bandDragging) hoverY = double.NaN;
         DrawTimelineHover();
+    }
+
+    // A thin grip straddles each edge of the selected band. The handle is a transparent
+    // full-width strip with a small visible grip, so it is easy to grab without hiding
+    // the band or the event blocks underneath.
+    Border BandHandle(string name)
+    {
+        var grip = new Border
+        {
+            Width = 36, Height = 4, CornerRadius = new CornerRadius(2), Background = Brush("#285DDD"),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false
+        };
+        var handle = new Border
+        {
+            Height = 8, Background = Brushes.Transparent, Cursor = Cursors.SizeNS,
+            IsHitTestVisible = true, ToolTip = name, Child = grip
+        };
+        AutomationProperties.SetName(handle, name);
+        handle.MouseLeftButtonDown += OnBandHandleDown;
+        handle.MouseMove += OnBandHandleMove;
+        handle.MouseLeftButtonUp += OnBandHandleUp;
+        handle.LostMouseCapture += (_, _) => bandDragging = false;
+        return handle;
+    }
+
+    void PositionBandHandles(bool visible, double bandTop, double bandBottom, double height)
+    {
+        bandHandles.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible || bandTopHandle == null || bandBottomHandle == null) return;
+        const double handleHeight = 8;
+        double maxTop = Math.Max(0, height - handleHeight);
+        double topY = Math.Clamp(bandTop - handleHeight / 2, 0, maxTop);
+        double bottomY = Math.Clamp(bandBottom - handleHeight / 2, 0, maxTop);
+        if (bottomY - topY < handleHeight)
+        {
+            // A band shorter than one handle keeps both edges reachable by placing the
+            // top handle just above the band and the bottom handle just below it.
+            topY = Math.Clamp(bandTop - handleHeight, 0, maxTop);
+            bottomY = Math.Clamp(bandBottom, 0, maxTop);
+        }
+        bandTopHandle.Width = timelineWidth;
+        bandBottomHandle.Width = timelineWidth;
+        Canvas.SetLeft(bandTopHandle, 0);
+        Canvas.SetLeft(bandBottomHandle, 0);
+        Canvas.SetTop(bandTopHandle, topY);
+        Canvas.SetTop(bandBottomHandle, bottomY);
+    }
+
+    void OnBandHandleDown(object sender, MouseButtonEventArgs e)
+    {
+        if (dateOnlyMode || sender is not Border handle) return;
+        bandDragging = true;
+        bandDragTop = ReferenceEquals(handle, bandTopHandle);
+        handle.CaptureMouse();
+        UpdateBandFromPointer(e.GetPosition(timelineBlocks).Y);
+        e.Handled = true;
+    }
+
+    void OnBandHandleMove(object sender, MouseEventArgs e)
+    {
+        if (!bandDragging) return;
+        UpdateBandFromPointer(e.GetPosition(timelineBlocks).Y);
+        e.Handled = true;
+    }
+
+    void OnBandHandleUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!bandDragging) return;
+        bandDragging = false;
+        if (sender is UIElement handle && handle.IsMouseCaptured) handle.ReleaseMouseCapture();
+        e.Handled = true;
+    }
+
+    // The pointer position is mapped with the same five-minute timeline grid as a click
+    // pick, then DragBand moves only the grabbed edge and keeps the band valid.
+    void UpdateBandFromPointer(double y)
+    {
+        double height = timelineBlocks.ActualHeight;
+        if (height <= 0) return;
+        var pointer = ScheduleAvailability.TimelineTime(y, height, timelineStartHour, timelineEndHour, TimelineSnapMinutes);
+        var (from, to) = ScheduleAvailability.DragBand(selectedDate, windowStart, windowEnd, bandDragTop, pointer,
+            timelineStartHour, timelineEndHour, TimelineSnapMinutes, ScheduleAvailability.MinBandMinutes);
+        if (from == windowStart && to == windowEnd) return;
+        ApplyBand(from, to);
+    }
+
+    // The dragged band becomes the picker's window and the primary time box follows the
+    // edge that belongs to this picker (start for a start picker, end for an end picker).
+    void ApplyBand(DateTime from, DateTime to)
+    {
+        bandStart = from;
+        bandEnd = to;
+        windowStart = from;
+        windowEnd = to;
+        var primary = end ? to : from;
+        SetTime(primary.Hour, primary.Minute, resetBand: false);
+    }
+
+    void ResetBand()
+    {
+        bandStart = null;
+        bandEnd = null;
     }
 
     void OnTimelineDown(object sender, MouseButtonEventArgs e)
